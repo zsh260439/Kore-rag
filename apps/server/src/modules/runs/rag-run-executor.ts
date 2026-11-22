@@ -1,5 +1,6 @@
 import type {
   GenerationTrace,
+  ProcessKind,
   PublicError,
   RunSnapshot,
   RunSpan,
@@ -7,13 +8,15 @@ import type {
   StopReason,
   TokenUsage
 } from '@kore/share-type'
-import { assertRunOptions, processKindOf } from '@kore/share-type'
+import { API_ERROR, NARRATIVE_VERSION, assertRunOptions, processKindOf } from '@kore/share-type'
+import { RetrievalScopeError } from '../retrieval/retrieval.service.js'
 import type { RetrievalService } from '../retrieval/retrieval.service.js'
 import type { EvidenceItem, FixedRetrievalPlan, RetrievalConfig, RetrievalOutcome } from '../retrieval/retrieval.types.js'
 import type { PlanInput } from '../query/fixed-plan.js'
 import type { RunEvent, RunEventType } from './run-event-writer.js'
 import { RunEventWriter } from './run-event-writer.js'
 import { buildGapAnswer, buildRunPayload, mapCitations } from './run-payload.js'
+import type { CitationMapping } from './run-payload.js'
 import { buildNarrative } from './process-narrative.js'
 
 export interface GenerateInput {
@@ -55,15 +58,38 @@ export interface RunExecution {
   events: RunEvent[]
 }
 
-const EMPTY_GENERATION: GenerationTrace = {
-  model: null,
-  promptVersionId: '',
-  temperature: 0,
-  maxTokens: null,
-  ttft: null,
-  genMs: null,
-  usage: { input: null, output: null, total: null, source: 'unknown' },
-  stream: { chunks: 0, batches: null, chars: 0, ms: null, rate: null, peak: null }
+interface RunContext {
+  snapshot: RunSnapshot
+  writer: RunEventWriter
+  kind: ProcessKind
+  started: string
+  startedAt: number
+  stages: RunSpan[]
+  spanSequence: number
+}
+
+interface RunState {
+  status: RunStatus
+  stopEnum: StopReason | null
+  answer: string
+  retrieval: RetrievalOutcome | null
+  generation: GenerationTrace
+  model: string | null
+  error: PublicError | null
+  deltaSamples: Array<{ at: number; chars: number }>
+}
+
+function emptyGeneration(promptVersionId: string): GenerationTrace {
+  return {
+    model: null,
+    promptVersionId,
+    temperature: 0,
+    maxTokens: null,
+    ttft: null,
+    genMs: null,
+    usage: { input: null, output: null, total: null, source: 'unknown' },
+    stream: { chunks: 0, batches: null, chars: 0, ms: null, rate: null, peak: null }
+  }
 }
 
 /**
@@ -75,40 +101,27 @@ export class RagRunExecutor {
 
   async execute(snapshot: RunSnapshot, signal: AbortSignal): Promise<RunExecution> {
     assertRunOptions(snapshot)
-    const writer = new RunEventWriter(snapshot.runId, this.deps.now)
-    const kind = processKindOf(snapshot)
-    const started = this.deps.now()
-    const startedAt = this.deps.nowMs()
-    const stages: RunSpan[] = []
-    let spanSequence = 0
-
-    const recordStage = (
-      name: string,
-      service: string,
-      status: RunSpan['status'],
-      output: Record<string, unknown>,
-      params: Record<string, unknown> = {}
-    ): RunSpan => {
-      spanSequence += 1
-      const span: RunSpan = {
-        name,
-        service,
-        ms: this.deps.nowMs() - startedAt,
-        start: this.deps.nowMs() - startedAt,
-        status,
-        span: `span-${snapshot.runId}-${spanSequence}`,
-        params,
-        input: {},
-        output,
-        error: null,
-        subs: []
-      }
-      stages.push(span)
-
-      return span
+    const ctx: RunContext = {
+      snapshot,
+      writer: new RunEventWriter(snapshot.runId, this.deps.now),
+      kind: processKindOf(snapshot),
+      started: this.deps.now(),
+      startedAt: this.deps.nowMs(),
+      stages: [],
+      spanSequence: 0
+    }
+    const state: RunState = {
+      status: 'ok',
+      stopEnum: null,
+      answer: '',
+      retrieval: null,
+      generation: emptyGeneration(snapshot.promptVersion),
+      model: null,
+      error: null,
+      deltaSamples: []
     }
 
-    writer.emit('run.accepted', {
+    ctx.writer.emit('run.accepted', {
       mode: snapshot.mode,
       think: snapshot.think,
       web: snapshot.web,
@@ -119,36 +132,47 @@ export class RagRunExecutor {
       narrativeVersion: snapshot.narrativeVersion
     })
 
-    writer.emit('stage.started', { name: 'prepare_run' })
-    const prepareSpan = recordStage('prepare_run', 'runs', 'ok', { mode: snapshot.mode, processKind: kind }, {
-      kbIds: snapshot.kbIds
-    })
-    writer.emit('stage.completed', {
-      span: prepareSpan.span,
-      name: prepareSpan.name,
-      status: prepareSpan.status,
-      ms: prepareSpan.ms
-    })
+    const { plan, rewritten } = this.prepare(ctx)
 
-    let rewritten: string | null = null
-    if (snapshot.rewrite) {
-      rewritten = this.deps.rewrite(snapshot.query)
+    try {
+      if (plan.route === 'knowledge' && !signal.aborted) {
+        state.retrieval = await this.retrievePhase(ctx, plan, signal)
+      }
+      if (signal.aborted) {
+        state.status = 'stopped'
+        state.stopEnum = 'cancelled'
+      } else {
+        await this.generatePhase(ctx, plan, state, signal)
+      }
+    } catch (cause) {
+      if (signal.aborted) {
+        state.status = 'stopped'
+        state.stopEnum = 'cancelled'
+      } else {
+        state.status = 'err'
+        state.stopEnum = 'error'
+        state.error = toPublicError(cause)
+      }
     }
-    const rewriteSpan = recordStage(
-      'rewrite_query',
-      'query',
-      snapshot.rewrite ? (rewritten === null ? 'skipped' : 'ok') : 'skipped',
-      { rewritten },
-      { enabled: snapshot.rewrite }
-    )
-    writer.emit('stage.completed', {
-      span: rewriteSpan.span,
-      name: rewriteSpan.name,
-      status: rewriteSpan.status,
-      ms: rewriteSpan.ms
-    })
 
-    const plan = this.deps.planner(this.toPlanInput(snapshot, started), rewritten)
+    return this.finish(ctx, plan, rewritten, state)
+  }
+
+  private prepare(ctx: RunContext): { plan: FixedRetrievalPlan; rewritten: string | null } {
+    const { snapshot, writer } = ctx
+    const prepareSpan = this.beginStage(ctx, 'prepare_run', 'runs', { kbIds: snapshot.kbIds })
+    this.endStage(ctx, prepareSpan, 'ok', { mode: snapshot.mode, processKind: ctx.kind })
+
+    const rewritten = snapshot.rewrite ? this.deps.rewrite(snapshot.query) : null
+    const rewriteStatus: RunSpan['status'] = snapshot.rewrite
+      ? rewritten === null
+        ? 'skipped'
+        : 'ok'
+      : 'skipped'
+    const rewriteSpan = this.beginStage(ctx, 'rewrite_query', 'query', { enabled: snapshot.rewrite })
+    this.endStage(ctx, rewriteSpan, rewriteStatus, { rewritten, reason: snapshot.rewrite ? null : 'disabled' })
+
+    const plan = this.deps.planner(this.toPlanInput(snapshot, ctx.started), rewritten)
     writer.emit('route.decided', {
       planId: plan.planId,
       route: plan.route,
@@ -156,102 +180,223 @@ export class RagRunExecutor {
       indexVersions: plan.indexVersions
     })
 
-    let retrieval: RetrievalOutcome | null = null
-    let status: RunStatus = 'ok'
-    let stopEnum: StopReason | null = null
-    let answer = ''
-    let generation: GenerationTrace = { ...EMPTY_GENERATION, promptVersionId: snapshot.promptVersion }
-    let model: string | null = null
-    let error: PublicError | null = null
+    return { plan, rewritten }
+  }
 
-    if (signal.aborted) {
-      status = 'stopped'
-      stopEnum = 'cancelled'
-    } else if (plan.route === 'knowledge') {
-      writer.emit('stage.started', { name: 'hybrid_retrieval' })
-      retrieval = await this.deps.retrieval.retrieve(plan, signal)
-      const retrievalSpan = recordStage(
-        'hybrid_retrieval',
-        'retrieval',
-        'ok',
-        {
-          candidateCount: retrieval.candidateCount,
-          recalled: retrieval.recalled,
-          kept: retrieval.kept,
-          gate: retrieval.gate.status
-        },
-        { rrfK: plan.retrieval.rrfK, topK: plan.retrieval.finalK }
-      )
-      writer.emit('stage.completed', {
-        span: retrievalSpan.span,
-        name: retrievalSpan.name,
-        status: retrievalSpan.status,
-        ms: retrievalSpan.ms
-      })
-      writer.emit('retrieval.completed', {
-        attempt: 1,
-        candidateCount: retrieval.candidateCount,
-        recalled: retrieval.recalled,
-        kept: retrieval.kept
-      })
-      writer.emit('evidence.completed', { ...retrieval.gate })
+  private async retrievePhase(
+    ctx: RunContext,
+    plan: FixedRetrievalPlan,
+    signal: AbortSignal
+  ): Promise<RetrievalOutcome> {
+    const span = this.beginStage(ctx, 'hybrid_retrieval', 'retrieval', {
+      rrfK: plan.retrieval.rrfK,
+      topK: plan.retrieval.finalK
+    })
 
-      if (kind === 'template') {
-        this.emitNarrative(writer, snapshot, plan, retrieval, retrievalSpan.span)
-      }
+    const outcome = await this.deps.retrieval.retrieve(plan, signal)
+    const spanStatus: RunSpan['status'] = outcome.gate.status === 'pass' ? 'ok' : 'degraded'
+    this.endStage(ctx, span, spanStatus, {
+      candidateCount: outcome.candidateCount,
+      recalled: outcome.recalled,
+      kept: outcome.kept,
+      gate: outcome.gate.status
+    })
+    ctx.writer.emit('retrieval.completed', {
+      attempt: 1,
+      candidateCount: outcome.candidateCount,
+      recalled: outcome.recalled,
+      kept: outcome.kept,
+      candidateLimit: outcome.candidateLimit
+    })
+    ctx.writer.emit('evidence.completed', { ...outcome.gate })
+
+    if (ctx.kind === 'template') {
+      this.emitNarrative(ctx, plan, outcome, span.span)
     }
 
-    if (status === 'ok' && retrieval !== null && retrieval.gate.status === 'blocked') {
-      answer = buildGapAnswer(retrieval.gate, plan.requirements)
-      stopEnum = 'no_search_hits'
-      generation = {
-        ...EMPTY_GENERATION,
-        promptVersionId: snapshot.promptVersion,
-        stream: { ...EMPTY_GENERATION.stream, chars: [...answer].length }
-      }
-      writer.emit('answer.delta', { text: answer })
-    } else if (status === 'ok') {
-      const generated = await this.generate(snapshot, plan, retrieval, signal, writer, (text) => {
-        answer += text
-      })
+    return outcome
+  }
 
-      answer = generated.answer
-      model = generated.model
-      generation = generated.trace
-      status = generated.status
-      stopEnum = generated.stopEnum
-      error = generated.error
+  private async generatePhase(
+    ctx: RunContext,
+    plan: FixedRetrievalPlan,
+    state: RunState,
+    signal: AbortSignal
+  ): Promise<void> {
+    if (state.retrieval !== null && state.retrieval.gate.status === 'blocked') {
+      this.emitDelta(ctx, state, buildGapAnswer(state.retrieval.gate, plan.requirements))
+      state.stopEnum = 'no_search_hits'
+      state.generation = { ...state.generation, stream: buildStreamTrace(state) }
+      return
     }
 
-    const { citations, citationErrors } = mapCitations(retrieval?.hits ?? [], answer)
-    writer.emit('citations.ready', { citations, citationErrors })
-    writer.emit('stream.metrics', { ...generation.stream })
+    signal.throwIfAborted()
+
+    const span = this.beginStage(ctx, 'answer_generation', 'generation', {
+      grounded: plan.route === 'knowledge'
+    })
+    const result = await this.deps.generator.generate({
+      question: plan.rewrittenQuery ?? plan.query,
+      evidence: state.retrieval?.evidence.items ?? [],
+      grounded: plan.route === 'knowledge',
+      signal,
+      onDelta: (text) => this.emitDelta(ctx, state, text)
+    })
+    const stopped = result.aborted || signal.aborted
+
+    if (stopped) {
+      this.endStage(ctx, span, 'skipped', { aborted: true })
+      state.status = 'stopped'
+      state.stopEnum = 'cancelled'
+    } else if (state.answer === '') {
+      this.endStage(ctx, span, 'error', { empty: true })
+      state.status = 'err'
+      state.stopEnum = 'error'
+      state.error = {
+        code: API_ERROR.emptyModelResponse,
+        message: 'provider 返回空回答，已按失败终止本次 run',
+        details: null,
+        requestId: null,
+        spanId: span.span
+      }
+    } else {
+      this.endStage(ctx, span, 'ok', { chunks: result.chunks, genMs: result.genMs })
+    }
+
+    state.model = result.model
+    state.generation = {
+      model: result.model,
+      promptVersionId: ctx.snapshot.promptVersion,
+      temperature: 0,
+      maxTokens: null,
+      ttft: state.deltaSamples[0]?.at ?? null,
+      genMs: result.genMs,
+      usage: result.usage,
+      stream: buildStreamTrace(state)
+    }
+  }
+
+  private emitDelta(ctx: RunContext, state: RunState, text: string): void {
+    state.answer += text
+    state.deltaSamples.push({ at: this.deps.nowMs() - ctx.startedAt, chars: [...text].length })
+    ctx.writer.emit('answer.delta', { text })
+  }
+
+  private finish(
+    ctx: RunContext,
+    plan: FixedRetrievalPlan,
+    rewritten: string | null,
+    state: RunState
+  ): RunExecution {
+    const { snapshot, writer } = ctx
+    const citationMapping: CitationMapping = mapCitations(state.retrieval?.hits ?? [], state.answer, {
+      indexVersions: snapshot.indexVersions,
+      documentIds: snapshot.documentIds
+    })
+
+    if (state.status !== 'stopped') {
+      writer.emit('citations.ready', {
+        citations: citationMapping.citations,
+        citationErrors: citationMapping.citationErrors
+      })
+      writer.emit('stream.metrics', { ...state.generation.stream })
+    }
 
     const payload = buildRunPayload({
       snapshot,
-      status,
-      started,
-      answer,
+      status: state.status,
+      started: ctx.started,
+      answer: state.answer,
       rewrittenQuery: rewritten,
-      stopReason: stopEnum,
+      stopReason: state.stopEnum,
       plan,
-      retrieval,
-      generation,
-      stages,
-      model,
-      error
+      retrieval: state.retrieval,
+      generation: state.generation,
+      stages: ctx.stages,
+      model: state.model,
+      error: state.error,
+      citationMapping
     })
 
     const terminalType: RunEventType =
-      status === 'ok' ? 'run.completed' : status === 'stopped' ? 'run.cancelled' : 'run.failed'
-    writer.emit(terminalType, {
-      status,
-      stopReason: stopEnum,
-      savedTextLength: [...answer].length,
-      error
-    })
+      state.status === 'ok' ? 'run.completed' : state.status === 'stopped' ? 'run.cancelled' : 'run.failed'
+    const terminalFields: Record<string, unknown> = {
+      status: state.status,
+      stopReason: state.stopEnum,
+      savedTextLength: [...state.answer].length,
+      // messageId 由 P3 的消息持久化层回填；本期没有消息表，明确置 null 而不是伪造 ID。
+      messageId: null,
+      partialMessageId: null,
+      metrics: payload.trace.executionMetrics,
+      error: state.error
+    }
+    writer.emit(terminalType, terminalFields)
 
     return { payload, events: writer.events }
+  }
+
+  private emitNarrative(
+    ctx: RunContext,
+    plan: FixedRetrievalPlan,
+    retrieval: RetrievalOutcome,
+    spanId: string
+  ): void {
+    const facts = {
+      route: plan.route,
+      candidateCount: retrieval.candidateCount,
+      keptCount: retrieval.kept,
+      gate: retrieval.gate.status,
+      documentNames: [...new Set(retrieval.evidence.items.map((item) => item.candidate.documentName))],
+      query: plan.query
+    }
+    const narrative = buildNarrative({
+      narrativeId: `narrative-${ctx.snapshot.runId}-1`,
+      narrativeVersion: ctx.snapshot.narrativeVersion ?? NARRATIVE_VERSION,
+      spanId,
+      facts
+    })
+
+    ctx.writer.emit('process.narrative', {
+      narrativeId: narrative.narrativeId,
+      narrativeVersion: narrative.narrativeVersion,
+      spanId: narrative.spanId,
+      kind: narrative.kind,
+      text: narrative.text,
+      facts: { ...facts }
+    })
+  }
+
+  private beginStage(
+    ctx: RunContext,
+    name: string,
+    service: string,
+    params: Record<string, unknown>
+  ): RunSpan {
+    ctx.spanSequence += 1
+    const span: RunSpan = {
+      name,
+      service,
+      ms: null,
+      start: this.deps.nowMs() - ctx.startedAt,
+      status: 'running',
+      span: `span-${ctx.snapshot.runId}-${ctx.spanSequence}`,
+      params,
+      input: {},
+      output: {},
+      error: null,
+      subs: []
+    }
+    ctx.stages.push(span)
+    ctx.writer.emit('stage.started', { name, service, span: span.span, start: span.start })
+
+    return span
+  }
+
+  private endStage(ctx: RunContext, span: RunSpan, status: RunSpan['status'], output: Record<string, unknown>): void {
+    span.status = status
+    span.output = output
+    span.ms = status === 'skipped' ? 0 : this.deps.nowMs() - ctx.startedAt - (span.start ?? 0)
+    ctx.writer.emit('stage.completed', { span: span.span, name: span.name, status, ms: span.ms, output })
   }
 
   private toPlanInput(snapshot: RunSnapshot, createdAt: string): PlanInput {
@@ -267,106 +412,52 @@ export class RagRunExecutor {
       createdAt
     }
   }
+}
 
-  private emitNarrative(
-    writer: RunEventWriter,
-    snapshot: RunSnapshot,
-    plan: FixedRetrievalPlan,
-    retrieval: RetrievalOutcome,
-    spanId: string
-  ): void {
-    const facts = {
-      route: plan.route,
-      candidateCount: retrieval.candidateCount,
-      keptCount: retrieval.kept,
-      gate: retrieval.gate.status,
-      documentNames: [...new Set(retrieval.evidence.items.map((item) => item.candidate.documentName))],
-      query: plan.query
-    }
-    const narrative = buildNarrative({
-      narrativeId: `narrative-${snapshot.runId}-1`,
-      narrativeVersion: snapshot.narrativeVersion ?? 'narrative-v1',
-      spanId,
-      facts
-    })
-
-    writer.emit('process.narrative', {
-      narrativeId: narrative.narrativeId,
-      narrativeVersion: narrative.narrativeVersion,
-      spanId: narrative.spanId,
-      kind: narrative.kind,
-      text: narrative.text,
-      facts: { ...facts }
-    })
+function toPublicError(cause: unknown): PublicError {
+  if (cause instanceof RetrievalScopeError) {
+    return { code: cause.code, message: cause.message, details: null, requestId: null, spanId: null }
   }
 
-  private async generate(
-    snapshot: RunSnapshot,
-    plan: FixedRetrievalPlan,
-    retrieval: RetrievalOutcome | null,
-    signal: AbortSignal,
-    writer: RunEventWriter,
-    accumulate: (text: string) => void
-  ): Promise<{
-    answer: string
-    model: string | null
-    trace: GenerationTrace
-    status: RunStatus
-    stopEnum: StopReason | null
-    error: PublicError | null
-  }> {
-    try {
-      const result = await this.deps.generator.generate({
-        question: plan.rewrittenQuery ?? plan.query,
-        evidence: retrieval?.evidence.items ?? [],
-        grounded: plan.route === 'knowledge',
-        signal,
-        onDelta: (text) => {
-          accumulate(text)
-          writer.emit('answer.delta', { text })
-        }
-      })
-      const stopped = result.aborted || signal.aborted
-
-      return {
-        answer: result.text,
-        model: result.model,
-        trace: {
-          model: result.model,
-          promptVersionId: snapshot.promptVersion,
-          temperature: 0,
-          maxTokens: null,
-          ttft: result.ttftMs,
-          genMs: result.genMs,
-          usage: result.usage,
-          stream: {
-            chunks: result.chunks,
-            batches: null,
-            chars: [...result.text].length,
-            ms: result.genMs,
-            rate: null,
-            peak: null
-          }
-        },
-        status: stopped ? 'stopped' : 'ok',
-        stopEnum: stopped ? 'cancelled' : null,
-        error: null
-      }
-    } catch (cause) {
-      return {
-        answer: '',
-        model: null,
-        trace: { ...EMPTY_GENERATION, promptVersionId: snapshot.promptVersion },
-        status: 'err',
-        stopEnum: 'error',
-        error: {
-          code: 'PROVIDER_ERROR',
-          message: cause instanceof Error ? cause.message : 'provider 调用失败',
-          details: null,
-          requestId: null,
-          spanId: null
-        }
-      }
-    }
+  return {
+    code: API_ERROR.providerError,
+    message: cause instanceof Error ? cause.message : '执行失败',
+    details: null,
+    requestId: null,
+    spanId: null
   }
+}
+
+/** 流式指标：ttft 取首个 delta 相对 run 起点；ms 取首末 delta 间隔；rate/peak 由真实字符与时间窗计算。 */
+function buildStreamTrace(state: RunState): GenerationTrace['stream'] {
+  const chars = [...state.answer].length
+  const samples = state.deltaSamples
+  const first = samples[0]?.at ?? null
+  const last = samples.at(-1)?.at ?? null
+  const ms = first !== null && last !== null ? last - first : null
+
+  return {
+    chunks: samples.length,
+    batches: null,
+    chars,
+    ms,
+    rate: ms !== null && ms > 0 ? Number((chars / (ms / 1000)).toFixed(2)) : null,
+    peak: computePeak(samples)
+  }
+}
+
+function computePeak(samples: Array<{ at: number; chars: number }>): number | null {
+  if (samples.length === 0) return null
+
+  let peak = 0
+  for (const [index, sample] of samples.entries()) {
+    let windowChars = 0
+    for (const later of samples.slice(index)) {
+      if (later.at - sample.at > 1000) break
+      windowChars += later.chars
+    }
+    peak = Math.max(peak, windowChars)
+  }
+
+  return peak
 }

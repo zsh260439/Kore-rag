@@ -6,7 +6,7 @@
   "trace": {
     "id": "run-run-dots",
     "status": "ok",
-    "started": "2026-11-23T00:00:00.003Z",
+    "started": "2026-11-23T00:00:00.030Z",
     "user": "local-user",
     "ws": "Kore-Rag",
     "mode": "rag",
@@ -20,7 +20,7 @@
     "ans": "按规范，冷链药品运输温度应保持在 2-8 摄氏度[1]。超温需隔离并记录[2]。",
     "tin": 120,
     "tout": 10,
-    "ttft": 12,
+    "ttft": 600,
     "candidateCount": 6,
     "recalled": 3,
     "kept": 3,
@@ -95,13 +95,14 @@
           "missingRequirementIds": [],
           "reasonCodes": []
         },
-        "ms": 3,
+        "ms": 30,
         "status": "ok"
       }
     ],
     "stopReason": null,
     "topK": 4,
-    "candidateLimit": 120,
+    "candidateLimit": 24,
+    "candidateMultiplier": 6,
     "bm25Weight": 1,
     "vectorWeight": 1,
     "rrfK": 60,
@@ -119,7 +120,7 @@
     "promptVersionId": "prompt-v1",
     "temperature": 0,
     "maxTokens": null,
-    "ttft": 12,
+    "ttft": 600,
     "genMs": 40,
     "usage": {
       "input": 120,
@@ -131,17 +132,17 @@
       "chunks": 2,
       "batches": null,
       "chars": 40,
-      "ms": 40,
-      "rate": null,
-      "peak": null
+      "ms": 60,
+      "rate": 666.67,
+      "peak": 40
     }
   },
   "stages": [
     {
       "name": "prepare_run",
       "service": "runs",
-      "ms": 9,
-      "start": 12,
+      "ms": 60,
+      "start": 60,
       "status": "ok",
       "span": "span-run-run-dots-1",
       "params": {
@@ -160,8 +161,8 @@
     {
       "name": "rewrite_query",
       "service": "query",
-      "ms": 18,
-      "start": 21,
+      "ms": 0,
+      "start": 180,
       "status": "skipped",
       "span": "span-run-run-dots-2",
       "params": {
@@ -169,7 +170,8 @@
       },
       "input": {},
       "output": {
-        "rewritten": null
+        "rewritten": null,
+        "reason": "disabled"
       },
       "error": null,
       "subs": []
@@ -177,8 +179,8 @@
     {
       "name": "hybrid_retrieval",
       "service": "retrieval",
-      "ms": 39,
-      "start": 42,
+      "ms": 120,
+      "start": 300,
       "status": "ok",
       "span": "span-run-run-dots-3",
       "params": {
@@ -191,6 +193,24 @@
         "recalled": 3,
         "kept": 3,
         "gate": "pass"
+      },
+      "error": null,
+      "subs": []
+    },
+    {
+      "name": "answer_generation",
+      "service": "generation",
+      "ms": 180,
+      "start": 540,
+      "status": "ok",
+      "span": "span-run-run-dots-4",
+      "params": {
+        "grounded": true
+      },
+      "input": {},
+      "output": {
+        "chunks": 2,
+        "genMs": 40
       },
       "error": null,
       "subs": []

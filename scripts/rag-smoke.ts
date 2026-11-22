@@ -3,15 +3,16 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { RunSnapshot } from '@kore/share-type'
 import { NARRATIVE_VERSION } from '@kore/share-type'
-import { DEFAULT_RETRIEVAL_CONFIG } from '../apps/server/src/modules/retrieval/retrieval.constants.js'
-import { RetrievalService } from '../apps/server/src/modules/retrieval/retrieval.service.js'
-import type { ChunkRow, KnowledgeSearchQuery } from '../apps/server/src/modules/retrieval/retrieval.types.js'
-import { createFixedPlan } from '../apps/server/src/modules/query/fixed-plan.js'
-import { rewriteOnce } from '../apps/server/src/modules/query/rewrite.service.js'
-import { RagRunExecutor } from '../apps/server/src/modules/runs/rag-run-executor.js'
-import type { AnswerGenerator } from '../apps/server/src/modules/runs/rag-run-executor.js'
-import { projectProcess } from '../apps/server/src/modules/runs/process-narrative.js'
-import type { RunEvent } from '../apps/server/src/modules/runs/run-event-writer.js'
+import {
+  DEFAULT_RETRIEVAL_CONFIG,
+  RagRunExecutor,
+  RetrievalService,
+  createFixedPlan,
+  projectProcess,
+  rewriteOnce,
+  toNdjson
+} from '@kore/server'
+import type { AnswerGenerator, ChunkRow, KnowledgeSearchQuery, RunEvent } from '@kore/server'
 
 const outputDir = fileURLToPath(new URL('../docs/evidence/smoke/', import.meta.url))
 
@@ -130,7 +131,7 @@ function createGenerator(chunks: string[], afterDelta?: (index: number) => void)
   }
 }
 
-function makeSnapshot(overrides: Partial<RunSnapshot> & { think: boolean }): RunSnapshot {
+function makeSnapshot(overrides: Omit<Partial<RunSnapshot>, 'think'> & { think: boolean }): RunSnapshot {
   return {
     runId: 'run-smoke',
     conversationId: 'conv-smoke',
@@ -168,7 +169,7 @@ function advanceClock(): () => number {
   let current = Date.parse('2026-11-23T00:00:00.000Z')
 
   return () => {
-    current += 3
+    current += 30
     return current
   }
 }
@@ -201,7 +202,7 @@ async function main(): Promise<void> {
     const snapshot = makeSnapshot({ think: item.think, runId: `run-${item.name}` })
     const execution = await executor.execute(snapshot, controller.signal)
 
-    writeFileSync(join(outputDir, `${item.name}.ndjson`), execution.events.map((event) => JSON.stringify(event)).join('\n') + '\n')
+    writeFileSync(join(outputDir, `${item.name}.ndjson`), toNdjson(execution.events))
     writeFileSync(join(outputDir, `${item.name}.payload.json`), JSON.stringify(execution.payload, null, 2))
 
     const view = projectProcess(execution.events, execution.payload.processKind)

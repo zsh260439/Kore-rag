@@ -45,9 +45,8 @@ function compareScored(left: ScoredCandidate, right: ScoredCandidate): number {
   }
 
   return (
-    right.signal.structuredFullCoverage - left.signal.structuredFullCoverage ||
-    left.signal.siblingIdentifierConflicts - right.signal.siblingIdentifierConflicts ||
     right.signal.fullCoverage - left.signal.fullCoverage ||
+    left.signal.siblingIdentifierConflicts - right.signal.siblingIdentifierConflicts ||
     left.signal.excludedMatches - right.signal.excludedMatches ||
     right.signal.documentNameMatches - left.signal.documentNameMatches ||
     right.signal.termMatches - left.signal.termMatches ||

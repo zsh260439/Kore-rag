@@ -5,7 +5,6 @@ export const RRF_K_DEFAULT = 60
 
 export const HARD_LIMITS = {
   topK: 12,
-  previewTopK: 50,
   minCandidateLimit: 20,
   maxCandidateLimit: 120
 } as const
@@ -16,8 +15,8 @@ export const DEFAULT_RETRIEVAL_CONFIG: RetrievalConfig = {
   rrfK: RRF_K_DEFAULT,
   finalK: 4,
   candidateMultiplier: 6,
-  minCandidateLimit: 20,
-  maxCandidateLimit: 120,
+  minCandidateLimit: HARD_LIMITS.minCandidateLimit,
+  maxCandidateLimit: HARD_LIMITS.maxCandidateLimit,
   lowScoreThreshold: null,
   ceEnabled: false,
   targetChars: 1200

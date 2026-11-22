@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from 'node:fs'
+import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
@@ -9,16 +9,28 @@ function readModule(relativePath: string): string {
   return readFileSync(join(modulesDir, relativePath), 'utf8')
 }
 
+function collectTsFiles(directory: string): string[] {
+  return readdirSync(directory).flatMap((name) => {
+    const full = join(directory, name)
+    if (statSync(full).isDirectory()) return collectTsFiles(full)
+
+    return name.endsWith('.ts') ? [full] : []
+  })
+}
+
 function importSpecifiers(source: string): string[] {
   return [...source.matchAll(/from\s+'([^']+)'/g)].map((match) => match[1])
 }
 
 describe('MODE-004 RAG 架构边界', () => {
-  it('RagRunExecutor 不 import Agent / recovery / 动态工具', () => {
-    const specifiers = importSpecifiers(readModule('runs/rag-run-executor.ts'))
-    const forbidden = specifiers.filter((specifier) => /agent|recovery|tool-selector/i.test(specifier))
+  it('整个 modules 目录没有任何 Agent / recovery / 动态工具 import', () => {
+    const offenders = collectTsFiles(modulesDir).flatMap((file) =>
+      importSpecifiers(readFileSync(file, 'utf8'))
+        .filter((specifier) => /agent|recovery|tool-selector|candidate-filter/i.test(specifier))
+        .map((specifier) => `${file} → ${specifier}`)
+    )
 
-    expect(forbidden).toEqual([])
+    expect(offenders).toEqual([])
   })
 
   it('RagRunExecutor 不出现 AgentService / AgentPlanner / recovery-policy 符号', () => {
@@ -30,12 +42,12 @@ describe('MODE-004 RAG 架构边界', () => {
     expect(source).not.toMatch(/candidate_filter/)
   })
 
-  it('retrieval 模块不依赖 runs/agent，避免 RAG 反向耦合', () => {
+  it('retrieval 模块不依赖 runs，避免 RAG 反向耦合', () => {
     const files = readdirSync(join(modulesDir, 'retrieval')).filter((name) => name.endsWith('.ts'))
 
     for (const file of files) {
       const specifiers = importSpecifiers(readModule(`retrieval/${file}`))
-      const forbidden = specifiers.filter((specifier) => /runs\/|agent|recovery/i.test(specifier))
+      const forbidden = specifiers.filter((specifier) => /runs\//.test(specifier))
       expect(forbidden).toEqual([])
     }
   })

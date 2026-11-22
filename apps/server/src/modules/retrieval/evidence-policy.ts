@@ -19,15 +19,12 @@ export function computeHitSignal(
   const text = `${name} ${chunk.content.toLowerCase()}`
   const normalizedTerms = structuredTerms.map((term) => term.toLowerCase())
   const termMatches = normalizedTerms.filter((term) => text.includes(term)).length
-  const documentNameMatches = normalizedTerms.filter((term) => name.includes(term)).length
 
   return {
-    structuredFullCoverage: normalizedTerms.length > 0 && termMatches === normalizedTerms.length ? 1 : 0,
-    structuredTermMatches: termMatches,
-    siblingIdentifierConflicts: countSiblingConflicts(text, structuredTerms),
     fullCoverage: normalizedTerms.length > 0 && termMatches === normalizedTerms.length ? 1 : 0,
     termMatches,
-    documentNameMatches,
+    siblingIdentifierConflicts: countSiblingConflicts(text, structuredTerms),
+    documentNameMatches: normalizedTerms.filter((term) => name.includes(term)).length,
     excludedMatches: excludedTerms.filter((term) => text.includes(term.toLowerCase())).length
   }
 }

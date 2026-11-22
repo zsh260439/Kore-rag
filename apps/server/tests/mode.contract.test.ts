@@ -45,6 +45,24 @@ describe('MODE-002 Agentic 强制思考', () => {
     const options: RunOptions = { mode: 'rag', think: false, web: true, rewrite: true }
     expect(assertRunOptions(options).mode).toBe('rag')
   })
+
+  it('入队入口同样拒绝 agentic + think=false，不允许非法快照进队列', () => {
+    const clock = createClock()
+    const queue = new RunQueue({ now: () => clock.now(), idFactory: () => 'q-invalid' })
+
+    expect(() =>
+      queue.enqueue({
+        conversationId: 'conv-1',
+        query: '非法组合',
+        options: { mode: 'agentic', think: false, web: false, rewrite: false },
+        kbIds: ['kb-1'],
+        configVersion: 3,
+        indexVersions: ['idx-7'],
+        promptVersion: 'prompt-v1'
+      })
+    ).toThrowError(RunOptionError)
+    expect(queue.list('conv-1')).toEqual([])
+  })
 })
 
 describe('MODE-003 快照隔离', () => {

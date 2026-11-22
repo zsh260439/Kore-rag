@@ -74,15 +74,12 @@ export interface FusionConfig {
   rrfK: number
   bm25Weight: number
   vectorWeight: number
-  limit: number
 }
 
 export interface HitSignal {
-  structuredFullCoverage: number
-  structuredTermMatches: number
-  siblingIdentifierConflicts: number
   fullCoverage: number
   termMatches: number
+  siblingIdentifierConflicts: number
   documentNameMatches: number
   excludedMatches: number
 }
@@ -153,6 +150,8 @@ export interface RetrievalOutcome {
   evidence: EvidenceBundle
   gate: GateResult
   hits: RetrievalHit[]
+  /** 本次真实使用的候选上限（入 SQL LIMIT），不是配置里的静态最大值。 */
+  candidateLimit: number
   candidateCount: number
   recalled: number
   kept: number

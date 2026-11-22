@@ -1,5 +1,5 @@
 {
   "replayedPhase": "done",
   "replayedAnswerEqualsPersisted": true,
-  "narrativeText": "固定流程 · 单次知识库检索（knowledge）\n已检索获得 6 条候选，保留 3 条证据。\n证据覆盖满足本次需求。\n引用文档：冷链药品储运规范.md、冷藏车作业指导.md。"
+  "narrativeText": "固定流程 · 单次知识库检索（knowledge）\n已检索获得 6 条候选，保留 3 条证据。\n已取得可用证据，本轮未配置证据需求，因此只做证据保留，不做覆盖判定。\n引用文档：冷链药品储运规范.md、冷藏车作业指导.md。"
 }

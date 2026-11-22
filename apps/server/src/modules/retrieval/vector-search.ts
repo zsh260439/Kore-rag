@@ -1,9 +1,6 @@
 import type { KnowledgeSearchQuery } from './retrieval.types.js'
 import type { SqlStatement } from './bm25-search.js'
 
-/** 距离度量写进 index snapshot；换度量必须新索引版本，不能就地改公式。 */
-export const EMBEDDING_METRIC = 'cosine'
-
 const VECTOR_SQL = `
 SELECT
   c.id AS "chunkId",

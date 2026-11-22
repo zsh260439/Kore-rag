@@ -49,6 +49,10 @@ describe('RAG-008 流终态与事件序号', () => {
     )
     expect(execution.events.filter((event) => TERMINAL_EVENT_TYPES.includes(event.type))).toHaveLength(1)
     expect(execution.events.at(-1)?.type).toBe('run.completed')
+
+    const terminal = execution.events.at(-1)
+    expect(terminal?.data.savedTextLength).toBe([...execution.payload.trace.ans].length)
+    expect(terminal?.data.metrics).toEqual(execution.payload.trace.executionMetrics)
   })
 
   it('终态后禁止再写事件', () => {
@@ -191,6 +195,7 @@ describe('RAG-001/002 执行器维度', () => {
     expect(plannerCalls()).toBe(1)
     expect(planEvent?.data.planId).toMatch(/^plan-[0-9a-f]{10}$/)
     expect(execution.payload.retrieval.attempts).toHaveLength(1)
+    expect(execution.payload.retrieval.candidateLimit).toBe(24)
     expect(execution.payload.trace.executionMetrics.retrievalAttempts).toBe(1)
     expect(execution.payload.trace.executionMetrics.agentToolCalls).toBe(0)
     expect(execution.payload.trace.executionMetrics.selfCheckCount).toBe(0)
@@ -203,5 +208,105 @@ describe('RAG-001/002 执行器维度', () => {
     expect(port.calls).toEqual([])
     expect(execution.payload.retrieval.attempts).toEqual([])
     expect(execution.payload.trace.executionMetrics.retrievalAttempts).toBe(0)
+  })
+})
+
+describe('RAG-009b 中止与失败终态', () => {
+  function createPortWithGate() {
+    let release: () => void = () => undefined
+    const opened = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const port = {
+      bm25: async () => {
+        await opened
+        return []
+      },
+      vector: async () => {
+        await opened
+        return []
+      }
+    }
+
+    return { port, release: () => release() }
+  }
+
+  it('检索中被 abort：不抛错、无 answer、终态为 run.cancelled', async () => {
+    const { port, release } = createPortWithGate()
+    const clock = createClock()
+    const retrieval = new RetrievalService(port, { nowMs: () => clock.nowMs() })
+    const executor = new RagRunExecutor({
+      retrieval,
+      generator: createGenerator(['不会执行']),
+      planner: (input, rewrittenQuery) => createFixedPlan(input, rewrittenQuery),
+      rewrite: rewriteOnce,
+      config: DEFAULT_RETRIEVAL_CONFIG,
+      now: () => clock.now(),
+      nowMs: () => clock.nowMs()
+    })
+    const controller = new AbortController()
+    const pending = executor.execute(makeSnapshot(), controller.signal)
+
+    controller.abort()
+    release()
+
+    const execution = await pending
+
+    expect(execution.payload.trace.status).toBe('stopped')
+    expect(execution.payload.trace.ans).toBe('')
+    expect(execution.events.at(-1)?.type).toBe('run.cancelled')
+    expect(execution.events.some((event) => event.type === 'answer.delta')).toBe(false)
+  })
+
+  it('provider 返回空文本：run.failed + EMPTY_MODEL_RESPONSE', async () => {
+    const { executor } = createHarness({ generator: createGenerator([]) })
+    const execution = await executor.execute(makeSnapshot(), new AbortController().signal)
+
+    expect(execution.payload.trace.status).toBe('err')
+    expect(execution.payload.error?.code).toBe('EMPTY_MODEL_RESPONSE')
+    expect(execution.events.at(-1)?.type).toBe('run.failed')
+  })
+
+  it('provider 中途抛错：已发 delta 保留为 ans，错误只进终态', async () => {
+    const partial: AnswerGenerator = {
+      async generate(input) {
+        input.onDelta('已输出的第一段。')
+        input.onDelta('已输出的第二段。')
+        throw new Error('upstream 502')
+      }
+    }
+    const { executor } = createHarness({ generator: partial })
+    const execution = await executor.execute(makeSnapshot(), new AbortController().signal)
+
+    expect(execution.payload.trace.ans).toBe('已输出的第一段。已输出的第二段。')
+    expect(execution.payload.error?.code).toBe('PROVIDER_ERROR')
+    expect(execution.payload.trace.ans).not.toContain('upstream 502')
+    expect(execution.events.at(-1)?.type).toBe('run.failed')
+  })
+
+  it('未绑定 indexVersion 视为配置错误，不伪装成无证据', async () => {
+    const { executor } = createHarness()
+    const execution = await executor.execute(
+      makeSnapshot({ indexVersions: [] }),
+      new AbortController().signal
+    )
+
+    expect(execution.payload.trace.status).toBe('err')
+    expect(execution.payload.error?.code).toBe('INVALID_INPUT')
+    expect(execution.payload.trace.gate.status).not.toBe('blocked')
+  })
+
+  it('状态与终态事件一一对应', async () => {
+    const { executor } = createHarness()
+    const abortedController = new AbortController()
+    abortedController.abort()
+    const stopped = await executor.execute(makeSnapshot(), abortedController.signal)
+    const { executor: okExecutor } = createHarness()
+    const ok = await okExecutor.execute(makeSnapshot(), new AbortController().signal)
+
+    expect(stopped.payload.trace.status).toBe('stopped')
+    expect(stopped.events.at(-1)?.type).toBe('run.cancelled')
+    expect(ok.payload.trace.status).toBe('ok')
+    expect(ok.events.at(-1)?.type).toBe('run.completed')
   })
 })

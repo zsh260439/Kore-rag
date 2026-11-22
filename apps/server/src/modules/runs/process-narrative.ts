@@ -1,8 +1,10 @@
 import type { GateStatus, ProcessKind } from '@kore/share-type'
+import type { PlanRoute } from '../retrieval/retrieval.types.js'
 import type { RunEvent } from './run-event-writer.js'
+import { TERMINAL_EVENT_TYPES } from './run-event-writer.js'
 
 export interface NarrativeFacts {
-  route: string
+  route: PlanRoute
   candidateCount: number
   keptCount: number
   gate: GateStatus
@@ -27,15 +29,10 @@ export interface ProcessView {
   answerText: string
 }
 
-const GATE_TEXT: Record<GateStatus, string> = {
-  pass: '证据覆盖满足本次需求。',
-  degraded: '证据覆盖不足，本次不再追加检索，将明确说明缺失范围。',
-  blocked: '没有取得可用证据，本次不再追加检索，将明确说明缺失范围。'
-}
-
 /**
  * 纯函数：真实 spans/facts + narrativeVersion → 确定文本。
  * 只描述已经发生的阶段；不调用模型，不生成未执行动作，数字全部来自 facts。
+ * gate=pass 且未配置证据需求时，不宣称“覆盖满足需求”（coverage 为 null 时没有可核对依据）。
  */
 export function buildNarrative(input: {
   narrativeId: string
@@ -46,7 +43,7 @@ export function buildNarrative(input: {
   const lines = [
     `固定流程 · 单次知识库检索（${input.facts.route}）`,
     `已检索获得 ${input.facts.candidateCount} 条候选，保留 ${input.facts.keptCount} 条证据。`,
-    GATE_TEXT[input.facts.gate]
+    gateText(input.facts.gate)
   ]
 
   if (input.facts.documentNames.length > 0) {
@@ -63,6 +60,13 @@ export function buildNarrative(input: {
   }
 }
 
+function gateText(gate: GateStatus): string {
+  if (gate === 'pass') return '已取得可用证据，本轮未配置证据需求，因此只做证据保留，不做覆盖判定。'
+  if (gate === 'degraded') return '证据覆盖不足，本次不再追加检索，将明确说明缺失范围。'
+
+  return '没有取得可用证据，本次不再追加检索，将明确说明缺失范围。'
+}
+
 /**
  * 过程区投影：实时流与历史回放使用同一函数，保证两点一致。
  * 三点的生命周期只由 answer.delta 与终态决定，没有最短展示时长。
@@ -76,9 +80,7 @@ export function projectProcess(events: RunEvent[], kind: ProcessKind): ProcessVi
     .filter((event) => event.type === 'answer.delta')
     .map((event) => String(event.data.text))
     .join('')
-  const terminal = events.find(
-    (event) => event.type === 'run.completed' || event.type === 'run.failed' || event.type === 'run.cancelled'
-  )
+  const terminal = events.find((event) => TERMINAL_EVENT_TYPES.includes(event.type))
 
   const phase = resolvePhase(terminal?.type, kind, narrativeText, answerText)
 
@@ -100,8 +102,8 @@ function resolvePhase(
   if (terminalType === 'run.completed') return 'done'
   if (terminalType === 'run.failed') return 'failed'
   if (terminalType === 'run.cancelled') return 'stopped'
-  if (answerText.length > 0) return 'answer'
-  if (kind !== 'dots' && narrativeText.length > 0) return 'template'
+  if (answerText) return 'answer'
+  if (kind !== 'dots' && narrativeText) return 'template'
 
   return 'dots'
 }

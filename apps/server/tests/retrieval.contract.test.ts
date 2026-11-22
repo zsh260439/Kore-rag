@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_RETRIEVAL_CONFIG } from '../src/modules/retrieval/retrieval.constants.js'
 import { RetrievalService } from '../src/modules/retrieval/retrieval.service.js'
-import type { FixedRetrievalPlan, RetrievalConfig } from '../src/modules/retrieval/retrieval.types.js'
+import type {
+  Candidate,
+  ChunkRow,
+  FixedRetrievalPlan,
+  RetrievalConfig
+} from '../src/modules/retrieval/retrieval.types.js'
+import { rerankCandidates } from '../src/modules/retrieval/reranker.js'
 import { buildBm25Sql } from '../src/modules/retrieval/bm25-search.js'
 import { buildVectorSql, cosineSimilarity } from '../src/modules/retrieval/vector-search.js'
 import { createFixedPlan, decideRoute } from '../src/modules/query/fixed-plan.js'
@@ -42,6 +48,32 @@ function makePlan(
 
 const signal = new AbortController().signal
 
+function makeCandidate(overrides: Partial<Candidate> = {}): Candidate {
+  return {
+    chunkId: 'c',
+    documentId: 'd',
+    revisionId: 'r',
+    indexVersionId: 'idx-7',
+    knowledgeBaseId: 'kb-1',
+    documentName: 'doc.md',
+    ext: 'md',
+    page: null,
+    section: null,
+    content: '内容',
+    documentRole: null,
+    tags: [],
+    bm25Score: 0.5,
+    vectorScore: 0.5,
+    rrfScore: 0.01,
+    matchedBy: ['bm25'],
+    ceScore: null,
+    evidenceScore: 0,
+    kept: false,
+    drop: null,
+    ...overrides
+  }
+}
+
 describe('RAG-001 固定计划', () => {
   it('同一输入快照产生同一 planId，且计划字段被固化', () => {
     const first = makePlan()
@@ -76,9 +108,10 @@ describe('RAG-001 固定计划', () => {
     expect(plan.route).toBe('knowledge')
   })
 
-  it('寒暄走 direct，不进入检索', () => {
-    expect(decideRoute('你好，在吗？', ['kb-1'])).toBe('direct')
-    expect(decideRoute('冷链药品运输温度要求', ['kb-1'])).toBe('knowledge')
+  it('寒暄走 direct，不进入检索；hi 前缀的知识问题不被误判', () => {
+    expect(decideRoute('你好，在吗？')).toBe('direct')
+    expect(decideRoute('冷链药品运输温度要求')).toBe('knowledge')
+    expect(decideRoute('highway 限速标准是多少')).toBe('knowledge')
   })
 })
 
@@ -103,11 +136,12 @@ describe('RAG-002 单 attempt 与守恒', () => {
 })
 
 describe('RAG-003 改写最多一次且不增加 attempt', () => {
-  it('rewriteOnce 去掉口语前缀并返回新查询', () => {
-    expect(rewriteOnce('请问冷链药品的运输温度要求是什么？')).toBe('冷链药品运输温度要求')
+  it('rewriteOnce 去掉口语前缀与疑问后缀，保留实词', () => {
+    expect(rewriteOnce('请问冷链药品的运输温度要求是什么？')).toBe('冷链药品的运输温度要求')
   })
 
-  it('已规范化查询不再伪造成改写', () => {
+  it('不改写实词：目的/标的 不被破坏，无变化返回 null', () => {
+    expect(rewriteOnce('项目的目的和标的说明')).toBeNull()
     expect(rewriteOnce('冷链药品运输温度要求')).toBeNull()
   })
 
@@ -131,7 +165,7 @@ describe('RAG-003 改写最多一次且不增加 attempt', () => {
 
     const outcome = await service.retrieve(plan, signal)
 
-    expect(plan.rewrittenQuery).toBe('冷链药品运输温度要求')
+    expect(plan.rewrittenQuery).toBe('冷链药品的运输温度要求')
     expect(outcome.attempts).toBe(1)
   })
 })
@@ -261,5 +295,181 @@ describe('RAG-007 引用映射', () => {
 
     expect(citations).toEqual([])
     expect(citationErrors).toHaveLength(1)
+  })
+})
+
+describe('RAG-002b 候选截断与守恒', () => {
+  it('唯一候选数超过 limit 时，recalled 仍等于合并后唯一数，守恒成立', async () => {
+    const rows: ChunkRow[] = []
+    for (let index = 0; index < 20; index += 1) {
+      rows.push({
+        chunkId: `b${index}`,
+        documentId: `db${index}`,
+        revisionId: `rb${index}`,
+        indexVersionId: 'idx-7',
+        knowledgeBaseId: 'kb-1',
+        documentName: `bm25-${index}.md`,
+        ext: 'md',
+        page: null,
+        section: null,
+        content: `关键词命中片段 ${index}`,
+        documentRole: null,
+        tags: [],
+        bm25Score: 1 - index / 100,
+        vectorDistance: null,
+        deletedAt: null
+      })
+    }
+    for (let index = 0; index < 20; index += 1) {
+      rows.push({
+        chunkId: `v${index}`,
+        documentId: `dv${index}`,
+        revisionId: `rv${index}`,
+        indexVersionId: 'idx-7',
+        knowledgeBaseId: 'kb-1',
+        documentName: `vector-${index}.md`,
+        ext: 'md',
+        page: null,
+        section: null,
+        content: `语义命中片段 ${index}`,
+        documentRole: null,
+        tags: [],
+        bm25Score: null,
+        vectorDistance: index / 100,
+        deletedAt: null
+      })
+    }
+
+    const port = createPort(rows)
+    const service = new RetrievalService(port, { nowMs: () => 0 })
+    const outcome = await service.retrieve(makePlan({ finalK: 4 }), signal)
+
+    expect(outcome.candidateCount).toBe(40)
+    expect(outcome.recalled).toBe(40)
+    expect(outcome.hits).toHaveLength(outcome.recalled)
+    expect(outcome.recalled).toBe(outcome.kept + outcome.drops.low_score + outcome.drops.budget)
+    expect(outcome.candidateLimit).toBe(24)
+  })
+})
+
+describe('RAG-006b 阈值只作用于向量相似度', () => {
+  it('纯 BM25 候选没有相似度，不被阈值淘汰', async () => {
+    const rows: ChunkRow[] = [
+      {
+        chunkId: 'c-bm25',
+        documentId: 'd-bm25',
+        revisionId: 'r-bm25',
+        indexVersionId: 'idx-7',
+        knowledgeBaseId: 'kb-1',
+        documentName: '仅关键词命中.md',
+        ext: 'md',
+        page: null,
+        section: null,
+        content: '只有关键词通道命中，没有向量分数。',
+        documentRole: null,
+        tags: [],
+        bm25Score: 0.9,
+        vectorDistance: null,
+        deletedAt: null
+      }
+    ]
+
+    const service = new RetrievalService(createPort(rows), { nowMs: () => 0 })
+    const outcome = await service.retrieve(makePlan({ lowScoreThreshold: 0.99 }), signal)
+
+    expect(outcome.drops.low_score).toBe(0)
+    expect(outcome.kept).toBe(1)
+  })
+})
+
+describe('RAG-007b 引用计数口径', () => {
+  it('重复引用计多次 cites，唯一证据计一次，越界编号只进错误', async () => {
+    const { service } = createService()
+    const outcome = await service.retrieve(makePlan(), signal)
+    const mapping = mapCitations(outcome.hits, '结论一[1]，补充[1]，错误编号[99]。')
+
+    expect(mapping.markerCount).toBe(3)
+    expect(mapping.validMarkerCount).toBe(2)
+    expect(mapping.citations).toHaveLength(1)
+    expect(mapping.citationErrors).toEqual(['DANGLING_CITATION:[99]'])
+  })
+
+  it('引用越出 run 绑定的 indexVersion 时被标记为越界', async () => {
+    const { service } = createService()
+    const outcome = await service.retrieve(makePlan(), signal)
+    const mapping = mapCitations(outcome.hits, '结论[1]。', { indexVersions: ['idx-9'], documentIds: [] })
+
+    expect(mapping.citations).toEqual([])
+    expect(mapping.citationErrors).toEqual(['OUT_OF_SCOPE_CITATION:[1]'])
+  })
+})
+
+describe('重排：CE 主导与排除词下沉（保留算法，provider 接线在 P5）', () => {
+  it('有 CE 分时由模型分主导；无 CE 分时结构化编号覆盖优先', () => {
+    const first = makeCandidate({ chunkId: 'a', content: 'GB-1234 规定的温度上限', documentName: 'A.md' })
+    const second = makeCandidate({ chunkId: 'b', content: '未提及编号的温度说明', documentName: 'B.md' })
+
+    const bySignal = rerankCandidates([second, first], {
+      structuredTerms: ['GB-1234'],
+      excludedTerms: [],
+      ceScores: null
+    })
+    expect(bySignal.map((item) => item.chunkId)).toEqual(['a', 'b'])
+
+    const byCe = rerankCandidates([second, first], {
+      structuredTerms: ['GB-1234'],
+      excludedTerms: [],
+      ceScores: new Map([
+        ['a', 0.2],
+        ['b', 0.9]
+      ])
+    })
+    expect(byCe.map((item) => item.chunkId)).toEqual(['b', 'a'])
+  })
+
+  it('命中排除词的片段下沉，但不被硬删除', () => {
+    const excluded = makeCandidate({ chunkId: 'x', content: '本标准已作废，仅存档', documentName: 'X.md' })
+    const valid = makeCandidate({ chunkId: 'y', content: '本标准现行有效', documentName: 'Y.md' })
+
+    const ordered = rerankCandidates([excluded, valid], {
+      structuredTerms: [],
+      excludedTerms: ['作废'],
+      ceScores: null
+    })
+
+    expect(ordered.map((item) => item.chunkId)).toEqual(['y', 'x'])
+    expect(ordered).toHaveLength(2)
+  })
+})
+
+describe('gate 与证据需求', () => {
+  it('需求被覆盖时 pass；需求缺失时 degraded，且 gate 不触发任何补证', async () => {
+    const { service, port } = createService()
+    const base = {
+      query: '冷链药品运输温度要求',
+      kbIds: ['kb-1'],
+      documentIds: [],
+      indexVersions: ['idx-7'],
+      web: false,
+      rewrite: false,
+      config: DEFAULT_RETRIEVAL_CONFIG,
+      createdAt: '2026-11-23T00:00:00.000Z'
+    }
+
+    const covered = await service.retrieve(
+      createFixedPlan({ ...base, requirements: [{ id: 'temp', terms: ['2-8'] }] }, null),
+      signal
+    )
+    expect(covered.gate.status).toBe('pass')
+    expect(covered.gate.coverage).toBe(100)
+
+    const missing = await service.retrieve(
+      createFixedPlan({ ...base, requirements: [{ id: 'missing-fact', terms: ['不存在的字段'] }] }, null),
+      signal
+    )
+
+    expect(missing.gate.status).toBe('degraded')
+    expect(missing.gate.missingRequirementIds).toEqual(['missing-fact'])
+    expect(port.calls).toHaveLength(4)
   })
 })

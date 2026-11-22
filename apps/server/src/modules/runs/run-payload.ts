@@ -17,36 +17,48 @@ import type {
   FixedRetrievalPlan,
   RetrievalOutcome
 } from '../retrieval/retrieval.types.js'
-
-const EMPTY_GATE: GateResult = {
-  status: 'blocked',
-  coverage: null,
-  scopeCoverage: null,
-  factCoverage: null,
-  matchedRequirementIds: [],
-  missingRequirementIds: [],
-  reasonCodes: ['not_executed']
-}
-
-export interface PayloadInput {
-  snapshot: RunSnapshot
-  status: RunStatus
-  started: string
-  answer: string
-  rewrittenQuery: string | null
-  stopReason: StopReason | null
-  plan: FixedRetrievalPlan | null
-  retrieval: RetrievalOutcome | null
-  generation: GenerationTrace
-  stages: RunSpan[]
-  model: string | null
-  error: PublicError | null
-}
+import { normalizeQueryText } from '../../common/query-text.js'
 
 const CITATION_MARKER = /\[(\d+)\]/g
 
-/** 引用只能映射到同 run、同 revision、同 indexVersion 的 kept 证据。 */
-export function mapCitations(hits: RetrievalHit[], answer: string): { citations: Citation[]; citationErrors: string[] } {
+/** direct 路由不检索：证据门禁不适用，用显式 not_required 表示，而不是伪造 blocked。 */
+function resolveGate(retrieval: RetrievalOutcome | null, route: string): GateResult {
+  if (retrieval !== null) return retrieval.gate
+
+  return {
+    status: 'pass',
+    coverage: null,
+    scopeCoverage: null,
+    factCoverage: null,
+    matchedRequirementIds: [],
+    missingRequirementIds: [],
+    reasonCodes: [`not_required:${route}`]
+  }
+}
+
+export interface CitationScope {
+  indexVersions: string[]
+  documentIds: string[]
+}
+
+export interface CitationMapping {
+  citations: Citation[]
+  citationErrors: string[]
+  /** 答案里出现过的引用标记总数（含非法与重复）。 */
+  markerCount: number
+  /** 成功映射到 kept 证据的标记次数（重复标记计多次，与 06 的 cites 口径一致）。 */
+  validMarkerCount: number
+}
+
+/**
+ * 引用映射：只接受同 run、同 revision、同 indexVersion 且在 plan scope 内的 kept 证据。
+ * 越界编号、越界文档、跨 indexVersion 一律进 citationErrors，不静默丢弃。
+ */
+export function mapCitations(
+  hits: RetrievalHit[],
+  answer: string,
+  scope?: CitationScope
+): CitationMapping {
   const byNumber = new Map<number, RetrievalHit>()
   for (const hit of hits) {
     if (hit.kept) {
@@ -56,15 +68,23 @@ export function mapCitations(hits: RetrievalHit[], answer: string): { citations:
 
   const citations = new Map<number, Citation>()
   const citationErrors: string[] = []
+  let markerCount = 0
+  let validMarkerCount = 0
 
   for (const match of answer.matchAll(CITATION_MARKER)) {
+    markerCount += 1
     const n = Number(match[1])
     const hit = byNumber.get(n)
     if (!hit) {
       citationErrors.push(`DANGLING_CITATION:${match[0]}`)
       continue
     }
+    if (scope !== undefined && !withinScope(hit, scope)) {
+      citationErrors.push(`OUT_OF_SCOPE_CITATION:${match[0]}`)
+      continue
+    }
 
+    validMarkerCount += 1
     citations.set(n, {
       n,
       chunkId: hit.chunkId,
@@ -79,14 +99,24 @@ export function mapCitations(hits: RetrievalHit[], answer: string): { citations:
 
   return {
     citations: [...citations.values()].sort((left, right) => left.n - right.n),
-    citationErrors
+    citationErrors,
+    markerCount,
+    validMarkerCount
   }
+}
+
+function withinScope(hit: RetrievalHit, scope: CitationScope): boolean {
+  const indexOk = scope.indexVersions.includes(hit.indexVersionId)
+  const documentOk = scope.documentIds.length === 0 || scope.documentIds.includes(hit.documentId)
+
+  return indexOk && documentOk
 }
 
 /** 空/弱证据的受限回答：只陈述真实缺失，不补充未经检索的事实。 */
 export function buildGapAnswer(gate: GateResult, requirements: EvidenceRequirement[]): string {
+  const missing = requirements.filter((item) => gate.missingRequirementIds.includes(item.id))
+
   if (gate.status === 'blocked') {
-    const missing = requirements.filter((item) => gate.missingRequirementIds.includes(item.id))
     const missingText = missing.length > 0 ? `缺失项：${missing.map((item) => item.id).join('、')}。` : ''
     return `当前知识库检索没有返回可用证据，无法给出有依据的回答。${missingText}本次不会追加第二轮检索。`
   }
@@ -94,9 +124,25 @@ export function buildGapAnswer(gate: GateResult, requirements: EvidenceRequireme
   return '检索到的证据不足以完整支持结论，以下内容只覆盖已命中的片段，缺失部分不做推断。'
 }
 
+export interface PayloadInput {
+  snapshot: RunSnapshot
+  status: RunStatus
+  started: string
+  answer: string
+  rewrittenQuery: string | null
+  stopReason: StopReason | null
+  plan: FixedRetrievalPlan
+  retrieval: RetrievalOutcome | null
+  generation: GenerationTrace
+  stages: RunSpan[]
+  model: string | null
+  error: PublicError | null
+  /** 引用映射结果由执行器只解析一次后传入，避免同一文本解析两遍。 */
+  citationMapping: CitationMapping
+}
+
 function buildRetrievalTrace(input: PayloadInput): RetrievalTrace {
-  const config = input.plan?.retrieval
-  const retrieval = input.retrieval
+  const { plan, retrieval } = input
 
   return {
     attempts:
@@ -107,9 +153,9 @@ function buildRetrievalTrace(input: PayloadInput): RetrievalTrace {
               attempt: 1,
               channel: 'knowledge',
               plan: {
-                route: input.plan?.route ?? 'direct',
-                channels: input.plan?.channels ?? [],
-                indexVersions: input.plan?.indexVersions ?? []
+                route: plan.route,
+                channels: plan.channels,
+                indexVersions: plan.indexVersions
               },
               planDiff: {},
               toolCalls: [],
@@ -122,11 +168,12 @@ function buildRetrievalTrace(input: PayloadInput): RetrievalTrace {
             }
           ],
     stopReason: input.stopReason,
-    topK: config?.finalK ?? 0,
-    candidateLimit: config?.maxCandidateLimit ?? 0,
-    bm25Weight: config?.bm25Weight ?? 0,
-    vectorWeight: config?.vectorWeight ?? 0,
-    rrfK: config?.rrfK ?? 0,
+    topK: plan.retrieval.finalK,
+    candidateLimit: retrieval?.candidateLimit ?? 0,
+    candidateMultiplier: plan.retrieval.candidateMultiplier,
+    bm25Weight: plan.retrieval.bm25Weight,
+    vectorWeight: plan.retrieval.vectorWeight,
+    rrfK: plan.retrieval.rrfK,
     candidateCount: retrieval?.candidateCount ?? 0,
     recalled: retrieval?.recalled ?? 0,
     kept: retrieval?.kept ?? 0,
@@ -135,11 +182,9 @@ function buildRetrievalTrace(input: PayloadInput): RetrievalTrace {
 }
 
 export function buildRunPayload(input: PayloadInput): RunPayload {
-  const { snapshot } = input
-  const gate = input.retrieval?.gate ?? EMPTY_GATE
-  const { citations, citationErrors } = mapCitations(input.retrieval?.hits ?? [], input.answer)
-  const citedDocuments = new Set(citations.map((citation) => citation.documentId))
-  const markerCount = [...input.answer.matchAll(CITATION_MARKER)].length
+  const { snapshot, citationMapping } = input
+  const gate = resolveGate(input.retrieval, input.plan.route)
+  const citedDocuments = new Set(citationMapping.citations.map((citation) => citation.documentId))
 
   return {
     mode: snapshot.mode,
@@ -167,8 +212,8 @@ export function buildRunPayload(input: PayloadInput): RunPayload {
       candidateCount: input.retrieval?.candidateCount ?? 0,
       recalled: input.retrieval?.recalled ?? 0,
       kept: input.retrieval?.kept ?? 0,
-      cites: markerCount,
-      citedEvidenceCount: citations.length,
+      cites: citationMapping.validMarkerCount,
+      citedEvidenceCount: citationMapping.citations.length,
       citedDocumentCount: citedDocuments.size,
       gate,
       drops: input.retrieval?.drops ?? { low_score: 0, duplicate: 0, budget: 0 },
@@ -182,7 +227,7 @@ export function buildRunPayload(input: PayloadInput): RunPayload {
     },
     query: {
       raw: snapshot.query,
-      normalized: snapshot.query.trim().replace(/\s+/g, ' '),
+      normalized: normalizeQueryText(snapshot.query),
       rewritten: input.rewrittenQuery,
       scope: { knowledgeBaseIds: snapshot.kbIds, documentIds: snapshot.documentIds },
       capabilities: {
@@ -197,8 +242,8 @@ export function buildRunPayload(input: PayloadInput): RunPayload {
     generation: input.generation,
     stages: input.stages,
     hits: input.retrieval?.hits ?? [],
-    citations,
-    citationErrors,
+    citations: citationMapping.citations,
+    citationErrors: citationMapping.citationErrors,
     agentic: null,
     error: input.error
   }

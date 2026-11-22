@@ -1,5 +1,5 @@
 import type { RunSnapshot } from '@kore/share-type'
-import { NARRATIVE_VERSION, processKindOf } from '@kore/share-type'
+import { NARRATIVE_VERSION, assertRunOptions, processKindOf } from '@kore/share-type'
 
 export type QueueStatus = 'wait' | 'dispatched' | 'cancelled' | 'done'
 
@@ -47,6 +47,8 @@ export class RunQueue {
   }
 
   enqueue(input: EnqueueInput): QueuedRun {
+    // 非法组合在入队前拒绝（API 层映射为 400），不允许进队列后才在执行器里炸掉。
+    assertRunOptions(input.options)
     const queueId = this.idFactory()
     const snapshot: RunSnapshot = {
       runId: `run-${queueId}`,
@@ -66,12 +68,13 @@ export class RunQueue {
       narrativeVersion: processKindOf(input.options) === 'template' ? NARRATIVE_VERSION : null
     }
 
+    const siblings = this.list(input.conversationId)
     const queued: QueuedRun = {
       queueId,
       conversationId: input.conversationId,
-      position: this.list(input.conversationId).length,
+      position: siblings.length === 0 ? 0 : Math.max(...siblings.map((item) => item.position)) + 1,
       status: 'wait',
-      steer: input.steer === true,
+      steer: Boolean(input.steer),
       snapshot,
       createdAt: this.now()
     }

@@ -1,4 +1,5 @@
 import type { RetrievalHit } from '@kore/share-type'
+import { API_ERROR } from '@kore/share-type'
 import type {
   Candidate,
   FixedRetrievalPlan,
@@ -6,6 +7,7 @@ import type {
   RetrievalOutcome,
   RetrievalPort
 } from './retrieval.types.js'
+import { normalizeQueryText, effectiveQuery } from '../../common/query-text.js'
 import { buildEvidence } from './context-builder.js'
 import { extractStructuredTerms, evaluateGate } from './evidence-policy.js'
 import { fuseChannels } from './fusion.js'
@@ -15,7 +17,14 @@ export interface RetrievalClock {
   nowMs(): number
 }
 
-export const UNSUPPORTED_PLAN_ROUTE = 'PLAN_UNSUPPORTED_ROUTE'
+export class RetrievalScopeError extends Error {
+  readonly code = API_ERROR.invalidInput
+
+  constructor(reason: string) {
+    super(`检索范围为空：${reason}`)
+    this.name = 'RetrievalScopeError'
+  }
+}
 
 /**
  * RAG 唯一检索编排：一次固定计划 → 双通道 → 融合 → 重排 → 选段 → 确定性 gate。
@@ -29,7 +38,10 @@ export class RetrievalService {
 
   async retrieve(plan: FixedRetrievalPlan, signal: AbortSignal): Promise<RetrievalOutcome> {
     if (plan.route !== 'knowledge' || !plan.channels.includes('knowledge')) {
-      throw new Error(`${UNSUPPORTED_PLAN_ROUTE}: ${plan.route}`)
+      throw new Error(`${API_ERROR.planUnsupportedRoute}: ${plan.route}`)
+    }
+    if (plan.indexVersions.length === 0) {
+      throw new RetrievalScopeError('plan 未绑定 indexVersion')
     }
 
     const startedAt = this.clock.nowMs()
@@ -41,8 +53,7 @@ export class RetrievalService {
     const fusion = fuseChannels([{ channel: 'bm25', rows: bm25Rows }, { channel: 'vector', rows: vectorRows }], {
       rrfK: plan.retrieval.rrfK,
       bm25Weight: plan.retrieval.bm25Weight,
-      vectorWeight: plan.retrieval.vectorWeight,
-      limit: search.limit
+      vectorWeight: plan.retrieval.vectorWeight
     })
 
     const reranked = rerankCandidates(fusion.candidates, {
@@ -68,6 +79,7 @@ export class RetrievalService {
       evidence,
       gate,
       hits: toHits([...kept, ...evidence.candidates.filter((candidate) => !candidate.kept)]),
+      candidateLimit: search.limit,
       candidateCount: fusion.candidateCount,
       recalled: fusion.recalled,
       kept: evidence.keptCount,
@@ -81,13 +93,14 @@ export class RetrievalService {
   }
 
   private toSearchQuery(plan: FixedRetrievalPlan): KnowledgeSearchQuery {
+    const { retrieval } = plan
     const candidateLimit = Math.min(
-      Math.max(plan.retrieval.finalK * plan.retrieval.candidateMultiplier, plan.retrieval.minCandidateLimit),
-      plan.retrieval.maxCandidateLimit
+      Math.max(retrieval.finalK * retrieval.candidateMultiplier, retrieval.minCandidateLimit),
+      retrieval.maxCandidateLimit
     )
 
     return {
-      query: plan.rewrittenQuery ?? plan.query,
+      query: normalizeQueryText(effectiveQuery(plan.query, plan.rewrittenQuery)),
       kbIds: plan.kbIds,
       documentIds: plan.documentIds,
       indexVersions: plan.indexVersions,

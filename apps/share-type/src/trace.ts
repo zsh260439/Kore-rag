@@ -98,7 +98,9 @@ export interface RetrievalTrace {
   attempts: RetrievalAttempt[]
   stopReason: StopReason | null
   topK: number
+  /** 本次真实入选上限（进 SQL LIMIT），不是配置静态最大值。 */
   candidateLimit: number
+  candidateMultiplier: number
   bm25Weight: number
   vectorWeight: number
   rrfK: number

@@ -1,3 +1,5 @@
+import { API_ERROR } from './errors.js'
+
 export type ExecutionMode = 'rag' | 'agentic'
 
 /** 过程区投影类型：三点占位 / 事实模板 / 真实 reasoning。 */
@@ -25,10 +27,8 @@ export interface RunOptions {
   rewrite: boolean
 }
 
-export const INVALID_RUN_OPTIONS = 'INVALID_RUN_OPTIONS'
-
 export class RunOptionError extends Error {
-  readonly code = INVALID_RUN_OPTIONS
+  readonly code = API_ERROR.invalidRunOptions
 
   constructor(reason: string) {
     super(reason)

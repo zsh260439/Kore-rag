@@ -129,3 +129,37 @@ describe('PROC-006 通道隔离', () => {
     expect(execution.payload.agentic).toBeNull()
   })
 })
+
+describe('PROC-001b think 隔离', () => {
+  it('同一快照 think=false/true：计划、attempt、候选与命中完全一致，仅过程区不同', async () => {
+    const { executor } = createHarness()
+    const base = makeSnapshot({ think: false })
+    const dots = await executor.execute(base, new AbortController().signal)
+    const template = await executor.execute(makeSnapshot({ think: true }), new AbortController().signal)
+
+    const dotsPlan = dots.events.find((event) => event.type === 'route.decided')?.data.planId
+    const templatePlan = template.events.find((event) => event.type === 'route.decided')?.data.planId
+
+    expect(templatePlan).toBe(dotsPlan)
+    expect(template.payload.retrieval.attempts.length).toBe(dots.payload.retrieval.attempts.length)
+    expect(template.payload.trace.candidateCount).toBe(dots.payload.trace.candidateCount)
+    expect(template.payload.trace.recalled).toBe(dots.payload.trace.recalled)
+    expect(template.payload.trace.kept).toBe(dots.payload.trace.kept)
+    expect(template.payload.hits).toEqual(dots.payload.hits)
+    expect(dots.payload.processKind).toBe('dots')
+    expect(template.payload.processKind).toBe('template')
+  })
+})
+
+describe('PROC-004b 模板不越界断言', () => {
+  it('pass 且未配置需求时，不宣称“覆盖满足需求”', async () => {
+    const { executor } = createHarness()
+    const execution = await executor.execute(makeSnapshot({ think: true }), new AbortController().signal)
+    const narrative = execution.events.find((event) => event.type === 'process.narrative')
+
+    expect(execution.payload.trace.gate.status).toBe('pass')
+    expect(execution.payload.trace.gate.coverage).toBeNull()
+    expect(String(narrative?.data.text)).not.toContain('覆盖满足')
+    expect(String(narrative?.data.text)).toContain('未配置证据需求')
+  })
+})

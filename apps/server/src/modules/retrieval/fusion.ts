@@ -56,7 +56,6 @@ export function fuseChannels(channels: ChannelResult[], config: FusionConfig): F
 
   const candidates = [...merged.values()]
     .sort(compareFused)
-    .slice(0, config.limit)
     .map((candidate) => ({ ...candidate, rrfScore: Number(candidate.rrfScore.toFixed(8)) }))
 
   return {

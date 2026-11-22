@@ -1,11 +1,10 @@
 import type { KnowledgeSearchQuery } from './retrieval.types.js'
+import { normalizeQueryText } from '../../common/query-text.js'
 
 export interface SqlStatement {
   sql: string
   params: unknown[]
 }
-
-export const BM25_INDEX_NAME = 'knowledge_chunks_bm25_idx'
 
 /**
  * 关键词通道：pg_search（pdb）扩展打分，rank 由返回顺序在融合层生成。
@@ -44,15 +43,11 @@ export function buildBm25Sql(query: KnowledgeSearchQuery): SqlStatement {
   return {
     sql: BM25_SQL.trim(),
     params: [
-      normalizeBm25Query(query.query),
+      normalizeQueryText(query.query),
       query.kbIds,
       query.indexVersions,
       query.documentIds,
       query.limit
     ]
   }
-}
-
-function normalizeBm25Query(value: string): string {
-  return value.trim().replace(/\s+/g, ' ')
 }
