@@ -8,6 +8,9 @@ importers:
 
   .:
     devDependencies:
+      '@kore/share-type':
+        specifier: workspace:*
+        version: link:apps/share-type
       tsx:
         specifier: ^4.19.2
         version: 4.23.15

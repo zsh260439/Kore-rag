@@ -38,13 +38,16 @@ export class RunOptionError extends Error {
 
 /** 由 mode/think 唯一决定过程区类型；不读取 web/rewrite。 */
 export function processKindOf(options: Pick<RunOptions, 'mode' | 'think'>): ProcessKind {
-  // RED STUB：无论 mode/think 都返回 dots，等待实现。
-  return 'dots'
+  if (options.mode === 'agentic') return 'reasoning'
+  return options.think ? 'template' : 'dots'
 }
 
 /** Agentic 强制深度思考；非法组合直接抛错，不做静默修正。 */
 export function assertRunOptions(options: RunOptions): RunOptions {
-  // RED STUB：不做校验，原样返回。
+  if (options.mode === 'agentic' && !options.think) {
+    throw new RunOptionError('agentic 模式必须开启深度思考，不存在可关闭入口')
+  }
+
   return options
 }
 

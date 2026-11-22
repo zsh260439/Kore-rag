@@ -31,17 +31,23 @@ export interface RunQueueDeps {
   idFactory?: () => string
 }
 
-let fallbackSequence = 0
-
-// RED STUB：不维护队列状态，永远没有可派发项。
+/**
+ * 单会话串行队列：同一 conversation 同时最多一个 dispatched；
+ * 终态后由 complete() 释放，再按 position 派发下一项。插话只是入队 + 标记下一轮。
+ */
 export class RunQueue {
-  private readonly byId = new Map<string, QueuedRun>()
+  private readonly items: QueuedRun[] = []
+  private readonly now: () => string
+  private readonly idFactory: () => string
+  private sequence = 0
 
-  constructor(private readonly deps: RunQueueDeps) {}
+  constructor(deps: RunQueueDeps) {
+    this.now = deps.now
+    this.idFactory = deps.idFactory ?? (() => `queue-${(this.sequence += 1)}`)
+  }
 
   enqueue(input: EnqueueInput): QueuedRun {
-    fallbackSequence += 1
-    const queueId = this.deps.idFactory?.() ?? `queue-${fallbackSequence}`
+    const queueId = this.idFactory()
     const snapshot: RunSnapshot = {
       runId: `run-${queueId}`,
       conversationId: input.conversationId,
@@ -59,32 +65,53 @@ export class RunQueue {
       promptVersion: input.promptVersion,
       narrativeVersion: processKindOf(input.options) === 'template' ? NARRATIVE_VERSION : null
     }
+
     const queued: QueuedRun = {
       queueId,
       conversationId: input.conversationId,
-      position: this.byId.size,
+      position: this.list(input.conversationId).length,
       status: 'wait',
       steer: input.steer === true,
       snapshot,
-      createdAt: this.deps.now()
+      createdAt: this.now()
     }
-    this.byId.set(queueId, queued)
+    this.items.push(queued)
+
     return queued
   }
 
   list(conversationId: string): QueuedRun[] {
-    return [...this.byId.values()].filter((item) => item.conversationId === conversationId)
+    return this.items
+      .filter((item) => item.conversationId === conversationId)
+      .sort((left, right) => left.position - right.position)
   }
 
-  dispatchNext(_conversationId: string): QueuedRun | null {
-    return null
+  dispatchNext(conversationId: string): QueuedRun | null {
+    if (this.hasActive(conversationId)) return null
+
+    const next = this.list(conversationId).find((item) => item.status === 'wait')
+    if (next === undefined) return null
+
+    next.status = 'dispatched'
+
+    return next
   }
 
-  complete(_queueId: string): void {}
+  complete(queueId: string): void {
+    const item = this.items.find((entry) => entry.queueId === queueId)
+    if (item?.status === 'dispatched') {
+      item.status = 'done'
+    }
+  }
 
-  cancel(_queueId: string): void {}
+  cancel(queueId: string): void {
+    const item = this.items.find((entry) => entry.queueId === queueId)
+    if (item !== undefined && item.status === 'wait') {
+      item.status = 'cancelled'
+    }
+  }
 
-  hasActive(_conversationId: string): boolean {
-    return false
+  hasActive(conversationId: string): boolean {
+    return this.items.some((item) => item.conversationId === conversationId && item.status === 'dispatched')
   }
 }

@@ -1,0 +1,282 @@
+{
+  "mode": "rag",
+  "think": true,
+  "processKind": "template",
+  "narrativeVersion": "narrative-v1",
+  "trace": {
+    "id": "run-run-template",
+    "status": "ok",
+    "started": "2026-11-23T00:00:00.003Z",
+    "user": "local-user",
+    "ws": "Kore-Rag",
+    "mode": "rag",
+    "think": true,
+    "processKind": "template",
+    "narrativeVersion": "narrative-v1",
+    "model": "smoke-llm",
+    "q": "冷链药品运输温度要求",
+    "rewritten": null,
+    "stopEnum": null,
+    "ans": "按规范，冷链药品运输温度应保持在 2-8 摄氏度[1]。",
+    "tin": 120,
+    "tout": 5,
+    "ttft": 12,
+    "candidateCount": 6,
+    "recalled": 3,
+    "kept": 3,
+    "cites": 1,
+    "citedEvidenceCount": 1,
+    "citedDocumentCount": 1,
+    "gate": {
+      "status": "pass",
+      "coverage": null,
+      "scopeCoverage": null,
+      "factCoverage": null,
+      "matchedRequirementIds": [],
+      "missingRequirementIds": [],
+      "reasonCodes": []
+    },
+    "drops": {
+      "low_score": 0,
+      "duplicate": 3,
+      "budget": 0
+    },
+    "executionMetrics": {
+      "retrievalAttempts": 1,
+      "agentToolCalls": 0,
+      "selfCheckCount": 0,
+      "reasoningEventCount": 0,
+      "reasoningMs": null
+    }
+  },
+  "query": {
+    "raw": "冷链药品运输温度要求",
+    "normalized": "冷链药品运输温度要求",
+    "rewritten": null,
+    "scope": {
+      "knowledgeBaseIds": [
+        "kb-1"
+      ],
+      "documentIds": []
+    },
+    "capabilities": {
+      "mode": "rag",
+      "think": true,
+      "web": false,
+      "rewrite": false
+    },
+    "analysis": null
+  },
+  "retrieval": {
+    "attempts": [
+      {
+        "attempt": 1,
+        "channel": "knowledge",
+        "plan": {
+          "route": "knowledge",
+          "channels": [
+            "knowledge"
+          ],
+          "indexVersions": [
+            "idx-7"
+          ]
+        },
+        "planDiff": {},
+        "toolCalls": [],
+        "candidateCount": 6,
+        "recalled": 3,
+        "kept": 3,
+        "gate": {
+          "status": "pass",
+          "coverage": null,
+          "scopeCoverage": null,
+          "factCoverage": null,
+          "matchedRequirementIds": [],
+          "missingRequirementIds": [],
+          "reasonCodes": []
+        },
+        "ms": 3,
+        "status": "ok"
+      }
+    ],
+    "stopReason": null,
+    "topK": 4,
+    "candidateLimit": 120,
+    "bm25Weight": 1,
+    "vectorWeight": 1,
+    "rrfK": 60,
+    "candidateCount": 6,
+    "recalled": 3,
+    "kept": 3,
+    "drops": {
+      "low_score": 0,
+      "duplicate": 3,
+      "budget": 0
+    }
+  },
+  "generation": {
+    "model": "smoke-llm",
+    "promptVersionId": "prompt-v1",
+    "temperature": 0,
+    "maxTokens": null,
+    "ttft": 12,
+    "genMs": 40,
+    "usage": {
+      "input": 120,
+      "output": 5,
+      "total": 125,
+      "source": "provider"
+    },
+    "stream": {
+      "chunks": 1,
+      "batches": null,
+      "chars": 28,
+      "ms": 40,
+      "rate": null,
+      "peak": null
+    }
+  },
+  "stages": [
+    {
+      "name": "prepare_run",
+      "service": "runs",
+      "ms": 9,
+      "start": 12,
+      "status": "ok",
+      "span": "span-run-run-template-1",
+      "params": {
+        "kbIds": [
+          "kb-1"
+        ]
+      },
+      "input": {},
+      "output": {
+        "mode": "rag",
+        "processKind": "template"
+      },
+      "error": null,
+      "subs": []
+    },
+    {
+      "name": "rewrite_query",
+      "service": "query",
+      "ms": 18,
+      "start": 21,
+      "status": "skipped",
+      "span": "span-run-run-template-2",
+      "params": {
+        "enabled": false
+      },
+      "input": {},
+      "output": {
+        "rewritten": null
+      },
+      "error": null,
+      "subs": []
+    },
+    {
+      "name": "hybrid_retrieval",
+      "service": "retrieval",
+      "ms": 39,
+      "start": 42,
+      "status": "ok",
+      "span": "span-run-run-template-3",
+      "params": {
+        "rrfK": 60,
+        "topK": 4
+      },
+      "input": {},
+      "output": {
+        "candidateCount": 6,
+        "recalled": 3,
+        "kept": 3,
+        "gate": "pass"
+      },
+      "error": null,
+      "subs": []
+    }
+  ],
+  "hits": [
+    {
+      "n": 1,
+      "chunkId": "c1",
+      "documentId": "d1",
+      "revisionId": "r1",
+      "indexVersionId": "idx-7",
+      "doc": "冷链药品储运规范.md",
+      "ext": "md",
+      "page": null,
+      "section": "2.1 温度要求",
+      "text": "冷链药品运输温度必须保持在 2-8 摄氏度，超温需立即隔离并记录。",
+      "bm25": 0.92,
+      "vec": 0.45,
+      "rrf": 0.03226646,
+      "ce": null,
+      "kept": true,
+      "drop": null,
+      "matchedBy": [
+        "bm25",
+        "vector"
+      ]
+    },
+    {
+      "n": 2,
+      "chunkId": "c3",
+      "documentId": "d2",
+      "revisionId": "r2",
+      "indexVersionId": "idx-7",
+      "doc": "冷藏车作业指导.md",
+      "ext": "md",
+      "page": null,
+      "section": "1 预冷",
+      "text": "冷藏车装车前必须预冷至规定温度区间，未预冷不得装货。",
+      "bm25": 0.2,
+      "vec": 0.95,
+      "rrf": 0.03226646,
+      "ce": null,
+      "kept": true,
+      "drop": null,
+      "matchedBy": [
+        "bm25",
+        "vector"
+      ]
+    },
+    {
+      "n": 3,
+      "chunkId": "c2",
+      "documentId": "d1",
+      "revisionId": "r1",
+      "indexVersionId": "idx-7",
+      "doc": "冷链药品储运规范.md",
+      "ext": "md",
+      "page": null,
+      "section": "2.2 运输时长",
+      "text": "运输时长超过 24 小时需复核箱内温度记录并留存。",
+      "bm25": 0.44,
+      "vec": 0.7,
+      "rrf": 0.03225806,
+      "ce": null,
+      "kept": true,
+      "drop": null,
+      "matchedBy": [
+        "bm25",
+        "vector"
+      ]
+    }
+  ],
+  "citations": [
+    {
+      "n": 1,
+      "chunkId": "c1",
+      "documentId": "d1",
+      "revisionId": "r1",
+      "indexVersionId": "idx-7",
+      "page": null,
+      "section": "2.1 温度要求",
+      "text": "冷链药品运输温度必须保持在 2-8 摄氏度，超温需立即隔离并记录。"
+    }
+  ],
+  "citationErrors": [],
+  "agentic": null,
+  "error": null
+}

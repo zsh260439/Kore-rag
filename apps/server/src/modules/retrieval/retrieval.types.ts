@@ -100,6 +100,8 @@ export interface EvidenceItem {
 
 export interface EvidenceBundle {
   items: EvidenceItem[]
+  /** 标记 kept/drop 后的完整候选表，供命中表与守恒统计使用。 */
+  candidates: Candidate[]
   keptCount: number
   chars: number
   droppedByThreshold: number
@@ -132,6 +134,8 @@ export type PlanRoute = 'direct' | 'knowledge' | 'web' | 'mixed'
 export interface FixedRetrievalPlan {
   planId: string
   route: PlanRoute
+  /** 原始查询；与 rewrittenQuery 分开保存，便于回放与引用定位。 */
+  query: string
   rewrittenQuery: string | null
   kbIds: string[]
   documentIds: string[]

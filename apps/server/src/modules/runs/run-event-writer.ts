@@ -25,26 +25,45 @@ export interface RunEvent {
 
 export const TERMINAL_EVENT_TYPES: RunEventType[] = ['run.completed', 'run.failed', 'run.cancelled']
 
-// RED STUB：事件不递增、不拦截终态后写入。
+/**
+ * 单次 run 的事件写入器：seq 单调递增，终态互斥且必须最后写入。
+ * 终态之后再写事件直接抛错，避免“完成后又冒出 answer.delta”的错序。
+ */
 export class RunEventWriter {
-  readonly events: RunEvent[] = []
+  private readonly buffer: RunEvent[] = []
 
   constructor(
     private readonly runId: string,
     private readonly now: () => string
   ) {}
 
-  emit(type: RunEventType, data: Record<string, unknown>): RunEvent {
-    const event: RunEvent = { v: 1, runId: this.runId, seq: 0, type, occurredAt: this.now(), data }
-    this.events.push(event)
-    return event
+  get events(): RunEvent[] {
+    return this.buffer
   }
 
   get terminalType(): RunEventType | null {
-    return this.events.find((event) => TERMINAL_EVENT_TYPES.includes(event.type))?.type ?? null
+    return this.buffer.find((event) => TERMINAL_EVENT_TYPES.includes(event.type))?.type ?? null
+  }
+
+  emit(type: RunEventType, data: Record<string, unknown>): RunEvent {
+    if (this.terminalType !== null) {
+      throw new Error(`run ${this.runId} 已进入终态 ${this.terminalType}，禁止继续写入 ${type}`)
+    }
+
+    const event: RunEvent = {
+      v: 1,
+      runId: this.runId,
+      seq: this.buffer.length + 1,
+      type,
+      occurredAt: this.now(),
+      data
+    }
+    this.buffer.push(event)
+
+    return event
   }
 
   ndjson(): string {
-    return this.events.map((event) => JSON.stringify(event)).join('\n') + '\n'
+    return this.buffer.map((event) => JSON.stringify(event)).join('\n') + '\n'
   }
 }
