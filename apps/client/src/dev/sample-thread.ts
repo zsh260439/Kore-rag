@@ -1,8 +1,8 @@
 import type { ThreadMessage } from '../types/thread'
 
 /**
- * 仅用于对齐视觉的占位数据，不是产品数据，也不来自 Demo 的 mock。
- * 接后端时由 RunPayload 映射替换，本文件连同引用一起删除。
+ * 仅用于预览 `?thread=demo` 的版式样例，不是产品数据，也不来自 Demo 的 mock。
+ * 接入 run 事件后删除本文件与 ChatPage 中的 seed 分支。
  */
 export const sampleThread: ThreadMessage[] = [
   {
@@ -28,10 +28,17 @@ export const sampleThread: ThreadMessage[] = [
   },
   {
     id: 'm-3',
+    role: 'user',
+    at: '09:14',
+    text: '那复核人可以是同一班的同事吗？',
+    status: 'ok'
+  },
+  {
+    id: 'm-4',
     role: 'assistant',
-    at: '09:13',
+    at: '09:14',
     text: '',
-    status: 'run',
+    status: 'stopped',
     process: { kind: 'dots', narrative: '', hasAnswerDelta: false }
   }
 ]

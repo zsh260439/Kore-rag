@@ -50,6 +50,18 @@ const SELECTORS = [
   '.step',
   '.st-h',
   '.st-in',
+  '.wrap.welcome',
+  '.welcome h1',
+  '.lede',
+  '.wstats',
+  '.wstats .k',
+  '.wstats .v',
+  '.sugg',
+  '.sugcat',
+  '.sugg button',
+  '.sugg .k',
+  '.sugg .q',
+  '.sugg .hint',
   '.cw',
   '.composer',
   '.cbar',
@@ -81,7 +93,7 @@ const PROPS = [
 ]
 
 const probe = `<script>
-const sugg = document.querySelector('.sugg button');
+const sugg = ${process.env.SEED === '1'} ? document.querySelector('.sugg button') : null;
 if (sugg) sugg.click();
 setTimeout(() => {
   const rows = ${JSON.stringify(SELECTORS)}.map((sel) => {

@@ -326,12 +326,13 @@
       ],
       "dependsOn": [
         "T-19",
+        "T-21",
         "T-10"
       ],
       "verify": [],
       "status": "blocked",
       "evidence": [],
-      "blockedBy": "dependsOn: T-19、T-10",
+      "blockedBy": "dependsOn: T-19、T-21、T-10",
       "note": "computed style 与截图基线由 Test Owner 维护"
     },
     {
@@ -539,6 +540,75 @@
       ],
       "blockedBy": null,
       "note": "91 用例全绿；三态投影按 SPEC §5.2/5.3 判定；reasoning 未实施前恒 hidden"
+    },
+    {
+      "id": "T-20",
+      "title": "欢迎屏（Demo 首屏）+ 输入区可用化",
+      "stage": "P4",
+      "gate": "G-RAG-UI",
+      "ruleRefs": [
+        "05 §3.1",
+        "05 §4",
+        "PRD §7.2",
+        "04 §2"
+      ],
+      "testIds": [
+        "UI-001",
+        "PROC-001"
+      ],
+      "dependsOn": [
+        "T-19"
+      ],
+      "verify": [
+        {
+          "label": "typecheck",
+          "command": "pnpm --filter @kore/client exec vue-tsc --noEmit -p tsconfig.json"
+        },
+        {
+          "label": "test",
+          "command": "node node_modules/vitest/vitest.mjs run --reporter=dot"
+        },
+        {
+          "label": "build",
+          "command": "pnpm --filter @kore/client build"
+        }
+      ],
+      "status": "done",
+      "evidence": [
+        "docs/evidence/ui/welcome-02.png",
+        "docs/evidence/ui/thread-demo-01.png",
+        "docs/evidence/TDD-RED-08.log",
+        "docs/evidence/TDD-GREEN-07.log"
+      ],
+      "blockedBy": null,
+      "note": "统计显示 —，不搬 Demo 假数字；推荐问题为 dev fixture"
+    },
+    {
+      "id": "T-21",
+      "title": "侧栏视图切换与会话搜索（对话/知识库/链路/评测）",
+      "stage": "P4",
+      "gate": "G-RAG-UI",
+      "ruleRefs": [
+        "05 §4",
+        "05 §8.4",
+        "PRD §7.3"
+      ],
+      "testIds": [
+        "UI-001"
+      ],
+      "dependsOn": [
+        "T-20"
+      ],
+      "verify": [
+        {
+          "label": "typecheck",
+          "command": "pnpm --filter @kore/client exec vue-tsc --noEmit -p tsconfig.json"
+        }
+      ],
+      "status": "pending",
+      "evidence": [],
+      "blockedBy": null,
+      "note": "其余三页先出空态骨架，不搬 Demo 假数据"
     }
   ]
 }

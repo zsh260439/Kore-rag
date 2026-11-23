@@ -3,7 +3,7 @@
 > 由 `docs/plan/tasks.json` 生成，**请勿手改**；改状态请走 `node_modules/.bin/tsx tools/tasks.ts`。
 > 规则正文唯一来源：`docs/migration/`。本表只记任务、门禁、证据与阻塞原因。
 
-完成 12 · 待执行 0 · 阻塞 7 · 失败 0 · 共 19
+完成 13 · 待执行 1 · 阻塞 7 · 失败 0 · 共 21
 
 | ID | 任务 | 阶段 | 门禁 | 依据 | 测试 ID | 状态 | 阻塞原因 | 证据 |
 |---|---|---|---|---|---|---|---|---|
@@ -17,7 +17,7 @@
 | T-08 | 接入 agent-autoloop 监控与任务台账工具 | P3 | G-RAG-CORE | 07 §6.3<br>04 §2<br>04 §14 | — | 完成 | — | docs/evidence/TDD-RED-02.log<br>docs/evidence/TDD-GREEN-03.log<br>docs/plan/tasks.json |
 | T-09 | API 增量子契约与排队快照（SPEC §8） | P1 | G-CONTRACT | SPEC §8.1<br>SPEC §9.2<br>SPEC §3.2 | API-001, API-002, API-003 | 完成 | — | docs/evidence/TDD-RED-03.log<br>docs/evidence/TDD-GREEN-04.log<br>apps/share-type/src/api.ts |
 | T-10 | ModeSwitch / ThinkLockedStatus 组件 | P4 | G-RAG-UI | PRD §4.1<br>SPEC §5.1<br>04 §7 | UI-002, UI-003, MODE-002 | 阻塞 | human-decision: ModeSwitch 形态三问未答（位置/锁定态视觉/长耗时提示位置） | docs/ui-expected/modeswitch-expected.png |
-| T-11 | Demo 既有区域视觉与交互验收（UI-001 截图 diff） | P4 | G-RAG-UI | PRD §7<br>05 §1<br>05 §10.2 | UI-001 | 阻塞 | dependsOn: T-19、T-10 | — |
+| T-11 | Demo 既有区域视觉与交互验收（UI-001 截图 diff） | P4 | G-RAG-UI | PRD §7<br>05 §1<br>05 §10.2 | UI-001 | 阻塞 | dependsOn: T-19、T-21、T-10 | — |
 | T-12 | E2E-001/002 全链（上传→索引→流→引用→trace→历史） | P5 | G-RAG-UI | 04 §8<br>SPEC §10 | E2E-001, E2E-002 | 阻塞 | dependsOn: T-11、T-15 | — |
 | T-13 | Nest / HTTP 装配 | P1 | G-CONTRACT | 04 §4<br>SPEC §8 | — | 阻塞 | human-decision: G0-N1 是否提前装配 | — |
 | T-14 | RAG 固定 Web/mixed 通道（D-25） | P5 | G-RAG | PRD §4.3<br>G0-决策记录 D-25 | RAG-004, RAG-005 | 阻塞 | human-decision: D-25 未批准，当前 KB-only | — |
@@ -26,3 +26,5 @@
 | T-17 | 前端骨架：Vue+Vite+Tailwind 外壳、侧栏、头部、静态 composer | P4 | G-RAG-UI | 05 §1<br>05 §2<br>05 §3<br>PRD §7 | UI-001 | 完成 | — | docs/evidence/ui/skeleton-02.png<br>docs/evidence/ui/demo-1440.png<br>docs/evidence/demo-computed.json |
 | T-18 | 消息流：用户/助手消息、引用角标、Markdown 渲染 | P4 | G-RAG-UI | 05 §3.2<br>05 §4<br>PRD §7.2 | UI-001 | 完成 | — | docs/evidence/ui/thread-04.png<br>docs/evidence/TDD-RED-04.log<br>docs/evidence/TDD-GREEN-05.log<br>apps/client/src/components/chat |
 | T-19 | 过程区三态：dots / template / reasoning 占位 | P4 | G-RAG-UI | SPEC §5.2<br>SPEC §5.3<br>05 §6 | PROC-001, PROC-002, PROC-003 | 完成 | — | docs/evidence/ui/process-02.png<br>docs/evidence/TDD-RED-06.log<br>docs/evidence/TDD-RED-07.log<br>docs/evidence/TDD-GREEN-06.log |
+| T-20 | 欢迎屏（Demo 首屏）+ 输入区可用化 | P4 | G-RAG-UI | 05 §3.1<br>05 §4<br>PRD §7.2<br>04 §2 | UI-001, PROC-001 | 完成 | — | docs/evidence/ui/welcome-02.png<br>docs/evidence/ui/thread-demo-01.png<br>docs/evidence/TDD-RED-08.log<br>docs/evidence/TDD-GREEN-07.log |
+| T-21 | 侧栏视图切换与会话搜索（对话/知识库/链路/评测） | P4 | G-RAG-UI | 05 §4<br>05 §8.4<br>PRD §7.3 | UI-001 | 待执行 | — | — |
