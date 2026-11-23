@@ -31,13 +31,15 @@
 
         <button
           type="button"
-          class="grid size-7 place-items-center rounded-r2 transition-colors"
-          :class="think ? 'bg-soft text-accent' : 'text-ink4 hover:bg-sunk hover:text-ink2'"
-          :aria-label="think ? '深度思考，开启' : '深度思考，关闭'"
+          class="flex h-[26px] items-center gap-1.5 rounded-full border px-2.5 text-[11.5px] font-medium transition-colors"
+          :class="think ? 'border-[rgb(23_107_117_/_0.3)] bg-soft text-accent' : 'border-line bg-panel text-ink4 hover:text-ink2'"
+          :aria-label="think ? '深度思考，已开启' : '深度思考，已关闭'"
           :aria-pressed="think"
           @click="emit('toggle-think')"
         >
-          <AppIcon name="i-act" class="size-[15px]" />
+          <AppIcon name="i-act" class="size-[13px]" />
+          <span>深度思考</span>
+          <span class="size-[6px] rounded-full" :class="think ? 'bg-accent' : 'bg-line3'" />
         </button>
 
         <button
@@ -108,7 +110,7 @@ const prefixTools = [
 ]
 
 const suffixTools = [
-  { icon: 'i-web', label: '联网检索', on: true },
+  { icon: 'i-web', label: '联网检索', on: false },
   { icon: 'i-retry', label: '查询改写', on: false }
 ]
 

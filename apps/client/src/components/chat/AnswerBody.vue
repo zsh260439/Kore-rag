@@ -7,6 +7,7 @@
             type="button"
             class="inline-block min-w-[15px] rounded-[3px] bg-chip px-[3px] text-center align-[1.5px] text-[10px] leading-[15px] font-medium text-ink3 transition-colors hover:bg-soft2 hover:text-accent2"
             :aria-label="`引用 ${segment.n}`"
+            @click="onActivate?.(segment.n, $event.currentTarget as HTMLElement)"
           >{{ segment.n }}</button>{{ segment.punct }}</span>
         <span v-else-if="segment.kind === 'text'">{{ segment.text }}</span>
       </template>
@@ -18,7 +19,10 @@
 import { computed } from 'vue'
 import { parseAnswerParagraph } from '../../utils/answer-tokens'
 
-const props = defineProps<{ text: string }>()
+const props = defineProps<{
+  text: string
+  onActivate?: (n: number, el: HTMLElement) => void
+}>()
 
 const paragraphs = computed(() =>
   props.text.split('\n\n').map((item) => parseAnswerParagraph(item.trim()))

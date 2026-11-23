@@ -2,16 +2,16 @@
   <div class="relative flex min-h-0 flex-1">
     <div
       ref="box"
-      class="h-full overflow-y-auto pt-1.5 pb-1 [mask-image:linear-gradient(180deg,#000_0,#000_calc(100%-26px),rgba(0,0,0,0.06)_100%)]"
+      class="h-full min-w-0 flex-1 overflow-y-auto pt-1.5 pb-1 [mask-image:linear-gradient(180deg,#000_0,#000_calc(100%-26px),rgba(0,0,0,0.06)_100%)]"
       @scroll="onScroll"
       @wheel="onWheel"
       @touchstart="onTouchStart"
       @touchmove="onTouchMove"
       @keydown="onKeydown"
     >
-      <template v-for="message in messages" :key="message.id">
-        <UserMessage v-if="message.role === 'user'" :message="message" />
-        <AssistantMessage v-else :message="message" />
+      <template v-for="(message, index) in messages" :key="message.id">
+        <UserMessage v-if="message.role === 'user'" :message="message" :last="index === messages.length - 1" />
+        <AssistantMessage v-else :message="message" :last="index === messages.length - 1" />
       </template>
     </div>
 

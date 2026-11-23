@@ -157,6 +157,28 @@ describe('THREAD-002 事件流消费', () => {
     expect(thread.messages.value[1].process).toMatchObject({ kind: 'dots', narrative: '正在比对证据条目…' })
   })
 
+  it('citations.ready 经事件流落到助手消息的引用位', async () => {
+    const fake = createFakeTransport()
+    fake.setEvents([
+      makeEvent(1, 'answer.delta', { text: '温度保持区间见证据[[1]]。' }),
+      makeEvent(2, 'citations.ready', {
+        citations: [
+          { n: 1, chunkId: 'c1', documentId: 'd1', revisionId: 'r1', indexVersionId: 'idx-7', page: null, section: '2.1 温度要求', text: '冷链药品运输温度必须保持在 2-8 摄氏度。' }
+        ],
+        citationErrors: []
+      }),
+      makeEvent(3, 'run.completed', { status: 'ok' })
+    ])
+    const thread = createThread(fake)
+
+    await thread.send('conv-1', '温度要求是什么？')
+
+    const assistant = thread.messages.value[1]
+    expect(assistant.citations).toHaveLength(1)
+    expect(assistant.citations?.[0]?.section).toBe('2.1 温度要求')
+    expect(assistant.citationErrors).toEqual([])
+  })
+
   it('run.failed 落 err 终态并保留结构化错误', async () => {
     const fake = createFakeTransport()
     fake.setEvents([

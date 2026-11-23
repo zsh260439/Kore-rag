@@ -50,7 +50,7 @@ function readRunId(body: Record<string, unknown>): string | null {
 
 /**
  * 会话态：send 创建真实 run 并订阅事件流回放，stop 调用真实 cancel。
- * KB-only 固定 rag；mode/think 取发送瞬间快照，think 默认开启；检索明细、引用等事件暂无渲染位，先不透传展示。
+ * 引用映射由事件归约层落到消息模型；检索明细等其余过程事件暂不投影展示。
  */
 export function useThread(
   options: ThreadOptions,
