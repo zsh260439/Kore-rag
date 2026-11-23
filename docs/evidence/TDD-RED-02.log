@@ -1,0 +1,113 @@
+# TDD RED — tasks ledger tool — 2026-11-23T08:08:12+08:00
+# command: node node_modules/vitest/vitest.mjs run apps/server/tests/tasks.tool.test.ts
+
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90mC:/Users/123/Desktop/Kore-Rag[39m
+
+ [31m❯[39m apps/server/tests/tasks.tool.test.ts [2m([22m[2m6 tests[22m[2m | [22m[31m5 failed[39m[2m)[22m[90m 8[2mms[22m[39m
+[31m   [31m×[31m TASKS-001 顺序与阻塞[2m > [22m只选依赖已完成的第一个 pending；阻塞任务不执行但进 frontier[90m 4[2mms[22m[31m[39m
+[31m     → expected undefined to be 'T-03' // Object.is equality[39m
+[31m   [31m×[31m TASKS-001 顺序与阻塞[2m > [22m下游依赖未完成时不会被提前挑走[90m 1[2mms[22m[31m[39m
+[31m     → expected undefined to be 'T-01' // Object.is equality[39m
+[31m   [31m×[31m TASKS-002 失败停机[2m > [22m存在 failed 任务时不再往下选，必须先处理[90m 1[2mms[22m[31m[39m
+[31m     → expected 'idle' to be 'failed' // Object.is equality[39m
+[31m   [31m×[31m TASKS-003 结果回写[2m > [22m成功写 done 与证据，失败写 failed 与原因，且不改其他行[90m 1[2mms[22m[31m[39m
+[31m     → expected 'pending' to be 'done' // Object.is equality[39m
+[31m   [31m×[31m TASKS-004 视图[2m > [22m渲染的 markdown 标明由 json 生成，并给出进度与阻塞原因[90m 1[2mms[22m[31m[39m
+[31m     → expected '' to contain '请勿手改'[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[1m[7m Failed Tests 5 [27m[22m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[31m[1m[7m FAIL [27m[22m[39m apps/server/tests/tasks.tool.test.ts[2m > [22mTASKS-001 顺序与阻塞[2m > [22m只选依赖已完成的第一个 pending；阻塞任务不执行但进 frontier
+[31m[1mAssertionError[22m: expected undefined to be 'T-03' // Object.is equality[39m
+
+[32m- Expected:[39m 
+"T-03"
+
+[31m+ Received:[39m 
+undefined
+
+[36m [2m❯[22m apps/server/tests/tasks.tool.test.ts:[2m37:32[22m[39m
+    [90m 35| [39m    )
+    [90m 36| [39m
+    [90m 37| [39m    [34mexpect[39m(selection[33m.[39mtask[33m?.[39mid)[33m.[39m[34mtoBe[39m([32m'T-03'[39m)
+    [90m   | [39m                               [31m^[39m
+    [90m 38| [39m    [34mexpect[39m(selection[33m.[39mreason)[33m.[39m[34mtoBe[39m([32m'ready'[39m)
+    [90m 39| [39m    [34mexpect[39m(selection[33m.[39mfrontier)[33m.[39m[34mtoEqual[39m([{ id[33m:[39m [32m'T-02'[39m[33m,[39m blockedBy[33m:[39m [32m'huma[39m…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m apps/server/tests/tasks.tool.test.ts[2m > [22mTASKS-001 顺序与阻塞[2m > [22m下游依赖未完成时不会被提前挑走
+[31m[1mAssertionError[22m: expected undefined to be 'T-01' // Object.is equality[39m
+
+[32m- Expected:[39m 
+"T-01"
+
+[31m+ Received:[39m 
+undefined
+
+[36m [2m❯[22m apps/server/tests/tasks.tool.test.ts:[2m47:32[22m[39m
+    [90m 45| [39m    )
+    [90m 46| [39m
+    [90m 47| [39m    [34mexpect[39m(selection[33m.[39mtask[33m?.[39mid)[33m.[39m[34mtoBe[39m([32m'T-01'[39m)
+    [90m   | [39m                               [31m^[39m
+    [90m 48| [39m  })
+    [90m 49| [39m})
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m apps/server/tests/tasks.tool.test.ts[2m > [22mTASKS-002 失败停机[2m > [22m存在 failed 任务时不再往下选，必须先处理
+[31m[1mAssertionError[22m: expected 'idle' to be 'failed' // Object.is equality[39m
+
+Expected: [32m"[7mfa[27mile[7md[27m"[39m
+Received: [31m"i[7md[27mle"[39m
+
+[36m [2m❯[22m apps/server/tests/tasks.tool.test.ts:[2m58:30[22m[39m
+    [90m 56| [39m
+    [90m 57| [39m    [34mexpect[39m(selection[33m.[39mtask)[33m.[39m[34mtoBeNull[39m()
+    [90m 58| [39m    [34mexpect[39m(selection[33m.[39mreason)[33m.[39m[34mtoBe[39m([32m'failed'[39m)
+    [90m   | [39m                             [31m^[39m
+    [90m 59| [39m  })
+    [90m 60| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m apps/server/tests/tasks.tool.test.ts[2m > [22mTASKS-003 结果回写[2m > [22m成功写 done 与证据，失败写 failed 与原因，且不改其他行
+[31m[1mAssertionError[22m: expected 'pending' to be 'done' // Object.is equality[39m
+
+Expected: [32m"done"[39m
+Received: [31m"pending"[39m
+
+[36m [2m❯[22m apps/server/tests/tasks.tool.test.ts:[2m81:34[22m[39m
+    [90m 79| [39m      at[33m:[39m [32m'2026-11-23T08:30:00+08:00'[39m
+    [90m 80| [39m    })
+    [90m 81| [39m    [34mexpect[39m(done[33m.[39mtasks[[34m0[39m][33m.[39mstatus)[33m.[39m[34mtoBe[39m([32m'done'[39m)
+    [90m   | [39m                                 [31m^[39m
+    [90m 82| [39m    [34mexpect[39m(done[33m.[39mtasks[[34m0[39m][33m.[39mevidence)[33m.[39m[34mtoEqual[39m([[32m'docs/evidence/x.log'[39m])
+    [90m 83| [39m    [34mexpect[39m(done[33m.[39mtasks[[34m1[39m][33m.[39mstatus)[33m.[39m[34mtoBe[39m([32m'pending'[39m)
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m apps/server/tests/tasks.tool.test.ts[2m > [22mTASKS-004 视图[2m > [22m渲染的 markdown 标明由 json 生成，并给出进度与阻塞原因
+[31m[1mAssertionError[22m: expected '' to contain '请勿手改'[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 请勿手改[39m
+
+[36m [2m❯[22m apps/server/tests/tasks.tool.test.ts:[2m106:22[22m[39m
+    [90m104| [39m    )
+    [90m105| [39m
+    [90m106| [39m    [34mexpect[39m(markdown)[33m.[39m[34mtoContain[39m([32m'请勿手改'[39m)
+    [90m   | [39m                     [31m^[39m
+    [90m107| [39m    [34mexpect[39m(markdown)[33m.[39m[34mtoContain[39m([32m'完成 1'[39m)
+    [90m108| [39m    [34mexpect[39m(markdown)[33m.[39m[34mtoContain[39m([32m'阻塞 1'[39m)
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯[22m[39m
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m5 failed[39m[22m[2m | [22m[1m[32m1 passed[39m[22m[90m (6)[39m
+[2m   Start at [22m 08:08:13
+[2m   Duration [22m 407ms[2m (transform 30ms, setup 0ms, collect 39ms, tests 8ms, environment 0ms, prepare 113ms)[22m
+

@@ -1,0 +1,17 @@
+# TDD GREEN — message timeline — 2026-11-23T08:42:27+08:00
+# commands: tsc(base/server) ; vue-tsc(client) ; vitest run ; vite build
+
+## tsc server (empty=ok)
+## vue-tsc client (empty=ok)
+## vitest
+
+[2m Test Files [22m [1m[32m9 passed[39m[22m[90m (9)[39m
+[2m      Tests [22m [1m[32m82 passed[39m[22m[90m (82)[39m
+[2m   Start at [22m 08:42:37
+[2m   Duration [22m 592ms[2m (transform 496ms, setup 0ms, collect 1.09s, tests 87ms, environment 2ms, prepare 1.06s)[22m
+
+## build
+[2mdist/[22m[32mindex.html                 [39m[1m[2m 0.39 kB[22m[1m[22m[2m │ gzip:  0.27 kB[22m
+[2mdist/[22m[35massets/index-BMhtVXH9.css  [39m[1m[2m17.94 kB[22m[1m[22m[2m │ gzip:  4.65 kB[22m
+[2mdist/[22m[36massets/index-j6j9AVBJ.js   [39m[1m[2m77.81 kB[22m[1m[22m[2m │ gzip: 30.54 kB[22m
+[32m✓ built in 985ms[39m

@@ -609,6 +609,42 @@
       "evidence": [],
       "blockedBy": null,
       "note": "其余三页先出空态骨架，不搬 Demo 假数据"
+    },
+    {
+      "id": "T-22",
+      "title": "DS4.1 生成代码审查：补丁式函数收敛（answer-tokens）",
+      "stage": "P4",
+      "gate": "G-RAG-UI",
+      "ruleRefs": [
+        "CODEGEN_RULES §二.1",
+        "CODEGEN_RULES §二.5",
+        "07 §12"
+      ],
+      "testIds": [],
+      "dependsOn": [
+        "T-20"
+      ],
+      "verify": [
+        {
+          "label": "test",
+          "command": "node node_modules/vitest/vitest.mjs run --reporter=dot"
+        },
+        {
+          "label": "typecheck",
+          "command": "pnpm --filter @kore/client exec vue-tsc --noEmit -p tsconfig.json"
+        },
+        {
+          "label": "build",
+          "command": "pnpm --filter @kore/client build"
+        }
+      ],
+      "status": "done",
+      "evidence": [
+        "docs/evidence/TDD-RED-09.log",
+        "docs/evidence/TDD-GREEN-08.log"
+      ],
+      "blockedBy": null,
+      "note": "tokenizeParagraph + bindRefPunctuation 合并为 parseAnswerParagraph 单遍解析，AnswerBody 同步改 API；行为沿用 HEAD 基线（含中文逗号绑定），纠正合并时写错的测试期望；96 用例全绿、vue-tsc 0 错、build 成功"
     }
   ]
 }

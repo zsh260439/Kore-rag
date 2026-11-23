@@ -1,0 +1,51 @@
+# TDD RED — process view projection — 2026-11-23T08:58:55+08:00
+# command: node node_modules/vitest/vitest.mjs run apps/client/src/process
+
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90mC:/Users/123/Desktop/Kore-Rag[39m
+
+ [31m❯[39m apps/client/src/process/process-view.test.ts [2m([22m[2m8 tests[22m[2m | [22m[31m2 failed[39m[2m)[22m[90m 7[2mms[22m[39m
+[31m   [31m×[31m PROC-001 三点出现与消失[2m > [22mrun 且尚无 answer.delta 时显示三点[90m 5[2mms[22m[31m[39m
+[31m     → expected 'hidden' to be 'dots' // Object.is equality[39m
+[31m   [31m×[31m PROC-004 模板与 reasoning 边界[2m > [22mthink=true 且有服务端 narrative 时显示模板过程[90m 0[2mms[22m[31m[39m
+[31m     → expected 'hidden' to be 'template' // Object.is equality[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[1m[7m Failed Tests 2 [27m[22m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[31m[1m[7m FAIL [27m[22m[39m apps/client/src/process/process-view.test.ts[2m > [22mPROC-001 三点出现与消失[2m > [22mrun 且尚无 answer.delta 时显示三点
+[31m[1mAssertionError[22m: expected 'hidden' to be 'dots' // Object.is equality[39m
+
+Expected: [32m"dots"[39m
+Received: [31m"hidden"[39m
+
+[36m [2m❯[22m apps/client/src/process/process-view.test.ts:[2m11:41[22m[39m
+    [90m  9| [39m[34mdescribe[39m([32m'PROC-001 三点出现与消失'[39m[33m,[39m () [33m=>[39m {
+    [90m 10| [39m  [34mit[39m([32m'run 且尚无 answer.delta 时显示三点'[39m[33m,[39m () [33m=>[39m {
+    [90m 11| [39m    [34mexpect[39m([34mresolveProcessView[39m([34minput[39m()))[33m.[39m[34mtoBe[39m([32m'dots'[39m)
+    [90m   | [39m                                        [31m^[39m
+    [90m 12| [39m  })
+    [90m 13| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m apps/client/src/process/process-view.test.ts[2m > [22mPROC-004 模板与 reasoning 边界[2m > [22mthink=true 且有服务端 narrative 时显示模板过程
+[31m[1mAssertionError[22m: expected 'hidden' to be 'template' // Object.is equality[39m
+
+Expected: [32m"template"[39m
+Received: [31m"hidden"[39m
+
+[36m [2m❯[22m apps/client/src/process/process-view.test.ts:[2m35:97[22m[39m
+    [90m 33| [39m[34mdescribe[39m([32m'PROC-004 模板与 reasoning 边界'[39m[33m,[39m () [33m=>[39m {
+    [90m 34| [39m  [34mit[39m([32m'think=true 且有服务端 narrative 时显示模板过程'[39m[33m,[39m () [33m=>[39m {
+    [90m 35| [39m    [34mexpect[39m([34mresolveProcessView[39m([34minput[39m({ processKind[33m:[39m [32m'template'[39m[33m,[39m narrati…
+    [90m   | [39m                                                                                                [31m^[39m
+    [90m 36| [39m  })
+    [90m 37| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯[22m[39m
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m2 failed[39m[22m[2m | [22m[1m[32m6 passed[39m[22m[90m (8)[39m
+[2m   Start at [22m 08:58:55
+[2m   Duration [22m 366ms[2m (transform 35ms, setup 0ms, collect 26ms, tests 7ms, environment 0ms, prepare 108ms)[22m
+

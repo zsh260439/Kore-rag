@@ -1,0 +1,65 @@
+# TDD RED — answer tokenizer — 2026-11-23T08:36:14+08:00
+# command: node node_modules/vitest/vitest.mjs run apps/client/src/utils/answer-tokens.test.ts
+
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90mC:/Users/123/Desktop/Kore-Rag[39m
+
+ [31m❯[39m apps/client/src/utils/answer-tokens.test.ts [2m([22m[2m3 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[90m 7[2mms[22m[39m
+[31m   [31m×[31m ANSWER-TOKENS 段落解析[2m > [22m把 **加粗** 与 [[n]] 角标拆成独立片段，其余文字保持原样[90m 6[2mms[22m[31m[39m
+[31m     → expected [ { kind: 'text', …(1) } ] to deeply equal [ { kind: 'text', text: '必填 ' }, …(6) ][39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[1m[7m Failed Tests 1 [27m[22m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[31m[1m[7m FAIL [27m[22m[39m apps/client/src/utils/answer-tokens.test.ts[2m > [22mANSWER-TOKENS 段落解析[2m > [22m把 **加粗** 与 [[n]] 角标拆成独立片段，其余文字保持原样
+[31m[1mAssertionError[22m: expected [ { kind: 'text', …(1) } ] to deeply equal [ { kind: 'text', text: '必填 ' }, …(6) ][39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[2m  Array [[22m
+[2m    Object {[22m
+[2m      "kind": "text",[22m
+[32m-     "text": "必填 ",[39m
+[32m-   },[39m
+[32m-   Object {[39m
+[32m-     "kind": "strong",[39m
+[32m-     "text": "发生时间",[39m
+[32m-   },[39m
+[32m-   Object {[39m
+[32m-     "kind": "text",[39m
+[32m-     "text": " 与批次",[39m
+[32m-   },[39m
+[32m-   Object {[39m
+[32m-     "kind": "ref",[39m
+[32m-     "n": 1,[39m
+[32m-   },[39m
+[32m-   Object {[39m
+[32m-     "kind": "text",[39m
+[32m-     "text": "，缺项不允许提交",[39m
+[32m-   },[39m
+[32m-   Object {[39m
+[32m-     "kind": "ref",[39m
+[32m-     "n": 2,[39m
+[32m-   },[39m
+[32m-   Object {[39m
+[32m-     "kind": "text",[39m
+[32m-     "text": "。",[39m
+[31m+     "text": "必填 **发生时间** 与批次[[1]]，缺项不允许提交[[2]]。",[39m
+[2m    },[22m
+[2m  ][22m
+
+[36m [2m❯[22m apps/client/src/utils/answer-tokens.test.ts:[2m8:22[22m[39m
+    [90m  6| [39m    [35mconst[39m segments [33m=[39m [34mtokenizeParagraph[39m([32m'必填 **发生时间** 与批次[[1]][39m…
+    [90m  7| [39m
+    [90m  8| [39m    [34mexpect[39m(segments)[33m.[39m[34mtoEqual[39m([
+    [90m   | [39m                     [31m^[39m
+    [90m  9| [39m      { kind[33m:[39m [32m'text'[39m[33m,[39m text[33m:[39m [32m'必填 '[39m }[33m,[39m
+    [90m 10| [39m      { kind[33m:[39m [32m'strong'[39m[33m,[39m text[33m:[39m [32m'发生时间'[39m }[33m,[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯[22m[39m
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m2 passed[39m[22m[90m (3)[39m
+[2m   Start at [22m 08:36:15
+[2m   Duration [22m 359ms[2m (transform 24ms, setup 0ms, collect 27ms, tests 7ms, environment 0ms, prepare 106ms)[22m
+

@@ -4,6 +4,8 @@ coverage/
 .env
 .env.local
 *.log
+!docs/evidence/*.log
+_tmp_*
 storage/
 test-results/
 playwright-report/

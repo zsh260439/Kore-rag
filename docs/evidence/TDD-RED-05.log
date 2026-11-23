@@ -1,0 +1,92 @@
+# TDD RED — ref punctuation binding — 2026-11-23T08:38:33+08:00
+# command: node node_modules/vitest/vitest.mjs run apps/client/src/utils/answer-tokens.bind.test.ts
+
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90mC:/Users/123/Desktop/Kore-Rag[39m
+
+ [31m❯[39m apps/client/src/utils/answer-tokens.bind.test.ts [2m([22m[2m2 tests[22m[2m | [22m[31m2 failed[39m[2m)[22m[90m 8[2mms[22m[39m
+[31m   [31m×[31m ANSWER-TOKENS 角标与标点绑定[2m > [22m角标紧跟标点时绑成一组，避免句号被挤到下一行[90m 6[2mms[22m[31m[39m
+[31m     → expected [ { kind: 'text', text: '批次' }, …(3) ] to deeply equal [ { kind: 'text', text: '批次' }, …(3) ][39m
+[31m   [31m×[31m ANSWER-TOKENS 角标与标点绑定[2m > [22m角标后面是文字时不吞内容[90m 1[2mms[22m[31m[39m
+[31m     → expected [ { kind: 'text', text: '见' }, …(2) ] to deeply equal [ { kind: 'text', text: '见' }, …(2) ][39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[1m[7m Failed Tests 2 [27m[22m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[31m[1m[7m FAIL [27m[22m[39m apps/client/src/utils/answer-tokens.bind.test.ts[2m > [22mANSWER-TOKENS 角标与标点绑定[2m > [22m角标紧跟标点时绑成一组，避免句号被挤到下一行
+[31m[1mAssertionError[22m: expected [ { kind: 'text', text: '批次' }, …(3) ] to deeply equal [ { kind: 'text', text: '批次' }, …(3) ][39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[2m  Array [[22m
+[2m    Object {[22m
+[2m      "kind": "text",[22m
+[2m      "text": "批次",[22m
+[2m    },[22m
+[2m    Object {[22m
+[32m-     "kind": "ref-punct",[39m
+[31m+     "kind": "ref",[39m
+[2m      "n": 1,[22m
+[32m-     "punct": "。",[39m
+[2m    },[22m
+[2m    Object {[22m
+[2m      "kind": "text",[22m
+[32m-     "text": "缺项",[39m
+[31m+     "text": "。缺项",[39m
+[2m    },[22m
+[2m    Object {[22m
+[32m-     "kind": "ref-punct",[39m
+[31m+     "kind": "ref",[39m
+[2m      "n": 2,[22m
+[32m-     "punct": "",[39m
+[2m    },[22m
+[2m  ][22m
+
+[36m [2m❯[22m apps/client/src/utils/answer-tokens.bind.test.ts:[2m8:20[22m[39m
+    [90m  6| [39m    [35mconst[39m inline [33m=[39m [34mbindRefPunctuation[39m([34mtokenizeParagraph[39m([32m'批次[[1]]。缺[39m…
+    [90m  7| [39m
+    [90m  8| [39m    [34mexpect[39m(inline)[33m.[39m[34mtoEqual[39m([
+    [90m   | [39m                   [31m^[39m
+    [90m  9| [39m      { kind[33m:[39m [32m'text'[39m[33m,[39m text[33m:[39m [32m'批次'[39m }[33m,[39m
+    [90m 10| [39m      { kind[33m:[39m [32m'ref-punct'[39m[33m,[39m n[33m:[39m [34m1[39m[33m,[39m punct[33m:[39m [32m'。'[39m }[33m,[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m apps/client/src/utils/answer-tokens.bind.test.ts[2m > [22mANSWER-TOKENS 角标与标点绑定[2m > [22m角标后面是文字时不吞内容
+[31m[1mAssertionError[22m: expected [ { kind: 'text', text: '见' }, …(2) ] to deeply equal [ { kind: 'text', text: '见' }, …(2) ][39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[2m  Array [[22m
+[2m    Object {[22m
+[2m      "kind": "text",[22m
+[2m      "text": "见",[22m
+[2m    },[22m
+[2m    Object {[22m
+[32m-     "kind": "ref-punct",[39m
+[31m+     "kind": "ref",[39m
+[2m      "n": 1,[22m
+[32m-     "punct": "",[39m
+[2m    },[22m
+[2m    Object {[22m
+[2m      "kind": "text",[22m
+[2m      "text": "第 3 节",[22m
+[2m    },[22m
+[2m  ][22m
+
+[36m [2m❯[22m apps/client/src/utils/answer-tokens.bind.test.ts:[2m19:20[22m[39m
+    [90m 17| [39m    [35mconst[39m inline [33m=[39m [34mbindRefPunctuation[39m([34mtokenizeParagraph[39m([32m'见[[1]]第 3 [39m…
+    [90m 18| [39m
+    [90m 19| [39m    [34mexpect[39m(inline)[33m.[39m[34mtoEqual[39m([
+    [90m   | [39m                   [31m^[39m
+    [90m 20| [39m      { kind[33m:[39m [32m'text'[39m[33m,[39m text[33m:[39m [32m'见'[39m }[33m,[39m
+    [90m 21| [39m      { kind[33m:[39m [32m'ref-punct'[39m[33m,[39m n[33m:[39m [34m1[39m[33m,[39m punct[33m:[39m [32m''[39m }[33m,[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯[22m[39m
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m2 failed[39m[22m[90m (2)[39m
+[2m   Start at [22m 08:38:34
+[2m   Duration [22m 368ms[2m (transform 26ms, setup 0ms, collect 29ms, tests 8ms, environment 0ms, prepare 104ms)[22m
+

@@ -1,54 +1,39 @@
-export type Segment =
-  | { kind: 'text'; text: string }
-  | { kind: 'strong'; text: string }
-  | { kind: 'ref'; n: number }
-
-const MARKUP = /\*\*([^*]+)\*\*|\[\[(\d+)\]\]/g
-
 /** 只认 Demo 支持的两种标记：**加粗** 与 [[n]] 角标；未闭合的按普通文本保留。 */
-export function tokenizeParagraph(text: string): Segment[] {
-  const segments: Segment[] = []
-  let last = 0
-
-  for (const match of text.matchAll(MARKUP)) {
-    const at = match.index
-    if (at > last) segments.push({ kind: 'text', text: text.slice(last, at) })
-    segments.push(match[2] ? { kind: 'ref', n: Number(match[2]) } : { kind: 'strong', text: match[1] })
-    last = at + match[0].length
-  }
-
-  if (last < text.length) segments.push({ kind: 'text', text: text.slice(last) })
-
-  return segments
-}
-
-/** 绑定后不再有裸 ref：每个角标都带上了它的标点（可能为空串）。 */
 export type Inline =
   | { kind: 'text'; text: string }
   | { kind: 'strong'; text: string }
-  | { kind: 'ref-punct'; n: number; punct: string }
+  | { kind: 'ref'; n: number; punct: string }
 
+const MARKUP = /\*\*([^*]+)\*\*|\[\[(\d+)\]\]/g
 const PUNCT = '。，、；：！？）】」』’”%,.!?;:'
 
-/** 角标与紧跟的标点绑成一个整体，避免句号被挤到下一行。 */
-export function bindRefPunctuation(segments: Segment[]): Inline[] {
-  const inline: Inline[] = []
+/**
+ * 一次遍历完成拆分与角标标点绑定（Demo 的 `.rw` 行为），不另设第二道工序。
+ * 角标后的标点并入同一片段，渲染时用 nowrap 保证不被挤到下一行。
+ */
+export function parseAnswerParagraph(text: string): Inline[] {
+  const out: Inline[] = []
+  const pushText = (value: string) => {
+    if (value) out.push({ kind: 'text', text: value })
+  }
 
-  segments.forEach((segment, index) => {
-    if (segment.kind !== 'ref') {
-      inline.push(segment)
-      return
+  let last = 0
+  for (const match of text.matchAll(MARKUP)) {
+    pushText(text.slice(last, match.index))
+
+    if (match[2] === undefined) {
+      out.push({ kind: 'strong', text: match[1] })
+      last = match.index + match[0].length
+      continue
     }
 
-    const next = segments[index + 1]
-    const nextText = next?.kind === 'text' ? next.text : ''
-    const punct = PUNCT.includes(nextText.charAt(0)) ? nextText.charAt(0) : ''
-    inline.push({ kind: 'ref-punct', n: segment.n, punct })
+    const after = text.slice(match.index + match[0].length)
+    const punct = PUNCT.includes(after.charAt(0)) ? after.charAt(0) : ''
+    out.push({ kind: 'ref', n: Number(match[2]), punct })
+    last = match.index + match[0].length + punct.length
+  }
 
-    if (punct) {
-      segments[index + 1] = { kind: 'text', text: nextText.slice(1) }
-    }
-  })
+  pushText(text.slice(last))
 
-  return inline.filter((segment) => segment.kind !== 'text' || segment.text !== '')
+  return out
 }

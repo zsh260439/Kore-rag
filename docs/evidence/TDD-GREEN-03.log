@@ -1,0 +1,16 @@
+# TDD GREEN — tasks ledger tool + autoloop wiring — 2026-11-23T08:09:45+08:00
+# commands: tsc -p apps/server/tsconfig.json --noEmit ; vitest run
+
+## typecheck (empty = ok)
+
+## vitest
+ [32m✓[39m apps/server/tests/mode.contract.test.ts [2m([22m[2m9 tests[22m[2m)[22m[90m 6[2mms[22m[39m
+ [32m✓[39m apps/server/tests/retrieval.contract.test.ts [2m([22m[2m26 tests[22m[2m)[22m[90m 16[2mms[22m[39m
+ [32m✓[39m apps/server/tests/process.contract.test.ts [2m([22m[2m9 tests[22m[2m)[22m[90m 16[2mms[22m[39m
+ [32m✓[39m apps/server/tests/run.contract.test.ts [2m([22m[2m14 tests[22m[2m)[22m[90m 17[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m6 passed[39m[22m[90m (6)[39m
+[2m      Tests [22m [1m[32m69 passed[39m[22m[90m (69)[39m
+[2m   Start at [22m 08:09:47
+[2m   Duration [22m 743ms[2m (transform 296ms, setup 0ms, collect 1.06s, tests 75ms, environment 1ms, prepare 878ms)[22m
+

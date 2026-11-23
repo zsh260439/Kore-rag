@@ -1,0 +1,654 @@
+# TDD RED evidence — 2026-11-23T00:33:12+08:00
+# command: pnpm vitest run
+
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90mC:/Users/123/Desktop/Kore-Rag[39m
+
+ [32m✓[39m apps/server/tests/architecture.test.ts [2m([22m[2m5 tests[22m[2m)[22m[90m 6[2mms[22m[39m
+ [31m❯[39m apps/server/tests/mode.contract.test.ts [2m([22m[2m8 tests[22m[2m | [22m[31m4 failed[39m[2m)[22m[90m 14[2mms[22m[39m
+[31m   [31m×[31m MODE-001 双控件映射[2m > [22mrag + think=true → template[90m 6[2mms[22m[31m[39m
+[31m     → expected 'dots' to be 'template' // Object.is equality[39m
+[31m   [31m×[31m MODE-001 双控件映射[2m > [22magentic → reasoning，与 think 无关[90m 1[2mms[22m[31m[39m
+[31m     → expected 'dots' to be 'reasoning' // Object.is equality[39m
+[31m   [31m×[31m MODE-002 Agentic 强制思考[2m > [22magentic + think=false 抛出 INVALID_RUN_OPTIONS，不静默修正[90m 1[2mms[22m[31m[39m
+[31m     → expected null to be an instance of RunOptionError[39m
+[31m   [31m×[31m MODE-003 快照隔离[2m > [22mRAG 开思考入队时固化 narrativeVersion，非执行期再猜[90m 1[2mms[22m[31m[39m
+[31m     → expected null to be 'narrative-v1' // Object.is equality[39m
+ [31m❯[39m apps/server/tests/retrieval.contract.test.ts [2m([22m[2m19 tests[22m[2m | [22m[31m15 failed[39m[2m)[22m[90m 24[2mms[22m[39m
+[31m   [31m×[31m RAG-001 固定计划[2m > [22m同一输入快照产生同一 planId，且计划字段被固化[90m 7[2mms[22m[31m[39m
+[31m     → expected '' to match /^plan-[0-9a-f]{10}$/[39m
+[31m   [31m×[31m RAG-001 固定计划[2m > [22mD-25 未确认：web=true 仍只建 knowledge 通道，不产生 web 补证[90m 3[2mms[22m[31m[39m
+[31m     → expected [] to deeply equal [ 'knowledge' ][39m
+[31m   [31m×[31m RAG-001 固定计划[2m > [22m寒暄走 direct，不进入检索[90m 1[2mms[22m[31m[39m
+[31m     → expected 'knowledge' to be 'direct' // Object.is equality[39m
+[31m   [31m×[31m RAG-002 单 attempt 与守恒[2m > [22m知识问答 attempts=1，BM25/Vector 不重复计 attempt[90m 1[2mms[22m[31m[39m
+[31m     → expected [] to deeply equal [ 'bm25', 'vector' ][39m
+[31m   [31m×[31m RAG-002 单 attempt 与守恒[2m > [22mduplicate = candidateCount - recalled；recalled = kept + low_score + budget[90m 1[2mms[22m[31m[39m
+[31m     → expected +0 to be 6 // Object.is equality[39m
+[31m   [31m×[31m RAG-003 改写最多一次且不增加 attempt[2m > [22mrewriteOnce 去掉口语前缀并返回新查询[90m 0[2mms[22m[31m[39m
+[31m     → expected null to be '冷链药品运输温度要求' // Object.is equality[39m
+[31m   [31m×[31m RAG-003 改写最多一次且不增加 attempt[2m > [22m改写后计划记录 rewrittenQuery，attempts 仍为 1[90m 0[2mms[22m[31m[39m
+[31m     → expected null to be '冷链药品运输温度要求' // Object.is equality[39m
+[31m   [31m×[31m RAG-004 空召回[2m > [22m没有候选时 gate=blocked，且不产生任何证据[90m 2[2mms[22m[31m[39m
+[31m     → expected [] to include 'no_evidence'[39m
+[31m   [31m×[31m RAG-004 空召回[2m > [22m空召回只查一次两通道，不追加第二轮[90m 1[2mms[22m[31m[39m
+[31m     → expected [] to have a length of 2 but got +0[39m
+[31m   [31m×[31m RAG-005 scope 边界[2m > [22mBM25 SQL 同时带 active / revision / kb / indexVersion 过滤[90m 0[2mms[22m[31m[39m
+[31m     → expected '' to contain 'd.deleted_at IS NULL'[39m
+[31m   [31m×[31m RAG-005 scope 边界[2m > [22m向量 SQL 使用绑定 indexVersion 与余弦度量，并换算相似度[90m 0[2mms[22m[31m[39m
+[31m     → expected '' to contain 'c.embedding <=> $4::vector'[39m
+[31m   [31m×[31m RAG-006 配置边界[2m > [22mfinalK 决定进入证据的上限[90m 0[2mms[22m[31m[39m
+[31m     → expected +0 to be 1 // Object.is equality[39m
+[31m   [31m×[31m RAG-006 配置边界[2m > [22m启用阈值后只淘汰真实低于阈值的候选[90m 0[2mms[22m[31m[39m
+[31m     → expected +0 to be 1 // Object.is equality[39m
+[31m   [31m×[31m RAG-007 引用映射[2m > [22m合法引用映射到同 run 的 kept 证据，非法编号被标记[90m 2[2mms[22m[31m[39m
+[31m     → expected [] to have a length of 1 but got +0[39m
+[31m   [31m×[31m RAG-007 引用映射[2m > [22m未保留候选不能被引用[90m 1[2mms[22m[31m[39m
+[31m     → expected [] to have a length of 1 but got +0[39m
+ [31m❯[39m apps/server/tests/process.contract.test.ts [2m([22m[2m7 tests[22m[2m | [22m[31m6 failed[39m[2m)[22m[90m 16[2mms[22m[39m
+[31m   [31m×[31m PROC-002 三点消失[2m > [22m首个 answer.delta 到达前沿用三点，到达后立即卸载且无最短伪时长[90m 4[2mms[22m[31m[39m
+[31m     → expected -1 to be greater than 0[39m
+[31m   [31m×[31m PROC-003 三点异常终态[2m > [22mstop 且无 answer token 时不无限抖动[90m 3[2mms[22m[31m[39m
+[31m     → expected true to be false // Object.is equality[39m
+[31m   [31m×[31m PROC-004 模板事实一致[2m > [22m每个叙述数字都能在真实 span/facts 中找到依据[90m 1[2mms[22m[31m[39m
+[31m     → expected 0 to be greater than 0[39m
+[31m   [31m×[31m PROC-004 模板事实一致[2m > [22mthink=true 时 payload 的 narrativeVersion 与事件一致[90m 2[2mms[22m[31m[39m
+[31m     → expected 'dots' to be 'template' // Object.is equality[39m
+[31m   [31m×[31m PROC-005 历史回放[2m > [22m持久化事件重放后，叙述与答案与实时一致[90m 1[2mms[22m[31m[39m
+[31m     → expected 0 to be greater than 0[39m
+[31m   [31m×[31m PROC-006 通道隔离[2m > [22m思考文本不进入答案，答案不进入思考区[90m 1[2mms[22m[31m[39m
+[31m     → expected '' not to contain ''[39m
+ [31m❯[39m apps/server/tests/run.contract.test.ts [2m([22m[2m9 tests[22m[2m | [22m[31m8 failed[39m[2m)[22m[90m 23[2mms[22m[39m
+[31m   [31m×[31m RAG-008 流终态与事件序号[2m > [22mseq 从 1 连续递增，终态唯一且位于末尾[90m 12[2mms[22m[31m[39m
+[31m     → expected [] to have a length of 1 but got +0[39m
+[31m   [31m×[31m RAG-008 流终态与事件序号[2m > [22m终态后禁止再写事件[90m 2[2mms[22m[31m[39m
+[31m     → expected [Function] to throw an error[39m
+[31m   [31m×[31m RAG-008 流终态与事件序号[2m > [22mNDJSON 每行可解析且 runId 一致[90m 2[2mms[22m[31m[39m
+[31m     → expected [ +0, +0, +0 ] to deeply equal [ 1, 2, 3 ][39m
+[31m   [31m×[31m RAG-009 停止[2m > [22mabort 后保留已生成文本，run=stopped，终态为 run.cancelled[90m 2[2mms[22m[31m[39m
+[31m     → expected 'ok' to be 'stopped' // Object.is equality[39m
+[31m   [31m×[31m RAG-009 停止[2m > [22m未产生 answer token 时停止，不残留三点（进程投影见 PROC-003）[90m 1[2mms[22m[31m[39m
+[31m     → expected 'ok' to be 'stopped' // Object.is equality[39m
+[31m   [31m×[31m RAG-010 队列[2m > [22m同会话串行：活跃期间不派发下一项，终态后按 position 派发[90m 1[2mms[22m[31m[39m
+[31m     → RAG-010: 首个等待项必须可派发[39m
+[31m   [31m×[31m RAG-010 队列[2m > [22m插话只入队并标记下一轮，不抢占活跃 run[90m 1[2mms[22m[31m[39m
+[31m     → expected false to be true // Object.is equality[39m
+[31m   [31m×[31m RAG-001/002 执行器维度[2m > [22m同一快照只创建一次计划，计划 ID 稳定[90m 1[2mms[22m[31m[39m
+[31m     → expected +0 to be 1 // Object.is equality[39m
+
+[31m⎯⎯⎯⎯⎯⎯[1m[7m Failed Tests 33 [27m[22m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[31m[1m[7m FAIL [27m[22m[39m apps/server/tests/mode.contract.test.ts[2m > [22mMODE-001 双控件映射[2m > [22mrag + think=true → template
+[31m[1mAssertionError[22m: expected 'dots' to be 'template' // Object.is equality[39m
+
+Expected: [32m"template"[39m
+Received: [31m"dots"[39m
+
+[36m [2m❯[22m apps/server/tests/mode.contract.test.ts:[2m22:57[22m[39m
+    [90m 20| [39m
+    [90m 21| [39m  [34mit[39m([32m'rag + think=true → template'[39m[33m,[39m () [33m=>[39m {
+    [90m 22| [39m    [34mexpect[39m([34mprocessKindOf[39m({ mode[33m:[39m [32m'rag'[39m[33m,[39m think[33m:[39m [35mtrue[39m }))[33m.[39m[34mtoBe[39m([32m'template[39m…
+    [90m   | [39m                                                        [31m^[39m
+    [90m 23| [39m  })
+    [90m 24| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/33]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m apps/server/tests/mode.contract.test.ts[2m > [22mMODE-001 双控件映射[2m > [22magentic → reasoning，与 think 无关
+[31m[1mAssertionError[22m: expected 'dots' to be 'reasoning' // Object.is equality[39m
+
+Expected: [32m"reasoning"[39m
+Received: [31m"dots"[39m
+
+[36m [2m❯[22m apps/server/tests/mode.contract.test.ts:[2m26:61[22m[39m
+    [90m 24| [39m
+    [90m 25| [39m  [34mit[39m([32m'agentic → reasoning，与 think 无关'[39m[33m,[39m () [33m=>[39m {
+    [90m 26| [39m    [34mexpect[39m([34mprocessKindOf[39m({ mode[33m:[39m [32m'agentic'[39m[33m,[39m think[33m:[39m [35mtrue[39m }))[33m.[39m[34mtoBe[39m([32m'reas[39m…
+    [90m   | [39m                                                            [31m^[39m
+    [90m 27| [39m  })
+    [90m 28| [39m})
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/33]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m apps/server/tests/mode.contract.test.ts[2m > [22mMODE-002 Agentic 强制思考[2m > [22magentic + think=false 抛出 INVALID_RUN_OPTIONS，不静默修正
+[31m[1mAssertionError[22m: expected null to be an instance of RunOptionError[39m
+[36m [2m❯[22m apps/server/tests/mode.contract.test.ts:[2m35:19[22m[39m
+    [90m 33| [39m    [35mconst[39m error [33m=[39m [34mcaptureError[39m(() [33m=>[39m [34massertRunOptions[39m(options))
+    [90m 34| [39m
+    [90m 35| [39m    [34mexpect[39m(error)[33m.[39m[34mtoBeInstanceOf[39m([33mRunOptionError[39m)
+    [90m   | [39m                  [31m^[39m
+    [90m 36| [39m    [34mexpect[39m(error[33m?.[39mcode)[33m.[39m[34mtoBe[39m([32m'INVALID_RUN_OPTIONS'[39m)
+    [90m 37| [39m  })
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/33]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m apps/server/tests/mode.contract.test.ts[2m > [22mMODE-003 快照隔离[2m > [22mRAG 开思考入队时固化 narrativeVersion，非执行期再猜
+[31m[1mAssertionError[22m: expected null to be 'narrative-v1' // Object.is equality[39m
+
+[32m- Expected:[39m 
+"narrative-v1"
+
+[31m+ Received:[39m 
+null
+
+[36m [2m❯[22m apps/server/tests/mode.contract.test.ts:[2m93:46[22m[39m
+    [90m 91| [39m    })
+    [90m 92| [39m
+    [90m 93| [39m    [34mexpect[39m(queued[33m.[39msnapshot[33m.[39mnarrativeVersion)[33m.[39m[34mtoBe[39m([32m'narrative-v1'[39m)
+    [90m   | [39m                                             [31m^[39m
+    [90m 94| [39m  })
+    [90m 95| [39m})
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/33]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m apps/server/tests/process.contract.test.ts[2m > [22mPROC-002 三点消失[2m > [22m首个 answer.delta 到达前沿用三点，到达后立即卸载且无最短伪时长
+[31m[1mAssertionError[22m: expected -1 to be greater than 0[39m
+[36m [2m❯[22m apps/server/tests/process.contract.test.ts:[2m54:30[22m[39m
+    [90m 52| [39m    [35mconst[39m throughFirstDelta [33m=[39m execution[33m.[39mevents[33m.[39m[34mslice[39m([34m0[39m[33m,[39m firstAnswerInd…
+    [90m 53| [39m
+    [90m 54| [39m    [34mexpect[39m(firstAnswerIndex)[33m.[39m[34mtoBeGreaterThan[39m([34m0[39m)
+    [90m   | [39m                             [31m^[39m
+    [90m 55| [39m    [34mexpect[39m([34mprojectProcess[39m(beforeFirstDelta[33m,[39m [32m'dots'[39m)[33m.[39mshowDots)[33m.[39m[34mtoBe[39m([35mtru[39m…
+    [90m 56| [39m    [34mexpect[39m([34mprojectProcess[39m(throughFirstDelta[33m,[39m [32m'dots'[39m)[33m.[39mshowDots)[33m.[39m[34mtoBe[39m([35mfa[39m…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/33]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m apps/server/tests/process.contract.test.ts[2m > [22mPROC-003 三点异常终态[2m > [22mstop 且无 answer token 时不无限抖动
+[31m[1mAssertionError[22m: expected true to be false // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- false[39m
+[31m+ true[39m
+
+[36m [2m❯[22m apps/server/tests/process.contract.test.ts:[2m69:27[22m[39m
+    [90m 67| [39m    [35mconst[39m view [33m=[39m [34mprojectProcess[39m(execution[33m.[39mevents[33m,[39m [32m'dots'[39m)
+    [90m 68| [39m
+    [90m 69| [39m    [34mexpect[39m(view[33m.[39mshowDots)[33m.[39m[34mtoBe[39m([35mfalse[39m)
+    [90m   | [39m                          [31m^[39m
+    [90m 70| [39m    [34mexpect[39m(view[33m.[39mphase)[33m.[39m[34mtoBe[39m([32m'stopped'[39m)
+    [90m 71| [39m  })
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/33]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m apps/server/tests/process.contract.test.ts[2m > [22mPROC-004 模板事实一致[2m > [22m每个叙述数字都能在真实 span/facts 中找到依据
+[31m[1mAssertionError[22m: expected 0 to be greater than 0[39m
+[36m [2m❯[22m apps/server/tests/process.contract.test.ts:[2m80:31[22m[39m
+    [90m 78| [39m    [35mconst[39m narratives [33m=[39m execution[33m.[39mevents[33m.[39m[34mfilter[39m((event) [33m=>[39m event[33m.[39mtype [33m=[39m…
+    [90m 79| [39m
+    [90m 80| [39m    [34mexpect[39m(narratives[33m.[39mlength)[33m.[39m[34mtoBeGreaterThan[39m([34m0[39m)
+    [90m   | [39m                              [31m^[39m
+    [90m 81| [39m
+    [90m 82| [39m    [35mfor[39m ([35mconst[39m event [35mof[39m narratives) {
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/33]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m apps/server/tests/process.contract.test.ts[2m > [22mPROC-004 模板事实一致[2m > [22mthink=true 时 payload 的 narrativeVersion 与事件一致
+[31m[1mAssertionError[22m: expected 'dots' to be 'template' // Object.is equality[39m
+
+Expected: [32m"template"[39m
+Received: [31m"dots"[39m
+
+[36m [2m❯[22m apps/server/tests/process.contract.test.ts:[2m99:43[22m[39m
+    [90m 97| [39m    [35mconst[39m execution [33m=[39m [35mawait[39m executor[33m.[39m[34mexecute[39m([34mmakeSnapshot[39m({ think[33m:[39m [35mtru[39m…
+    [90m 98| [39m
+    [90m 99| [39m    [34mexpect[39m(execution[33m.[39mpayload[33m.[39mprocessKind)[33m.[39m[34mtoBe[39m([32m'template'[39m)
+    [90m   | [39m                                          [31m^[39m
+    [90m100| [39m    [34mexpect[39m(execution[33m.[39mpayload[33m.[39mnarrativeVersion)[33m.[39m[34mtoBe[39m([32m'narrative-v1'[39m)
+    [90m101| [39m  })
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/33]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m apps/server/tests/process.contract.test.ts[2m > [22mPROC-005 历史回放[2m > [22m持久化事件重放后，叙述与答案与实时一致
+[31m[1mAssertionError[22m: expected 0 to be greater than 0[39m
+[36m [2m❯[22m apps/server/tests/process.contract.test.ts:[2m116:43[22m[39m
+    [90m114| [39m    [34mexpect[39m(replayed)[33m.[39m[34mtoEqual[39m(live)
+    [90m115| [39m    [34mexpect[39m(replayed[33m.[39manswerText)[33m.[39m[34mtoBe[39m(execution[33m.[39mpayload[33m.[39mtrace[33m.[39mans)
+    [90m116| [39m    [34mexpect[39m(replayed[33m.[39mnarrativeText[33m.[39mlength)[33m.[39m[34mtoBeGreaterThan[39m([34m0[39m)
+    [90m   | [39m                                          [31m^[39m
+    [90m117| [39m  })
+    [90m118| [39m})
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/33]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m apps/server/tests/process.contract.test.ts[2m > [22mPROC-006 通道隔离[2m > [22m思考文本不进入答案，答案不进入思考区
+[31m[1mAssertionError[22m: expected '' not to contain ''[39m
+[36m [2m❯[22m apps/server/tests/process.contract.test.ts:[2m126:33[22m[39m
+    [90m124| [39m    [35mconst[39m view [33m=[39m [34mprojectProcess[39m(execution[33m.[39mevents[33m,[39m execution[33m.[39mpayload[33m.[39mpr…
+    [90m125| [39m
+    [90m126| [39m    [34mexpect[39m(view[33m.[39manswerText)[33m.[39mnot[33m.[39m[34mtoContain[39m(view[33m.[39mnarrativeText)
+    [90m   | [39m                                [31m^[39m
+    [90m127| [39m    [34mexpect[39m(view[33m.[39mnarrativeText)[33m.[39mnot[33m.[39m[34mtoContain[39m([32m'2-8 摄氏度'[39m)
+    [90m128| [39m    [34mexpect[39m(execution[33m.[39mpayload[33m.[39mtrace[33m.[39mans)[33m.[39m[34mtoBe[39m(view[33m.[39manswerText)
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/33]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m apps/server/tests/retrieval.contract.test.ts[2m > [22mRAG-001 固定计划[2m > [22m同一输入快照产生同一 planId，且计划字段被固化
+[31m[1mAssertionError[22m: expected '' to match /^plan-[0-9a-f]{10}$/[39m
+
+[32m- Expected:[39m 
+/^plan-[0-9a-f]{10}$/
+
+[31m+ Received:[39m 
+""
+
+[36m [2m❯[22m apps/server/tests/retrieval.contract.test.ts:[2m50:26[22m[39m
+    [90m 48| [39m    [35mconst[39m second [33m=[39m [34mmakePlan[39m()
+    [90m 49| [39m
+    [90m 50| [39m    [34mexpect[39m(first[33m.[39mplanId)[33m.[39m[34mtoMatch[39m([36m/^plan-[0-9a-f]{10}$/[39m)
+    [90m   | [39m                         [31m^[39m
+    [90m 51| [39m    [34mexpect[39m(first[33m.[39mplanId)[33m.[39m[34mtoBe[39m(second[33m.[39mplanId)
+    [90m 52| [39m    [34mexpect[39m(first[33m.[39mroute)[33m.[39m[34mtoBe[39m([32m'knowledge'[39m)
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/33]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m apps/server/tests/retrieval.contract.test.ts[2m > [22mRAG-001 固定计划[2m > [22mD-25 未确认：web=true 仍只建 knowledge 通道，不产生 web 补证
+[31m[1mAssertionError[22m: expected [] to deeply equal [ 'knowledge' ][39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- Array [[39m
+[32m-   "knowledge",[39m
+[32m- ][39m
+[31m+ Array [][39m
+
+[36m [2m❯[22m apps/server/tests/retrieval.contract.test.ts:[2m75:27[22m[39m
+    [90m 73| [39m    )
+    [90m 74| [39m
+    [90m 75| [39m    [34mexpect[39m(plan[33m.[39mchannels)[33m.[39m[34mtoEqual[39m([[32m'knowledge'[39m])
+    [90m   | [39m                          [31m^[39m
+    [90m 76| [39m    [34mexpect[39m(plan[33m.[39mroute)[33m.[39m[34mtoBe[39m([32m'knowledge'[39m)
+    [90m 77| [39m  })
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/33]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m apps/server/tests/retrieval.contract.test.ts[2m > [22mRAG-001 固定计划[2m > [22m寒暄走 direct，不进入检索
+[31m[1mAssertionError[22m: expected 'knowledge' to be 'direct' // Object.is equality[39m
+
+Expected: [32m"direct"[39m
+Received: [31m"knowledge"[39m
+
+[36m [2m❯[22m apps/server/tests/retrieval.contract.test.ts:[2m80:45[22m[39m
+    [90m 78| [39m
+    [90m 79| [39m  [34mit[39m([32m'寒暄走 direct，不进入检索'[39m[33m,[39m () [33m=>[39m {
+    [90m 80| [39m    [34mexpect[39m([34mdecideRoute[39m([32m'你好，在吗？'[39m[33m,[39m [[32m'kb-1'[39m]))[33m.[39m[34mtoBe[39m([32m'direct'[39m)
+    [90m   | [39m                                            [31m^[39m
+    [90m 81| [39m    [34mexpect[39m([34mdecideRoute[39m([32m'冷链药品运输温度要求'[39m[33m,[39m [[32m'kb-1'[39m]))[33m.[39m[34mtoBe[39m([32m'knowle[39m…
+    [90m 82| [39m  })
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/33]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m apps/server/tests/retrieval.contract.test.ts[2m > [22mRAG-002 单 attempt 与守恒[2m > [22m知识问答 attempts=1，BM25/Vector 不重复计 attempt
+[31m[1mAssertionError[22m: expected [] to deeply equal [ 'bm25', 'vector' ][39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- Array [[39m
+[32m-   "bm25",[39m
+[32m-   "vector",[39m
+[32m- ][39m
+[31m+ Array [][39m
+
+[36m [2m❯[22m apps/server/tests/retrieval.contract.test.ts:[2m91:59[22m[39m
+    [90m 89| [39m
+    [90m 90| [39m    [34mexpect[39m(outcome[33m.[39mattempts)[33m.[39m[34mtoBe[39m([34m1[39m)
+    [90m 91| [39m    [34mexpect[39m(port[33m.[39mcalls[33m.[39m[34mmap[39m((call) [33m=>[39m call[33m.[39mchannel)[33m.[39m[34msort[39m())[33m.[39m[34mtoEqual[39m([[32m'bm[39m…
+    [90m   | [39m                                                          [31m^[39m
+    [90m 92| [39m  })
+    [90m 93| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/33]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m apps/server/tests/retrieval.contract.test.ts[2m > [22mRAG-002 单 attempt 与守恒[2m > [22mduplicate = candidateCount - recalled；recalled = kept + low_score + budget
+[31m[1mAssertionError[22m: expected +0 to be 6 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 6[39m
+[31m+ 0[39m
+
+[36m [2m❯[22m apps/server/tests/retrieval.contract.test.ts:[2m98:36[22m[39m
+    [90m 96| [39m    [35mconst[39m outcome [33m=[39m [35mawait[39m service[33m.[39m[34mretrieve[39m([34mmakePlan[39m()[33m,[39m signal)
+    [90m 97| [39m
+    [90m 98| [39m    [34mexpect[39m(outcome[33m.[39mcandidateCount)[33m.[39m[34mtoBe[39m([34m6[39m)
+    [90m   | [39m                                   [31m^[39m
+    [90m 99| [39m    [34mexpect[39m(outcome[33m.[39mrecalled)[33m.[39m[34mtoBe[39m([34m3[39m)
+    [90m100| [39m    [34mexpect[39m(outcome[33m.[39mdrops[33m.[39mduplicate)[33m.[39m[34mtoBe[39m([34m3[39m)
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/33]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m apps/server/tests/retrieval.contract.test.ts[2m > [22mRAG-003 改写最多一次且不增加 attempt[2m > [22mrewriteOnce 去掉口语前缀并返回新查询
+[31m[1mAssertionError[22m: expected null to be '冷链药品运输温度要求' // Object.is equality[39m
+
+[32m- Expected:[39m 
+"冷链药品运输温度要求"
+
+[31m+ Received:[39m 
+null
+
+[36m [2m❯[22m apps/server/tests/retrieval.contract.test.ts:[2m107:46[22m[39m
+    [90m105| [39m[34mdescribe[39m([32m'RAG-003 改写最多一次且不增加 attempt'[39m[33m,[39m () [33m=>[39m {
+    [90m106| [39m  [34mit[39m([32m'rewriteOnce 去掉口语前缀并返回新查询'[39m[33m,[39m () [33m=>[39m {
+    [90m107| [39m    [34mexpect[39m([34mrewriteOnce[39m([32m'请问冷链药品的运输温度要求是什么？'[39m))[33m.[39m[34mtoBe[39m([32m'冷[39m…
+    [90m   | [39m                                             [31m^[39m
+    [90m108| [39m  })
+    [90m109| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[16/33]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m apps/server/tests/retrieval.contract.test.ts[2m > [22mRAG-003 改写最多一次且不增加 attempt[2m > [22m改写后计划记录 rewrittenQuery，attempts 仍为 1
+[31m[1mAssertionError[22m: expected null to be '冷链药品运输温度要求' // Object.is equality[39m
+
+[32m- Expected:[39m 
+"冷链药品运输温度要求"
+
+[31m+ Received:[39m 
+null
+
+[36m [2m❯[22m apps/server/tests/retrieval.contract.test.ts:[2m134:33[22m[39m
+    [90m132| [39m    [35mconst[39m outcome [33m=[39m [35mawait[39m service[33m.[39m[34mretrieve[39m(plan[33m,[39m signal)
+    [90m133| [39m
+    [90m134| [39m    [34mexpect[39m(plan[33m.[39mrewrittenQuery)[33m.[39m[34mtoBe[39m([32m'冷链药品运输温度要求'[39m)
+    [90m   | [39m                                [31m^[39m
+    [90m135| [39m    [34mexpect[39m(outcome[33m.[39mattempts)[33m.[39m[34mtoBe[39m([34m1[39m)
+    [90m136| [39m  })
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[17/33]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m apps/server/tests/retrieval.contract.test.ts[2m > [22mRAG-004 空召回[2m > [22m没有候选时 gate=blocked，且不产生任何证据
+[31m[1mAssertionError[22m: expected [] to include 'no_evidence'[39m
+[36m [2m❯[22m apps/server/tests/retrieval.contract.test.ts:[2m150:38[22m[39m
+    [90m148| [39m    [34mexpect[39m(outcome[33m.[39mevidence[33m.[39mitems)[33m.[39m[34mtoEqual[39m([])
+    [90m149| [39m    [34mexpect[39m(outcome[33m.[39mgate[33m.[39mstatus)[33m.[39m[34mtoBe[39m([32m'blocked'[39m)
+    [90m150| [39m    [34mexpect[39m(outcome[33m.[39mgate[33m.[39mreasonCodes)[33m.[39m[34mtoContain[39m([32m'no_evidence'[39m)
+    [90m   | [39m                                     [31m^[39m
+    [90m151| [39m  })
+    [90m152| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[18/33]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m apps/server/tests/retrieval.contract.test.ts[2m > [22mRAG-004 空召回[2m > [22m空召回只查一次两通道，不追加第二轮
+[31m[1mAssertionError[22m: expected [] to have a length of 2 but got +0[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 2[39m
+[31m+ 0[39m
+
+[36m [2m❯[22m apps/server/tests/retrieval.contract.test.ts:[2m158:24[22m[39m
+    [90m156| [39m    [35mawait[39m service[33m.[39m[34mretrieve[39m([34mmakePlan[39m()[33m,[39m signal)
+    [90m157| [39m
+    [90m158| [39m    [34mexpect[39m(port[33m.[39mcalls)[33m.[39m[34mtoHaveLength[39m([34m2[39m)
+    [90m   | [39m                       [31m^[39m
+    [90m159| [39m  })
+    [90m160| [39m})
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[19/33]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m apps/server/tests/retrieval.contract.test.ts[2m > [22mRAG-005 scope 边界[2m > [22mBM25 SQL 同时带 active / revision / kb / indexVersion 过滤
+[31m[1mAssertionError[22m: expected '' to contain 'd.deleted_at IS NULL'[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- d.deleted_at IS NULL[39m
+
+[36m [2m❯[22m apps/server/tests/retrieval.contract.test.ts:[2m182:27[22m[39m
+    [90m180| [39m    })
+    [90m181| [39m
+    [90m182| [39m    [34mexpect[39m(statement[33m.[39msql)[33m.[39m[34mtoContain[39m([32m'd.deleted_at IS NULL'[39m)
+    [90m   | [39m                          [31m^[39m
+    [90m183| [39m    [34mexpect[39m(statement[33m.[39msql)[33m.[39m[34mtoContain[39m([32m'c.revision_id = d.active_revision[39m…
+    [90m184| [39m    [34mexpect[39m(statement[33m.[39msql)[33m.[39m[34mtoContain[39m([32m'c.knowledge_base_id = ANY($2::uui[39m…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[20/33]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m apps/server/tests/retrieval.contract.test.ts[2m > [22mRAG-005 scope 边界[2m > [22m向量 SQL 使用绑定 indexVersion 与余弦度量，并换算相似度
+[31m[1mAssertionError[22m: expected '' to contain 'c.embedding <=> $4::vector'[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- c.embedding <=> $4::vector[39m
+
+[36m [2m❯[22m apps/server/tests/retrieval.contract.test.ts:[2m197:27[22m[39m
+    [90m195| [39m    )
+    [90m196| [39m
+    [90m197| [39m    [34mexpect[39m(statement[33m.[39msql)[33m.[39m[34mtoContain[39m([32m'c.embedding <=> $4::vector'[39m)
+    [90m   | [39m                          [31m^[39m
+    [90m198| [39m    [34mexpect[39m(statement[33m.[39msql)[33m.[39m[34mtoContain[39m([32m'd.deleted_at IS NULL'[39m)
+    [90m199| [39m    [34mexpect[39m(statement[33m.[39msql)[33m.[39m[34mtoContain[39m([32m'c.index_version_id = ANY($3::uuid[39m…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[21/33]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m apps/server/tests/retrieval.contract.test.ts[2m > [22mRAG-006 配置边界[2m > [22mfinalK 决定进入证据的上限
+[31m[1mAssertionError[22m: expected +0 to be 1 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 1[39m
+[31m+ 0[39m
+
+[36m [2m❯[22m apps/server/tests/retrieval.contract.test.ts:[2m209:26[22m[39m
+    [90m207| [39m    [35mconst[39m outcome [33m=[39m [35mawait[39m service[33m.[39m[34mretrieve[39m([34mmakePlan[39m({ finalK[33m:[39m [34m1[39m })[33m,[39m si…
+    [90m208| [39m
+    [90m209| [39m    [34mexpect[39m(outcome[33m.[39mkept)[33m.[39m[34mtoBe[39m([34m1[39m)
+    [90m   | [39m                         [31m^[39m
+    [90m210| [39m    [34mexpect[39m(outcome[33m.[39mhits[33m.[39m[34mfilter[39m((hit) [33m=>[39m hit[33m.[39mkept))[33m.[39m[34mtoHaveLength[39m([34m1[39m)
+    [90m211| [39m  })
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22/33]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m apps/server/tests/retrieval.contract.test.ts[2m > [22mRAG-006 配置边界[2m > [22m启用阈值后只淘汰真实低于阈值的候选
+[31m[1mAssertionError[22m: expected +0 to be 1 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 1[39m
+[31m+ 0[39m
+
+[36m [2m❯[22m apps/server/tests/retrieval.contract.test.ts:[2m224:37[22m[39m
+    [90m222| [39m    [35mconst[39m outcome [33m=[39m [35mawait[39m service[33m.[39m[34mretrieve[39m([34mmakePlan[39m({ lowScoreThreshol…
+    [90m223| [39m
+    [90m224| [39m    [34mexpect[39m(outcome[33m.[39mdrops[33m.[39mlow_score)[33m.[39m[34mtoBe[39m([34m1[39m)
+    [90m   | [39m                                    [31m^[39m
+    [90m225| [39m    [34mexpect[39m(outcome[33m.[39mhits[33m.[39m[34mfind[39m((hit) [33m=>[39m hit[33m.[39mchunkId [33m===[39m [32m'c1'[39m)[33m?.[39mkept)[33m.[39m[34mtoB[39m…
+    [90m226| [39m    [34mexpect[39m(outcome[33m.[39mrecalled)[33m.[39m[34mtoBe[39m(outcome[33m.[39mkept [33m+[39m outcome[33m.[39mdrops[33m.[39mlow_sco…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[23/33]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m apps/server/tests/retrieval.contract.test.ts[2m > [22mRAG-007 引用映射[2m > [22m合法引用映射到同 run 的 kept 证据，非法编号被标记
+[31m[1mAssertionError[22m: expected [] to have a length of 1 but got +0[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 1[39m
+[31m+ 0[39m
+
+[36m [2m❯[22m apps/server/tests/retrieval.contract.test.ts:[2m249:23[22m[39m
+    [90m247| [39m    [35mconst[39m keptHit [33m=[39m outcome[33m.[39mhits[33m.[39m[34mfind[39m((hit) [33m=>[39m hit[33m.[39mkept [33m&&[39m hit[33m.[39mn [33m===[39m [34m1[39m)
+    [90m248| [39m
+    [90m249| [39m    [34mexpect[39m(citations)[33m.[39m[34mtoHaveLength[39m([34m1[39m)
+    [90m   | [39m                      [31m^[39m
+    [90m250| [39m    [34mexpect[39m(citations[[34m0[39m][33m.[39mchunkId)[33m.[39m[34mtoBe[39m(keptHit[33m?.[39mchunkId)
+    [90m251| [39m    [34mexpect[39m(citations[[34m0[39m][33m.[39mrevisionId)[33m.[39m[34mtoBe[39m(keptHit[33m?.[39mrevisionId)
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[24/33]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m apps/server/tests/retrieval.contract.test.ts[2m > [22mRAG-007 引用映射[2m > [22m未保留候选不能被引用
+[31m[1mAssertionError[22m: expected [] to have a length of 1 but got +0[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 1[39m
+[31m+ 0[39m
+
+[36m [2m❯[22m apps/server/tests/retrieval.contract.test.ts:[2m263:28[22m[39m
+    [90m261| [39m
+    [90m262| [39m    [34mexpect[39m(citations)[33m.[39m[34mtoEqual[39m([])
+    [90m263| [39m    [34mexpect[39m(citationErrors)[33m.[39m[34mtoHaveLength[39m([34m1[39m)
+    [90m   | [39m                           [31m^[39m
+    [90m264| [39m  })
+    [90m265| [39m})
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[25/33]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m apps/server/tests/run.contract.test.ts[2m > [22mRAG-008 流终态与事件序号[2m > [22mseq 从 1 连续递增，终态唯一且位于末尾
+[31m[1mAssertionError[22m: expected [] to have a length of 1 but got +0[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 1[39m
+[31m+ 0[39m
+
+[36m [2m❯[22m apps/server/tests/run.contract.test.ts:[2m50:91[22m[39m
+    [90m 48| [39m      execution[33m.[39mevents[33m.[39m[34mmap[39m((_[33m,[39m index) [33m=>[39m index [33m+[39m [34m1[39m)
+    [90m 49| [39m    )
+    [90m 50| [39m    [34mexpect[39m(execution[33m.[39mevents[33m.[39m[34mfilter[39m((event) [33m=>[39m [33mTERMINAL_EVENT_TYPES[39m[33m.[39m[34minc[39m…
+    [90m   | [39m                                                                                          [31m^[39m
+    [90m 51| [39m    [34mexpect[39m(execution[33m.[39mevents[33m.[39m[34mat[39m([33m-[39m[34m1[39m)[33m?.[39mtype)[33m.[39m[34mtoBe[39m([32m'run.completed'[39m)
+    [90m 52| [39m  })
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[26/33]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m apps/server/tests/run.contract.test.ts[2m > [22mRAG-008 流终态与事件序号[2m > [22m终态后禁止再写事件
+[31m[1mAssertionError[22m: expected [Function] to throw an error[39m
+
+[32m- Expected:[39m 
+null
+
+[31m+ Received:[39m 
+undefined
+
+[36m [2m❯[22m apps/server/tests/run.contract.test.ts:[2m60:63[22m[39m
+    [90m 58| [39m    writer[33m.[39m[34memit[39m([32m'run.completed'[39m[33m,[39m { status[33m:[39m [32m'ok'[39m })
+    [90m 59| [39m
+    [90m 60| [39m    [34mexpect[39m(() [33m=>[39m writer[33m.[39m[34memit[39m([32m'answer.delta'[39m[33m,[39m { text[33m:[39m [32m'迟到'[39m }))[33m.[39m[34mtoThro[39m…
+    [90m   | [39m                                                              [31m^[39m
+    [90m 61| [39m    [34mexpect[39m(writer[33m.[39mevents[33m.[39m[34mmap[39m((event) [33m=>[39m event[33m.[39mseq))[33m.[39m[34mtoEqual[39m([[34m1[39m[33m,[39m [34m2[39m])
+    [90m 62| [39m  })
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[27/33]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m apps/server/tests/run.contract.test.ts[2m > [22mRAG-008 流终态与事件序号[2m > [22mNDJSON 每行可解析且 runId 一致
+[31m[1mAssertionError[22m: expected [ +0, +0, +0 ] to deeply equal [ 1, 2, 3 ][39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[2m  Array [[22m
+[32m-   1,[39m
+[32m-   2,[39m
+[32m-   3,[39m
+[31m+   0,[39m
+[31m+   0,[39m
+[31m+   0,[39m
+[2m  ][22m
+
+[36m [2m❯[22m apps/server/tests/run.contract.test.ts:[2m79:43[22m[39m
+    [90m 77| [39m    [34mexpect[39m(lines)[33m.[39m[34mtoHaveLength[39m([34m3[39m)
+    [90m 78| [39m    [34mexpect[39m(lines[33m.[39m[34mevery[39m((line) [33m=>[39m line[33m.[39mrunId [33m===[39m [32m'run-x'[39m))[33m.[39m[34mtoBe[39m([35mtrue[39m)
+    [90m 79| [39m    [34mexpect[39m(lines[33m.[39m[34mmap[39m((line) [33m=>[39m line[33m.[39mseq))[33m.[39m[34mtoEqual[39m([[34m1[39m[33m,[39m [34m2[39m[33m,[39m [34m3[39m])
+    [90m   | [39m                                          [31m^[39m
+    [90m 80| [39m  })
+    [90m 81| [39m})
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[28/33]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m apps/server/tests/run.contract.test.ts[2m > [22mRAG-009 停止[2m > [22mabort 后保留已生成文本，run=stopped，终态为 run.cancelled
+[31m[1mAssertionError[22m: expected 'ok' to be 'stopped' // Object.is equality[39m
+
+Expected: [32m"stopped"[39m
+Received: [31m"ok"[39m
+
+[36m [2m❯[22m apps/server/tests/run.contract.test.ts:[2m94:44[22m[39m
+    [90m 92| [39m    [35mconst[39m execution [33m=[39m [35mawait[39m executor[33m.[39m[34mexecute[39m([34mmakeSnapshot[39m()[33m,[39m controlle…
+    [90m 93| [39m
+    [90m 94| [39m    [34mexpect[39m(execution[33m.[39mpayload[33m.[39mtrace[33m.[39mstatus)[33m.[39m[34mtoBe[39m([32m'stopped'[39m)
+    [90m   | [39m                                           [31m^[39m
+    [90m 95| [39m    [34mexpect[39m(execution[33m.[39mpayload[33m.[39mtrace[33m.[39mans)[33m.[39m[34mtoBe[39m([32m'第一段。'[39m)
+    [90m 96| [39m    [34mexpect[39m(execution[33m.[39mpayload[33m.[39mtrace[33m.[39mstopEnum)[33m.[39m[34mtoBe[39m([32m'cancelled'[39m)
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[29/33]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m apps/server/tests/run.contract.test.ts[2m > [22mRAG-009 停止[2m > [22m未产生 answer token 时停止，不残留三点（进程投影见 PROC-003）
+[31m[1mAssertionError[22m: expected 'ok' to be 'stopped' // Object.is equality[39m
+
+Expected: [32m"stopped"[39m
+Received: [31m"ok"[39m
+
+[36m [2m❯[22m apps/server/tests/run.contract.test.ts:[2m107:44[22m[39m
+    [90m105| [39m    [35mconst[39m execution [33m=[39m [35mawait[39m executor[33m.[39m[34mexecute[39m([34mmakeSnapshot[39m()[33m,[39m controlle…
+    [90m106| [39m
+    [90m107| [39m    [34mexpect[39m(execution[33m.[39mpayload[33m.[39mtrace[33m.[39mstatus)[33m.[39m[34mtoBe[39m([32m'stopped'[39m)
+    [90m   | [39m                                           [31m^[39m
+    [90m108| [39m    [34mexpect[39m(execution[33m.[39mpayload[33m.[39mtrace[33m.[39mans)[33m.[39m[34mtoBe[39m([32m''[39m)
+    [90m109| [39m    [34mexpect[39m(execution[33m.[39mevents[33m.[39m[34mfilter[39m((event) [33m=>[39m event[33m.[39mtype [33m===[39m [32m'answer.d[39m…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[30/33]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m apps/server/tests/run.contract.test.ts[2m > [22mRAG-010 队列[2m > [22m同会话串行：活跃期间不派发下一项，终态后按 position 派发
+[31m[1mError[22m: RAG-010: 首个等待项必须可派发[39m
+[36m [2m❯[22m apps/server/tests/run.contract.test.ts:[2m138:36[22m[39m
+    [90m136| [39m
+    [90m137| [39m    [35mconst[39m dispatched [33m=[39m queue[33m.[39m[34mdispatchNext[39m([32m'conv-1'[39m)
+    [90m138| [39m    [35mif[39m (dispatched [33m===[39m [35mnull[39m) [35mthrow[39m [35mnew[39m [33mError[39m([32m'RAG-010: 首个等待项必须[39m…
+    [90m   | [39m                                   [31m^[39m
+    [90m139| [39m
+    [90m140| [39m    [34mexpect[39m(dispatched[33m.[39mqueueId)[33m.[39m[34mtoBe[39m(first[33m.[39mqueueId)
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[31/33]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m apps/server/tests/run.contract.test.ts[2m > [22mRAG-010 队列[2m > [22m插话只入队并标记下一轮，不抢占活跃 run
+[31m[1mAssertionError[22m: expected false to be true // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- true[39m
+[31m+ false[39m
+
+[36m [2m❯[22m apps/server/tests/run.contract.test.ts:[2m178:39[22m[39m
+    [90m176| [39m    [34mexpect[39m(steer[33m.[39msteer)[33m.[39m[34mtoBe[39m([35mtrue[39m)
+    [90m177| [39m    [34mexpect[39m(steer[33m.[39mstatus)[33m.[39m[34mtoBe[39m([32m'wait'[39m)
+    [90m178| [39m    [34mexpect[39m(queue[33m.[39m[34mhasActive[39m([32m'conv-1'[39m))[33m.[39m[34mtoBe[39m([35mtrue[39m)
+    [90m   | [39m                                      [31m^[39m
+    [90m179| [39m    [34mexpect[39m(running[33m.[39msnapshot[33m.[39mquery)[33m.[39m[34mtoBe[39m([32m'正在跑的问题'[39m)
+    [90m180| [39m    [34mexpect[39m(queue[33m.[39m[34mdispatchNext[39m([32m'conv-1'[39m))[33m.[39m[34mtoBeNull[39m()
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[32/33]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m apps/server/tests/run.contract.test.ts[2m > [22mRAG-001/002 执行器维度[2m > [22m同一快照只创建一次计划，计划 ID 稳定
+[31m[1mAssertionError[22m: expected +0 to be 1 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 1[39m
+[31m+ 0[39m
+
+[36m [2m❯[22m apps/server/tests/run.contract.test.ts:[2m191:28[22m[39m
+    [90m189| [39m    [35mconst[39m planEvent [33m=[39m execution[33m.[39mevents[33m.[39m[34mfind[39m((event) [33m=>[39m event[33m.[39mtype [33m===[39m …
+    [90m190| [39m
+    [90m191| [39m    [34mexpect[39m([34mplannerCalls[39m())[33m.[39m[34mtoBe[39m([34m1[39m)
+    [90m   | [39m                           [31m^[39m
+    [90m192| [39m    [34mexpect[39m(planEvent[33m?.[39mdata[33m.[39mplanId)[33m.[39m[34mtoMatch[39m([36m/^plan-[0-9a-f]{10}$/[39m)
+    [90m193| [39m    [34mexpect[39m(execution[33m.[39mpayload[33m.[39mretrieval[33m.[39mattempts)[33m.[39m[34mtoHaveLength[39m([34m1[39m)
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[33/33]⎯[22m[39m
+
+[2m Test Files [22m [1m[31m4 failed[39m[22m[2m | [22m[1m[32m1 passed[39m[22m[90m (5)[39m
+[2m      Tests [22m [1m[31m33 failed[39m[22m[2m | [22m[1m[32m15 passed[39m[22m[90m (48)[39m
+[2m   Start at [22m 00:33:13
+[2m   Duration [22m 571ms[2m (transform 222ms, setup 0ms, collect 530ms, tests 82ms, environment 1ms, prepare 721ms)[22m
+

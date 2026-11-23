@@ -1,0 +1,71 @@
+# TDD RED — thread state (send/stop) — 2026-11-23T09:17:03+08:00
+# command: node node_modules/vitest/vitest.mjs run apps/client/src/composables
+
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90mC:/Users/123/Desktop/Kore-Rag[39m
+
+ [31m❯[39m apps/client/src/composables/use-thread.test.ts [2m([22m[2m5 tests[22m[2m | [22m[31m3 failed[39m[2m)[22m[90m 8[2mms[22m[39m
+[31m   [31m×[31m THREAD-001 发送[2m > [22m发送后先落一条用户消息，再落一条 dots 态的助手消息[90m 5[2mms[22m[31m[39m
+[31m     → expected [] to have a length of 2 but got +0[39m
+[31m   [31m×[31m THREAD-001 发送[2m > [22m生成中再次发送被忽略，不重复入队[90m 0[2mms[22m[31m[39m
+[31m     → expected [] to have a length of 2 but got +0[39m
+[31m   [31m×[31m THREAD-002 停止[2m > [22m停止把进行中的助手消息置为 stopped，不编造回答[90m 1[2mms[22m[31m[39m
+[31m     → Cannot read properties of undefined (reading 'status')[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[1m[7m Failed Tests 3 [27m[22m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[31m[1m[7m FAIL [27m[22m[39m apps/client/src/composables/use-thread.test.ts[2m > [22mTHREAD-001 发送[2m > [22m发送后先落一条用户消息，再落一条 dots 态的助手消息
+[31m[1mAssertionError[22m: expected [] to have a length of 2 but got +0[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 2[39m
+[31m+ 0[39m
+
+[36m [2m❯[22m apps/client/src/composables/use-thread.test.ts:[2m25:35[22m[39m
+    [90m 23| [39m    thread[33m.[39m[34msend[39m([32m'偏差记录要留哪些字段？'[39m)
+    [90m 24| [39m
+    [90m 25| [39m    [34mexpect[39m(thread[33m.[39mmessages[33m.[39mvalue)[33m.[39m[34mtoHaveLength[39m([34m2[39m)
+    [90m   | [39m                                  [31m^[39m
+    [90m 26| [39m    [34mexpect[39m(thread[33m.[39mmessages[33m.[39mvalue[[34m0[39m])[33m.[39m[34mtoMatchObject[39m({ role[33m:[39m [32m'user'[39m[33m,[39m tex…
+    [90m 27| [39m    [34mexpect[39m(thread[33m.[39mmessages[33m.[39mvalue[[34m1[39m][33m.[39mrole)[33m.[39m[34mtoBe[39m([32m'assistant'[39m)
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m apps/client/src/composables/use-thread.test.ts[2m > [22mTHREAD-001 发送[2m > [22m生成中再次发送被忽略，不重复入队
+[31m[1mAssertionError[22m: expected [] to have a length of 2 but got +0[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 2[39m
+[31m+ 0[39m
+
+[36m [2m❯[22m apps/client/src/composables/use-thread.test.ts:[2m40:35[22m[39m
+    [90m 38| [39m    thread[33m.[39m[34msend[39m([32m'第二个问题'[39m)
+    [90m 39| [39m
+    [90m 40| [39m    [34mexpect[39m(thread[33m.[39mmessages[33m.[39mvalue)[33m.[39m[34mtoHaveLength[39m([34m2[39m)
+    [90m   | [39m                                  [31m^[39m
+    [90m 41| [39m    [34mexpect[39m(thread[33m.[39mdraft[33m.[39mvalue)[33m.[39m[34mtoBe[39m([32m''[39m)
+    [90m 42| [39m  })
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m apps/client/src/composables/use-thread.test.ts[2m > [22mTHREAD-002 停止[2m > [22m停止把进行中的助手消息置为 stopped，不编造回答
+[31m[1mTypeError[22m: Cannot read properties of undefined (reading 'status')[39m
+[36m [2m❯[22m apps/client/src/composables/use-thread.test.ts:[2m52:37[22m[39m
+    [90m 50| [39m    thread[33m.[39m[34mstop[39m()
+    [90m 51| [39m
+    [90m 52| [39m    [34mexpect[39m(thread[33m.[39mmessages[33m.[39mvalue[[34m1[39m][33m.[39mstatus)[33m.[39m[34mtoBe[39m([32m'stopped'[39m)
+    [90m   | [39m                                    [31m^[39m
+    [90m 53| [39m    [34mexpect[39m(thread[33m.[39mmessages[33m.[39mvalue[[34m1[39m][33m.[39mtext)[33m.[39m[34mtoBe[39m([32m''[39m)
+    [90m 54| [39m    [34mexpect[39m(thread[33m.[39mrunning[33m.[39mvalue)[33m.[39m[34mtoBe[39m([35mfalse[39m)
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯[22m[39m
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m3 failed[39m[22m[2m | [22m[1m[32m2 passed[39m[22m[90m (5)[39m
+[2m   Start at [22m 09:17:04
+[2m   Duration [22m 362ms[2m (transform 27ms, setup 0ms, collect 30ms, tests 8ms, environment 0ms, prepare 104ms)[22m
+

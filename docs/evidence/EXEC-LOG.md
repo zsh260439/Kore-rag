@@ -15,10 +15,15 @@
 | 评审修正 | 16 项正确性缺陷 | `REVIEW-01.md` | 完成 |
 | 纵向闭环 | dots / template / stopped 三次 run + 回放一致 | `smoke/` | 完成 |
 | 新增控件预期稿 | 三状态 HTML + 截图 + 规格表 | `docs/ui-expected/` | 待用户确认 |
-| 客户端界面 | 未创建 | — | 未开始（门禁） |
+| 客户端界面 T-17~T-20 | 外壳 / 消息流 / 过程区 / 欢迎屏 / 输入区 | `ui/*.png`、`TDD-RED-04..08`、`TDD-GREEN-05..07` | 完成 |
+| DS4.1 代码审查收敛（本轮） | `answer-tokens` 双函数合并为单遍解析器，删除补丁测试 | `TDD-RED-09.log`、`TDD-GREEN-08.log` | 完成 |
 | HTTP / Nest 装配 | 未创建 | — | 未开始（G0-N1） |
 | 真实 PG / pgvector | 未执行 | — | 未开始（G0-N2） |
 | 评测域与 Console | 未创建 | — | 未开始 |
+
+本轮收敛说明（不属规则，属事实）：`HEAD` 的 `bindRefPunctuation` 会把紧跟角标的中文标点（含 `，`）并入角标片段；合并重构不改变既有行为，只把两道工序合成一次遍历。上一轮合并时新写的测试把该处期望误写成"逗号留在文本"，本轮按已提交基线纠正期望值，并**重跑有效 RED**（stub 返回整段文本，4 条真实断言失败，`TDD-RED-09.log`）后才 GREEN。这是修正未通过过的新测试，不是改已绿基线。验证结果：96/96 用例通过、`vue-tsc` 0 错、client `vite build` 成功。
+
+环境备注：pnpm 11 不再读根 `package.json` 的 `pnpm.onlyBuiltDependencies`（该字段已在 `pnpm-workspace.yaml` 中存在），每次 `pnpm exec` 会打印 `ERR_PNPM_IGNORED_BUILDS` 与 install 警告；三条验证命令的退出码均为 0，警告不影响产物。本轮不改动依赖配置。
 
 TDD 证据链：
 
@@ -34,7 +39,7 @@ TDD 证据链：
 |---|---|---|
 | G0-N1 | 服务端只建领域层，暂不装 Nest HTTP/DI | 零；装配阶段加 controller/module，不改算法 |
 | G0-N2 | 检索 SQL 以构造器 + 端口 fixture 验证，未连真实 PG | 零；P5 用同条件跑集成，构造器不重写 |
-| G0-N3 | 客户端未创建 | 零；无 UI 代码 |
+| G0-N3 | 客户端未创建（**已解除**：用户 2026-11-23 指令按模块搭前端骨架，T-17~T-20 已落地） | 零；原判断时无 UI 代码 |
 
 ## 3 未决（需用户决定，Agent 不取默认值）
 

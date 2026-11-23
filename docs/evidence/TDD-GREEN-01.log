@@ -1,0 +1,26 @@
+# TDD GREEN evidence — 2026-11-23T00:37:42+08:00
+# commands: tsc -p apps/server/tsconfig.json --noEmit ; vitest run ; tsx scripts/rag-smoke.ts
+
+## typecheck (empty = ok)
+
+## vitest
+ [32m✓[39m apps/server/tests/mode.contract.test.ts [2m([22m[2m8 tests[22m[2m)[22m[90m 4[2mms[22m[39m
+ [32m✓[39m apps/server/tests/retrieval.contract.test.ts [2m([22m[2m19 tests[22m[2m)[22m[90m 12[2mms[22m[39m
+ [32m✓[39m apps/server/tests/process.contract.test.ts [2m([22m[2m7 tests[22m[2m)[22m[90m 12[2mms[22m[39m
+ [32m✓[39m apps/server/tests/run.contract.test.ts [2m([22m[2m9 tests[22m[2m)[22m[90m 13[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m5 passed[39m[22m[90m (5)[39m
+[2m      Tests [22m [1m[32m48 passed[39m[22m[90m (48)[39m
+[2m   Start at [22m 00:37:44
+[2m   Duration [22m 635ms[2m (transform 262ms, setup 0ms, collect 767ms, tests 46ms, environment 1ms, prepare 722ms)[22m
+
+
+## smoke
+
+运行时间：2026-11-22T16:37:45.893Z
+
+- run-dots：status=ok processKind=dots attempts=1 cites=2 kept=3 dots=false phase=done
+- run-template：status=ok processKind=template attempts=1 cites=1 kept=3 dots=false phase=done
+- run-stopped：status=stopped processKind=template attempts=1 cites=0 kept=3 dots=false phase=stopped
+
+历史回放一致：是

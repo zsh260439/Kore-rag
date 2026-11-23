@@ -1,0 +1,14 @@
+# TDD GREEN — T-09 API increment contract — 2026-11-23T08:11:00+08:00
+# commands: tsc -p apps/server/tsconfig.json --noEmit ; vitest run
+
+## typecheck (empty = ok)
+
+## vitest
+ [32m✓[39m apps/server/tests/process.contract.test.ts [2m([22m[2m9 tests[22m[2m)[22m[90m 17[2mms[22m[39m
+ [32m✓[39m apps/server/tests/run.contract.test.ts [2m([22m[2m14 tests[22m[2m)[22m[90m 21[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m7 passed[39m[22m[90m (7)[39m
+[2m      Tests [22m [1m[32m77 passed[39m[22m[90m (77)[39m
+[2m   Start at [22m 08:11:01
+[2m   Duration [22m 743ms[2m (transform 378ms, setup 0ms, collect 1.18s, tests 87ms, environment 1ms, prepare 1.13s)[22m
+

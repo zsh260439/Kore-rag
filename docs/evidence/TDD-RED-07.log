@@ -1,0 +1,49 @@
+# TDD RED — ref at paragraph end — 2026-11-23T09:00:47+08:00
+# command: node node_modules/vitest/vitest.mjs run apps/client/src/utils/answer-tokens.bind.test.ts
+
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90mC:/Users/123/Desktop/Kore-Rag[39m
+
+ [31m❯[39m apps/client/src/utils/answer-tokens.bind.test.ts [2m([22m[2m3 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[90m 8[2mms[22m[39m
+[31m   [31m×[31m ANSWER-TOKENS 段末角标[2m > [22m角标正好在段末时标点不重复[90m 6[2mms[22m[31m[39m
+[31m     → expected [ { kind: 'text', text: '见' }, …(2) ] to deeply equal [ { kind: 'text', text: '见' }, …(1) ][39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[1m[7m Failed Tests 1 [27m[22m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[31m[1m[7m FAIL [27m[22m[39m apps/client/src/utils/answer-tokens.bind.test.ts[2m > [22mANSWER-TOKENS 段末角标[2m > [22m角标正好在段末时标点不重复
+[31m[1mAssertionError[22m: expected [ { kind: 'text', text: '见' }, …(2) ] to deeply equal [ { kind: 'text', text: '见' }, …(1) ][39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[2m  Array [[22m
+[2m    Object {[22m
+[2m      "kind": "text",[22m
+[2m      "text": "见",[22m
+[2m    },[22m
+[2m    Object {[22m
+[2m      "kind": "ref-punct",[22m
+[2m      "n": 1,[22m
+[2m      "punct": "。",[22m
+[2m    },[22m
+[31m+   Object {[39m
+[31m+     "kind": "text",[39m
+[31m+     "text": "。",[39m
+[31m+   },[39m
+[2m  ][22m
+
+[36m [2m❯[22m apps/client/src/utils/answer-tokens.bind.test.ts:[2m31:20[22m[39m
+    [90m 29| [39m    [35mconst[39m inline [33m=[39m [34mbindRefPunctuation[39m([34mtokenizeParagraph[39m([32m'见[[1]]。'[39m))
+    [90m 30| [39m
+    [90m 31| [39m    [34mexpect[39m(inline)[33m.[39m[34mtoEqual[39m([
+    [90m   | [39m                   [31m^[39m
+    [90m 32| [39m      { kind[33m:[39m [32m'text'[39m[33m,[39m text[33m:[39m [32m'见'[39m }[33m,[39m
+    [90m 33| [39m      { kind[33m:[39m [32m'ref-punct'[39m[33m,[39m n[33m:[39m [34m1[39m[33m,[39m punct[33m:[39m [32m'。'[39m }
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯[22m[39m
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m2 passed[39m[22m[90m (3)[39m
+[2m   Start at [22m 09:00:47
+[2m   Duration [22m 467ms[2m (transform 30ms, setup 0ms, collect 34ms, tests 8ms, environment 0ms, prepare 114ms)[22m
+

@@ -1,0 +1,173 @@
+# TDD RED — T-09 API increment contract — 2026-11-23T08:10:39+08:00
+# command: node node_modules/vitest/vitest.mjs run apps/server/tests/api.contract.test.ts
+
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90mC:/Users/123/Desktop/Kore-Rag[39m
+
+ [31m❯[39m apps/server/tests/api.contract.test.ts [2m([22m[2m8 tests[22m[2m | [22m[31m7 failed[39m[2m)[22m[90m 13[2mms[22m[39m
+[31m   [31m×[31m API-001 缺省值与快照回显[2m > [22m显式 think=true 时保留 template 叙事版本，其余选项不被动过[90m 4[2mms[22m[31m[39m
+[31m     → expected false to be true // Object.is equality[39m
+[31m   [31m×[31m API-001 缺省值与快照回显[2m > [22m请求里的 kbIds/documentIds 被原样记进快照，不去猜[90m 1[2mms[22m[31m[39m
+[31m     → expected [] to deeply equal [ 'doc-9' ][39m
+[31m   [31m×[31m API-002 非法组合与输入[2m > [22magentic + think=false 返回 400 INVALID_RUN_OPTIONS，不静默修正[90m 0[2mms[22m[31m[39m
+[31m     → expected true to be false // Object.is equality[39m
+[31m   [31m×[31m API-002 非法组合与输入[2m > [22magentic 省略 think 时不替客户端补 true[90m 0[2mms[22m[31m[39m
+[31m     → expected true to be false // Object.is equality[39m
+[31m   [31m×[31m API-002 非法组合与输入[2m > [22m空 query 返回 400 INVALID_INPUT[90m 1[2mms[22m[31m[39m
+[31m     → expected true to be false // Object.is equality[39m
+[31m   [31m×[31m API-003 排队快照[2m > [22m排队项带 mode/think/processKind，与 run 快照一致[90m 3[2mms[22m[31m[39m
+[31m     → expected { Object (queueId, status, ...) } to match object { queueId: 'q-1', …(7) }
+(1 matching property omitted from actual)[39m
+[31m   [31m×[31m API-003 排队快照[2m > [22magentic 快照的排队项 processKind 为 reasoning[90m 1[2mms[22m[31m[39m
+[31m     → expected 'dots' to be 'reasoning' // Object.is equality[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[1m[7m Failed Tests 7 [27m[22m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[31m[1m[7m FAIL [27m[22m[39m apps/server/tests/api.contract.test.ts[2m > [22mAPI-001 缺省值与快照回显[2m > [22m显式 think=true 时保留 template 叙事版本，其余选项不被动过
+[31m[1mAssertionError[22m: expected false to be true // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- true[39m
+[31m+ false[39m
+
+[36m [2m❯[22m apps/server/tests/api.contract.test.ts:[2m47:35[22m[39m
+    [90m 45| [39m    [34mexpect[39m(result[33m.[39mok)[33m.[39m[34mtoBe[39m([35mtrue[39m)
+    [90m 46| [39m    [35mif[39m ([33m![39mresult[33m.[39mok) [35mreturn[39m
+    [90m 47| [39m    [34mexpect[39m(result[33m.[39msnapshot[33m.[39mthink)[33m.[39m[34mtoBe[39m([35mtrue[39m)
+    [90m   | [39m                                  [31m^[39m
+    [90m 48| [39m    [34mexpect[39m(result[33m.[39msnapshot[33m.[39mweb)[33m.[39m[34mtoBe[39m([35mtrue[39m)
+    [90m 49| [39m    [34mexpect[39m(result[33m.[39msnapshot[33m.[39mrewrite)[33m.[39m[34mtoBe[39m([35mtrue[39m)
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/7]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m apps/server/tests/api.contract.test.ts[2m > [22mAPI-001 缺省值与快照回显[2m > [22m请求里的 kbIds/documentIds 被原样记进快照，不去猜
+[31m[1mAssertionError[22m: expected [] to deeply equal [ 'doc-9' ][39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- Array [[39m
+[32m-   "doc-9",[39m
+[32m- ][39m
+[31m+ Array [][39m
+
+[36m [2m❯[22m apps/server/tests/api.contract.test.ts:[2m59:41[22m[39m
+    [90m 57| [39m    [35mif[39m ([33m![39mresult[33m.[39mok) [35mreturn[39m
+    [90m 58| [39m    [34mexpect[39m(result[33m.[39msnapshot[33m.[39mkbIds)[33m.[39m[34mtoEqual[39m([])
+    [90m 59| [39m    [34mexpect[39m(result[33m.[39msnapshot[33m.[39mdocumentIds)[33m.[39m[34mtoEqual[39m([[32m'doc-9'[39m])
+    [90m   | [39m                                        [31m^[39m
+    [90m 60| [39m  })
+    [90m 61| [39m})
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/7]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m apps/server/tests/api.contract.test.ts[2m > [22mAPI-002 非法组合与输入[2m > [22magentic + think=false 返回 400 INVALID_RUN_OPTIONS，不静默修正
+[31m[1mAssertionError[22m: expected true to be false // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- false[39m
+[31m+ true[39m
+
+[36m [2m❯[22m apps/server/tests/api.contract.test.ts:[2m67:23[22m[39m
+    [90m 65| [39m    [35mconst[39m result [33m=[39m [34mparseSendMessage[39m([34mbody[39m({ mode[33m:[39m [32m'agentic'[39m[33m,[39m think[33m:[39m [35mfal[39m…
+    [90m 66| [39m
+    [90m 67| [39m    [34mexpect[39m(result[33m.[39mok)[33m.[39m[34mtoBe[39m([35mfalse[39m)
+    [90m   | [39m                      [31m^[39m
+    [90m 68| [39m    [35mif[39m (result[33m.[39mok) [35mreturn[39m
+    [90m 69| [39m    [34mexpect[39m(result[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m400[39m)
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/7]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m apps/server/tests/api.contract.test.ts[2m > [22mAPI-002 非法组合与输入[2m > [22magentic 省略 think 时不替客户端补 true
+[31m[1mAssertionError[22m: expected true to be false // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- false[39m
+[31m+ true[39m
+
+[36m [2m❯[22m apps/server/tests/api.contract.test.ts:[2m76:23[22m[39m
+    [90m 74| [39m    [35mconst[39m result [33m=[39m [34mparseSendMessage[39m([34mbody[39m({ mode[33m:[39m [32m'agentic'[39m })[33m,[39m context)
+    [90m 75| [39m
+    [90m 76| [39m    [34mexpect[39m(result[33m.[39mok)[33m.[39m[34mtoBe[39m([35mfalse[39m)
+    [90m   | [39m                      [31m^[39m
+    [90m 77| [39m    [35mif[39m (result[33m.[39mok) [35mreturn[39m
+    [90m 78| [39m    [34mexpect[39m(result[33m.[39mcode)[33m.[39m[34mtoBe[39m([32m'INVALID_RUN_OPTIONS'[39m)
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/7]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m apps/server/tests/api.contract.test.ts[2m > [22mAPI-002 非法组合与输入[2m > [22m空 query 返回 400 INVALID_INPUT
+[31m[1mAssertionError[22m: expected true to be false // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- false[39m
+[31m+ true[39m
+
+[36m [2m❯[22m apps/server/tests/api.contract.test.ts:[2m84:23[22m[39m
+    [90m 82| [39m    [35mconst[39m result [33m=[39m [34mparseSendMessage[39m([34mbody[39m({ query[33m:[39m [32m'   '[39m })[33m,[39m context)
+    [90m 83| [39m
+    [90m 84| [39m    [34mexpect[39m(result[33m.[39mok)[33m.[39m[34mtoBe[39m([35mfalse[39m)
+    [90m   | [39m                      [31m^[39m
+    [90m 85| [39m    [35mif[39m (result[33m.[39mok) [35mreturn[39m
+    [90m 86| [39m    [34mexpect[39m(result[33m.[39mcode)[33m.[39m[34mtoBe[39m([32m'INVALID_INPUT'[39m)
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/7]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m apps/server/tests/api.contract.test.ts[2m > [22mAPI-003 排队快照[2m > [22m排队项带 mode/think/processKind，与 run 快照一致
+[31m[1mAssertionError[22m: expected { Object (queueId, status, ...) } to match object { queueId: 'q-1', …(7) }
+(1 matching property omitted from actual)[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[2m  Object {[22m
+[2m    "conversationId": "conv-1",[22m
+[2m    "mode": "rag",[22m
+[2m    "position": 2,[22m
+[32m-   "processKind": "template",[39m
+[31m+   "processKind": "dots",[39m
+[2m    "queueId": "q-1",[22m
+[2m    "runId": "run-1",[22m
+[2m    "status": "wait",[22m
+[32m-   "think": true,[39m
+[31m+   "think": false,[39m
+[2m  }[22m
+
+[36m [2m❯[22m apps/server/tests/api.contract.test.ts:[2m103:20[22m[39m
+    [90m101| [39m    })
+    [90m102| [39m
+    [90m103| [39m    [34mexpect[39m(queued)[33m.[39m[34mtoMatchObject[39m({
+    [90m   | [39m                   [31m^[39m
+    [90m104| [39m      queueId[33m:[39m [32m'q-1'[39m[33m,[39m
+    [90m105| [39m      conversationId[33m:[39m [32m'conv-1'[39m[33m,[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/7]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m apps/server/tests/api.contract.test.ts[2m > [22mAPI-003 排队快照[2m > [22magentic 快照的排队项 processKind 为 reasoning
+[31m[1mAssertionError[22m: expected 'dots' to be 'reasoning' // Object.is equality[39m
+
+Expected: [32m"reasoning"[39m
+Received: [31m"dots"[39m
+
+[36m [2m❯[22m apps/server/tests/api.contract.test.ts:[2m127:32[22m[39m
+    [90m125| [39m    })
+    [90m126| [39m
+    [90m127| [39m    [34mexpect[39m(queued[33m.[39mprocessKind)[33m.[39m[34mtoBe[39m([32m'reasoning'[39m)
+    [90m   | [39m                               [31m^[39m
+    [90m128| [39m    [34mexpect[39m(queued[33m.[39mmode)[33m.[39m[34mtoBe[39m([32m'agentic'[39m)
+    [90m129| [39m  })
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/7]⎯[22m[39m
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m7 failed[39m[22m[2m | [22m[1m[32m1 passed[39m[22m[90m (8)[39m
+[2m   Start at [22m 08:10:40
+[2m   Duration [22m 448ms[2m (transform 43ms, setup 0ms, collect 65ms, tests 13ms, environment 0ms, prepare 112ms)[22m
+
