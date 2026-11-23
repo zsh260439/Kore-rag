@@ -255,6 +255,7 @@ export class RagRunExecutor {
       state.error = {
         code: API_ERROR.emptyModelResponse,
         message: 'provider 返回空回答，已按失败终止本次 run',
+        stage: '生成',
         details: null,
         requestId: null,
         spanId: span.span
@@ -416,12 +417,13 @@ export class RagRunExecutor {
 
 function toPublicError(cause: unknown): PublicError {
   if (cause instanceof RetrievalScopeError) {
-    return { code: cause.code, message: cause.message, details: null, requestId: null, spanId: null }
+    return { code: cause.code, message: cause.message, stage: '检索', details: null, requestId: null, spanId: null }
   }
 
   return {
     code: API_ERROR.providerError,
     message: cause instanceof Error ? cause.message : '执行失败',
+    stage: null,
     details: null,
     requestId: null,
     spanId: null

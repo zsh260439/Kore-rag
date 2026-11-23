@@ -1,4 +1,4 @@
-import type { GateStatus, ProcessKind } from '@kore/share-type'
+import { resolveProcessSlot, type GateStatus, type ProcessKind } from '@kore/share-type'
 import type { PlanRoute } from '../retrieval/retrieval.types.js'
 import type { RunEvent } from './run-event-writer.js'
 import { TERMINAL_EVENT_TYPES } from './run-event-writer.js'
@@ -103,8 +103,11 @@ function resolvePhase(
   if (terminalType === 'run.failed') return 'failed'
   if (terminalType === 'run.cancelled') return 'stopped'
   if (answerText) return 'answer'
-  if (kind === 'reasoning') return 'hidden'
-  if (kind === 'template') return narrativeText.trim() ? 'template' : 'hidden'
 
-  return 'dots'
+  return resolveProcessSlot({
+    processKind: kind,
+    running: true,
+    hasAnswerDelta: false,
+    hasNarrative: narrativeText.trim().length > 0
+  })
 }

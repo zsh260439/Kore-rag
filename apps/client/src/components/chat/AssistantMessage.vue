@@ -3,10 +3,13 @@
     <div class="mt-0.5 mb-2 flex items-center gap-[7px]">
       <span class="text-[13.5px] font-semibold tracking-[-0.012em] text-name">KoreAI</span>
       <span
-        v-if="message.status === 'stopped'"
-        class="rounded-[4px] bg-sunk px-1.5 text-[11px] leading-[18px] text-ink4"
+        v-if="notice.tag"
+        class="rounded-[3px] border px-[5px] py-[1.5px] text-[10.5px]"
+        :class="notice.tag === '失败'
+          ? 'border-[rgba(179,64,42,.35)] bg-[rgba(179,64,42,.08)] text-err'
+          : 'border-[rgba(184,135,58,.35)] bg-[rgba(184,135,58,.10)] text-warn'"
       >
-        已停止
+        {{ notice.tag }}
       </span>
     </div>
 
@@ -18,21 +21,26 @@
       :narrative="message.process.narrative"
     />
 
-    <p v-if="message.status === 'stopped' && !message.text.trim()" class="text-[15.5px] text-ink4">
-      已停止生成，本次没有产生回答。
-    </p>
+    <p v-if="notice.halt" class="text-[15.5px] text-ink4">{{ notice.halt }}</p>
     <AnswerBody v-else-if="message.text" :text="message.text" />
+
+    <ErrorBar v-if="notice.error" :error="notice.error" />
 
     <MessageActions v-if="message.status !== 'run'" />
   </MessageRow>
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import type { ThreadMessage } from '../../types/thread'
+import { terminalNoticeOf } from '../../process/terminal-notice'
 import AnswerBody from './AnswerBody.vue'
+import ErrorBar from './ErrorBar.vue'
 import MessageActions from './MessageActions.vue'
 import MessageRow from './MessageRow.vue'
 import ProcessPanel from './ProcessPanel.vue'
 
-defineProps<{ message: ThreadMessage }>()
+const props = defineProps<{ message: ThreadMessage }>()
+
+const notice = computed(() => terminalNoticeOf(props.message.status, props.message.text, props.message.error))
 </script>

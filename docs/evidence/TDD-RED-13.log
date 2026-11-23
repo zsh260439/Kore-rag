@@ -1,0 +1,82 @@
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90mC:/Users/123/Desktop/kore-rag[39m
+
+ [31m×[39m apps/client/src/process/terminal-notice.test.ts[2m > [22mTERMINAL-001 err 终态[2m > [22merr 且无答案：失败标签 + 占位文案 + 真实错误
+[31m   → expected null to be '失败' // Object.is equality[39m
+ [31m×[39m apps/client/src/process/terminal-notice.test.ts[2m > [22mTERMINAL-001 err 终态[2m > [22merr 且已有部分答案：保留答案，不显示占位文案
+[31m   → expected null to be '失败' // Object.is equality[39m
+ [31m×[39m apps/client/src/process/terminal-notice.test.ts[2m > [22mTERMINAL-002 stopped 与正常终态[2m > [22mstopped 且无答案：保持既有已停止文案
+[31m   → expected null to be '已停止' // Object.is equality[39m
+ [32m✓[39m apps/client/src/process/terminal-notice.test.ts[2m > [22mTERMINAL-002 stopped 与正常终态[2m > [22mok / run 不产生终态通知
+ [31m×[39m apps/server/tests/process-slot.contract.test.ts[2m > [22mPROC-SLOT 三态内核唯一事实源[2m > [22mdots 仅在运行中且无 answer delta 时显示
+[31m   → expected 'hidden' to be 'dots' // Object.is equality[39m
+ [31m×[39m apps/server/tests/process-slot.contract.test.ts[2m > [22mPROC-SLOT 三态内核唯一事实源[2m > [22mtemplate 有真实叙述才显示，无叙述不造假
+[31m   → expected 'hidden' to be 'template' // Object.is equality[39m
+ [32m✓[39m apps/server/tests/process-slot.contract.test.ts[2m > [22mPROC-SLOT 三态内核唯一事实源[2m > [22mreasoning 未接真实记录前恒 hidden，与运行状态无关
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  apps/server/tests/process-slot.contract.test.ts > PROC-SLOT 三态内核唯一事实源 > dots 仅在运行中且无 answer delta 时显示
+AssertionError: expected 'hidden' to be 'dots' // Object.is equality
+
+Expected: "dots"
+Received: "hidden"
+
+ ❯ apps/server/tests/process-slot.contract.test.ts:6:116
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  apps/server/tests/process-slot.contract.test.ts > PROC-SLOT 三态内核唯一事实源 > template 有真实叙述才显示，无叙述不造假
+AssertionError: expected 'hidden' to be 'template' // Object.is equality
+
+Expected: "template"
+Received: "hidden"
+
+ ❯ apps/server/tests/process-slot.contract.test.ts:12:119
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  apps/client/src/process/terminal-notice.test.ts > TERMINAL-001 err 终态 > err 且无答案：失败标签 + 占位文案 + 真实错误
+AssertionError: expected null to be '失败' // Object.is equality
+
+- Expected: 
+"失败"
+
++ Received: 
+null
+
+ ❯ apps/client/src/process/terminal-notice.test.ts:18:24
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  apps/client/src/process/terminal-notice.test.ts > TERMINAL-001 err 终态 > err 且已有部分答案：保留答案，不显示占位文案
+AssertionError: expected null to be '失败' // Object.is equality
+
+- Expected: 
+"失败"
+
++ Received: 
+null
+
+ ❯ apps/client/src/process/terminal-notice.test.ts:26:24
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  apps/client/src/process/terminal-notice.test.ts > TERMINAL-002 stopped 与正常终态 > stopped 且无答案：保持既有已停止文案
+AssertionError: expected null to be '已停止' // Object.is equality
+
+- Expected: 
+"已停止"
+
++ Received: 
+null
+
+ ❯ apps/client/src/process/terminal-notice.test.ts:36:24
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+[2m Test Files [22m [1m[31m2 failed[39m[22m[90m (2)[39m
+[2m      Tests [22m [1m[31m5 failed[39m[22m[2m | [22m[1m[32m2 passed[39m[22m[90m (7)[39m
+[2m   Start at [22m 20:07:32
+[2m   Duration [22m 648ms[2m (transform 91ms, setup 0ms, collect 123ms, tests 14ms, environment 0ms, prepare 634ms)[22m
+

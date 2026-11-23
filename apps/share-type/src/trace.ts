@@ -10,6 +10,8 @@ export interface TokenUsage {
 export interface PublicError {
   code: string
   message: string
+  /** 真实失败阶段展示名；未知为 null，不编造。 */
+  stage: string | null
   details: Record<string, unknown> | null
   requestId: string | null
   spanId: string | null

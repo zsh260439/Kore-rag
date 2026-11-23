@@ -1,0 +1,21 @@
+[WARN] The "pnpm" field in package.json is no longer read by pnpm. The following keys were ignored: "pnpm.onlyBuiltDependencies". See https://pnpm.io/settings for the new home of each setting.
+[WARN] The "pnpm" field in package.json is no longer read by pnpm. The following keys were ignored: "pnpm.onlyBuiltDependencies". See https://pnpm.io/settings for the new home of each setting.
+Scope: all 4 workspace projects
+✓ Lockfile passes supply-chain policies (verified 11h ago)
+Lockfile is up to date, resolution step is skipped
+Already up to date
+
+[ERR_PNPM_IGNORED_BUILDS] Ignored build scripts: esbuild@0.21.5, esbuild@0.25.12, esbuild@0.28.2
+
+Run "pnpm approve-builds" to pick which dependencies should be allowed to run scripts.
+[WARN] The install that runs before scripts failed, so your node_modules may be out of sync with your lockfile. Set "verifyDepsBeforeRun: false" to skip this install.
+$ tsx scripts/rag-smoke.ts
+# RAG 纵向闭环 smoke 证据
+
+运行时间：2026-11-23T12:10:46.192Z
+
+- run-dots：status=ok processKind=dots attempts=1 cites=2 kept=3 dots=false phase=done
+- run-template：status=ok processKind=template attempts=1 cites=1 kept=3 dots=false phase=done
+- run-stopped：status=stopped processKind=template attempts=1 cites=0 kept=3 dots=false phase=stopped
+
+历史回放一致：是

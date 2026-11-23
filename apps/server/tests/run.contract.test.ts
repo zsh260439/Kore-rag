@@ -290,6 +290,7 @@ describe('RAG-009b 中止与失败终态', () => {
 
     expect(execution.payload.trace.status).toBe('err')
     expect(execution.payload.error?.code).toBe('EMPTY_MODEL_RESPONSE')
+    expect(execution.payload.error?.stage).toBe('生成')
     expect(execution.events.at(-1)?.type).toBe('run.failed')
   })
 

@@ -1,4 +1,4 @@
-import type { ProcessKind, RunStatus } from '@kore/share-type'
+import type { ProcessKind, PublicError, RunStatus } from '@kore/share-type'
 
 export type MessageRole = 'user' | 'assistant'
 
@@ -15,4 +15,5 @@ export interface ThreadMessage {
   text: string
   status: RunStatus
   process?: MessageProcess
+  error?: PublicError
 }
