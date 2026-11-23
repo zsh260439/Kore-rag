@@ -3,7 +3,7 @@
 > 由 `docs/plan/tasks.json` 生成，**请勿手改**；改状态请走 `node_modules/.bin/tsx tools/tasks.ts`。
 > 规则正文唯一来源：`docs/migration/`。本表只记任务、门禁、证据与阻塞原因。
 
-完成 14 · 待执行 2 · 阻塞 7 · 失败 0 · 共 23
+完成 17 · 待执行 1 · 阻塞 7 · 失败 0 · 共 25
 
 | ID | 任务 | 阶段 | 门禁 | 依据 | 测试 ID | 状态 | 阻塞原因 | 证据 |
 |---|---|---|---|---|---|---|---|---|
@@ -27,6 +27,8 @@
 | T-18 | 消息流：用户/助手消息、引用角标、Markdown 渲染 | P4 | G-RAG-UI | 05 §3.2<br>05 §4<br>PRD §7.2 | UI-001 | 完成 | — | docs/evidence/ui/thread-04.png<br>docs/evidence/TDD-RED-04.log<br>docs/evidence/TDD-GREEN-05.log<br>apps/client/src/components/chat |
 | T-19 | 过程区三态：dots / template / reasoning 占位 | P4 | G-RAG-UI | SPEC §5.2<br>SPEC §5.3<br>05 §6 | PROC-001, PROC-002, PROC-003 | 完成 | — | docs/evidence/ui/process-02.png<br>docs/evidence/TDD-RED-06.log<br>docs/evidence/TDD-RED-07.log<br>docs/evidence/TDD-GREEN-06.log |
 | T-20 | 欢迎屏（Demo 首屏）+ 输入区可用化 | P4 | G-RAG-UI | 05 §3.1<br>05 §4<br>PRD §7.2<br>04 §2 | UI-001, PROC-001 | 完成 | — | docs/evidence/ui/welcome-02.png<br>docs/evidence/ui/thread-demo-01.png<br>docs/evidence/TDD-RED-08.log<br>docs/evidence/TDD-GREEN-07.log |
-| T-21 | 侧栏视图切换与会话搜索（对话/知识库/链路/评测） | P4 | G-RAG-UI | 05 §4<br>05 §8.4<br>PRD §7.3 | UI-001 | 待执行 | — | — |
+| T-21 | 侧栏视图切换与会话搜索（对话/知识库/链路/评测） | P4 | G-RAG-UI | 05 §4<br>05 §8.5<br>PRD §7.3 | UI-001, SIDEBAR-001, SIDEBAR-002, SIDEBAR-003, SIDEBAR-004 | 完成 | — | docs/evidence/TDD-RED-12.log<br>docs/evidence/TDD-GREEN-15.log<br>docs/evidence/TDD-GREEN-16.log<br>docs/evidence/TDD-GREEN-17.log<br>docs/evidence/TDD-GREEN-18.log<br>docs/evidence/TDD-GREEN-19.log |
 | T-22 | DS4.1 生成代码审查：补丁式函数收敛（answer-tokens） | P4 | G-RAG-UI | CODEGEN_RULES §二.1<br>CODEGEN_RULES §二.5<br>07 §12 | — | 完成 | — | docs/evidence/TDD-RED-09.log<br>docs/evidence/TDD-GREEN-08.log |
-| T-23 | 自检发现项收敛：过程投影单一事实源 / 过度防御归一化 / err 终态呈现 | P4 | G-RAG-UI | SPEC §5.2<br>SPEC §5.4<br>02 §5.1<br>CODEGEN_RULES §一.7<br>CODEGEN_RULES §二.1 | PROC-003 | 待执行 | — | docs/evidence/EXEC-LOG.md |
+| T-23 | 自检余项：过程投影职责统一评估 / err 终态预期稿与呈现 | P4 | G-RAG-UI | SPEC §5.2<br>SPEC §5.4<br>02 §5.1<br>CODEGEN_RULES §一.7<br>CODEGEN_RULES §二.1 | PROC-003 | 待执行 | — | docs/evidence/EXEC-LOG.md |
+| T-24 | Vue SFC 统一 template → script → style 并加入架构测试 | P4 | G-RAG-UI | 05 §4<br>G0-决策记录 D-26 | SFC-ORDER-001 | 完成 | — | docs/evidence/TDD-RED-10.log<br>docs/evidence/TDD-GREEN-10.log<br>apps/client/src/sfc-order.test.ts |
+| T-25 | direct 指标 null 语义、空过程 hidden 与根类型检查入口 | P4 | G-RAG-UI | 02 §5.2<br>02 §5.5<br>SPEC §5.4<br>CODEGEN_RULES §一.7 | RAG-001, RAG-002, PROC-006 | 完成 | — | docs/evidence/TDD-RED-11.log<br>docs/evidence/TDD-GREEN-11.log<br>docs/evidence/TDD-GREEN-12.log<br>docs/evidence/TDD-GREEN-13.log<br>docs/evidence/TDD-GREEN-14.log |

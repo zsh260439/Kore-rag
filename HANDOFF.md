@@ -2,7 +2,7 @@
 
 **面向对象**：接手的 AI agent（含首次进入本项目的会话）。
 **性质**：状态快照 + 权威文档指针 + 独立复核方法。**不复述规则正文**（用户明确要求：规则在 `docs/migration/`，不要另写一份）。
-**生成**：2026-11-23 19:05 GMT+8，基于当时的真实 git / 文件状态。
+**生成**：2026-11-23 19:56 GMT+8，基于当时的真实 git / 文件状态。
 **两份副本**：
 - `C:\Users\123\Desktop\Kore-Rag\HANDOFF.md` — 权威版，已入 git，随仓库走
 - `C:\Users\123\Desktop\Mustfollow-prompt\HANDOFF.md` — 工作区根目录副本，其他 AI 打开该工作区即可看到
@@ -15,11 +15,11 @@
 
 1. 目标是把 KoreAI Demo（单文件 HTML）按 PRD/SPEC 迁移为 Vue 3 + Vite + TS 前端 + NestJS 领域层的 RAG 应用；当前只做 RAG 固定链路，Agentic 冻结。
 2. 后端最小纵向闭环已完成并通过 TDD；前端骨架（外壳 / 消息流 / 过程区 / 欢迎屏 / 输入区）已完成并可构建；HTTP 装配、真实 PG、E2E 未做。
-3. 本会话做过一轮代码审查与收敛，但**存在已确认失误**（见 §7）。接手时不要默认相信本会话给出的任何结论，按 §8 自行复核。
+3. 接手会话已独立复核并完成 T-24/T-25/T-21，且按 D-27 使用中文提交说明。最终 107/107 测试、根类型检查、构建与 smoke 通过。当前仅文档同步变更未提交；历史失误见 §7。
 
 ## 1. 必读顺序（全部为绝对路径）
 
-**规则与需求**（`C:\Users\123\Desktop\Kore-Rag\docs\migration\`，只读包，不要改）：
+**规则与需求**（`C:\Users\123\Desktop\Kore-Rag\docs\migration\`，权威来源；产品语义变化先声明并评审，修正后与 `Mustfollow-prompt/docs/Kore-Rag/` 同步）：
 
 | 文件 | 重点 |
 |---|---|
@@ -33,7 +33,7 @@
 | `05-前端重构与验收.md` | §3.1 视觉锚点、§6.2 前端不编造检索数量、§9.6 组件库、§10.2 基线变更 |
 | `06-指标口径与验收基线.md` | §1.3 无数据为 null/—，不得用 0 补齐 |
 | `07-外部多Agent开发与Git-Worktree规范.md` | §5 所有权、§7.2 测试、§12 评审 |
-| `G0-决策记录.md` | D-13 50MB、D-14 指标、G0-N1/N2/N3、D-25 |
+| `G0-决策记录.md` | D-13 50MB、D-14 指标、G0-N1/N2/N3、D-25、D-26 SFC 顺序 |
 | `CODEGEN_RULES.copy.md` | 全局编码硬约束（sha256 前缀 `706d5c8c…`）；原件在 `C:\Users\123\.workbuddy\CODEGEN_RULES.md` |
 
 **状态与证据**（均在 `C:\Users\123\Desktop\Kore-Rag\` 下）：
@@ -41,7 +41,7 @@
 - `docs\plan\tasks.json` — **任务表唯一事实源**；`docs\plan\TASKS.md` 是 `tools/tasks.ts render` 生成的视图，不要手改
 - `docs\evidence\EXEC-LOG.md` — 只记文档里没有的东西：台账 / 偏离 / 未决 / 停机卡
 - `docs\evidence\REVIEW-01.md` — 双评审 31 项，16 项正确性缺陷已修
-- `docs\evidence\TDD-RED-01..09.log`、`TDD-GREEN-01..09.log` — TDD 证据链
+- `docs\evidence\TDD-RED-01..11.log`、`TDD-GREEN-01..14.log` — TDD 与验证证据链；历史 RED-05/06/09 有先实现后补 RED 的披露，RED-10/11 为真实行为/结构断言失败
 - `docs\evidence\demo-*-computed.json` — Demo 1440×900 实测值；`docs\evidence\ui\*.png` 视觉基线截图
 - `docs\evidence\smoke\` — 纵向闭环回放；`docs\ui-expected\` — ModeSwitch 三状态预期稿（**未经用户确认**）
 - `docs\migration\environment-registry.md`、`migration-ledger.md`；`docs\decisions.md`、`docs\declined.md`
@@ -55,26 +55,27 @@
 - 每轮交付必须回答「本轮是否遵守 CODEGEN_RULES（逐条自查 + 偏离项处理）」；`tools/tasks.ts next` 会打印该提醒。
 - 停机卡 8 条见 `EXEC-LOG.md` §4；触发即停并请求确认，Agent 不取默认值。
 
-## 3. 当前真实状态（2026-11-23 19:05）
+## 3. 当前真实状态（2026-11-23 19:56）
 
-仓库 `C:\Users\123\Desktop\Kore-Rag`，分支 `main`，工作区干净。最近提交（新→旧）：
+仓库 `C:\Users\123\Desktop\Kore-Rag`，分支 `main`，**仅文档同步变更未提交**；最近提交（新→旧，均为中文说明）：
 
 ```
-9e5de8a  docs: withdraw two false pending items (both already decided in source docs)
-8c4d8cf  refactor(client): apply self-check findings (BOM seed, dead prop, dup token, fixture numbers)
-030a055  refactor(client): merge answer token passes; finish DS4.1 review round
-6fd6a80  feat(client): add demo welcome screen and usable composer
-2508d5f  feat(client): add process panel for dots and template states
-e4aa4c4  refactor(client): extract MessageRow to remove duplicated rail/time markup
+1af170b  功能：实现侧栏视图切换与真实会话搜索
+b59f6ec  修复：区分未检索与真实空召回指标
+faf8f80  重构：统一前端组件模板优先顺序
+74beb85  规范：固化中文提交与组件区块顺序
+6cfbdfb  docs: add HANDOFF for incoming agents (status, pointers, review checklist)
 ...
 ```
 
-任务表快照（`tasks.json`，共 21 条）：**done 14 / pending 2 / blocked 7**
+任务表快照（`tasks.json`，共 25 条）：**done 17 / pending 1 / blocked 7**。
 
-- done：T-01~T-09、T-17~T-20、T-22
-- pending：**T-21** 侧栏视图切换与会话搜索；**T-23** 自检发现项收敛
-- blocked（多为 human-decision，不要擅自解锁）：T-10 ModeSwitch 形态三问未答、T-11、T-12、T-13 G0-N1、T-14 D-25、T-15 缺 PG 环境、T-16 G-AGENTIC-START
-- `docs\ui-expected\modeswitch-expected.html/png` 三状态**未获用户确认**；确认前不写 ModeSwitch Vue 代码
+- 本轮 done：**T-24** SFC 顺序；**T-25** direct null / 空过程 hidden / 根类型检查；**T-21** 侧栏视图切换与真实会话搜索。
+- pending：**T-23** 仅剩 err 终态预期稿/呈现与过程投影职责评估；实施前先出预期稿。
+- blocked（多为 human-decision，不要擅自解锁）：T-10 ModeSwitch 形态三问未答、T-11、T-12、T-13 G0-N1、T-14 D-25、T-15 缺 PG 环境、T-16 G-AGENTIC-START。
+- `docs\ui-expected\modeswitch-expected.html/png` 三状态**未获用户确认**；确认前不写 ModeSwitch Vue 代码。
+- 侧栏收起按钮与设置入口尚未接线，属 T-21 范围外，不宣称已完成。
+- 本轮 smoke 重写的时间戳/payload 噪声已撤回；日志 `TDD-GREEN-19.log` 保留真实运行结果。
 
 ## 4. 已完成产物
 
@@ -85,6 +86,10 @@ e4aa4c4  refactor(client): extract MessageRow to remove duplicated rail/time mar
 - 纵向闭环 smoke：`scripts/rag-smoke.ts`，dots / template / stopped 三次 run + 回放一致
 - 前端 `apps/client/src/`：仅 Tailwind v4 `@theme` 单一组件库；外壳、消息流（引用角标）、过程区三态、欢迎屏、输入区本地发送/停止；`?thread=demo` 版式样例
 - 过程投影纯函数 `resolveProcessView`：dots/template/hidden 三态，`reasoning` 在 Agentic 前恒 hidden，stop/error/ok 不显示永久三点
+- SFC 顶层区块统一为 template→script→style；`apps/client/src/sfc-order.test.ts` 对全部 18 个组件持续校验
+- direct 未检索时汇总质量指标为 null，真实空召回为 0；`buildRunPayload` 复用同一 `RetrievalTrace`，服务端空 template/reasoning phase 为 hidden
+- 根 `pnpm typecheck` 分别检查 share-type/server/client，不再把无 include 的 `tsconfig.base.json` 当项目检查
+- 侧栏视图切换与真实本地会话：搜索/新建/切换/删除/首问重命名；知识库/链路追踪/评测台为空态骨架，评测台独立控制台壳
 
 ## 5. 未完成 / 阻塞要点
 
@@ -92,15 +97,17 @@ e4aa4c4  refactor(client): extract MessageRow to remove duplicated rail/time mar
 - 未决 4 项（Agent 不取默认值）：ModeSwitch 形态三问、D-25、evidence requirements 归属、HTTP/Nest 是否提前。
 - 已偏离：G0-N1（仅领域层）、G0-N2（SQL 构造器 + 端口 fixture，未连真实 PG）；G0-N3「客户端未创建」已由用户指令解除。
 
-## 6. 已知问题清单（T-23，未修）
+## 6. 已知问题清单
 
-1. `err` 终态无真实 code/message 呈现，只有空泡（SPEC §5.2、PROC-003）。实施前先出预期稿。
-2. 客户端 `ProcessView` 三态与服务端 `phase` 六态两套状态机、同名结构不同（02 §5.1、CODEGEN_RULES §二.1）。
-3. `apps/server/src/modules/runs/run-payload.ts` 对同一 `retrieval: RetrievalOutcome | null` 连做 8 次 `?.` + `??`（§一.7）。
-4. 服务端 `process-narrative.ts` 的 `resolvePhase` 未显式排除 `reasoning`（SPEC §5.4）。
-5. direct 路由 `retrieval=null` 时把候选/召回/保留计数写成 `0` — **文档已明令禁止**（00 第 171 行、06 §1.3 第 10 行、02 第 288 行、05 第 231 行），应改为 null/— 表达，**不需用户裁决**；注意 `02` 第 389–406 行契约把这些字段声明为 `number`，改法需按契约一致性处理，别擅自改契约。
-6. `theme.css` 实测 token 与 05 §3.1 锚点差异 — **文档已裁决**：按 00 §3 优先级 2 + PRD 第 200 行 + D-03，以真实 HTML 最终 computed style 为准。剩余动作是核对 `probe-demo.mjs`（client 包 `tools/` 下）是否量到最终层叠值并补 baseline diff，属自查，不需拍板。
-7. 未采纳：Composer / WelcomeView 的 arbitrary value 收进 `@theme` token（1:1 复刻语境下先确认，05 §3.1、§9.6）。
+1. **T-23 剩余**：`err` 终态无真实 code/message 呈现，只有空泡（SPEC §5.2、PROC-003）。实施前先出预期稿。
+2. **T-23 剩余**：客户端展示三态与服务端时间线 phase 的职责需评估；两者不是天然同层结构，不应为统一而统一。
+3. **T-25 已修**：`run-payload.ts` 重复 `?.`/`??` 已归一为 direct/retrieval 分支，RunTrace 复用 RetrievalTrace。
+4. **T-25 已修**：服务端空 reasoning/template 不再回退 dots；无内容时 phase=hidden。
+5. **T-25 已修**：direct 的 `candidateLimit/candidateCount/recalled/kept/drops=null`；真实执行次数、空召回 0 与引用 0 不误改。共享类型与 `02` §5.2/§5.5 已同步。
+6. **根验证已修**：`pnpm typecheck` 现覆盖 share-type/server/client，退出码 0；pnpm 预安装警告仍存在。
+7. `theme.css` 实测 token 与 05 §3.1 锚点差异 — **文档已裁决**：按真实 HTML 最终 computed style。剩余动作是核对 `probe-demo.mjs` 是否量到最终层叠值并补 baseline diff。
+8. 未采纳：Composer / WelcomeView 的 arbitrary value 收进 `@theme` token（1:1 复刻语境下先确认，05 §3.1、§9.6）。
+9. 侧栏收起按钮与设置入口尚未接线（T-21 范围外）；后续任务需按 Demo 交互补齐，不宣称当前已完成。
 
 ## 7. 本会话已确认的失误（**接手时按 §8 复核，勿直接继承结论**）
 
@@ -111,6 +118,7 @@ e4aa4c4  refactor(client): extract MessageRow to remove duplicated rail/time mar
 5. `*.log` 曾忽略全部 TDD 证据，RED-01~08 / GREEN-01~07 长期未入库，后加白名单补交。
 6. 并行拉多个自检 Agent + 连续重读全量文档触发 `429 使用量超出频率限制`，子 Agent 失败、主对话中断。
 7. `theme.css` 曾写「05 §3.1 是旧值，不要改回」——由代码注释裁决文档，已改为中性表述。
+8. 接管后补“真实空召回”测试时漏写一个闭合括号，造成一次 transform/typecheck 语法失败；已补齐并重跑至 100/100。该语法失败未被包装成有效 RED，真实 RED-11 仍是此前的 3 个行为断言失败。
 
 ## 8. 给接手 AI 的独立复核清单
 
@@ -121,7 +129,7 @@ e4aa4c4  refactor(client): extract MessageRow to remove duplicated rail/time mar
 3. 查 TDD 证据：`docs/evidence/TDD-RED-*.log` 是否「真实断言失败」而非 import 失败；是否有「改测试期望让已绿基线变绿」。
 4. 查 Demo 1:1 复刻：把 `docs/evidence/demo-*-computed.json` 与 `apps/client/src/styles/theme.css`、各组件 arbitrary value 逐项对；`probe-demo.mjs` 采集对象是否确为最终层叠 computed style（**当前未复核**）。
 5. 查 RAG 边界：跑架构测试，确认无第二次检索 / recovery / Agent 依赖 / 动态工具；`attempts` 恒 1。
-6. 查过程态：`reasoning` 恒 hidden、停止/错误无永久三点、服务端 phase 与客户端 view 是否同源。
+6. 查过程态：客户端与服务端 reasoning 空态均 hidden、停止/错误无永久三点；再评估展示三态与时间线 phase 是否存在真实重复，而非强求枚举数量相同。
 7. 查契约一致性：`apps/share-type/src/` 与 `02-目标架构与契约.md` §5 字段类型是否漂移（尤其 nullable 字段与 `0` 填充）。
 8. 跑 §9 全部验证命令，记录退出码；不要只看摘要。
 
@@ -130,12 +138,12 @@ e4aa4c4  refactor(client): extract MessageRow to remove duplicated rail/time mar
 在 `C:\Users\123\Desktop\Kore-Rag`（bash 路径 `/c/Users/123/Desktop/Kore-Rag`）下：
 
 ```
-node node_modules/vitest/vitest.mjs run --reporter=dot            # 预期 10 files / 96 tests 全通过
-pnpm --filter @kore/client exec vue-tsc --noEmit -p tsconfig.json  # 预期 exit 0、0 类型错误
+node node_modules/vitest/vitest.mjs run --reporter=dot            # 预期 12 files / 107 tests 全通过
+pnpm typecheck                                                   # share-type/server/client，预期 exit 0
 pnpm --filter @kore/client build                                   # 预期 ✓ built
-node_modules/.bin/tsx scripts/rag-smoke.ts                         # 最小纵向闭环
-node_modules/.bin/tsx tools/tasks.ts next                          # 取下一任务（含 CODEGEN_RULES 提醒）
-node_modules/.bin/tsx tools/tasks.ts render                        # 刷新 TASKS.md
+node node_modules/tsx/dist/cli.mjs scripts/rag-smoke.ts            # 最小纵向闭环
+node node_modules/tsx/dist/cli.mjs tools/tasks.ts next             # 取下一任务（含 CODEGEN_RULES 提醒）
+node node_modules/tsx/dist/cli.mjs tools/tasks.ts render           # 刷新 TASKS.md
 ```
 
 预览：`pnpm --filter @kore/client dev` → `http://localhost:5173/`；`preview` → `http://localhost:4173/`。
@@ -150,11 +158,12 @@ node_modules/.bin/tsx tools/tasks.ts render                        # 刷新 TASK
 
 ## 11. 下一步建议（不擅自开工，先确认）
 
-1. **T-21** 侧栏视图切换与会话搜索（对话/知识库/链路/评测；其余三页先出空态骨架，不搬 Demo 假数据）— 不依赖任何未决项，可直接做。
-2. **T-23** 收敛 §6 中不涉及 UI/契约的部分（3、4、5）；1、2 需先出预期稿 / 契约变更说明。
-3. 按 §8 复核本会话结论后再继续，避免继承错误。
+1. **T-23** 先出 err 终态预期稿；过程投影只做职责评估，不再重复处理已修复的 3/4/5 子项。
+2. 侧栏收起与设置入口按 Demo 交互补齐（T-21 范围外，需另立任务或并入后续 UI 任务）。
+3. 按 §8 复核实际文件与日志，避免继承旧 HANDOFF 的“已完成”声明。
+4. 所有后续 Git 提交说明使用中文（D-27）。
 
 ## 12. 本文维护
 
 - 状态变化只更新本文 §3 / §5 / §6 / §7；规则变化写回 `docs/migration/`，不要在本文复制规则正文。
-- 修改后同步两份副本，并提交 Kore-Rag 内的权威版。
+- 修改后同步两份副本；Kore-Rag 内权威版在变更通过评审后提交，不把未提交状态写成干净工作区。

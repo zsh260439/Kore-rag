@@ -590,25 +590,44 @@
       "gate": "G-RAG-UI",
       "ruleRefs": [
         "05 §4",
-        "05 §8.4",
+        "05 §8.5",
         "PRD §7.3"
       ],
       "testIds": [
-        "UI-001"
+        "UI-001",
+        "SIDEBAR-001",
+        "SIDEBAR-002",
+        "SIDEBAR-003",
+        "SIDEBAR-004"
       ],
       "dependsOn": [
         "T-20"
       ],
       "verify": [
         {
+          "label": "test",
+          "command": "node node_modules/vitest/vitest.mjs run --reporter=dot"
+        },
+        {
           "label": "typecheck",
-          "command": "pnpm --filter @kore/client exec vue-tsc --noEmit -p tsconfig.json"
+          "command": "pnpm typecheck"
+        },
+        {
+          "label": "build",
+          "command": "pnpm --filter @kore/client build"
         }
       ],
-      "status": "pending",
-      "evidence": [],
+      "status": "done",
+      "evidence": [
+        "docs/evidence/TDD-RED-12.log",
+        "docs/evidence/TDD-GREEN-15.log",
+        "docs/evidence/TDD-GREEN-16.log",
+        "docs/evidence/TDD-GREEN-17.log",
+        "docs/evidence/TDD-GREEN-18.log",
+        "docs/evidence/TDD-GREEN-19.log"
+      ],
       "blockedBy": null,
-      "note": "其余三页先出空态骨架，不搬 Demo 假数据"
+      "note": "真实本地会话与视图切换完成；107/107 测试、根 typecheck、client build、RAG smoke 通过；空态骨架不搬假数据"
     },
     {
       "id": "T-22",
@@ -648,7 +667,7 @@
     },
     {
       "id": "T-23",
-      "title": "自检发现项收敛：过程投影单一事实源 / 过度防御归一化 / err 终态呈现",
+      "title": "自检余项：过程投影职责统一评估 / err 终态预期稿与呈现",
       "stage": "P4",
       "gate": "G-RAG-UI",
       "ruleRefs": [
@@ -679,7 +698,93 @@
         "docs/evidence/EXEC-LOG.md"
       ],
       "blockedBy": null,
-      "note": "子项：① err 终态真实 code/message 呈现（SPEC §5.2/PROC-003），实施前先出预期稿；② 客户端三态与服务端 phase 六态抽为 share-type 单一判定纯函数（02 §5.1）；③ run-payload 对 retrieval|null 的 8 次 ?./?? 归一为一次分支（§一.7）；④ 服务端 resolvePhase 显式排除 reasoning（SPEC §5.4）；⑤ 0 计数按文档直接改为 null/— 表达（00 第 171 行、06 §1.3、02 第 288 行、05 第 231 行），不需用户裁决。①②④ 涉及 UI/契约，先出预期稿或变更说明再动"
+      "note": "剩余子项：① err 终态真实 code/message 呈现，实施前先出预期稿；② 评估客户端展示三态与服务端时间线 phase 是否确有重复，避免为统一而统一。原③重复空值防御、④reasoning 显式 hidden、⑤direct 指标 null 已由 T-25 完成"
+    },
+    {
+      "id": "T-24",
+      "title": "Vue SFC 统一 template → script → style 并加入架构测试",
+      "stage": "P4",
+      "gate": "G-RAG-UI",
+      "ruleRefs": [
+        "05 §4",
+        "G0-决策记录 D-26"
+      ],
+      "testIds": [
+        "SFC-ORDER-001"
+      ],
+      "dependsOn": [
+        "T-22"
+      ],
+      "verify": [
+        {
+          "label": "test",
+          "command": "node node_modules/vitest/vitest.mjs run --reporter=dot"
+        },
+        {
+          "label": "typecheck",
+          "command": "pnpm --filter @kore/client exec vue-tsc --noEmit -p tsconfig.json"
+        },
+        {
+          "label": "build",
+          "command": "pnpm --filter @kore/client build"
+        }
+      ],
+      "status": "done",
+      "evidence": [
+        "docs/evidence/TDD-RED-10.log",
+        "docs/evidence/TDD-GREEN-10.log",
+        "apps/client/src/sfc-order.test.ts"
+      ],
+      "blockedBy": null,
+      "note": "18 个 Vue SFC 统一 template→script→style；97/97 测试通过，vue-tsc 0 错，client build 成功"
+    },
+    {
+      "id": "T-25",
+      "title": "direct 指标 null 语义、空过程 hidden 与根类型检查入口",
+      "stage": "P4",
+      "gate": "G-RAG-UI",
+      "ruleRefs": [
+        "02 §5.2",
+        "02 §5.5",
+        "SPEC §5.4",
+        "CODEGEN_RULES §一.7"
+      ],
+      "testIds": [
+        "RAG-001",
+        "RAG-002",
+        "PROC-006"
+      ],
+      "dependsOn": [
+        "T-24"
+      ],
+      "verify": [
+        {
+          "label": "test",
+          "command": "node node_modules/vitest/vitest.mjs run --reporter=dot"
+        },
+        {
+          "label": "typecheck",
+          "command": "pnpm typecheck"
+        },
+        {
+          "label": "build",
+          "command": "pnpm --filter @kore/client build"
+        },
+        {
+          "label": "smoke",
+          "command": "pnpm smoke"
+        }
+      ],
+      "status": "done",
+      "evidence": [
+        "docs/evidence/TDD-RED-11.log",
+        "docs/evidence/TDD-GREEN-11.log",
+        "docs/evidence/TDD-GREEN-12.log",
+        "docs/evidence/TDD-GREEN-13.log",
+        "docs/evidence/TDD-GREEN-14.log"
+      ],
+      "blockedBy": null,
+      "note": "direct 未检索计数改 null，真实空召回仍为 0；template/reasoning 空态 hidden；100/100 测试、根 typecheck、client build、RAG smoke 全通过"
     }
   ]
 }

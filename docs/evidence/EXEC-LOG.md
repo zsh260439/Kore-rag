@@ -18,6 +18,9 @@
 | 客户端界面 T-17~T-20 | 外壳 / 消息流 / 过程区 / 欢迎屏 / 输入区 | `ui/*.png`、`TDD-RED-04..08`、`TDD-GREEN-05..07` | 完成 |
 | DS4.1 代码审查收敛（本轮） | `answer-tokens` 双函数合并为单遍解析器，删除补丁测试 | `TDD-RED-09.log`、`TDD-GREEN-08.log` | 完成 |
 | 自检 Agent 复查与零争议修复（本轮） | dev seed 下沉入口、删死参数/重复 token、解析器内联、去前端编造检索数字、注释不再裁决文档 | `TDD-GREEN-09.log` | 完成 |
+| SFC 结构约束 T-24（接管后） | 18 个 Vue SFC 机械重排为 template→script→style；新增持续防回退测试 | `TDD-RED-10.log`、`TDD-GREEN-10.log`、D-26 | 完成 |
+| 契约与验证入口 T-25（接管后） | direct 未检索质量计数改 null；真实空召回保留 0；空 template/reasoning phase=hidden；RunTrace 复用 RetrievalTrace；根 typecheck 覆盖三个包 | `TDD-RED-11.log`、`TDD-GREEN-11..14.log` | 完成 |
+| 侧栏视图与会话 T-21（本轮） | 真实本地会话替代静态样例；搜索/新建/切换/删除/首问重命名；知识库/链路/评测空态骨架；评测台独立控制台壳 | `TDD-RED-12.log`、`TDD-GREEN-15..19.log` | 完成 |
 | HTTP / Nest 装配 | 未创建 | — | 未开始（G0-N1） |
 | 真实 PG / pgvector | 未执行 | — | 未开始（G0-N2） |
 | 评测域与 Console | 未创建 | — | 未开始 |
@@ -26,11 +29,17 @@
 
 环境备注：pnpm 11 不再读根 `package.json` 的 `pnpm.onlyBuiltDependencies`（该字段已在 `pnpm-workspace.yaml` 中存在），每次 `pnpm exec` 会打印 `ERR_PNPM_IGNORED_BUILDS` 与 install 警告；三条验证命令的退出码均为 0，警告不影响产物。本轮不改动依赖配置。
 
+接管后验证补充：T-24 首次 RED 为 18 个真实 SFC 顺序断言失败；T-25 的 RED-11 为 3 个真实行为断言失败（direct 的 0 填充、reasoning 空态 dots、template 无叙述 dots）。随后新增“真实空召回仍为 0”回归保护；一次测试编辑漏闭合括号导致 transform/typecheck 失败，补齐后重跑，未将该语法失败计作有效 RED。最终 11 个测试文件 / 100 条用例通过，根 `pnpm typecheck` 退出 0，client build 成功，RAG dots/template/stopped smoke 与历史回放一致。smoke 自动重写的时间戳和 payload 噪声已撤回，外部 `TDD-GREEN-14.log` 保留本轮结果。
+
+T-25 是既定 null 语义与文档类型的一致性修复，不是新指标：`retrievalAttempts=0`、`attempts=[]`、真实空召回的 0 均保留；只有 direct 下不适用的 `candidateLimit/candidateCount/recalled/kept/drops` 改为 null。`02` §5.2/§5.5 与 `apps/share-type/src/trace.ts` 已同步。
+
+T-21 验证补充：RED-12 为 6 个真实侧栏行为断言失败；GREEN 后 12 个测试文件 / 107 条用例通过，根 `pnpm typecheck`、client build、RAG smoke 与历史回放一致。会话列表不再预置静态样例；知识库/链路追踪/评测台为空态骨架，不搬 Demo 假数据。`05` 新增 §8.5 侧栏验收口径。
+
 自检 Agent 复查结论（只读；全量文档 + 客户端 32 个文件 + 服务端 4 文件抽查）：
 
 - **本轮已修**：`?thread=demo` 的 BOM 读取从产物组件下沉到 dev 入口（CODEGEN_RULES §二.4）；`TemplateThought` 未消费的 `streaming` prop 与 `--shadow-composer` 重复行删除；`parseAnswerParagraph` 的一次性 `pushText` wrapper 内联并显式判空串；fixture 里前端编造的"12/4/3"检索数字改为无数字文本（05 §6.2）；`theme.css` 注释不再自行判定 05 文档为旧值。96 用例全绿、`vue-tsc` 0 错、`vite build` 成功。
 - **原列为「需用户裁决」，复核文档原文后撤回**：① 颜色基线 —— 00 §3 冲突优先级 2、PRD 第 200 行、D-03（用户已确认）均规定「以真实 HTML 最终 computed style 为准，不能只读取文件第一组 `.app` 规则，也不能用旧规格声明覆盖 HTML」，05 §3.1 锚点属专项附件，不构成与实测值并列的待选项；② `0` 计数 —— 00 第 171 行、06 §1.3 第 10 行、02 第 288 行、05 第 231 行均明确「无数据为 null/—，不得用 0 冒充」。两件都是文档已决事项，不再降级为未决，由 Agent 按文档执行；剩余动作是核对 `probe-demo.mjs` 是否量到最终层叠值并补 baseline diff，属自查，不需拍板。
-- **待收敛（T-23）**：`err` 终态无真实呈现（SPEC §5.2、PROC-003）；客户端三态 `dots/template/hidden` 与服务端 `phase` 六态两套状态机（02 §5.1、CODEGEN_RULES §二.1）；`run-payload.ts` 对同一 `retrieval|null` 连做 8 次 `?.`+`??`（§一.7）；服务端 `resolvePhase` 未显式排除 `reasoning`（SPEC §5.4）。
+- **T-23 剩余项**：`err` 终态无真实呈现（先出预期稿）；客户端展示三态与服务端时间线 phase 的职责是否重复仍需评估，不能为统一而统一。原 `run-payload` 重复空值防御、服务端 reasoning 未显式排除、direct 0 填充均已在 T-25 修复。
 - **未采纳**：Composer / WelcomeView 的 arbitrary value 收进 `@theme` token —— 1:1 复刻语境下先确认再动（05 §3.1、§9.6），不擅自改已测量值。
 - **确认合规**：无 `Array.isArray` / 运行时 `typeof` / `try-catch` / `!!` / `=== true` / 对常量与已初始化 ref 判空；无第二套组件库；ModeSwitch 未实施；停止/错误态不残留永久三点；客户端 `reasoning` 恒 hidden；RAG 路径无 Agent / recovery / 二次检索 / 动态工具；纯逻辑文件均 < 400 行。
 
