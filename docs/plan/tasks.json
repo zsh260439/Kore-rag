@@ -301,7 +301,7 @@
         "MODE-002"
       ],
       "dependsOn": [
-        "T-08"
+        "T-17"
       ],
       "verify": [],
       "status": "blocked",
@@ -313,7 +313,7 @@
     },
     {
       "id": "T-11",
-      "title": "Demo 既有区域 Vue 复刻（UI-001）",
+      "title": "Demo 既有区域视觉与交互验收（UI-001 截图 diff）",
       "stage": "P4",
       "gate": "G-RAG-UI",
       "ruleRefs": [
@@ -325,12 +325,13 @@
         "UI-001"
       ],
       "dependsOn": [
+        "T-19",
         "T-10"
       ],
       "verify": [],
       "status": "blocked",
       "evidence": [],
-      "blockedBy": "dependsOn: T-10",
+      "blockedBy": "dependsOn: T-19、T-10",
       "note": "computed style 与截图基线由 Test Owner 维护"
     },
     {
@@ -440,6 +441,94 @@
       "evidence": [],
       "blockedBy": "human-decision: G-RAG 未验收，且需 G-AGENTIC-START 单独批准",
       "note": "不以思考文字作为完成标准"
+    },
+    {
+      "id": "T-17",
+      "title": "前端骨架：Vue+Vite+Tailwind 外壳、侧栏、头部、静态 composer",
+      "stage": "P4",
+      "gate": "G-RAG-UI",
+      "ruleRefs": [
+        "05 §1",
+        "05 §2",
+        "05 §3",
+        "PRD §7"
+      ],
+      "testIds": [
+        "UI-001"
+      ],
+      "dependsOn": [
+        "T-08"
+      ],
+      "verify": [
+        {
+          "label": "build",
+          "command": "pnpm --filter @kore/client build"
+        }
+      ],
+      "status": "done",
+      "evidence": [
+        "docs/evidence/ui/skeleton-02.png",
+        "docs/evidence/ui/demo-1440.png",
+        "docs/evidence/demo-computed.json"
+      ],
+      "blockedBy": null,
+      "note": "token 取自 1440x900 实测；不含 ModeSwitch（T-10 未确认）"
+    },
+    {
+      "id": "T-18",
+      "title": "消息流：用户/助手消息、引用角标、Markdown 渲染",
+      "stage": "P4",
+      "gate": "G-RAG-UI",
+      "ruleRefs": [
+        "05 §3.2",
+        "05 §4",
+        "PRD §7.2"
+      ],
+      "testIds": [
+        "UI-001"
+      ],
+      "dependsOn": [
+        "T-17"
+      ],
+      "verify": [
+        {
+          "label": "build",
+          "command": "pnpm --filter @kore/client build"
+        }
+      ],
+      "status": "pending",
+      "evidence": [],
+      "blockedBy": null,
+      "note": "先静态数据，接后端时换 data props"
+    },
+    {
+      "id": "T-19",
+      "title": "过程区三态：dots / template / reasoning 占位",
+      "stage": "P4",
+      "gate": "G-RAG-UI",
+      "ruleRefs": [
+        "SPEC §5.2",
+        "SPEC §5.3",
+        "05 §6"
+      ],
+      "testIds": [
+        "PROC-001",
+        "PROC-002",
+        "PROC-003"
+      ],
+      "dependsOn": [
+        "T-18"
+      ],
+      "verify": [
+        {
+          "label": "build",
+          "command": "pnpm --filter @kore/client build"
+        }
+      ],
+      "status": "pending",
+      "evidence": [],
+      "blockedBy": null,
+      "note": "组件按 processKind 切换，不生成假 reasoning"
     }
   ]
 }
