@@ -1,0 +1,125 @@
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90mC:/Users/123/Desktop/kore-rag[39m
+
+ [31m❯[39m apps/server/tests/http.chat.controller.test.ts [2m([22m[2m8 tests[22m[2m | [22m[31m8 failed[39m[2m)[22m[90m 12[2mms[22m[39m
+[31m   [31m×[31m T-13 消息受理（controller）[2m > [22m合法 RAG 消息返回 201 并回显快照，run 注册后终态 ok[90m 6[2mms[22m[31m[39m
+[31m     → expected 501 to be 201 // Object.is equality[39m
+[31m   [31m×[31m T-13 消息受理（controller）[2m > [22m活跃会话第二次发送返回 202 排队快照：wait / position=1 / processKind=dots[90m 1[2mms[22m[31m[39m
+[31m     → expected 501 to be 201 // Object.is equality[39m
+[31m   [31m×[31m T-13 消息受理（controller）[2m > [22magentic + think=false 返回 400 INVALID_RUN_OPTIONS，且不注册 run[90m 0[2mms[22m[31m[39m
+[31m     → expected 501 to be 400 // Object.is equality[39m
+[31m   [31m×[31m T-13 消息受理（controller）[2m > [22m空 query 返回 400 INVALID_INPUT[90m 0[2mms[22m[31m[39m
+[31m     → expected 501 to be 400 // Object.is equality[39m
+[31m   [31m×[31m T-13 流、停止与查询（controller）[2m > [22m订阅未知 runId 返回 404 RUN_NOT_FOUND[90m 0[2mms[22m[31m[39m
+[31m     → expected 501 to be 404 // Object.is equality[39m
+[31m   [31m×[31m T-13 流、停止与查询（controller）[2m > [22m流订阅已终态 run：NDJSON 行可解析，首事件 run.accepted，末事件为终态且 runId 一致[90m 1[2mms[22m[31m[39m
+[31m     → Cannot read properties of undefined (reading 'runId')[39m
+[31m   [31m×[31m T-13 流、停止与查询（controller）[2m > [22m取消未知 run 返回 404；取消活跃 run 返回 200，终态 stopped 且末事件 run.cancelled[90m 1[2mms[22m[31m[39m
+[31m     → expected 501 to be 404 // Object.is equality[39m
+[31m   [31m×[31m T-13 流、停止与查询（controller）[2m > [22mGET 未知 run 返回 404；GET 已终态 run 返回 trace payload[90m 0[2mms[22m[31m[39m
+[31m     → expected 501 to be 404 // Object.is equality[39m
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 8 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  apps/server/tests/http.chat.controller.test.ts > T-13 消息受理（controller） > 合法 RAG 消息返回 201 并回显快照，run 注册后终态 ok
+AssertionError: expected 501 to be 201 // Object.is equality
+
+- Expected
++ Received
+
+- 201
++ 501
+
+ ❯ apps/server/tests/http.chat.controller.test.ts:31:24
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/8]⎯
+
+ FAIL  apps/server/tests/http.chat.controller.test.ts > T-13 消息受理（controller） > 活跃会话第二次发送返回 202 排队快照：wait / position=1 / processKind=dots
+AssertionError: expected 501 to be 201 // Object.is equality
+
+- Expected
++ Received
+
+- 201
++ 501
+
+ ❯ apps/server/tests/http.chat.controller.test.ts:66:26
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/8]⎯
+
+ FAIL  apps/server/tests/http.chat.controller.test.ts > T-13 消息受理（controller） > agentic + think=false 返回 400 INVALID_RUN_OPTIONS，且不注册 run
+AssertionError: expected 501 to be 400 // Object.is equality
+
+- Expected
++ Received
+
+- 400
++ 501
+
+ ❯ apps/server/tests/http.chat.controller.test.ts:87:24
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/8]⎯
+
+ FAIL  apps/server/tests/http.chat.controller.test.ts > T-13 消息受理（controller） > 空 query 返回 400 INVALID_INPUT
+AssertionError: expected 501 to be 400 // Object.is equality
+
+- Expected
++ Received
+
+- 400
++ 501
+
+ ❯ apps/server/tests/http.chat.controller.test.ts:97:24
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/8]⎯
+
+ FAIL  apps/server/tests/http.chat.controller.test.ts > T-13 流、停止与查询（controller） > 订阅未知 runId 返回 404 RUN_NOT_FOUND
+AssertionError: expected 501 to be 404 // Object.is equality
+
+- Expected
++ Received
+
+- 404
++ 501
+
+ ❯ apps/server/tests/http.chat.controller.test.ts:108:24
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/8]⎯
+
+ FAIL  apps/server/tests/http.chat.controller.test.ts > T-13 流、停止与查询（controller） > 流订阅已终态 run：NDJSON 行可解析，首事件 run.accepted，末事件为终态且 runId 一致
+TypeError: Cannot read properties of undefined (reading 'runId')
+ ❯ apps/server/tests/http.chat.controller.test.ts:115:69
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/8]⎯
+
+ FAIL  apps/server/tests/http.chat.controller.test.ts > T-13 流、停止与查询（controller） > 取消未知 run 返回 404；取消活跃 run 返回 200，终态 stopped 且末事件 run.cancelled
+AssertionError: expected 501 to be 404 // Object.is equality
+
+- Expected
++ Received
+
+- 404
++ 501
+
+ ❯ apps/server/tests/http.chat.controller.test.ts:150:28
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/8]⎯
+
+ FAIL  apps/server/tests/http.chat.controller.test.ts > T-13 流、停止与查询（controller） > GET 未知 run 返回 404；GET 已终态 run 返回 trace payload
+AssertionError: expected 501 to be 404 // Object.is equality
+
+- Expected
++ Received
+
+- 404
++ 501
+
+ ❯ apps/server/tests/http.chat.controller.test.ts:169:28
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/8]⎯
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m8 failed[39m[22m[90m (8)[39m
+[2m   Start at [22m 21:08:44
+[2m   Duration [22m 544ms[2m (transform 50ms, setup 0ms, collect 54ms, tests 12ms, environment 0ms, prepare 249ms)[22m
+

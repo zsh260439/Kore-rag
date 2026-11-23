@@ -55,6 +55,16 @@ export interface QueueSnapshot {
   enqueuedAt: string
 }
 
+/** POST /api/chat/stream 请求体：按 runId 订阅已持久化事件流。 */
+export interface ChatStreamBody {
+  runId: string
+}
+
+/** POST /api/runs/:runId/cancel 请求体；reason 仅记录，不改变停止语义。 */
+export interface RunCancelBody {
+  reason?: string
+}
+
 /**
  * 受理发送请求：属外部输入边界，只在此处做必要校验；缺省值按显式 API 版本补齐。
  * 非法 agentic+think=false 一律 400，不静默改成 true。

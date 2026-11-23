@@ -1,0 +1,188 @@
+import type {
+  RunCancelBody,
+  SendMessageBody,
+  SendMessageContext
+} from '@kore/share-type'
+import {
+  API_ERROR,
+  CURRENT_API_VERSION,
+  RunOptionError,
+  parseSendMessage,
+  queueSnapshotOf
+} from '@kore/share-type'
+import type { RagRunExecutor } from '../modules/runs/rag-run-executor.js'
+import { toNdjson } from '../modules/runs/run-event-writer.js'
+import type { QueuedRun, RunQueue } from '../modules/chat/run-queue.js'
+import type { TrackedRun, RunTracker } from './run-tracker.js'
+
+export interface HttpResponse {
+  status: number
+  body: unknown
+  contentType: 'application/json' | 'application/x-ndjson'
+}
+
+interface ChatControllerDeps {
+  queue: RunQueue
+  tracker: RunTracker
+  executor: RagRunExecutor
+  now: () => string
+  config: { configVersion: number; indexVersions: string[]; promptVersion: string }
+}
+
+/**
+ * 对话 HTTP 控制器：只做输入边界校验、队列派发与后台执行接线，
+ * 检索/计划/生成算法全部委托既有领域层，不在此新增规则。
+ */
+export class ChatController {
+  constructor(private readonly deps: ChatControllerDeps) {}
+
+  /** POST /api/conversations/:conversationId/messages */
+  async sendMessage(
+    conversationId: string,
+    body: SendMessageBody,
+    _idempotencyKey?: string
+  ): Promise<HttpResponse> {
+    const queued = this.enqueue(conversationId, body)
+    if (queued instanceof RunOptionError) return this.runOptionError(queued)
+    if (queued instanceof Error) throw queued
+
+    const context: SendMessageContext = {
+      apiVersion: CURRENT_API_VERSION,
+      conversationId,
+      runId: queued.snapshot.runId,
+      configVersion: this.deps.config.configVersion,
+      indexVersions: this.deps.config.indexVersions,
+      promptVersion: this.deps.config.promptVersion
+    }
+    const parsed = parseSendMessage(body, context)
+    if (!parsed.ok) {
+      this.deps.queue.cancel(queued.queueId)
+      return { status: parsed.status, body: parsed, contentType: 'application/json' }
+    }
+    const snapshot = parsed.snapshot
+
+    if (this.deps.queue.hasActive(conversationId)) {
+      const queueSnapshot = queueSnapshotOf(snapshot, {
+        queueId: queued.queueId,
+        status: 'wait',
+        position: queued.position,
+        enqueuedAt: queued.createdAt
+      })
+      return { status: 202, body: queueSnapshot, contentType: 'application/json' }
+    }
+
+    const dispatched = this.deps.queue.dispatchNext(conversationId)
+    if (dispatched === null) {
+      return this.internalError('队列派发失败：没有可派发的等待项')
+    }
+
+    const controller = new AbortController()
+    const tracked = this.deps.tracker.register(snapshot, queued.queueId, controller)
+    void this.runInBackground(tracked)
+
+    return { status: 201, body: { ok: true, snapshot }, contentType: 'application/json' }
+  }
+
+  /** POST /api/chat/stream：订阅已持久化事件，NDJSON 逐行返回。 */
+  async openStream(runId: string): Promise<HttpResponse> {
+    if (!runId.trim()) {
+      return this.invalidInput('缺少 runId')
+    }
+    const run = await this.deps.tracker.waitFor(runId)
+    if (run === undefined) {
+      return this.notFound(API_ERROR.runNotFound)
+    }
+    return { status: 200, body: toNdjson(run.events), contentType: 'application/x-ndjson' }
+  }
+
+  /** POST /api/runs/:runId/cancel：abort 活跃 run，终态由执行器落定。 */
+  cancelRun(runId: string, _body: RunCancelBody): HttpResponse {
+    const run = this.deps.tracker.attach(runId)
+    if (run === undefined) {
+      return this.notFound(API_ERROR.runNotFound)
+    }
+    this.deps.tracker.cancel(runId)
+    return { status: 200, body: { ok: true, runId, cancelled: true }, contentType: 'application/json' }
+  }
+
+  /** GET /api/runs/:runId：读取已落定 payload；运行中 payload 为 null。 */
+  getRun(runId: string): HttpResponse {
+    const run = this.deps.tracker.attach(runId)
+    if (run === undefined) {
+      return this.notFound(API_ERROR.runNotFound)
+    }
+    return {
+      status: 200,
+      body: { ok: true, status: run.status, payload: run.payload },
+      contentType: 'application/json'
+    }
+  }
+
+  private enqueue(conversationId: string, body: SendMessageBody): QueuedRun | Error {
+    try {
+      return this.deps.queue.enqueue({
+        conversationId,
+        query: body.query ?? '',
+        options: {
+          mode: body.mode ?? 'rag',
+          think: body.think ?? false,
+          web: body.web ?? false,
+          rewrite: body.rewrite ?? false
+        },
+        kbIds: body.kbIds ?? [],
+        documentIds: body.documentIds ?? [],
+        configVersion: this.deps.config.configVersion,
+        indexVersions: this.deps.config.indexVersions,
+        promptVersion: this.deps.config.promptVersion
+      })
+    } catch (error) {
+      return error instanceof Error ? error : new Error('入队失败')
+    }
+  }
+
+  private async runInBackground(tracked: TrackedRun): Promise<void> {
+    try {
+      const execution = await this.deps.executor.execute(tracked.snapshot, tracked.controller.signal)
+      this.deps.tracker.complete(
+        tracked.runId,
+        execution.events,
+        execution.payload,
+        execution.payload.trace.status
+      )
+    } finally {
+      this.deps.queue.complete(tracked.queueId)
+    }
+  }
+
+  private runOptionError(error: RunOptionError): HttpResponse {
+    return {
+      status: 400,
+      body: { ok: false, status: 400, code: error.code, message: error.message },
+      contentType: 'application/json'
+    }
+  }
+
+  private invalidInput(message: string): HttpResponse {
+    return {
+      status: 400,
+      body: { ok: false, status: 400, code: API_ERROR.invalidInput, message },
+      contentType: 'application/json'
+    }
+  }
+
+  private notFound(code: string): HttpResponse {
+    return {
+      status: 404,
+      body: { ok: false, status: 404, code, message: '资源不存在' },
+      contentType: 'application/json'
+    }
+  }
+
+  private internalError(message: string): HttpResponse {
+    return {
+      status: 500,
+      body: { ok: false, status: 500, code: API_ERROR.providerError, message },
+      contentType: 'application/json'
+    }
+  }
+}

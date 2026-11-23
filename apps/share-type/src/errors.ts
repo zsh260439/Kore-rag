@@ -7,7 +7,9 @@ export const API_ERROR = {
   providerError: 'PROVIDER_ERROR',
   providerTimeout: 'PROVIDER_TIMEOUT',
   emptyModelResponse: 'EMPTY_MODEL_RESPONSE',
-  cancelled: 'CANCELLED'
+  cancelled: 'CANCELLED',
+  runNotFound: 'RUN_NOT_FOUND',
+  notFound: 'NOT_FOUND'
 } as const
 
 export type ApiErrorCode = (typeof API_ERROR)[keyof typeof API_ERROR]

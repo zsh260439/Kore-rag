@@ -28,3 +28,12 @@ export { RunQueue } from './modules/chat/run-queue.js'
 export type { EnqueueInput, QueuedRun, QueueStatus, RunQueueDeps } from './modules/chat/run-queue.js'
 
 export { effectiveQuery, normalizeQueryText } from './common/query-text.js'
+
+export { createChatModule } from './http/chat.module.js'
+export type { ChatModuleConfig } from './http/chat.module.js'
+export { ChatController } from './http/chat.controller.js'
+export type { HttpResponse } from './http/chat.controller.js'
+export { RunTracker } from './http/run-tracker.js'
+export type { TrackedRun } from './http/run-tracker.js'
+export { createHttpServer } from './http/http.adapter.js'
+export { startServer, DEFAULT_PORT } from './http/bootstrap.js'
