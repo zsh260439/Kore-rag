@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import AppIcon from '../ui/AppIcon.vue'
 
-const props = defineProps<{ narrative: string; streaming: boolean }>()
+const props = defineProps<{ narrative: string }>()
 
 const open = ref(false)
 const lines = computed(() => props.narrative.split('\n').map((line) => line.trim()).filter(Boolean))

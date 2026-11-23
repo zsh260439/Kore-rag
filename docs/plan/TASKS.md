@@ -3,7 +3,7 @@
 > 由 `docs/plan/tasks.json` 生成，**请勿手改**；改状态请走 `node_modules/.bin/tsx tools/tasks.ts`。
 > 规则正文唯一来源：`docs/migration/`。本表只记任务、门禁、证据与阻塞原因。
 
-完成 14 · 待执行 1 · 阻塞 7 · 失败 0 · 共 22
+完成 14 · 待执行 2 · 阻塞 7 · 失败 0 · 共 23
 
 | ID | 任务 | 阶段 | 门禁 | 依据 | 测试 ID | 状态 | 阻塞原因 | 证据 |
 |---|---|---|---|---|---|---|---|---|
@@ -29,3 +29,4 @@
 | T-20 | 欢迎屏（Demo 首屏）+ 输入区可用化 | P4 | G-RAG-UI | 05 §3.1<br>05 §4<br>PRD §7.2<br>04 §2 | UI-001, PROC-001 | 完成 | — | docs/evidence/ui/welcome-02.png<br>docs/evidence/ui/thread-demo-01.png<br>docs/evidence/TDD-RED-08.log<br>docs/evidence/TDD-GREEN-07.log |
 | T-21 | 侧栏视图切换与会话搜索（对话/知识库/链路/评测） | P4 | G-RAG-UI | 05 §4<br>05 §8.4<br>PRD §7.3 | UI-001 | 待执行 | — | — |
 | T-22 | DS4.1 生成代码审查：补丁式函数收敛（answer-tokens） | P4 | G-RAG-UI | CODEGEN_RULES §二.1<br>CODEGEN_RULES §二.5<br>07 §12 | — | 完成 | — | docs/evidence/TDD-RED-09.log<br>docs/evidence/TDD-GREEN-08.log |
+| T-23 | 自检发现项收敛：过程投影单一事实源 / 过度防御归一化 / err 终态呈现 | P4 | G-RAG-UI | SPEC §5.2<br>SPEC §5.4<br>02 §5.1<br>CODEGEN_RULES §一.7<br>CODEGEN_RULES §二.1 | PROC-003 | 待执行 | — | docs/evidence/EXEC-LOG.md |

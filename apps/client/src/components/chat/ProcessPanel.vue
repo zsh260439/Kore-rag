@@ -24,5 +24,5 @@ const view = computed(() =>
 
 <template>
   <ThoughtPlaceholder v-if="view === 'dots'" />
-  <TemplateThought v-else-if="view === 'template'" :narrative="narrative" :streaming="status === 'run'" />
+  <TemplateThought v-else-if="view === 'template'" :narrative="narrative" />
 </template>

@@ -22,7 +22,7 @@ export const sampleThread: ThreadMessage[] = [
     status: 'ok',
     process: {
       kind: 'template',
-      narrative: '已检索 1 个知识库，命中 12 个候选片段\n按证据阈值保留 4 条，预算内拼接 3 条',
+      narrative: '已检索知识库，按证据阈值筛选片段\n按上下文预算拼接可用片段',
       hasAnswerDelta: true
     }
   },

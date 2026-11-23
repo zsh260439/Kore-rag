@@ -13,13 +13,11 @@ const PUNCT = '。，、；：！？）】」』’”%,.!?;:'
  */
 export function parseAnswerParagraph(text: string): Inline[] {
   const out: Inline[] = []
-  const pushText = (value: string) => {
-    if (value) out.push({ kind: 'text', text: value })
-  }
-
   let last = 0
+
   for (const match of text.matchAll(MARKUP)) {
-    pushText(text.slice(last, match.index))
+    const before = text.slice(last, match.index)
+    if (before) out.push({ kind: 'text', text: before })
 
     if (match[2] === undefined) {
       out.push({ kind: 'strong', text: match[1] })
@@ -28,12 +26,13 @@ export function parseAnswerParagraph(text: string): Inline[] {
     }
 
     const after = text.slice(match.index + match[0].length)
-    const punct = PUNCT.includes(after.charAt(0)) ? after.charAt(0) : ''
+    const punct = after && PUNCT.includes(after[0]) ? after[0] : ''
     out.push({ kind: 'ref', n: Number(match[2]), punct })
     last = match.index + match[0].length + punct.length
   }
 
-  pushText(text.slice(last))
+  const tail = text.slice(last)
+  if (tail) out.push({ kind: 'text', text: tail })
 
   return out
 }

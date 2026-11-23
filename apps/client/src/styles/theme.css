@@ -1,7 +1,8 @@
 @import 'tailwindcss';
 
-/* 取值来源：tools/probe-demo.mjs 在 1440x900 下量真实 Demo 得到的最终变量（docs/evidence/demo-computed.json）。
-   05 §3.1 记录的是前段旧值，后段覆盖后才是准的，不要改回旧值。 */
+/* 取值来源：tools/probe-demo.mjs 在 1440x900 下实测 Demo 的最终变量（docs/evidence/demo-computed.json）。
+   与 05 §3.1 明文锚点存在差异（bg / side / line / accent2 / r2）：基线归属待用户裁决，
+   见 EXEC-LOG §3 未决项；裁决前不改动取值，也不由代码注释裁决文档。 */
 @theme {
   --color-bg: #faf9f6;
   --color-panel: #ffffff;
@@ -37,7 +38,6 @@
   --shadow-sh1: 0 1px 2px rgb(32 42 48 / 0.03);
   --shadow-sh2: 0 3px 12px rgb(32 42 48 / 0.055);
   --shadow-sh3: 0 12px 32px rgb(28 39 51 / 0.12);
-  --shadow-composer: 0 1px 2px rgb(32 42 48 / 0.04), 0 12px 28px -24px rgb(32 42 48 / 0.35);
   --shadow-composer: 0 1px 2px rgb(32 42 48 / 0.04), 0 12px 28px -24px rgb(32 42 48 / 0.35);
 
   --font-sans:

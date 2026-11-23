@@ -645,6 +645,41 @@
       ],
       "blockedBy": null,
       "note": "tokenizeParagraph + bindRefPunctuation 合并为 parseAnswerParagraph 单遍解析，AnswerBody 同步改 API；行为沿用 HEAD 基线（含中文逗号绑定），纠正合并时写错的测试期望；96 用例全绿、vue-tsc 0 错、build 成功"
+    },
+    {
+      "id": "T-23",
+      "title": "自检发现项收敛：过程投影单一事实源 / 过度防御归一化 / err 终态呈现",
+      "stage": "P4",
+      "gate": "G-RAG-UI",
+      "ruleRefs": [
+        "SPEC §5.2",
+        "SPEC §5.4",
+        "02 §5.1",
+        "CODEGEN_RULES §一.7",
+        "CODEGEN_RULES §二.1"
+      ],
+      "testIds": [
+        "PROC-003"
+      ],
+      "dependsOn": [
+        "T-22"
+      ],
+      "verify": [
+        {
+          "label": "test",
+          "command": "node node_modules/vitest/vitest.mjs run --reporter=dot"
+        },
+        {
+          "label": "typecheck",
+          "command": "pnpm --filter @kore/client exec vue-tsc --noEmit -p tsconfig.json"
+        }
+      ],
+      "status": "pending",
+      "evidence": [
+        "docs/evidence/EXEC-LOG.md"
+      ],
+      "blockedBy": null,
+      "note": "子项：① err 终态真实 code/message 呈现（SPEC §5.2/PROC-003），实施前先出预期稿；② 客户端三态与服务端 phase 六态抽为 share-type 单一判定纯函数（02 §5.1）；③ run-payload 对 retrieval|null 的 8 次 ?./?? 归一为一次分支（§一.7）；④ 服务端 resolvePhase 显式排除 reasoning（SPEC §5.4）；⑤ 0 计数契约变更需先裁决（EXEC-LOG §3.6）。①②④ 涉及 UI/契约，先出预期稿或变更说明再动"
     }
   ]
 }

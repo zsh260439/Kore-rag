@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, inject, ref } from 'vue'
 import { useThread } from '../../composables/use-thread'
-import { sampleThread } from '../../dev/sample-thread'
 import { welcomeSuggestions } from '../../dev/welcome-fixture'
+import type { ThreadMessage } from '../../types/thread'
 import PageHeader from '../layout/PageHeader.vue'
 import Composer from './Composer.vue'
 import MessageTimeline from './MessageTimeline.vue'
@@ -14,9 +14,7 @@ const { messages, draft, running, send, stop } = useThread({
   nextId: () => `m-${(sequence += 1)}`
 })
 
-if (new URLSearchParams(window.location.search).get('thread') === 'demo') {
-  messages.value.push(...sampleThread)
-}
+messages.value.push(...inject<ThreadMessage[]>('demoSeed', []))
 
 const composer = ref<InstanceType<typeof Composer> | null>(null)
 const empty = computed(() => messages.value.length === 0)
