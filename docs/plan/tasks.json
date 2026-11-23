@@ -416,10 +416,10 @@
         "T-03"
       ],
       "verify": [],
-      "status": "blocked",
+      "status": "pending",
       "evidence": [],
-      "blockedBy": "env: 本机无 PG/pgvector 实例（G0-N2）",
-      "note": "SQL 构造器已在端口 fixture 下验证"
+      "blockedBy": null,
+      "note": "D-30 实测本机 PG 可达（localhost:5433/KoreAi，vector+pg_search 已装）；SQL 构造器已在端口 fixture 下验证，待真实库集成"
     },
     {
       "id": "T-16",
