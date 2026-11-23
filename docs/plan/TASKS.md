@@ -3,7 +3,7 @@
 > 由 `docs/plan/tasks.json` 生成，**请勿手改**；改状态请走 `node_modules/.bin/tsx tools/tasks.ts`。
 > 规则正文唯一来源：`docs/migration/`。本表只记任务、门禁、证据与阻塞原因。
 
-完成 19 · 待执行 0 · 阻塞 7 · 失败 0 · 共 26
+完成 22 · 待执行 0 · 阻塞 7 · 失败 0 · 共 29
 
 | ID | 任务 | 阶段 | 门禁 | 依据 | 测试 ID | 状态 | 阻塞原因 | 证据 |
 |---|---|---|---|---|---|---|---|---|
@@ -33,3 +33,6 @@
 | T-24 | Vue SFC 统一 template → script → style 并加入架构测试 | P4 | G-RAG-UI | 05 §4<br>G0-决策记录 D-26 | SFC-ORDER-001 | 完成 | — | docs/evidence/TDD-RED-10.log<br>docs/evidence/TDD-GREEN-10.log<br>apps/client/src/sfc-order.test.ts |
 | T-25 | direct 指标 null 语义、空过程 hidden 与根类型检查入口 | P4 | G-RAG-UI | 02 §5.2<br>02 §5.5<br>SPEC §5.4<br>CODEGEN_RULES §一.7 | RAG-001, RAG-002, PROC-006 | 完成 | — | docs/evidence/TDD-RED-11.log<br>docs/evidence/TDD-GREEN-11.log<br>docs/evidence/TDD-GREEN-12.log<br>docs/evidence/TDD-GREEN-13.log<br>docs/evidence/TDD-GREEN-14.log |
 | T-26 | 侧栏收起轨道态与设置入口 | P4 | G-RAG-UI | 05 §8.5<br>PRD §7.3 | SIDEBAR-005, SIDEBAR-006 | 完成 | — | docs/evidence/TDD-RED-14.log<br>docs/evidence/TDD-GREEN-24.log<br>docs/evidence/TDD-GREEN-25.log<br>docs/evidence/TDD-GREEN-26.log |
+| T-27 | 会话级草稿持久化 | P4 | G-RAG-UI | 05 §4<br>PRD §7.2 | SIDEBAR-007 | 完成 | — | docs/evidence/TDD-RED-15.log<br>docs/evidence/TDD-GREEN-27.log<br>docs/evidence/TDD-GREEN-28.log |
+| T-28 | Composer 键盘守卫与自适应高度 | P4 | G-RAG-UI | 05 §4<br>PRD §7.2 | COMPOSER-KEYS-001 | 完成 | — | docs/evidence/TDD-RED-15.log<br>docs/evidence/TDD-GREEN-27.log<br>docs/evidence/TDD-GREEN-28.log |
+| T-29 | 消息真实复制与 toast 反馈 | P4 | G-RAG-UI | 05 §4<br>PRD §7.2 | COPY-TEXT-001, TOAST-001 | 完成 | — | docs/evidence/TDD-RED-15.log<br>docs/evidence/TDD-GREEN-27.log<br>docs/evidence/TDD-GREEN-28.log |

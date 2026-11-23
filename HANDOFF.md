@@ -4,7 +4,7 @@
 
 **性质**：状态快照 + 权威文档指针 + 独立复核方法。**不复述规则正文**（用户明确要求：规则在 `docs/migration/`，不要另写一份）。
 
-**生成**：2026-11-23 20:28 GMT+8，基于当时的真实 git / 文件状态。
+**生成**：2026-11-23 20:50 GMT+8，基于当时的真实 git / 文件状态。
 
 **两份副本**：
 
@@ -28,7 +28,7 @@
 
 2. 后端最小纵向闭环已完成并通过 TDD；前端骨架（外壳 / 消息流 / 过程区 / 欢迎屏 / 输入区）已完成并可构建；HTTP 装配、真实 PG、E2E 未做。
 
-3. 接手会话已独立复核并完成 T-24/T-25/T-21/T-23/T-26，且按 D-27 使用中文提交说明。最终 116/116 测试、根类型检查、构建与 smoke 通过。T-26 实施变更待提交；历史失误见 §7。
+3. 接手会话已独立复核并完成 T-24/T-25/T-21/T-23/T-26/T-27/T-28/T-29，且按 D-27 使用中文提交说明。最终 126/126 测试、根类型检查、构建与 smoke 通过。对话输入与消息基础交互模块已提交；历史失误见 §7。
 
 ## 1. 必读顺序（全部为绝对路径）
 
@@ -61,7 +61,7 @@
 
 * `docs\evidence\REVIEW-01.md` — 双评审 31 项，16 项正确性缺陷已修
 
-* `docs\evidence\TDD-RED-01..14.log`、`TDD-GREEN-01..26.log` — TDD 与验证证据链；历史 RED-05/06/09 有先实现后补 RED 的披露，RED-10 起为真实行为 / 结构断言失败
+* `docs\evidence\TDD-RED-01..15.log`、`TDD-GREEN-01..28.log` — TDD 与验证证据链；历史 RED-05/06/09 有先实现后补 RED 的披露，RED-10 起为真实行为 / 结构断言失败
 
 * `docs\evidence\demo-*-computed.json` — Demo 1440×900 实测值；`docs\evidence\ui\*.png` 视觉基线截图
 
@@ -83,27 +83,27 @@
 
 * 停机卡 8 条见 `EXEC-LOG.md` §4；触发即停并请求确认，Agent 不取默认值。
 
-## 3. 当前真实状态（2026-11-23 20:28）
+## 3. 当前真实状态（2026-11-23 20:50）
 
-仓库 `C:\Users\123\Desktop\Kore-Rag`，分支 `main`，**T-23 实施变更未提交**；最近提交（新→旧，均为中文说明）：
+仓库 `C:\Users\123\Desktop\Kore-Rag`，分支 `main`，工作区干净；最近提交（新→旧，均为中文说明）：
 
 
 
 ```
-67ea779  文档：产出 T-23 err 终态预期稿与过程投影评估
-f016a6a  文档：同步侧栏任务状态与接管证据
-1af170b  功能：实现侧栏视图切换与真实会话搜索
-b59f6ec  修复：区分未检索与真实空召回指标
-faf8f80  重构：统一前端组件模板优先顺序
-74beb85  规范：固化中文提交与组件区块顺序
+0b0bca3  功能：补齐对话草稿、键盘守卫与消息复制反馈
+ff836e8  规范：新增 D-28 权威文档兜底裁决
+b628d9d  文档：登记 T-26 完成与接管状态
+9c4b074  功能：补齐侧栏收起轨道态与设置入口
+3004672  文档：登记 T-23 完成与接管状态
+4fc37bd  功能：收敛过程三态内核并呈现 err 终态
 ...
 ```
 
-任务表快照（`tasks.json`，共 26 条）：**done 19 / pending 0 / blocked 7**。
+任务表快照（`tasks.json`，共 29 条）：**done 22 / pending 0 / blocked 7**。
 
 
 
-* 本轮 done：**T-24** SFC 顺序；**T-25** direct null / 空过程 hidden / 根类型检查；**T-21** 侧栏视图与真实会话；**T-23** 共享三态内核 + err 终态呈现；**T-26** 侧栏收起轨道态 + 设置入口。
+* 本轮 done：**T-27** 会话草稿持久化；**T-28** Composer 键盘守卫与 autoGrow；**T-29** 消息真实复制 + toast。此前 T-24/T-25/T-21/T-23/T-26 已完成。
 
 * 所有可执行任务已完成；剩余 7 项均为 human-decision /env 阻塞，不要擅自解锁。
 
@@ -143,6 +143,8 @@ faf8f80  重构：统一前端组件模板优先顺序
 
 * 过程区三态内核 `resolveProcessSlot`（share-type）为客户端 / 服务端唯一事实源；err 终态失败标签 + ErrorBar 真实 code/message/stage，`PublicError.stage` 未知为 null
 
+* 对话输入与消息基础交互：会话级草稿持久化（切换不丢）；Composer `shouldSendOnEnter` 排除输入法组字与 Shift/Alt，autoGrow 上限 180px；消息复制走真实剪贴板并去除 `[[n]]` 角标，toast 约 2.2s 自动关闭。重新生成 / 链路 / 反馈按钮待后端事件，不伪造
+
 ## 5. 未完成 / 阻塞要点
 
 
@@ -174,6 +176,8 @@ faf8f80  重构：统一前端组件模板优先顺序
 8. 未采纳：Composer / WelcomeView 的 arbitrary value 收进 `@theme` token（1:1 复刻语境下先确认，05 §3.1、§9.6）。
 
 9. **T-26 已修**：侧栏收起 64px 轨道态与设置 set 视图入口已接线；设置页为真实空态骨架。
+
+10. **T-27\~T-29 已修**：会话草稿挂在会话对象上；Enter 组字/Shift/Alt 守卫与 autoGrow 180px 对齐 Demo；消息真实复制去角标 + toast 自动关闭。消息操作其余按钮仍 inert，待后端。
 
 ## 7. 本会话已确认的失误（**接手时按 §8 复核，勿直接继承结论**）
 
@@ -224,7 +228,7 @@ faf8f80  重构：统一前端组件模板优先顺序
 
 
 ```
-node node_modules/vitest/vitest.mjs run --reporter=dot            # 预期 14 files / 116 tests 全通过
+node node_modules/vitest/vitest.mjs run --reporter=dot            # 预期 17 files / 126 tests 全通过
 pnpm typecheck                                                   # share-type/server/client，预期 exit 0
 pnpm --filter @kore/client build                                   # 预期 ✓ built
 node node_modules/tsx/dist/cli.mjs scripts/rag-smoke.ts            # 最小纵向闭环
@@ -254,7 +258,7 @@ node node_modules/tsx/dist/cli.mjs tools/tasks.ts render           # 刷新 TASK
 
 1. 所有可执行任务已完成；继续推进需先解除人工 / 环境阻塞（ModeSwitch 三问、D-25、G0-N1、PG 环境、G-AGENTIC-START）。
 
-2. 其余 Demo 交互（composer 工具按钮、消息操作、引用弹窗等）按 03 矩阵逐项另立任务推进，不搬假数据。
+2. 其余 Demo 交互（composer 工具按钮真实语义、消息重新生成/链路/反馈、引用弹窗等）按 03 矩阵逐项另立任务推进，不搬假数据；本轮已完成草稿/键盘/复制+toast 基础交互。
 
 3. 按 §8 复核实际文件与日志，避免继承旧 HANDOFF 的 “已完成” 声明。
 

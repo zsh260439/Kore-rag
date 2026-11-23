@@ -26,6 +26,7 @@
 | T-23 预期稿与评估（本轮）       | err 终态预期稿（失败标签 + erbar，含无答案 / 有部分答案 /stopped 对照）；过程投影三态内核重复评估与 resolveProcessSlot 提案                          | `docs/ui-expected/err-terminal-expected.html`、`docs/evidence/T23-过程投影职责评估.md` | 已确认        |
 | T-23 实施（本轮）           | share-type resolveProcessSlot 唯一内核；客户端 / 服务端接入；err 失败标签 + ErrorBar 真实 code/message/stage；PublicError 增 stage  | `TDD-RED-13.log`、`TDD-GREEN-20..23.log`                                       | 完成         |
 | T-26 侧栏收起与设置（本轮） | 64px 轨道态收起 / 展开；设置 set 视图空态骨架；useSidebar 增 collapsed/toggleCollapsed                                              | `TDD-RED-14.log`、`TDD-GREEN-24..26.log`                                       | 完成         |
+| 对话输入与消息交互 T-27\~T-29（本轮） | 会话级草稿持久化；Enter 组字/Shift/Alt 守卫与 autoGrow 180px；消息真实复制去角标 + toast 约 2.2s 自动关闭                                              | `TDD-RED-15.log`、`TDD-GREEN-27..28.log`                                       | 完成         |
 | HTTP / Nest 装配        | 未创建                                                                                                           | —                                                                             | 未开始（G0-N1） |
 | 真实 PG /pgvector       | 未执行                                                                                                           | —                                                                             | 未开始（G0-N2） |
 | 评测域与 Console          | 未创建                                                                                                           | —                                                                             | 未开始        |
@@ -41,6 +42,8 @@ T-25 是既定 null 语义与文档类型的一致性修复，不是新指标：
 T-21 验证补充：RED-12 为 6 个真实侧栏行为断言失败；GREEN 后 12 个测试文件 / 107 条用例通过，根 `pnpm typecheck`、client build、RAG smoke 与历史回放一致。会话列表不再预置静态样例；知识库 / 链路追踪 / 评测台为空态骨架，不搬 Demo 假数据。`05` 新增 §8.5 侧栏验收口径。
 
 T-23 验证补充：RED-13 为 5 个真实断言失败（三态内核 dots/template、err/stopped 通知）。实施后 14 个测试文件 / 114 条用例通过，根 typecheck、client build、RAG smoke 与回放一致。`resolveProcessSlot` 成为客户端 / 服务端共用三态内核；`PublicError.stage` 为真实阶段名，未知 null。err 终态按已确认预期稿呈现失败标签与 ErrorBar，stopped 行为保持。
+
+T-27\~T-29 验证补充：RED-15 为 5 个真实断言失败（Enter 发送判定、角标清理、toast 生命周期、会话草稿）。实施后 17 个测试文件 / 126 条用例通过，根 typecheck、client build、RAG smoke 与回放一致。草稿挂在会话对象上，切换不丢；Composer 用 `shouldSendOnEnter` 排除输入法组字与 Shift/Alt，autoGrow 上限 180px 对齐 Demo；复制走真实剪贴板并去除 `[[n]]` 角标，toast 约 2.2s 自动关闭。重新生成 / 查看链路 / 反馈按钮仍待后端事件，不伪造语义。
 
 自检 Agent 复查结论（只读；全量文档 + 客户端 32 个文件 + 服务端 4 文件抽查）：
 

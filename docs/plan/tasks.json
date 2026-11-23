@@ -831,6 +831,109 @@
       ],
       "blockedBy": null,
       "note": "侧栏收起 64px 轨道态与设置 set 视图空态骨架接线；116/116 测试、typecheck、build 通过"
+    },
+    {
+      "id": "T-27",
+      "title": "会话级草稿持久化",
+      "stage": "P4",
+      "gate": "G-RAG-UI",
+      "ruleRefs": [
+        "05 §4",
+        "PRD §7.2"
+      ],
+      "testIds": [
+        "SIDEBAR-007"
+      ],
+      "dependsOn": [
+        "T-21"
+      ],
+      "verify": [
+        {
+          "label": "test",
+          "command": "node node_modules/vitest/vitest.mjs run --reporter=dot"
+        },
+        {
+          "label": "typecheck",
+          "command": "pnpm typecheck"
+        }
+      ],
+      "status": "done",
+      "evidence": [
+        "docs/evidence/TDD-RED-15.log",
+        "docs/evidence/TDD-GREEN-27.log",
+        "docs/evidence/TDD-GREEN-28.log"
+      ],
+      "blockedBy": null,
+      "note": "SidebarConversation 增 draft，useThread 绑定外部草稿，切换会话保留输入；SIDEBAR-007 通过"
+    },
+    {
+      "id": "T-28",
+      "title": "Composer 键盘守卫与自适应高度",
+      "stage": "P4",
+      "gate": "G-RAG-UI",
+      "ruleRefs": [
+        "05 §4",
+        "PRD §7.2"
+      ],
+      "testIds": [
+        "COMPOSER-KEYS-001"
+      ],
+      "dependsOn": [
+        "T-20"
+      ],
+      "verify": [
+        {
+          "label": "test",
+          "command": "node node_modules/vitest/vitest.mjs run --reporter=dot"
+        },
+        {
+          "label": "build",
+          "command": "pnpm --filter @kore/client build"
+        }
+      ],
+      "status": "done",
+      "evidence": [
+        "docs/evidence/TDD-RED-15.log",
+        "docs/evidence/TDD-GREEN-27.log",
+        "docs/evidence/TDD-GREEN-28.log"
+      ],
+      "blockedBy": null,
+      "note": "Enter 发送排除输入法组字与 Shift/Alt；autoGrow 上限 180px 对齐 Demo；composer-keys 纯函数测试通过"
+    },
+    {
+      "id": "T-29",
+      "title": "消息真实复制与 toast 反馈",
+      "stage": "P4",
+      "gate": "G-RAG-UI",
+      "ruleRefs": [
+        "05 §4",
+        "PRD §7.2"
+      ],
+      "testIds": [
+        "COPY-TEXT-001",
+        "TOAST-001"
+      ],
+      "dependsOn": [
+        "T-18"
+      ],
+      "verify": [
+        {
+          "label": "test",
+          "command": "node node_modules/vitest/vitest.mjs run --reporter=dot"
+        },
+        {
+          "label": "build",
+          "command": "pnpm --filter @kore/client build"
+        }
+      ],
+      "status": "done",
+      "evidence": [
+        "docs/evidence/TDD-RED-15.log",
+        "docs/evidence/TDD-GREEN-27.log",
+        "docs/evidence/TDD-GREEN-28.log"
+      ],
+      "blockedBy": null,
+      "note": "复制去除 [[n]] 角标并写真实剪贴板；toast 约 2.2s 自动关闭；重新生成/链路/反馈待后端不伪造；126/126 测试、typecheck、build、smoke 通过"
     }
   ]
 }
