@@ -679,7 +679,7 @@
         "docs/evidence/EXEC-LOG.md"
       ],
       "blockedBy": null,
-      "note": "子项：① err 终态真实 code/message 呈现（SPEC §5.2/PROC-003），实施前先出预期稿；② 客户端三态与服务端 phase 六态抽为 share-type 单一判定纯函数（02 §5.1）；③ run-payload 对 retrieval|null 的 8 次 ?./?? 归一为一次分支（§一.7）；④ 服务端 resolvePhase 显式排除 reasoning（SPEC §5.4）；⑤ 0 计数契约变更需先裁决（EXEC-LOG §3.6）。①②④ 涉及 UI/契约，先出预期稿或变更说明再动"
+      "note": "子项：① err 终态真实 code/message 呈现（SPEC §5.2/PROC-003），实施前先出预期稿；② 客户端三态与服务端 phase 六态抽为 share-type 单一判定纯函数（02 §5.1）；③ run-payload 对 retrieval|null 的 8 次 ?./?? 归一为一次分支（§一.7）；④ 服务端 resolvePhase 显式排除 reasoning（SPEC §5.4）；⑤ 0 计数按文档直接改为 null/— 表达（00 第 171 行、06 §1.3、02 第 288 行、05 第 231 行），不需用户裁决。①②④ 涉及 UI/契约，先出预期稿或变更说明再动"
     }
   ]
 }

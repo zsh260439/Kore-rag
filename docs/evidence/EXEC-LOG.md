@@ -29,7 +29,7 @@
 自检 Agent 复查结论（只读；全量文档 + 客户端 32 个文件 + 服务端 4 文件抽查）：
 
 - **本轮已修**：`?thread=demo` 的 BOM 读取从产物组件下沉到 dev 入口（CODEGEN_RULES §二.4）；`TemplateThought` 未消费的 `streaming` prop 与 `--shadow-composer` 重复行删除；`parseAnswerParagraph` 的一次性 `pushText` wrapper 内联并显式判空串；fixture 里前端编造的"12/4/3"检索数字改为无数字文本（05 §6.2）；`theme.css` 注释不再自行判定 05 文档为旧值。96 用例全绿、`vue-tsc` 0 错、`vite build` 成功。
-- **需用户裁决（停机卡 #2 / #3，已列入 §3 未决）**：`theme.css` 实测 token 与 05 §3.1 明文锚点差异；direct 路由 `retrieval=null` 时把候选计数写成 0 是否需改契约（06 §1.3）。
+- **原列为「需用户裁决」，复核文档原文后撤回**：① 颜色基线 —— 00 §3 冲突优先级 2、PRD 第 200 行、D-03（用户已确认）均规定「以真实 HTML 最终 computed style 为准，不能只读取文件第一组 `.app` 规则，也不能用旧规格声明覆盖 HTML」，05 §3.1 锚点属专项附件，不构成与实测值并列的待选项；② `0` 计数 —— 00 第 171 行、06 §1.3 第 10 行、02 第 288 行、05 第 231 行均明确「无数据为 null/—，不得用 0 冒充」。两件都是文档已决事项，不再降级为未决，由 Agent 按文档执行；剩余动作是核对 `probe-demo.mjs` 是否量到最终层叠值并补 baseline diff，属自查，不需拍板。
 - **待收敛（T-23）**：`err` 终态无真实呈现（SPEC §5.2、PROC-003）；客户端三态 `dots/template/hidden` 与服务端 `phase` 六态两套状态机（02 §5.1、CODEGEN_RULES §二.1）；`run-payload.ts` 对同一 `retrieval|null` 连做 8 次 `?.`+`??`（§一.7）；服务端 `resolvePhase` 未显式排除 `reasoning`（SPEC §5.4）。
 - **未采纳**：Composer / WelcomeView 的 arbitrary value 收进 `@theme` token —— 1:1 复刻语境下先确认再动（05 §3.1、§9.6），不擅自改已测量值。
 - **确认合规**：无 `Array.isArray` / 运行时 `typeof` / `try-catch` / `!!` / `=== true` / 对常量与已初始化 ref 判空；无第二套组件库；ModeSwitch 未实施；停止/错误态不残留永久三点；客户端 `reasoning` 恒 hidden；RAG 路径无 Agent / recovery / 二次检索 / 动态工具；纯逻辑文件均 < 400 行。
@@ -56,8 +56,8 @@ TDD 证据链：
 2. D-25：RAG 固定 Web/mixed 是否批准；未批准前只做 KB-only，`web=true` 仅记录许可。
 3. 证据需求（requirements）由谁产出；查询分析接入前 gate 只能判“有无证据”。
 4. 是否把 HTTP/Nest 装配提前到本期（当前按 G0-N1 延后）。
-5. `theme.css` 的 1440×900 实测 token（bg `#faf9f6`、side `#fcfcf9`、line `#e5e9e4`、accent2 `#145f68`、r2 `8px`）与 05 §3.1 明文锚点（`#fbfbfc` / `#f6f7f9` / `#e9eaee` / 蓝 `#1f56d0` / `6px`）不一致，基线以哪份为准；裁决前不改动取值，需补 diff 与确认记录（停机卡 #2）。
-6. direct 路由 `retrieval=null` 时候选/召回/保留计数写 `0` 是否改为 `null` / `—`（06 §1.3「不能用 0 补齐」）；若 02 §5.5 类型强制 number，须先出契约变更说明（停机卡 #3）。
+
+原第 5、6 项（颜色基线、`0` 计数）复核文档后撤回：文档已有裁决与明令禁止，不属于未决，依据见 §1 自检结论。
 
 ## 4 停机卡
 
