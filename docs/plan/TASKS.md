@@ -3,7 +3,7 @@
 > 由 `docs/plan/tasks.json` 生成，**请勿手改**；改状态请走 `node_modules/.bin/tsx tools/tasks.ts`。
 > 规则正文唯一来源：`docs/migration/`。本表只记任务、门禁、证据与阻塞原因。
 
-完成 28 · 待执行 0 · 阻塞 5 · 失败 0 · 共 33
+完成 28 · 待执行 1 · 阻塞 4 · 失败 0 · 共 33
 
 | ID | 任务 | 阶段 | 门禁 | 依据 | 测试 ID | 状态 | 阻塞原因 | 证据 |
 |---|---|---|---|---|---|---|---|---|
@@ -16,7 +16,7 @@
 | T-07 | 最小纵向闭环 smoke（一个 KB 一次查询） | P3 | G-RAG-CORE | 04 §2<br>04 §7 | PROC-005 | 完成 | — | docs/evidence/smoke/SUMMARY.md |
 | T-08 | 接入 agent-autoloop 监控与任务台账工具 | P3 | G-RAG-CORE | 07 §6.3<br>04 §2<br>04 §14 | — | 完成 | — | docs/evidence/TDD-RED-02.log<br>docs/evidence/TDD-GREEN-03.log<br>docs/plan/tasks.json |
 | T-09 | API 增量子契约与排队快照（SPEC §8） | P1 | G-CONTRACT | SPEC §8.1<br>SPEC §9.2<br>SPEC §3.2 | API-001, API-002, API-003 | 完成 | — | docs/evidence/TDD-RED-03.log<br>docs/evidence/TDD-GREEN-04.log<br>apps/share-type/src/api.ts |
-| T-10 | ModeSwitch / ThinkLockedStatus 组件 | P4 | G-RAG-UI | PRD §4.1<br>SPEC §5.1<br>04 §7 | UI-002, UI-003, MODE-002 | 阻塞 | human-decision: ModeSwitch 形态三问未答（位置/锁定态视觉/长耗时提示位置） | docs/ui-expected/modeswitch-expected.png |
+| T-10 | ModeSwitch / ThinkLockedStatus 组件 | P4 | G-RAG-UI | PRD §4.1<br>SPEC §5.1<br>04 §7 | UI-002, UI-003, MODE-002 | 待执行 | — | docs/ui-expected/modeswitch-expected.png |
 | T-11 | Demo 既有区域视觉与交互验收（UI-001 截图 diff） | P4 | G-RAG-UI | PRD §7<br>05 §1<br>05 §10.2 | UI-001 | 阻塞 | dependsOn: T-19、T-21、T-10 | — |
 | T-12 | E2E-001/002 全链（上传→索引→流→引用→trace→历史） | P5 | G-RAG-UI | 04 §8<br>SPEC §10 | E2E-001, E2E-002 | 阻塞 | dependsOn: T-11、T-15 | — |
 | T-13 | Nest / HTTP 装配 | P1 | G-CONTRACT | 04 §4<br>SPEC §8 | — | 完成 | — | docs/evidence/TDD-RED-B1.log<br>docs/evidence/TDD-RED-B2.log<br>docs/evidence/TDD-GREEN-B1.log<br>docs/evidence/TDD-GREEN-B2.log<br>docs/evidence/BACKEND-INTEGRATION.md |

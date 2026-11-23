@@ -304,12 +304,12 @@
         "T-17"
       ],
       "verify": [],
-      "status": "blocked",
+      "status": "pending",
       "evidence": [
         "docs/ui-expected/modeswitch-expected.png"
       ],
-      "blockedBy": "human-decision: ModeSwitch 形态三问未答（位置/锁定态视觉/长耗时提示位置）",
-      "note": "确认前不写 Vue、不登记视觉基线"
+      "blockedBy": null,
+      "note": "D-31 三问已答：composer 内、锁定发灰（默认深度思考）、选择后瞬态小提示；Agentic 选项冻结期灰置；可写 Vue"
     },
     {
       "id": "T-11",
