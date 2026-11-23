@@ -11,7 +11,7 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
-    include: ['apps/server/tests/**/*.test.ts', 'apps/client/src/**/*.test.ts'],
+    include: ['apps/server/tests/**/*.test.ts', 'apps/client/src/**/*.test.ts', 'tests/e2e/**/*.test.ts'],
     reporters: ['default'],
     testTimeout: 15000
   }

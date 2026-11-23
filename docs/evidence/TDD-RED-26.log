@@ -1,0 +1,10 @@
+T-12 E2E-002 契约守卫与冻结边界 — RED 记录（2026-11-23，分区 C）
+
+命令：node node_modules/vitest/vitest.mjs run tests/e2e/e2e-002-contract-guards.test.ts
+
+RED 状态说明（诚实记录，不制造断言 RED）：
+- 契约守卫端点（400/404 错误码、冻结边界、索引阻塞 404 守卫）随 B 分区装配先于本 E2E 落地；
+  本模块 6 条断言首轮即通过，无实现侧断言级 RED。
+- 索引阻塞环节按 documented 阻塞表达：伪索引 / KB / 文档 / 附件 GET-DELETE 端点均 404 NOT_FOUND，
+  未伪造索引成功；该守卫断言通过即符合阻塞口径，不视为缺口 RED。
+- 首轮结果：6/6 通过，GREEN 证据见 TDD-GREEN-39.log。

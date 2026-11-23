@@ -2,27 +2,32 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8" />
-<title>Kore-Rag · 新增控件预期状态（待确认）</title>
+<title>Kore-Rag · ModeSwitch 预期基线（D-31 已确认）</title>
 <style>
   :root {
-    --bg: #fbfbfc;
+    --bg: #faf9f6;
     --panel: #ffffff;
-    --side: #f6f7f9;
-    --line: #e9eaee;
+    --side: #fcfcf9;
+    --line: #e5e9e4;
     --line2: #d9dfda;
+    --line3: #c6cfc9;
     --t1: #202a30;
-    --t2: #3f4b52;
+    --t2: #303c42;
     --t3: #59656b;
     --t4: #78848a;
     --accent: #176b75;
-    --accent2: #1f56d0;
+    --accent-2: #145f68;
     --soft: rgba(23, 107, 117, .08);
     --r1: 5px;
-    --r2: 6px;
+    --r2: 8px;
+    --r3: 10px;
     --r4: 12px;
+    --bg-sunk: #f3f3ef;
     --sh1: 0 1px 2px rgba(32, 42, 48, .03);
-    --mono: "JetBrains Mono", "Cascadia Mono", ui-monospace, monospace;
-    --sans: -apple-system, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+    --sh2: 0 3px 12px rgba(32, 42, 48, .055);
+    --sh3: 0 12px 32px rgba(28, 39, 51, .12);
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   }
   * { box-sizing: border-box; }
   body {
@@ -36,9 +41,9 @@
   .page { max-width: 1120px; margin: 0 auto; padding: 28px 28px 64px; }
   .h1 { font-size: 19px; font-weight: 600; letter-spacing: -.01em; }
   .sub { margin-top: 6px; color: var(--t3); font-size: 12.5px; line-height: 1.7; }
-  .warn {
+  .ok {
     margin-top: 14px; padding: 10px 12px; border-radius: 8px;
-    background: #fff8e8; border: 1px solid #f0e0b8; color: #6b5320; font-size: 12.5px; line-height: 1.65;
+    background: #f2f8f5; border: 1px solid #cfe6da; color: #2b5a49; font-size: 12.5px; line-height: 1.65;
   }
   .grid { display: grid; gap: 18px; margin-top: 22px; }
   .card {
@@ -58,10 +63,10 @@
   .card-b { padding: 26px 24px; background: linear-gradient(180deg, #fcfcfd, #fff 42%); }
   .state { max-width: 728px; margin: 0 auto; }
 
-  /* ===== 复刻 Demo composer ===== */
+  /* ===== 复刻 Demo composer（1440×900 实测 computed） ===== */
   .composer {
     background: var(--panel); border: 1px solid var(--line2); border-radius: 16px;
-    box-shadow: 0 0 0 3px rgba(23, 107, 117, .09), 0 6px 20px -14px rgba(16, 24, 40, .4);
+    box-shadow: var(--sh1), 0 12px 28px -24px rgba(16, 24, 40, .35);
     overflow: hidden;
   }
   .composer textarea {
@@ -69,49 +74,68 @@
     color: var(--t1); border: 0; resize: none; background: transparent; outline: none; height: 46px;
   }
   .composer textarea::placeholder { color: var(--t4); }
-  .cfoot {
-    display: flex; align-items: center; gap: 10px; padding: 7px 9px 9px 10px;
-  }
-  .tools { display: flex; align-items: center; gap: 2px; }
+  .cbar { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; padding: 7px 8px 8px; }
+  .cl { display: flex; align-items: center; gap: 0; }
+  .tools { display: flex; align-items: center; }
   .toolb {
-    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-    width: 30px; height: 30px; border: 0; background: transparent; cursor: pointer;
-    border-radius: var(--r1); color: var(--t3); font-family: var(--sans);
+    position: relative; display: grid; place-items: center; gap: 6px;
+    width: 28px; height: 28px; border: 0; background: transparent; cursor: pointer;
+    border-radius: var(--r2); color: var(--t4); font-family: var(--sans);
     transition: background .1s, color .1s;
   }
   .toolb:hover { background: #f1f3f6; color: var(--t1); }
   .toolb:active { background: #e9ecf1; }
-  .toolb:focus-visible { outline: none; box-shadow: 0 0 0 2px rgba(23, 107, 117, .38); }
-  .toolb svg { width: 15px; height: 15px; }
+  .toolb:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .toolb svg.i { width: 15px; height: 15px; }
   .toolb.on { color: var(--accent); background: var(--soft); }
-  .toolb.txt { width: auto; padding: 0 8px; font-size: 11.5px; font-weight: 500; }
+  .toolb.txt { width: auto; padding: 0 8px; font-size: 11.5px; line-height: 1; font-weight: 500; }
   .toolb .chev { width: 11px; height: 11px; opacity: .62; }
+
+  /* D-31②：锁定/不可点 = 发灰禁用（对齐 Demo :disabled 习惯：bg-sunk / t4 / not-allowed，无 hover） */
+  .toolb[disabled], .toolb.is-disabled {
+    color: var(--t4); background: transparent; cursor: not-allowed; pointer-events: none; opacity: .55;
+  }
+  .toolb[disabled]:hover, .toolb.is-disabled:hover { background: transparent; color: var(--t4); }
+
   .spacer { flex: 1; }
   .send {
     width: 30px; height: 30px; display: grid; place-items: center; border: 0; cursor: pointer;
     border-radius: 999px; background: var(--accent); color: #fff;
   }
-  .send.stop { background: var(--t1); }
-  .send svg { width: 15px; height: 15px; }
+  .send svg.i { width: 15px; height: 15px; }
 
-  /* Agentic：不可交互的强制思考状态 */
-  .locked {
-    display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 8px;
-    color: var(--t3); font-size: 11.5px; font-weight: 500; white-space: nowrap;
-    border-radius: var(--r1); cursor: default; user-select: none;
+  /* 模式下拉菜单（ModeSwitch 展开态） */
+  .menu {
+    position: relative; display: inline-flex;
   }
-  .locked svg { width: 14px; height: 14px; color: var(--accent); }
-  .locked .dot { width: 4px; height: 4px; border-radius: 50%; background: var(--accent); opacity: .55; }
+  .menu-pop {
+    position: absolute; left: 0; bottom: calc(100% + 7px); min-width: 168px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--r3);
+    box-shadow: var(--sh3); padding: 5px; z-index: 20;
+  }
+  .menu-item {
+    display: flex; align-items: center; gap: 8px; width: 100%; height: 32px; padding: 0 9px;
+    border: 0; background: transparent; border-radius: var(--r2); color: var(--t2);
+    font: 500 12.5px/1 var(--sans); cursor: pointer; text-align: left;
+  }
+  .menu-item:hover { background: #f1f3f6; color: var(--t1); }
+  .menu-item[aria-checked="true"] { color: var(--accent); background: var(--soft); }
+  .menu-item.is-disabled { color: var(--t4); cursor: not-allowed; pointer-events: none; opacity: .55; }
+  .menu-item .ck { margin-left: auto; width: 12px; height: 12px; }
+  .menu-item .lock { width: 12px; height: 12px; color: var(--t4); }
+  .menu-note { padding: 6px 9px 4px; font-size: 11px; color: var(--t4); line-height: 1.5; }
+  /* 静态展开示意：实际运行时菜单悬浮于按钮上方；基线稿为避免被 composer 圆角裁切，平铺在 composer 下方展示 */
+  .menu-pop.static { position: static; display: inline-block; margin-top: 10px; }
 
+  /* D-31③：瞬态 toast（复用 Demo .toast，2.2s 自动关闭，不常驻） */
+  .toast-row { margin-top: 14px; display: flex; justify-content: center; }
   .toast {
-    display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px;
-    background: #22252b; color: #f2f3f5; font-size: 12.5px; border-radius: 8px;
-    box-shadow: 0 18px 40px -14px rgba(16, 24, 40, .4);
+    display: flex; align-items: center; gap: 8px; height: 36px; padding: 9px 14px;
+    background: var(--t1); color: #f3f3ef; font-size: 12.5px; border-radius: 999px;
+    box-shadow: var(--sh3);
   }
-  .toast svg { width: 13px; height: 13px; color: #8fd6a9; }
-  .toast-row { margin-top: 14px; display: flex; justify-content: flex-end; }
+  .toast svg.i { width: 13px; height: 13px; color: #9fd8b8; }
 
-  /* 过程区副标题（Agentic 长耗时提示） */
   .proc {
     margin-top: 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel);
     padding: 11px 13px;
@@ -120,8 +144,6 @@
   .proc-h .dots { display: inline-flex; align-items: center; gap: 3px; }
   .proc-h .dots i { width: 3px; height: 3px; border-radius: 50%; background: var(--t4); }
   .proc-sub { margin-top: 6px; font-size: 11.5px; color: var(--t4); }
-  .proc-step { margin-top: 10px; font-size: 12px; color: var(--t3); line-height: 1.75; }
-  .proc-step code { font: 11.5px var(--mono); background: var(--side); padding: 1px 4px; border-radius: 3px; }
 
   /* 规格表 */
   .spec { margin-top: 26px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r4); overflow: hidden; }
@@ -131,178 +153,152 @@
   th { color: var(--t4); font-weight: 500; background: #fcfcfd; }
   td code { font: 11.5px var(--mono); background: var(--side); padding: 1px 4px; border-radius: 3px; }
   tr:last-child td { border-bottom: 0; }
-  .q { margin-top: 18px; padding: 14px 16px; border-radius: 10px; border: 1px dashed #c9d3d5; background: #f8fbfb; }
-  .q b { font-size: 12.5px; }
-  .q ol { margin: 8px 0 0; padding-left: 20px; color: var(--t2); font-size: 12.5px; line-height: 1.9; }
 </style>
 </head>
 <body>
 <div class="page">
-  <div class="h1">Kore-Rag 新增控件预期状态（开工前视觉确认稿）</div>
+  <div class="h1">Kore-Rag ModeSwitch 预期基线（D-31 已确认）</div>
   <div class="sub">
-    本页只描述两个<b>指定新增</b>元素：composer 的 RAG/Agentic <code>ModeSwitch</code>，以及 Agentic 下替代可关闭 Think 按钮的
-    <code>ThinkLockedStatus</code>。所有尺寸、颜色、圆角取自 Demo 最终层叠值（<code>.toolb</code> 30×30、<code>--r1:5px</code>、
-    <code>--t3:#59656b</code>、<code>--soft:rgba(23,107,117,.08)</code>、<code>.toast</code> 高 36），未引入新主题。
+    本页描述指定新增的 composer 模式切换控件 <code>ModeSwitch</code>。尺寸、颜色、圆角、间距取自 Demo 1440×900 最终层叠 computed style
+    （探针产物 <code>docs/evidence/demo-modeswitch-computed.json</code>），三问答复以 <code>G0-决策记录.md</code> D-31 为准；不从任何实现代码反推。
   </div>
-  <div class="warn">
-    这不是实现，也不是已通过的截图基线。Demo 中不存在 ModeSwitch 与 Agentic 强制思考状态，按 05 §10.2 必须由用户先确认本预期状态，
-    再进入 Vue 实现与基线登记；确认前不写任何 UI 代码、不改动 Demo 其他区域。
+  <div class="ok">
+    D-31（2026-11-23 用户答复）：① ModeSwitch 位置 = 对话框（composer）内；② 锁定/不可点 = 发灰禁用，深度思考默认开启；
+    ③ 提示 = 用户选择后出现一个小提示，随后自动消失（瞬态 toast，不常驻）。落地口径：Agentic 冻结期间该选项灰置不可点；think 默认开启；选择反馈复用瞬态 toast。
+    Agentic 执行器仍按 T-16 冻结，本基线不出现任何 Agentic 真实/模拟运行轨迹。
   </div>
 
   <div class="grid">
-    <!-- 状态一 -->
+    <!-- 状态一：默认态 RAG + 深度思考开启 -->
     <div class="card">
       <div class="card-h">
         <span class="tag">S1</span>
-        <span class="card-t">RAG · 深度思考关闭</span>
-        <span class="card-n">processKind = dots</span>
+        <span class="card-t">默认态 · RAG · 深度思考开启</span>
+        <span class="card-n">mode=rag, think=true · processKind = template</span>
       </div>
       <div class="card-b">
         <div class="state">
           <div class="composer">
-            <textarea placeholder="给 Kore-Rag 发送消息…"></textarea>
-            <div class="cfoot">
-              <div class="tools">
-                <button class="toolb" type="button" aria-label="添加附件">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-                </button>
-                <button class="toolb txt" type="button" aria-pressed="false" aria-label="执行模式：RAG，点击切换为 Agentic">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h7l2 10h7"/><circle cx="4" cy="7" r="1.6"/><circle cx="20" cy="17" r="1.6"/></svg>
-                  RAG
-                  <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>
-                </button>
-                <button class="toolb" type="button" aria-pressed="false" aria-label="深度思考，关闭">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a5 5 0 0 0-3 9v3h6v-3a5 5 0 0 0-3-9Z"/><path d="M10 19h4"/></svg>
-                </button>
-                <button class="toolb on" type="button" aria-pressed="true" aria-label="联网许可，开启">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8.4"/><path d="M3.6 12h16.8M12 3.6c2.4 2.6 2.4 14.2 0 16.8M12 3.6c-2.4 2.6-2.4 14.2 0 16.8"/></svg>
-                </button>
-                <button class="toolb" type="button" aria-pressed="false" aria-label="检索前改写，关闭">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h11M4 12h8M4 17h13"/><path d="M17 5l3 2-3 2"/></svg>
-                </button>
+            <textarea placeholder="问点什么，或 @ 引用文档" aria-label="输入问题"></textarea>
+            <div class="cbar">
+              <div class="cl">
+                <div class="tools">
+                  <button class="toolb" type="button" aria-label="添加附件" data-tip="附件">
+                    <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+                  </button>
+                  <button class="toolb" type="button" aria-label="引用文档" data-tip="引用文档　@">
+                    <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.2"/><path d="M16 8v5.5a2.5 2.5 0 0 0 5 0V12a9 9 0 1 0-3 6.8"/></svg>
+                  </button>
+                  <!-- ModeSwitch：composer 工具行内，btnThink 之前，与 think 同组 -->
+                  <button class="toolb txt" type="button" aria-pressed="false" aria-label="执行模式：RAG，点击切换模式">
+                    <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h7l2 10h7"/><circle cx="4" cy="7" r="1.6"/><circle cx="20" cy="17" r="1.6"/></svg>
+                    RAG
+                    <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>
+                  </button>
+                  <button class="toolb on" type="button" aria-pressed="true" aria-label="深度思考，开启" data-tip="深度思考">
+                    <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a5 5 0 0 0-3 9v3h6v-3a5 5 0 0 0-3-9Z"/><path d="M10 19h4"/></svg>
+                  </button>
+                  <button class="toolb" type="button" aria-pressed="false" aria-label="查询改写" data-tip="查询改写">
+                    <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h11M4 12h8M4 17h13"/><path d="M17 5l3 2-3 2"/></svg>
+                  </button>
+                </div>
               </div>
               <div class="spacer"></div>
               <button class="send" type="button" aria-label="发送">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg>
-              </button>
-            </div>
-          </div>
-          <div class="proc">
-            <div class="proc-h">
-              <span class="dots"><i></i><i></i><i></i></span>
-              <span aria-live="polite">正在生成回答</span>
-            </div>
-            <div class="proc-sub">真实检索阶段仍按事件展示；三点只替代思考文本，不隐藏工具状态。</div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 状态二 -->
-    <div class="card">
-      <div class="card-h">
-        <span class="tag">S2</span>
-        <span class="card-t">RAG · 深度思考开启</span>
-        <span class="card-n">processKind = template</span>
-      </div>
-      <div class="card-b">
-        <div class="state">
-          <div class="composer">
-            <textarea placeholder="给 Kore-Rag 发送消息…"></textarea>
-            <div class="cfoot">
-              <div class="tools">
-                <button class="toolb" type="button" aria-label="添加附件">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-                </button>
-                <button class="toolb txt" type="button" aria-pressed="false" aria-label="执行模式：RAG，点击切换为 Agentic">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h7l2 10h7"/><circle cx="4" cy="7" r="1.6"/><circle cx="20" cy="17" r="1.6"/></svg>
-                  RAG
-                  <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>
-                </button>
-                <button class="toolb on" type="button" aria-pressed="true" aria-label="深度思考，开启">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a5 5 0 0 0-3 9v3h6v-3a5 5 0 0 0-3-9Z"/><path d="M10 19h4"/></svg>
-                </button>
-                <button class="toolb on" type="button" aria-pressed="true" aria-label="联网许可，开启">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8.4"/><path d="M3.6 12h16.8M12 3.6c2.4 2.6 2.4 14.2 0 16.8M12 3.6c-2.4 2.6-2.4 14.2 0 16.8"/></svg>
-                </button>
-                <button class="toolb" type="button" aria-pressed="false" aria-label="检索前改写，关闭">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h11M4 12h8M4 17h13"/><path d="M17 5l3 2-3 2"/></svg>
-                </button>
-              </div>
-              <div class="spacer"></div>
-              <button class="send" type="button" aria-label="发送">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg>
+                <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg>
               </button>
             </div>
           </div>
           <div class="proc">
             <div class="proc-h">
               <span>固定流程 · 单次知识库检索（knowledge）</span>
-              <span style="margin-left:auto;color:var(--t4)">已用 1.8s</span>
             </div>
-            <div class="proc-step">
-              已检索获得 6 条候选，保留 3 条证据。<br />
-              已取得可用证据，本轮未配置证据需求，因此只做证据保留，不做覆盖判定。
+            <div class="proc-sub">think 默认开启；RAG 下 Think 按钮仍可切换，切换只改变过程投影，不改变检索算法与预算。</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 状态二：ModeSwitch 展开，Agentic 选项灰置禁用（冻结期） -->
+    <div class="card">
+      <div class="card-h">
+        <span class="tag">S2</span>
+        <span class="card-t">ModeSwitch 展开 · Agentic 选项冻结灰置</span>
+        <span class="card-n">T-16 / D-31：不可点，不启动 Agentic 执行器</span>
+      </div>
+      <div class="card-b">
+        <div class="state">
+          <div class="composer">
+            <textarea placeholder="问点什么，或 @ 引用文档" aria-label="输入问题"></textarea>
+            <div class="cbar">
+              <div class="cl">
+                <div class="tools">
+                  <button class="toolb" type="button" aria-label="添加附件" data-tip="附件">
+                    <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+                  </button>
+                  <div class="menu">
+                    <button class="toolb txt on" type="button" aria-pressed="true" aria-label="执行模式：RAG，点击切换模式">
+                      <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h7l2 10h7"/><circle cx="4" cy="7" r="1.6"/><circle cx="20" cy="17" r="1.6"/></svg>
+                      RAG
+                      <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>
+                    </button>
+                  </div>
+                  <button class="toolb on" type="button" aria-pressed="true" aria-label="深度思考，开启" data-tip="深度思考">
+                    <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a5 5 0 0 0-3 9v3h6v-3a5 5 0 0 0-3-9Z"/><path d="M10 19h4"/></svg>
+                  </button>
+                </div>
+              </div>
+              <div class="spacer"></div>
+              <button class="send" type="button" aria-label="发送">
+                <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="menu-pop static" role="menu" aria-label="执行模式（展开态示意，实际运行时悬浮于按钮上方）">
+            <button class="menu-item" type="button" role="menuitemradio" aria-checked="true">
+              <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h7l2 10h7"/><circle cx="4" cy="7" r="1.6"/><circle cx="20" cy="17" r="1.6"/></svg>
+              RAG 知识库问答
+              <svg class="ck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+            </button>
+            <button class="menu-item is-disabled" type="button" role="menuitemradio" aria-checked="false" aria-disabled="true" disabled>
+              <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 13.9 9l5.6 1.9-5.6 1.9L12 18.4l-1.9-5.6L4.5 10.9 10.1 9 12 3.5Z"/></svg>
+              Agentic 智能体
+              <svg class="lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/></svg>
+            </button>
+            <div class="menu-note">Agentic 通道冻结，本期不可选用。</div>
+          </div>
+          <div class="proc">
+            <div class="proc-h">
+              <span>禁用态口径</span>
+            </div>
+            <div class="proc-sub">
+              Agentic 选项：发灰（<code>--t4</code> + <code>opacity:.55</code>）、<code>cursor:not-allowed</code>、<code>pointer-events:none</code>、
+              无 hover 底色、不进 Tab 顺序；带 <code>aria-disabled</code> 与 <code>disabled</code>。本期不渲染 Agentic 运行过程、思考文本与工具轨迹。
             </div>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- 状态三 -->
+    <!-- 状态三：瞬态 toast 选择反馈 -->
     <div class="card">
       <div class="card-h">
         <span class="tag">S3</span>
-        <span class="card-t">Agentic · 深度思考强制开启</span>
-        <span class="card-n">processKind = reasoning</span>
+        <span class="card-t">选择反馈 · 瞬态 toast</span>
+        <span class="card-n">出现后自动消失，不常驻</span>
       </div>
       <div class="card-b">
         <div class="state">
-          <div class="composer">
-            <textarea placeholder="给 Kore-Rag 发送消息…"></textarea>
-            <div class="cfoot">
-              <div class="tools">
-                <button class="toolb" type="button" aria-label="添加附件">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-                </button>
-                <button class="toolb txt on" type="button" aria-pressed="true" aria-label="执行模式：Agentic，点击切换为 RAG">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 13.9 9l5.6 1.9-5.6 1.9L12 18.4l-1.9-5.6L4.5 10.9 10.1 9 12 3.5Z"/><path d="M18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2Z"/></svg>
-                  Agentic
-                  <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>
-                </button>
-                <span class="locked" role="note" aria-label="深度思考始终开启，不可关闭">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a5 5 0 0 0-3 9v3h6v-3a5 5 0 0 0-3-9Z"/><path d="M10 19h4"/></svg>
-                  深度思考 · 始终开启
-                  <span class="dot"></span>
-                </span>
-                <button class="toolb on" type="button" aria-pressed="true" aria-label="联网许可，开启">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8.4"/><path d="M3.6 12h16.8M12 3.6c2.4 2.6 2.4 14.2 0 16.8M12 3.6c-2.4 2.6-2.4 14.2 0 16.8"/></svg>
-                </button>
-                <button class="toolb" type="button" aria-pressed="false" aria-label="检索前改写，关闭">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h11M4 12h8M4 17h13"/><path d="M17 5l3 2-3 2"/></svg>
-                </button>
-              </div>
-              <div class="spacer"></div>
-              <button class="send stop" type="button" aria-label="停止生成">
-                <svg viewBox="0 0 24 24" fill="currentColor"><rect x="7" y="7" width="10" height="10" rx="1.6"/></svg>
-              </button>
+          <div class="toast-row">
+            <div class="toast">
+              <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+              已切换为 RAG 知识库问答
             </div>
           </div>
           <div class="proc">
-            <div class="proc-h">
-              <span>Agentic 运行中 · 规划 → 工具 → 观察 → 校验</span>
-              <span style="margin-left:auto;color:var(--t4)">已用 12.4s · attempt 2/3 · tool 3/5</span>
-            </div>
-            <div class="proc-sub">多轮检索与校验可能耗时较长；停止按钮全程可用，停止后保留已产生的思考与工具结果。</div>
-            <div class="proc-step">
-              <code>knowledge_search</code> 重新查询当前 IndexVersion（不是筛选旧候选）<br />
-              reasoning 与 answer 分流：思考只进过程区，答案只进正文。
-            </div>
-          </div>
-          <div class="toast-row">
-            <div class="toast">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
-              Agentic 模式已开启，深度思考与多轮检索可能耗时较长
+            <div class="proc-sub">
+              复用 Demo <code>.toast</code>：高 36px、内边距 9px 14px、圆角 999px、字号 12.5px、底色 <code>--t1:#202a30</code>、文字 <code>#f3f3ef</code>。
+              无操作按钮时 <code>2200ms</code> 后自动关闭（关闭动画 180ms 移除）；toast 不常驻页面、不替代过程区状态。
             </div>
           </div>
         </div>
@@ -311,26 +307,18 @@
   </div>
 
   <div class="spec">
-    <h3>需要确认的规格（确认后才允许实现）</h3>
+    <h3>基线规格（D-31 答复 + Demo 实测 computed style）</h3>
     <table>
       <tr><th style="width:150px">项</th><th>预期</th></tr>
-      <tr><td>位置</td><td>composer 工具区最左侧（附件按钮之后）、<code>btnThink</code> 之前；不新增工具行、不改工具区间距（<code>gap:2px</code>）与右侧发送按钮位置。</td></tr>
-      <tr><td>ModeSwitch 尺寸</td><td>高度 <code>30px</code>，文本型按钮 <code>padding:0 8px</code>，字号 <code>11.5px</code>、字重 500，圆角 <code>--r1:5px</code>，图标 15px、chevron 11px；RAG 约 64px，Agentic 约 84px。</td></tr>
-      <tr><td>ModeSwitch 状态</td><td>RAG：常规 <code>--t3</code>；Agentic：<code>--accent</code> + <code>--soft</code> 底色（等同 <code>.toolb.on</code>）；<code>aria-pressed</code> 表达当前模式，键盘可切换，focus-visible 用 2px accent 环。</td></tr>
-      <tr><td>ThinkLockedStatus</td><td>Agentic 下可关闭的 <code>btnThink</code> 从 DOM 与 Tab 顺序移除；原位渲染 <code>span[role=note]</code>：高 30px、无边框无 hover、无 tabindex，文案「深度思考 · 始终开启」，右侧 4px accent 圆点。</td></tr>
-      <tr><td>长耗时提示</td><td>切到 Agentic 立即弹 Demo <code>.toast</code>（高 36px、#22252b、8px 圆角）：「Agentic 模式已开启，深度思考与多轮检索可能耗时较长」；过程区副标题再给一次同样语义，不新增 banner。</td></tr>
+      <tr><td>位置（D-31①）</td><td>位于对话框 composer 内工具行，在 <code>btnThink</code> 之前、与 think 同组；不新增工具行，不改工具区间距（<code>.cbar</code> gap:8px、<code>.cl</code> 紧凑排列）与右侧发送按钮位置。</td></tr>
+      <tr><td>控件形态</td><td>「图标 + 文案 + chevron」文本型工具按钮；复用 <code>.toolb.txt</code> 语言：高 28px、<code>padding:0 8px</code>、字号 11.5px、字重 500、圆角 <code>--r2:8px</code>，图标 15px、chevron 11px。</td></tr>
+      <tr><td>可点击态</td><td>RAG 常规态 <code>--t4</code>；选中/开启态 <code>--accent:#176b75</code> + <code>--soft:rgba(23,107,117,.08)</code>（等同 <code>.toolb.on</code>）；<code>aria-pressed</code> 表达当前模式，键盘可操作，focus-visible 2px accent 环。</td></tr>
+      <tr><td>锁定/禁用（D-31②）</td><td>不可点选项发灰禁用：文字 <code>--t4:#78848a</code>、<code>opacity:.55</code>、透明底、<code>cursor:not-allowed</code>、<code>pointer-events:none</code>、无 hover 底色、移出 Tab 顺序；<code>disabled</code> + <code>aria-disabled="true"</code>。Agentic 冻结期该选项一律此态。</td></tr>
+      <tr><td>默认值（D-31②）</td><td>深度思考默认开启（<code>think=true</code>）；RAG 下 Think 按钮仍可切换，Agentic 下 Think 为强制开启、不可关闭。</td></tr>
+      <tr><td>选择提示（D-31③）</td><td>用户选择模式后出现一个小提示（Demo <code>.toast</code> 瞬态），随后自动消失；不常驻、不新增 banner、不与过程区副标题重复常驻展示。无操作按钮 2200ms 自动关闭。</td></tr>
       <tr><td>与活跃 run 的关系</td><td>过程区按 run 快照渲染；composer 后续切换不改变进行中/排队 run 的 mode/think。</td></tr>
-      <tr><td>响应式</td><td>820px 临界宽度下随工具区一起收缩，允许 Agentic 文案截断为「深度思考 · 开启」，不换行、不换行高、不隐藏发送按钮。</td></tr>
+      <tr><td>冻结边界</td><td>Agentic lane（T-16）冻结：本基线不出现 Agentic 规划、思考文本、工具调用、观察与自检轨迹；<code>RunPayload.agentic</code> 恒为 null。</td></tr>
     </table>
-  </div>
-
-  <div class="q">
-    <b>请确认以下 3 项（任何一项不通过，我不进入 UI 实现）</b>
-    <ol>
-      <li>ModeSwitch 放在工具区最左、Think 之前，用「图标 + 文案 + chevron」形态，是否接受？是否要求改成分段控件（segmented）？</li>
-      <li>Agentic 下 Think 位置改为不可交互文本「深度思考 · 始终开启」+ 圆点，是否接受？是否需要更弱的视觉（仅纯文本、无图标）？</li>
-      <li>长耗时提示采用 toast + 过程区副标题两处，是否符合预期？还是只在过程区内提示？</li>
-    </ol>
   </div>
 </div>
 </body>

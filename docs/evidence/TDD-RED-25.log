@@ -1,0 +1,16 @@
+T-12 E2E-001 全链主链 — RED 记录（2026-11-23，分区 C）
+
+命令：node node_modules/vitest/vitest.mjs run tests/e2e/e2e-001-full-chain.test.ts
+
+RED 状态说明（诚实记录，不制造断言 RED）：
+- B 分区端点（会话历史 / run 列表 / 附件登记）先于本 E2E 落地；编写测试时默认装配链路已可走通，
+  本模块 6 条断言首轮即通过，无实现侧断言级 RED。
+- 首轮唯一失败为测试脚手架 import 相对路径笔误（tests/e2e/helpers/bootstrap.ts 误用 ../../，
+  应为 ../../../apps/...），属测试侧修正，不计入实现缺陷；按规则不以 import 崩溃充当 RED。
+- 修正后首轮结果：6/6 通过，GREEN 证据见 TDD-GREEN-38.log。
+
+附：首轮脚手架失败原始输出（测试侧，非实现缺陷）：
+Error: Failed to load url ../../apps/server/src/http/chat.module.js
+(resolved id: ../../apps/server/src/http/chat.module.js) in
+C:/Users/123/Desktop/Kore-Rag/tests/e2e/helpers/bootstrap.ts. Does the file exist?
+Test Files  2 failed (2)  Tests  no tests
