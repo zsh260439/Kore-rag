@@ -1,0 +1,1753 @@
+{
+  "meta": {
+    "runAt": "2026-11-23T16:19:04.063Z",
+    "question": "上传上限是多少",
+    "generator": "extractive-evidence (ExtractiveGenerator)",
+    "note": "答案由真实 PG BM25 检索到的片段经 ExtractiveGenerator 本地抽取拼装；无真实 LLM、无向量通道。"
+  },
+  "pg": {
+    "connectionString": "postgres://postgres:****@localhost:5433/KoreAi",
+    "schema": "kore",
+    "kbId": "10000000-0000-4000-8000-000000000001",
+    "indexVersionId": "20000000-0000-4000-8000-000000000001",
+    "chunkCount": 334,
+    "staleChunks": 0
+  },
+  "runs": [
+    {
+      "label": "主问题（自然语言问句）",
+      "question": "上传上限是多少",
+      "snapshot": {
+        "runId": "run-q-1",
+        "conversationId": "conv-real-qa-1",
+        "clientMessageId": "conv-real-qa-1-msg",
+        "mode": "rag",
+        "think": false,
+        "web": false,
+        "rewrite": false,
+        "kbIds": [
+          "10000000-0000-4000-8000-000000000001"
+        ],
+        "documentIds": [],
+        "query": "上传上限是多少",
+        "attachments": [],
+        "configVersion": 1,
+        "indexVersions": [
+          "20000000-0000-4000-8000-000000000001"
+        ],
+        "promptVersion": "real-qa-smoke",
+        "narrativeVersion": null
+      },
+      "payload": {
+        "mode": "rag",
+        "think": false,
+        "processKind": "dots",
+        "narrativeVersion": null,
+        "trace": {
+          "id": "run-q-1",
+          "status": "ok",
+          "started": "2026-11-23T16:19:03.994Z",
+          "user": "local-user",
+          "ws": "Kore-Rag",
+          "mode": "rag",
+          "think": false,
+          "processKind": "dots",
+          "narrativeVersion": null,
+          "model": "extractive-evidence",
+          "q": "上传上限是多少",
+          "rewritten": null,
+          "stopEnum": null,
+          "ans": "以下回答基于检索片段抽取生成，未调用大模型。《04-实施路线与人工审查.md》（Kore-Rag 实施路线、TDD 门禁与人工审查 / 14. 停止并请求人工介入的条件）：- 需要改变双控件、三种过程状态、RAG 单 attempt 或 Agentic 强制思考。\n- 需要改变 Demo 既有 UI、十一项指标、共享事件、DB schema 或上传上限。\n- 测试只能靠硬编码、假工具、删除断言或修改正确基线变绿。\n- 原源码事实与 01 审计不一致。\n- 跨 Worktree 所有权冲突、migration 冲突或共享契约漂移。\n- 需要访问未授权目录、密钥、真实用户数据或他人未提交改动。[[1]]《07-外部多Agent开发与Git-Worktree规范.md》（Kore-Rag 外部多 Agent 开发与 Git Worktree 规范 / 12. Review 与停止条件）：出现以下情况必须暂停并请求人类介入：\n- 需要改变 Demo 既有布局/样式/交互，或新增控件影响响应式。\n- 需要改变 RAG 单 attempt、双控件或 Agentic 强制思考语义。\n- 需要修改共享事件、DB schema、十一项指标或上传上限。\n- 测试无法在不伪造核心逻辑的情况下通过。\n- 发现原源码事实与审计文档不一致。\n- 需要暴露密钥、访问未授权目录或操作他人 Worktree。\n- 视觉差异无法确认是字体抗锯齿还是实际偏差。[[2]]《PRD.md》（Kore-Rag 产品需求文档（PRD） / 10. 外部开发目标与非目标）：外部开发必须支持多个 Agent 在隔离 Git Worktree 中按 TDD 迁移，契约、测试、实现和 review 可追踪。该要求不属于 Kore-Rag 产品内部 Agent 功能。\n当前不做：\n- 重新设计一套视觉主题。\n- 在 RAG 中实现自主规划、多轮补证或权威性自我校验。\n- 用模板、预写文本或假工具冒充 Agentic 真实思考。\n- 在本轮创建 Kore-Rag、执行 migration、编写业务代码或实际创建 Git Worktree。\n- 把文档完成等同于实现和测试完成。\n仍需 G0 最终确认：\n- D-13：上传上限 20MB→Demo 50MB。\n- D-14：D…[[3]]",
+          "tin": null,
+          "tout": null,
+          "ttft": 42,
+          "candidateCount": 6,
+          "recalled": 6,
+          "kept": 3,
+          "cites": 3,
+          "citedEvidenceCount": 3,
+          "citedDocumentCount": 3,
+          "gate": {
+            "status": "pass",
+            "coverage": null,
+            "scopeCoverage": null,
+            "factCoverage": null,
+            "matchedRequirementIds": [],
+            "missingRequirementIds": [],
+            "reasonCodes": []
+          },
+          "drops": {
+            "low_score": 0,
+            "duplicate": 0,
+            "budget": 3
+          },
+          "executionMetrics": {
+            "retrievalAttempts": 1,
+            "agentToolCalls": 0,
+            "selfCheckCount": 0,
+            "reasoningEventCount": 0,
+            "reasoningMs": null
+          }
+        },
+        "query": {
+          "raw": "上传上限是多少",
+          "normalized": "上传上限是多少",
+          "rewritten": null,
+          "scope": {
+            "knowledgeBaseIds": [
+              "10000000-0000-4000-8000-000000000001"
+            ],
+            "documentIds": []
+          },
+          "capabilities": {
+            "mode": "rag",
+            "think": false,
+            "web": false,
+            "rewrite": false
+          },
+          "analysis": null
+        },
+        "retrieval": {
+          "stopReason": null,
+          "topK": 4,
+          "candidateMultiplier": 6,
+          "bm25Weight": 1,
+          "vectorWeight": 1,
+          "rrfK": 60,
+          "attempts": [
+            {
+              "attempt": 1,
+              "channel": "knowledge",
+              "plan": {
+                "route": "knowledge",
+                "channels": [
+                  "knowledge"
+                ],
+                "indexVersions": [
+                  "20000000-0000-4000-8000-000000000001"
+                ]
+              },
+              "planDiff": {},
+              "toolCalls": [],
+              "candidateCount": 6,
+              "recalled": 6,
+              "kept": 3,
+              "gate": {
+                "status": "pass",
+                "coverage": null,
+                "scopeCoverage": null,
+                "factCoverage": null,
+                "matchedRequirementIds": [],
+                "missingRequirementIds": [],
+                "reasonCodes": []
+              },
+              "ms": 40,
+              "status": "ok"
+            }
+          ],
+          "candidateLimit": 24,
+          "candidateCount": 6,
+          "recalled": 6,
+          "kept": 3,
+          "drops": {
+            "low_score": 0,
+            "duplicate": 0,
+            "budget": 3
+          }
+        },
+        "generation": {
+          "model": "extractive-evidence",
+          "promptVersionId": "real-qa-smoke",
+          "temperature": 0,
+          "maxTokens": null,
+          "ttft": 42,
+          "genMs": 1,
+          "usage": {
+            "input": null,
+            "output": null,
+            "total": null,
+            "source": "unknown"
+          },
+          "stream": {
+            "chunks": 4,
+            "batches": null,
+            "chars": 980,
+            "ms": 0,
+            "rate": null,
+            "peak": 980
+          }
+        },
+        "stages": [
+          {
+            "name": "prepare_run",
+            "service": "runs",
+            "ms": 0,
+            "start": 0,
+            "status": "ok",
+            "span": "span-run-q-1-1",
+            "params": {
+              "kbIds": [
+                "10000000-0000-4000-8000-000000000001"
+              ]
+            },
+            "input": {},
+            "output": {
+              "mode": "rag",
+              "processKind": "dots"
+            },
+            "error": null,
+            "subs": []
+          },
+          {
+            "name": "rewrite_query",
+            "service": "query",
+            "ms": 0,
+            "start": 0,
+            "status": "skipped",
+            "span": "span-run-q-1-2",
+            "params": {
+              "enabled": false
+            },
+            "input": {},
+            "output": {
+              "rewritten": null,
+              "reason": "disabled"
+            },
+            "error": null,
+            "subs": []
+          },
+          {
+            "name": "hybrid_retrieval",
+            "service": "retrieval",
+            "ms": 40,
+            "start": 1,
+            "status": "ok",
+            "span": "span-run-q-1-3",
+            "params": {
+              "rrfK": 60,
+              "topK": 4
+            },
+            "input": {},
+            "output": {
+              "candidateCount": 6,
+              "recalled": 6,
+              "kept": 3,
+              "gate": "pass"
+            },
+            "error": null,
+            "subs": []
+          },
+          {
+            "name": "answer_generation",
+            "service": "generation",
+            "ms": 1,
+            "start": 41,
+            "status": "ok",
+            "span": "span-run-q-1-4",
+            "params": {
+              "grounded": true
+            },
+            "input": {},
+            "output": {
+              "chunks": 4,
+              "genMs": 1
+            },
+            "error": null,
+            "subs": []
+          }
+        ],
+        "hits": [
+          {
+            "n": 1,
+            "chunkId": "109366a1-9144-4bd6-8217-9087ac97db33",
+            "documentId": "4cea82f0-2f03-4de8-8ead-70387596bbdc",
+            "revisionId": "68c4aa30-de28-43c1-8aef-7f72ce9f2fbb",
+            "indexVersionId": "20000000-0000-4000-8000-000000000001",
+            "doc": "04-实施路线与人工审查.md",
+            "ext": ".md",
+            "page": null,
+            "section": "Kore-Rag 实施路线、TDD 门禁与人工审查 / 14. 停止并请求人工介入的条件",
+            "text": "- 需要改变双控件、三种过程状态、RAG 单 attempt 或 Agentic 强制思考。\n- 需要改变 Demo 既有 UI、十一项指标、共享事件、DB schema 或上传上限。\n- 测试只能靠硬编码、假工具、删除断言或修改正确基线变绿。\n- 原源码事实与 01 审计不一致。\n- 跨 Worktree 所有权冲突、migration 冲突或共享契约漂移。\n- 需要访问未授权目录、密钥、真实用户数据或他人未提交改动。",
+            "bm25": 10.075321197509766,
+            "vec": null,
+            "rrf": 0.01639344,
+            "ce": null,
+            "kept": true,
+            "drop": null,
+            "matchedBy": [
+              "bm25"
+            ]
+          },
+          {
+            "n": 2,
+            "chunkId": "dc96d5fe-b193-4dcf-87df-8fb9e02fb44a",
+            "documentId": "80cd23a9-4775-4d70-8ceb-dadcaf9484c9",
+            "revisionId": "e28df8d3-49cf-440b-8dbf-bb328a8c7f1a",
+            "indexVersionId": "20000000-0000-4000-8000-000000000001",
+            "doc": "07-外部多Agent开发与Git-Worktree规范.md",
+            "ext": ".md",
+            "page": null,
+            "section": "Kore-Rag 外部多 Agent 开发与 Git Worktree 规范 / 12. Review 与停止条件",
+            "text": "出现以下情况必须暂停并请求人类介入：\n- 需要改变 Demo 既有布局/样式/交互，或新增控件影响响应式。\n- 需要改变 RAG 单 attempt、双控件或 Agentic 强制思考语义。\n- 需要修改共享事件、DB schema、十一项指标或上传上限。\n- 测试无法在不伪造核心逻辑的情况下通过。\n- 发现原源码事实与审计文档不一致。\n- 需要暴露密钥、访问未授权目录或操作他人 Worktree。\n- 视觉差异无法确认是字体抗锯齿还是实际偏差。",
+            "bm25": 9.347431182861328,
+            "vec": null,
+            "rrf": 0.01612903,
+            "ce": null,
+            "kept": true,
+            "drop": null,
+            "matchedBy": [
+              "bm25"
+            ]
+          },
+          {
+            "n": 3,
+            "chunkId": "2e142128-511f-407b-87e8-ac116f71e60c",
+            "documentId": "084e13e2-9639-40af-8cd6-75ee8b71c893",
+            "revisionId": "5fa891da-396d-489f-81ac-846306fd2e07",
+            "indexVersionId": "20000000-0000-4000-8000-000000000001",
+            "doc": "PRD.md",
+            "ext": ".md",
+            "page": null,
+            "section": "Kore-Rag 产品需求文档（PRD） / 10. 外部开发目标与非目标",
+            "text": "外部开发必须支持多个 Agent 在隔离 Git Worktree 中按 TDD 迁移，契约、测试、实现和 review 可追踪。该要求不属于 Kore-Rag 产品内部 Agent 功能。\n当前不做：\n- 重新设计一套视觉主题。\n- 在 RAG 中实现自主规划、多轮补证或权威性自我校验。\n- 用模板、预写文本或假工具冒充 Agentic 真实思考。\n- 在本轮创建 Kore-Rag、执行 migration、编写业务代码或实际创建 Git Worktree。\n- 把文档完成等同于实现和测试完成。\n仍需 G0 最终确认：\n- D-13：上传上限 20MB→Demo 50MB。\n- D-14：Demo 综合分归一化常数只用于展示，发布阈值由真实基线确定。\n- D-25：本文 4.3 的 RAG 固定 Web/mixed 语义。\n除上述待定项外，本文所列最新控件、模式与 UI 决策已作为规范写入；后续任何变更必须先提交变更说明并经用户 review。",
+            "bm25": 7.450442314147949,
+            "vec": null,
+            "rrf": 0.015625,
+            "ce": null,
+            "kept": true,
+            "drop": null,
+            "matchedBy": [
+              "bm25"
+            ]
+          },
+          {
+            "n": 4,
+            "chunkId": "afdd9257-0323-4d7e-801f-2a498cf91a3a",
+            "documentId": "c3ba80d4-d592-419e-8d38-0a74db0685fe",
+            "revisionId": "eb5d917e-15af-46ce-801b-2a234952d561",
+            "indexVersionId": "20000000-0000-4000-8000-000000000001",
+            "doc": "00-迁移总纲.md",
+            "ext": ".md",
+            "page": null,
+            "section": "Kore-Rag 迁移总纲与变更预审 / 5. 本轮提请 review 的全部重要变更",
+            "text": "| D-12a | mode/think 分别进入 run/queue 快照                         | 用户已确认   | `agentic+think=false` 非法；composer 后续切换不改活跃 / 排队 run                           |\n| D-13  | 上传上限采用 Demo 的 50MB                                   | **待确认** | 原后端为 20MB；推荐 50MB 可配置、代码硬上限 50MB，大文件异步解析                                      |\n| D-14  | 保留十一项指标、权重和 Demo 归一化公式                               | **待确认** | 推荐先保留展示口径，但不把 p95 / 成本阈值当发布门槛，待真实基线后校准                                        |\n| D-15  | 修正 Demo 中会导致误导的派生统计                                  | GO      | 平均分块只算 ready 文档；引用覆盖文档只算实际被引用文档；漏斗用唯一被引证据数而非引用标记总次数                           |\n| D-16  | `hits` 保留 BM25 / 向量 / RRF/CE 四列，但不强行全部归一到 0～1        | GO      | 展示原始分数和真实口径；未知显示 `—`，不伪造百分条                                                   |",
+            "bm25": 7.728455066680908,
+            "vec": null,
+            "rrf": 0.01587302,
+            "ce": null,
+            "kept": false,
+            "drop": "budget",
+            "matchedBy": [
+              "bm25"
+            ]
+          },
+          {
+            "n": 5,
+            "chunkId": "a937d40c-6294-4749-80a6-5da93e0a4679",
+            "documentId": "c3ba80d4-d592-419e-8d38-0a74db0685fe",
+            "revisionId": "eb5d917e-15af-46ce-801b-2a234952d561",
+            "indexVersionId": "20000000-0000-4000-8000-000000000001",
+            "doc": "00-迁移总纲.md",
+            "ext": ".md",
+            "page": null,
+            "section": "Kore-Rag 迁移总纲与变更预审 / 10. G0 用户审查清单",
+            "text": "* [x] 同意以真实 HTML 而非旧规格声明为最终产品基线。\n* [x] 同意取消 admin/workspace 双壳，但保留全部 Demo 功能入口。\n* [x] 同意 28→10 及其他模块的压缩目标，理解 “文件减少不等于测试减少”。\n* [x] 同意新增评测、Prompt、Dataset、Cost 等原项目缺失后端域。\n* [x] 确认 D-13 上传上限：推荐 50MB 可配置。\n* [x] 确认 D-14 指标权重 / 归一化：推荐展示先 parity，发布门槛另行校准。\n* [x] 确认 D-11 排队 / 插话、D-12 独立 mode/think 双控件和三种过程状态。\n* [x] 确认 RAG 固定 Web/mixed 语义 D-25；未确认前只实施 KB-only。\n* [x] 确认当前先完成 RAG TDD 门，再启动 Agentic；确认外部 Worktree 所有权和合并规则。\n* [x] 确认不自动迁移旧数据库、不复制 mock / 密钥 / 历史报告。\nG0 未全部结束前，只能修订文档，不能初始化业务实现。用户确认后，将本文件状态改为 `approved-for-P1`，记录审查人、时间和每项决策结果。",
+            "bm25": 6.9580793380737305,
+            "vec": null,
+            "rrf": 0.01538462,
+            "ce": null,
+            "kept": false,
+            "drop": "budget",
+            "matchedBy": [
+              "bm25"
+            ]
+          },
+          {
+            "n": 6,
+            "chunkId": "d1c131bc-c728-4d36-868e-123705aac423",
+            "documentId": "78336fd7-be03-4064-81f6-d9da308c2f41",
+            "revisionId": "79381e4e-2a7a-4af2-8c15-9d6e92ce7078",
+            "indexVersionId": "20000000-0000-4000-8000-000000000001",
+            "doc": "G0-决策记录.md",
+            "ext": ".md",
+            "page": null,
+            "section": "G0 决策记录（Kore-Rag） / 1. 用户本轮明确确认的决策",
+            "text": "| 决策 | 内容 | 状态 | 落地约束 |\n|---|---|---|---|\n| D-13 | 上传上限采用 Demo 的 50MB，可配置；代码硬上限 50MB | 已确认（用户开工指令） | 本期不实现上传，落地时硬上限与 UI 最大值一致；DB 手改更大值启动校验拒绝 |\n| D-14 | Demo 十一项指标与归一化公式保留，用于展示 parity | 已确认（用户开工指令） | p95、成本等归一化常数**不得**作为发布 SLA；阈值待真实基线后 ADR |\n| D-01～D-12a | 单产品壳、双控件、mode/think 独立快照、Agentic 强制思考 | 已确认（00 文档 G0 清单 + 开工指令） | RAG/Agentic 独立 modeSwitch；agentic+think=false 返回 400 |\n| D-21 | 先以 TDD 完整校验 RAG，再启动 Agentic | 已确认 | 本期不实现 Agentic 执行器，不建 recovery-policy |\n| D-22 | 外部多 Agent + Git Worktree | 已确认 | 本期建立 main + lane 分支；Worktree 与隔离端口按需再建 |\n| D-23 | Agentic 思考文本必须来自真实模型节点 | 已确认 | 本期仅冻结契约，不产生假 reasoning |\n| D-26 | 所有 Vue SFC 固定 `<template>` → `<script>` → `<style>` 区块顺序 | 已确认（2026-11-23 接管指令） | 现有组件统一重排；`sfc-order.test.ts` 防止后续回退 |",
+            "bm25": 6.739047050476074,
+            "vec": null,
+            "rrf": 0.01515152,
+            "ce": null,
+            "kept": false,
+            "drop": "budget",
+            "matchedBy": [
+              "bm25"
+            ]
+          }
+        ],
+        "citations": [
+          {
+            "n": 1,
+            "chunkId": "109366a1-9144-4bd6-8217-9087ac97db33",
+            "documentId": "4cea82f0-2f03-4de8-8ead-70387596bbdc",
+            "revisionId": "68c4aa30-de28-43c1-8aef-7f72ce9f2fbb",
+            "indexVersionId": "20000000-0000-4000-8000-000000000001",
+            "page": null,
+            "section": "Kore-Rag 实施路线、TDD 门禁与人工审查 / 14. 停止并请求人工介入的条件",
+            "text": "- 需要改变双控件、三种过程状态、RAG 单 attempt 或 Agentic 强制思考。\n- 需要改变 Demo 既有 UI、十一项指标、共享事件、DB schema 或上传上限。\n- 测试只能靠硬编码、假工具、删除断言或修改正确基线变绿。\n- 原源码事实与 01 审计不一致。\n- 跨 Worktree 所有权冲突、migration 冲突或共享契约漂移。\n- 需要访问未授权目录、密钥、真实用户数据或他人未提交改动。",
+            "documentName": "04-实施路线与人工审查.md",
+            "score": 10.075321197509766
+          },
+          {
+            "n": 2,
+            "chunkId": "dc96d5fe-b193-4dcf-87df-8fb9e02fb44a",
+            "documentId": "80cd23a9-4775-4d70-8ceb-dadcaf9484c9",
+            "revisionId": "e28df8d3-49cf-440b-8dbf-bb328a8c7f1a",
+            "indexVersionId": "20000000-0000-4000-8000-000000000001",
+            "page": null,
+            "section": "Kore-Rag 外部多 Agent 开发与 Git Worktree 规范 / 12. Review 与停止条件",
+            "text": "出现以下情况必须暂停并请求人类介入：\n- 需要改变 Demo 既有布局/样式/交互，或新增控件影响响应式。\n- 需要改变 RAG 单 attempt、双控件或 Agentic 强制思考语义。\n- 需要修改共享事件、DB schema、十一项指标或上传上限。\n- 测试无法在不伪造核心逻辑的情况下通过。\n- 发现原源码事实与审计文档不一致。\n- 需要暴露密钥、访问未授权目录或操作他人 Worktree。\n- 视觉差异无法确认是字体抗锯齿还是实际偏差。",
+            "documentName": "07-外部多Agent开发与Git-Worktree规范.md",
+            "score": 9.347431182861328
+          },
+          {
+            "n": 3,
+            "chunkId": "2e142128-511f-407b-87e8-ac116f71e60c",
+            "documentId": "084e13e2-9639-40af-8cd6-75ee8b71c893",
+            "revisionId": "5fa891da-396d-489f-81ac-846306fd2e07",
+            "indexVersionId": "20000000-0000-4000-8000-000000000001",
+            "page": null,
+            "section": "Kore-Rag 产品需求文档（PRD） / 10. 外部开发目标与非目标",
+            "text": "外部开发必须支持多个 Agent 在隔离 Git Worktree 中按 TDD 迁移，契约、测试、实现和 review 可追踪。该要求不属于 Kore-Rag 产品内部 Agent 功能。\n当前不做：\n- 重新设计一套视觉主题。\n- 在 RAG 中实现自主规划、多轮补证或权威性自我校验。\n- 用模板、预写文本或假工具冒充 Agentic 真实思考。\n- 在本轮创建 Kore-Rag、执行 migration、编写业务代码或实际创建 Git Worktree。\n- 把文档完成等同于实现和测试完成。\n仍需 G0 最终确认：\n- D-13：上传上限 20MB→Demo 50MB。\n- D-14：Demo 综合分归一化常数只用于展示，发布阈值由真实基线确定。\n- D-25：本文 4.3 的 RAG 固定 Web/mixed 语义。\n除上述待定项外，本文所列最新控件、模式与 UI 决策已作为规范写入；后续任何变更必须先提交变更说明并经用户 review。",
+            "documentName": "PRD.md",
+            "score": 7.450442314147949
+          }
+        ],
+        "citationErrors": [],
+        "agentic": null,
+        "error": null
+      },
+      "events": [
+        {
+          "v": 1,
+          "runId": "run-q-1",
+          "seq": 1,
+          "type": "run.accepted",
+          "occurredAt": "2026-11-23T16:19:03.994Z",
+          "data": {
+            "mode": "rag",
+            "think": false,
+            "web": false,
+            "rewrite": false,
+            "configVersion": 1,
+            "indexVersions": [
+              "20000000-0000-4000-8000-000000000001"
+            ],
+            "promptVersion": "real-qa-smoke",
+            "narrativeVersion": null
+          }
+        },
+        {
+          "v": 1,
+          "runId": "run-q-1",
+          "seq": 2,
+          "type": "stage.started",
+          "occurredAt": "2026-11-23T16:19:03.994Z",
+          "data": {
+            "name": "prepare_run",
+            "service": "runs",
+            "span": "span-run-q-1-1",
+            "start": 0
+          }
+        },
+        {
+          "v": 1,
+          "runId": "run-q-1",
+          "seq": 3,
+          "type": "stage.completed",
+          "occurredAt": "2026-11-23T16:19:03.994Z",
+          "data": {
+            "span": "span-run-q-1-1",
+            "name": "prepare_run",
+            "status": "ok",
+            "ms": 0,
+            "output": {
+              "mode": "rag",
+              "processKind": "dots"
+            }
+          }
+        },
+        {
+          "v": 1,
+          "runId": "run-q-1",
+          "seq": 4,
+          "type": "stage.started",
+          "occurredAt": "2026-11-23T16:19:03.994Z",
+          "data": {
+            "name": "rewrite_query",
+            "service": "query",
+            "span": "span-run-q-1-2",
+            "start": 0
+          }
+        },
+        {
+          "v": 1,
+          "runId": "run-q-1",
+          "seq": 5,
+          "type": "stage.completed",
+          "occurredAt": "2026-11-23T16:19:03.994Z",
+          "data": {
+            "span": "span-run-q-1-2",
+            "name": "rewrite_query",
+            "status": "skipped",
+            "ms": 0,
+            "output": {
+              "rewritten": null,
+              "reason": "disabled"
+            }
+          }
+        },
+        {
+          "v": 1,
+          "runId": "run-q-1",
+          "seq": 6,
+          "type": "route.decided",
+          "occurredAt": "2026-11-23T16:19:03.995Z",
+          "data": {
+            "planId": "plan-2147074865",
+            "route": "knowledge",
+            "channels": [
+              "knowledge"
+            ],
+            "indexVersions": [
+              "20000000-0000-4000-8000-000000000001"
+            ]
+          }
+        },
+        {
+          "v": 1,
+          "runId": "run-q-1",
+          "seq": 7,
+          "type": "stage.started",
+          "occurredAt": "2026-11-23T16:19:03.995Z",
+          "data": {
+            "name": "hybrid_retrieval",
+            "service": "retrieval",
+            "span": "span-run-q-1-3",
+            "start": 1
+          }
+        },
+        {
+          "v": 1,
+          "runId": "run-q-1",
+          "seq": 8,
+          "type": "stage.completed",
+          "occurredAt": "2026-11-23T16:19:04.035Z",
+          "data": {
+            "span": "span-run-q-1-3",
+            "name": "hybrid_retrieval",
+            "status": "ok",
+            "ms": 40,
+            "output": {
+              "candidateCount": 6,
+              "recalled": 6,
+              "kept": 3,
+              "gate": "pass"
+            }
+          }
+        },
+        {
+          "v": 1,
+          "runId": "run-q-1",
+          "seq": 9,
+          "type": "retrieval.completed",
+          "occurredAt": "2026-11-23T16:19:04.035Z",
+          "data": {
+            "attempt": 1,
+            "candidateCount": 6,
+            "recalled": 6,
+            "kept": 3,
+            "candidateLimit": 24
+          }
+        },
+        {
+          "v": 1,
+          "runId": "run-q-1",
+          "seq": 10,
+          "type": "evidence.completed",
+          "occurredAt": "2026-11-23T16:19:04.035Z",
+          "data": {
+            "status": "pass",
+            "coverage": null,
+            "scopeCoverage": null,
+            "factCoverage": null,
+            "matchedRequirementIds": [],
+            "missingRequirementIds": [],
+            "reasonCodes": []
+          }
+        },
+        {
+          "v": 1,
+          "runId": "run-q-1",
+          "seq": 11,
+          "type": "stage.started",
+          "occurredAt": "2026-11-23T16:19:04.035Z",
+          "data": {
+            "name": "answer_generation",
+            "service": "generation",
+            "span": "span-run-q-1-4",
+            "start": 41
+          }
+        },
+        {
+          "v": 1,
+          "runId": "run-q-1",
+          "seq": 12,
+          "type": "answer.delta",
+          "occurredAt": "2026-11-23T16:19:04.036Z",
+          "data": {
+            "text": "以下回答基于检索片段抽取生成，未调用大模型。"
+          }
+        },
+        {
+          "v": 1,
+          "runId": "run-q-1",
+          "seq": 13,
+          "type": "answer.delta",
+          "occurredAt": "2026-11-23T16:19:04.036Z",
+          "data": {
+            "text": "《04-实施路线与人工审查.md》（Kore-Rag 实施路线、TDD 门禁与人工审查 / 14. 停止并请求人工介入的条件）：- 需要改变双控件、三种过程状态、RAG 单 attempt 或 Agentic 强制思考。\n- 需要改变 Demo 既有 UI、十一项指标、共享事件、DB schema 或上传上限。\n- 测试只能靠硬编码、假工具、删除断言或修改正确基线变绿。\n- 原源码事实与 01 审计不一致。\n- 跨 Worktree 所有权冲突、migration 冲突或共享契约漂移。\n- 需要访问未授权目录、密钥、真实用户数据或他人未提交改动。[[1]]"
+          }
+        },
+        {
+          "v": 1,
+          "runId": "run-q-1",
+          "seq": 14,
+          "type": "answer.delta",
+          "occurredAt": "2026-11-23T16:19:04.036Z",
+          "data": {
+            "text": "《07-外部多Agent开发与Git-Worktree规范.md》（Kore-Rag 外部多 Agent 开发与 Git Worktree 规范 / 12. Review 与停止条件）：出现以下情况必须暂停并请求人类介入：\n- 需要改变 Demo 既有布局/样式/交互，或新增控件影响响应式。\n- 需要改变 RAG 单 attempt、双控件或 Agentic 强制思考语义。\n- 需要修改共享事件、DB schema、十一项指标或上传上限。\n- 测试无法在不伪造核心逻辑的情况下通过。\n- 发现原源码事实与审计文档不一致。\n- 需要暴露密钥、访问未授权目录或操作他人 Worktree。\n- 视觉差异无法确认是字体抗锯齿还是实际偏差。[[2]]"
+          }
+        },
+        {
+          "v": 1,
+          "runId": "run-q-1",
+          "seq": 15,
+          "type": "answer.delta",
+          "occurredAt": "2026-11-23T16:19:04.036Z",
+          "data": {
+            "text": "《PRD.md》（Kore-Rag 产品需求文档（PRD） / 10. 外部开发目标与非目标）：外部开发必须支持多个 Agent 在隔离 Git Worktree 中按 TDD 迁移，契约、测试、实现和 review 可追踪。该要求不属于 Kore-Rag 产品内部 Agent 功能。\n当前不做：\n- 重新设计一套视觉主题。\n- 在 RAG 中实现自主规划、多轮补证或权威性自我校验。\n- 用模板、预写文本或假工具冒充 Agentic 真实思考。\n- 在本轮创建 Kore-Rag、执行 migration、编写业务代码或实际创建 Git Worktree。\n- 把文档完成等同于实现和测试完成。\n仍需 G0 最终确认：\n- D-13：上传上限 20MB→Demo 50MB。\n- D-14：D…[[3]]"
+          }
+        },
+        {
+          "v": 1,
+          "runId": "run-q-1",
+          "seq": 16,
+          "type": "stage.completed",
+          "occurredAt": "2026-11-23T16:19:04.036Z",
+          "data": {
+            "span": "span-run-q-1-4",
+            "name": "answer_generation",
+            "status": "ok",
+            "ms": 1,
+            "output": {
+              "chunks": 4,
+              "genMs": 1
+            }
+          }
+        },
+        {
+          "v": 1,
+          "runId": "run-q-1",
+          "seq": 17,
+          "type": "citations.ready",
+          "occurredAt": "2026-11-23T16:19:04.036Z",
+          "data": {
+            "citations": [
+              {
+                "n": 1,
+                "chunkId": "109366a1-9144-4bd6-8217-9087ac97db33",
+                "documentId": "4cea82f0-2f03-4de8-8ead-70387596bbdc",
+                "revisionId": "68c4aa30-de28-43c1-8aef-7f72ce9f2fbb",
+                "indexVersionId": "20000000-0000-4000-8000-000000000001",
+                "page": null,
+                "section": "Kore-Rag 实施路线、TDD 门禁与人工审查 / 14. 停止并请求人工介入的条件",
+                "text": "- 需要改变双控件、三种过程状态、RAG 单 attempt 或 Agentic 强制思考。\n- 需要改变 Demo 既有 UI、十一项指标、共享事件、DB schema 或上传上限。\n- 测试只能靠硬编码、假工具、删除断言或修改正确基线变绿。\n- 原源码事实与 01 审计不一致。\n- 跨 Worktree 所有权冲突、migration 冲突或共享契约漂移。\n- 需要访问未授权目录、密钥、真实用户数据或他人未提交改动。",
+                "documentName": "04-实施路线与人工审查.md",
+                "score": 10.075321197509766
+              },
+              {
+                "n": 2,
+                "chunkId": "dc96d5fe-b193-4dcf-87df-8fb9e02fb44a",
+                "documentId": "80cd23a9-4775-4d70-8ceb-dadcaf9484c9",
+                "revisionId": "e28df8d3-49cf-440b-8dbf-bb328a8c7f1a",
+                "indexVersionId": "20000000-0000-4000-8000-000000000001",
+                "page": null,
+                "section": "Kore-Rag 外部多 Agent 开发与 Git Worktree 规范 / 12. Review 与停止条件",
+                "text": "出现以下情况必须暂停并请求人类介入：\n- 需要改变 Demo 既有布局/样式/交互，或新增控件影响响应式。\n- 需要改变 RAG 单 attempt、双控件或 Agentic 强制思考语义。\n- 需要修改共享事件、DB schema、十一项指标或上传上限。\n- 测试无法在不伪造核心逻辑的情况下通过。\n- 发现原源码事实与审计文档不一致。\n- 需要暴露密钥、访问未授权目录或操作他人 Worktree。\n- 视觉差异无法确认是字体抗锯齿还是实际偏差。",
+                "documentName": "07-外部多Agent开发与Git-Worktree规范.md",
+                "score": 9.347431182861328
+              },
+              {
+                "n": 3,
+                "chunkId": "2e142128-511f-407b-87e8-ac116f71e60c",
+                "documentId": "084e13e2-9639-40af-8cd6-75ee8b71c893",
+                "revisionId": "5fa891da-396d-489f-81ac-846306fd2e07",
+                "indexVersionId": "20000000-0000-4000-8000-000000000001",
+                "page": null,
+                "section": "Kore-Rag 产品需求文档（PRD） / 10. 外部开发目标与非目标",
+                "text": "外部开发必须支持多个 Agent 在隔离 Git Worktree 中按 TDD 迁移，契约、测试、实现和 review 可追踪。该要求不属于 Kore-Rag 产品内部 Agent 功能。\n当前不做：\n- 重新设计一套视觉主题。\n- 在 RAG 中实现自主规划、多轮补证或权威性自我校验。\n- 用模板、预写文本或假工具冒充 Agentic 真实思考。\n- 在本轮创建 Kore-Rag、执行 migration、编写业务代码或实际创建 Git Worktree。\n- 把文档完成等同于实现和测试完成。\n仍需 G0 最终确认：\n- D-13：上传上限 20MB→Demo 50MB。\n- D-14：Demo 综合分归一化常数只用于展示，发布阈值由真实基线确定。\n- D-25：本文 4.3 的 RAG 固定 Web/mixed 语义。\n除上述待定项外，本文所列最新控件、模式与 UI 决策已作为规范写入；后续任何变更必须先提交变更说明并经用户 review。",
+                "documentName": "PRD.md",
+                "score": 7.450442314147949
+              }
+            ],
+            "citationErrors": []
+          }
+        },
+        {
+          "v": 1,
+          "runId": "run-q-1",
+          "seq": 18,
+          "type": "stream.metrics",
+          "occurredAt": "2026-11-23T16:19:04.036Z",
+          "data": {
+            "chunks": 4,
+            "batches": null,
+            "chars": 980,
+            "ms": 0,
+            "rate": null,
+            "peak": 980
+          }
+        },
+        {
+          "v": 1,
+          "runId": "run-q-1",
+          "seq": 19,
+          "type": "run.completed",
+          "occurredAt": "2026-11-23T16:19:04.036Z",
+          "data": {
+            "status": "ok",
+            "stopReason": null,
+            "savedTextLength": 980,
+            "messageId": null,
+            "partialMessageId": null,
+            "metrics": {
+              "retrievalAttempts": 1,
+              "agentToolCalls": 0,
+              "selfCheckCount": 0,
+              "reasoningEventCount": 0,
+              "reasoningMs": null
+            },
+            "error": null
+          }
+        }
+      ],
+      "citations": [
+        {
+          "n": 1,
+          "chunkId": "109366a1-9144-4bd6-8217-9087ac97db33",
+          "documentId": "4cea82f0-2f03-4de8-8ead-70387596bbdc",
+          "documentName": "04-实施路线与人工审查.md",
+          "section": "Kore-Rag 实施路线、TDD 门禁与人工审查 / 14. 停止并请求人工介入的条件",
+          "score": 10.075321197509766,
+          "text": "- 需要改变双控件、三种过程状态、RAG 单 attempt 或 Agentic 强制思考。\n- 需要改变 Demo 既有 UI、十一项指标、共享事件、DB schema 或上传上限。\n- 测试只能靠硬编码、假工具、删除断言或修改正确基线变绿。\n- 原源码事实与 01 审计不一致。\n- 跨 Worktree 所有权冲突、migration 冲突或共享契约漂移。\n- 需要访问未授权目录、密钥、真实用户数据或他人未提交改动。"
+        },
+        {
+          "n": 2,
+          "chunkId": "dc96d5fe-b193-4dcf-87df-8fb9e02fb44a",
+          "documentId": "80cd23a9-4775-4d70-8ceb-dadcaf9484c9",
+          "documentName": "07-外部多Agent开发与Git-Worktree规范.md",
+          "section": "Kore-Rag 外部多 Agent 开发与 Git Worktree 规范 / 12. Review 与停止条件",
+          "score": 9.347431182861328,
+          "text": "出现以下情况必须暂停并请求人类介入：\n- 需要改变 Demo 既有布局/样式/交互，或新增控件影响响应式。\n- 需要改变 RAG 单 attempt、双控件或 Agentic 强制思考语义。\n- 需要修改共享事件、DB schema、十一项指标或上传上限。\n- 测试无法在不伪造核心逻辑的情况下通过。\n- 发现原源码事实与审计文档不一致。\n- 需要暴露密钥、访问未授权目录或操作他人 Worktree。\n- 视觉差异无法确认是字体抗锯齿还是实际偏差。"
+        },
+        {
+          "n": 3,
+          "chunkId": "2e142128-511f-407b-87e8-ac116f71e60c",
+          "documentId": "084e13e2-9639-40af-8cd6-75ee8b71c893",
+          "documentName": "PRD.md",
+          "section": "Kore-Rag 产品需求文档（PRD） / 10. 外部开发目标与非目标",
+          "score": 7.450442314147949,
+          "text": "外部开发必须支持多个 Agent 在隔离 Git Worktree 中按 TDD 迁移，契约、测试、实现和 review 可追踪。该要求不属于 Kore-Rag 产品内部 Agent 功能。\n当前不做：\n- 重新设计一套视觉主题。\n- 在 RAG 中实现自主规划、多轮补证或权威性自我校验。\n- 用模板、预写文本或假工具冒充 Agentic 真实思考。\n- 在本轮创建 Kore-Rag、执行 migration、编写业务代码或实际创建 Git Worktree。\n- 把文档完成等同于实现和测试完成。\n仍需 G0 最终确认：\n- D-13：上传上限 20MB→Demo 50MB。\n- D-14：Demo 综合分归一化常数只用于展示，发布阈值由真实基线确定。\n- D-25：本文 4.3 的 RAG 固定 Web/mixed 语义。\n除上述待定项外，本文所列最新控件、模式与 UI 决策已作为规范写入；后续任何变更必须先提交变更说明并经用户 review。"
+        }
+      ],
+      "metrics": {
+        "status": "ok",
+        "stopEnum": null,
+        "gate": "pass",
+        "executionMetrics": {
+          "retrievalAttempts": 1,
+          "agentToolCalls": 0,
+          "selfCheckCount": 0,
+          "reasoningEventCount": 0,
+          "reasoningMs": null
+        },
+        "candidateCount": 6,
+        "recalled": 6,
+        "kept": 3,
+        "cites": 3,
+        "citedEvidenceCount": 3,
+        "citedDocumentCount": 3,
+        "drops": {
+          "low_score": 0,
+          "duplicate": 0,
+          "budget": 3
+        },
+        "model": "extractive-evidence",
+        "usage": {
+          "input": null,
+          "output": null,
+          "total": null,
+          "source": "unknown"
+        },
+        "ttft": 42,
+        "genMs": 1,
+        "stream": {
+          "chunks": 4,
+          "batches": null,
+          "chars": 980,
+          "ms": 0,
+          "rate": null,
+          "peak": 980
+        },
+        "stages": [
+          {
+            "name": "prepare_run",
+            "service": "runs",
+            "status": "ok",
+            "ms": 0
+          },
+          {
+            "name": "rewrite_query",
+            "service": "query",
+            "status": "skipped",
+            "ms": 0
+          },
+          {
+            "name": "hybrid_retrieval",
+            "service": "retrieval",
+            "status": "ok",
+            "ms": 40
+          },
+          {
+            "name": "answer_generation",
+            "service": "generation",
+            "status": "ok",
+            "ms": 1
+          }
+        ],
+        "eventCount": 19,
+        "terminalEvent": "run.completed",
+        "citationErrors": []
+      }
+    },
+    {
+      "label": "对照诊断（术语形式查询）",
+      "question": "上传上限 50MB",
+      "snapshot": {
+        "runId": "run-q-2",
+        "conversationId": "conv-real-qa-2",
+        "clientMessageId": "conv-real-qa-2-msg",
+        "mode": "rag",
+        "think": false,
+        "web": false,
+        "rewrite": false,
+        "kbIds": [
+          "10000000-0000-4000-8000-000000000001"
+        ],
+        "documentIds": [],
+        "query": "上传上限 50MB",
+        "attachments": [],
+        "configVersion": 1,
+        "indexVersions": [
+          "20000000-0000-4000-8000-000000000001"
+        ],
+        "promptVersion": "real-qa-smoke",
+        "narrativeVersion": null
+      },
+      "payload": {
+        "mode": "rag",
+        "think": false,
+        "processKind": "dots",
+        "narrativeVersion": null,
+        "trace": {
+          "id": "run-q-2",
+          "status": "ok",
+          "started": "2026-11-23T16:19:04.036Z",
+          "user": "local-user",
+          "ws": "Kore-Rag",
+          "mode": "rag",
+          "think": false,
+          "processKind": "dots",
+          "narrativeVersion": null,
+          "model": "extractive-evidence",
+          "q": "上传上限 50MB",
+          "rewritten": null,
+          "stopEnum": null,
+          "ans": "以下回答基于检索片段抽取生成，未调用大模型。《00-迁移总纲.md》（Kore-Rag 迁移总纲与变更预审 / 5. 本轮提请 review 的全部重要变更）：| D-12a | mode/think 分别进入 run/queue 快照                         | 用户已确认   | `agentic+think=false` 非法；composer 后续切换不改活跃 / 排队 run                           |\n| D-13  | 上传上限采用 Demo 的 50MB                                   | **待确认** | 原后端为 20MB；推荐 50MB 可配置、代码硬上限 50MB，大文件异步解析                              …[[1]]《04-实施路线与人工审查.md》（Kore-Rag 实施路线、TDD 门禁与人工审查 / 14. 停止并请求人工介入的条件）：- 需要改变双控件、三种过程状态、RAG 单 attempt 或 Agentic 强制思考。\n- 需要改变 Demo 既有 UI、十一项指标、共享事件、DB schema 或上传上限。\n- 测试只能靠硬编码、假工具、删除断言或修改正确基线变绿。\n- 原源码事实与 01 审计不一致。\n- 跨 Worktree 所有权冲突、migration 冲突或共享契约漂移。\n- 需要访问未授权目录、密钥、真实用户数据或他人未提交改动。[[2]]《04-实施路线与人工审查.md》（Kore-Rag 实施路线、TDD 门禁与人工审查 / 3. P0：G0 文档与变更审查 / 工作）：- 确认 D-01～D-24；重点确认双控件、三种过程状态、RAG 优先和外部 Worktree。\n- 决定待项 D-13 上传 50MB、D-14 指标展示/发布阈值、D-25 RAG 固定 Web/mixed。\n- 为每份文档记录版本、hash、reviewer 和批准范围。[[3]]",
+          "tin": null,
+          "tout": null,
+          "ttft": 27,
+          "candidateCount": 9,
+          "recalled": 9,
+          "kept": 3,
+          "cites": 3,
+          "citedEvidenceCount": 3,
+          "citedDocumentCount": 2,
+          "gate": {
+            "status": "pass",
+            "coverage": null,
+            "scopeCoverage": null,
+            "factCoverage": null,
+            "matchedRequirementIds": [],
+            "missingRequirementIds": [],
+            "reasonCodes": []
+          },
+          "drops": {
+            "low_score": 0,
+            "duplicate": 0,
+            "budget": 6
+          },
+          "executionMetrics": {
+            "retrievalAttempts": 1,
+            "agentToolCalls": 0,
+            "selfCheckCount": 0,
+            "reasoningEventCount": 0,
+            "reasoningMs": null
+          }
+        },
+        "query": {
+          "raw": "上传上限 50MB",
+          "normalized": "上传上限 50MB",
+          "rewritten": null,
+          "scope": {
+            "knowledgeBaseIds": [
+              "10000000-0000-4000-8000-000000000001"
+            ],
+            "documentIds": []
+          },
+          "capabilities": {
+            "mode": "rag",
+            "think": false,
+            "web": false,
+            "rewrite": false
+          },
+          "analysis": null
+        },
+        "retrieval": {
+          "stopReason": null,
+          "topK": 4,
+          "candidateMultiplier": 6,
+          "bm25Weight": 1,
+          "vectorWeight": 1,
+          "rrfK": 60,
+          "attempts": [
+            {
+              "attempt": 1,
+              "channel": "knowledge",
+              "plan": {
+                "route": "knowledge",
+                "channels": [
+                  "knowledge"
+                ],
+                "indexVersions": [
+                  "20000000-0000-4000-8000-000000000001"
+                ]
+              },
+              "planDiff": {},
+              "toolCalls": [],
+              "candidateCount": 9,
+              "recalled": 9,
+              "kept": 3,
+              "gate": {
+                "status": "pass",
+                "coverage": null,
+                "scopeCoverage": null,
+                "factCoverage": null,
+                "matchedRequirementIds": [],
+                "missingRequirementIds": [],
+                "reasonCodes": []
+              },
+              "ms": 26,
+              "status": "ok"
+            }
+          ],
+          "candidateLimit": 24,
+          "candidateCount": 9,
+          "recalled": 9,
+          "kept": 3,
+          "drops": {
+            "low_score": 0,
+            "duplicate": 0,
+            "budget": 6
+          }
+        },
+        "generation": {
+          "model": "extractive-evidence",
+          "promptVersionId": "real-qa-smoke",
+          "temperature": 0,
+          "maxTokens": null,
+          "ttft": 27,
+          "genMs": 0,
+          "usage": {
+            "input": null,
+            "output": null,
+            "total": null,
+            "source": "unknown"
+          },
+          "stream": {
+            "chunks": 4,
+            "batches": null,
+            "chars": 881,
+            "ms": 0,
+            "rate": null,
+            "peak": 881
+          }
+        },
+        "stages": [
+          {
+            "name": "prepare_run",
+            "service": "runs",
+            "ms": 0,
+            "start": 0,
+            "status": "ok",
+            "span": "span-run-q-2-1",
+            "params": {
+              "kbIds": [
+                "10000000-0000-4000-8000-000000000001"
+              ]
+            },
+            "input": {},
+            "output": {
+              "mode": "rag",
+              "processKind": "dots"
+            },
+            "error": null,
+            "subs": []
+          },
+          {
+            "name": "rewrite_query",
+            "service": "query",
+            "ms": 0,
+            "start": 0,
+            "status": "skipped",
+            "span": "span-run-q-2-2",
+            "params": {
+              "enabled": false
+            },
+            "input": {},
+            "output": {
+              "rewritten": null,
+              "reason": "disabled"
+            },
+            "error": null,
+            "subs": []
+          },
+          {
+            "name": "hybrid_retrieval",
+            "service": "retrieval",
+            "ms": 26,
+            "start": 1,
+            "status": "ok",
+            "span": "span-run-q-2-3",
+            "params": {
+              "rrfK": 60,
+              "topK": 4
+            },
+            "input": {},
+            "output": {
+              "candidateCount": 9,
+              "recalled": 9,
+              "kept": 3,
+              "gate": "pass"
+            },
+            "error": null,
+            "subs": []
+          },
+          {
+            "name": "answer_generation",
+            "service": "generation",
+            "ms": 0,
+            "start": 27,
+            "status": "ok",
+            "span": "span-run-q-2-4",
+            "params": {
+              "grounded": true
+            },
+            "input": {},
+            "output": {
+              "chunks": 4,
+              "genMs": 0
+            },
+            "error": null,
+            "subs": []
+          }
+        ],
+        "hits": [
+          {
+            "n": 1,
+            "chunkId": "afdd9257-0323-4d7e-801f-2a498cf91a3a",
+            "documentId": "c3ba80d4-d592-419e-8d38-0a74db0685fe",
+            "revisionId": "eb5d917e-15af-46ce-801b-2a234952d561",
+            "indexVersionId": "20000000-0000-4000-8000-000000000001",
+            "doc": "00-迁移总纲.md",
+            "ext": ".md",
+            "page": null,
+            "section": "Kore-Rag 迁移总纲与变更预审 / 5. 本轮提请 review 的全部重要变更",
+            "text": "| D-12a | mode/think 分别进入 run/queue 快照                         | 用户已确认   | `agentic+think=false` 非法；composer 后续切换不改活跃 / 排队 run                           |\n| D-13  | 上传上限采用 Demo 的 50MB                                   | **待确认** | 原后端为 20MB；推荐 50MB 可配置、代码硬上限 50MB，大文件异步解析                                      |\n| D-14  | 保留十一项指标、权重和 Demo 归一化公式                               | **待确认** | 推荐先保留展示口径，但不把 p95 / 成本阈值当发布门槛，待真实基线后校准                                        |\n| D-15  | 修正 Demo 中会导致误导的派生统计                                  | GO      | 平均分块只算 ready 文档；引用覆盖文档只算实际被引用文档；漏斗用唯一被引证据数而非引用标记总次数                           |\n| D-16  | `hits` 保留 BM25 / 向量 / RRF/CE 四列，但不强行全部归一到 0～1        | GO      | 展示原始分数和真实口径；未知显示 `—`，不伪造百分条                                                   |",
+            "bm25": 12.888029098510742,
+            "vec": null,
+            "rrf": 0.01639344,
+            "ce": null,
+            "kept": true,
+            "drop": null,
+            "matchedBy": [
+              "bm25"
+            ]
+          },
+          {
+            "n": 2,
+            "chunkId": "109366a1-9144-4bd6-8217-9087ac97db33",
+            "documentId": "4cea82f0-2f03-4de8-8ead-70387596bbdc",
+            "revisionId": "68c4aa30-de28-43c1-8aef-7f72ce9f2fbb",
+            "indexVersionId": "20000000-0000-4000-8000-000000000001",
+            "doc": "04-实施路线与人工审查.md",
+            "ext": ".md",
+            "page": null,
+            "section": "Kore-Rag 实施路线、TDD 门禁与人工审查 / 14. 停止并请求人工介入的条件",
+            "text": "- 需要改变双控件、三种过程状态、RAG 单 attempt 或 Agentic 强制思考。\n- 需要改变 Demo 既有 UI、十一项指标、共享事件、DB schema 或上传上限。\n- 测试只能靠硬编码、假工具、删除断言或修改正确基线变绿。\n- 原源码事实与 01 审计不一致。\n- 跨 Worktree 所有权冲突、migration 冲突或共享契约漂移。\n- 需要访问未授权目录、密钥、真实用户数据或他人未提交改动。",
+            "bm25": 10.075321197509766,
+            "vec": null,
+            "rrf": 0.015625,
+            "ce": null,
+            "kept": true,
+            "drop": null,
+            "matchedBy": [
+              "bm25"
+            ]
+          },
+          {
+            "n": 3,
+            "chunkId": "8058efad-c17d-4aa2-873e-14711e0e80a2",
+            "documentId": "4cea82f0-2f03-4de8-8ead-70387596bbdc",
+            "revisionId": "68c4aa30-de28-43c1-8aef-7f72ce9f2fbb",
+            "indexVersionId": "20000000-0000-4000-8000-000000000001",
+            "doc": "04-实施路线与人工审查.md",
+            "ext": ".md",
+            "page": null,
+            "section": "Kore-Rag 实施路线、TDD 门禁与人工审查 / 3. P0：G0 文档与变更审查 / 工作",
+            "text": "- 确认 D-01～D-24；重点确认双控件、三种过程状态、RAG 优先和外部 Worktree。\n- 决定待项 D-13 上传 50MB、D-14 指标展示/发布阈值、D-25 RAG 固定 Web/mixed。\n- 为每份文档记录版本、hash、reviewer 和批准范围。",
+            "bm25": 5.700044631958008,
+            "vec": null,
+            "rrf": 0.01492537,
+            "ce": null,
+            "kept": true,
+            "drop": null,
+            "matchedBy": [
+              "bm25"
+            ]
+          },
+          {
+            "n": 4,
+            "chunkId": "d1c131bc-c728-4d36-868e-123705aac423",
+            "documentId": "78336fd7-be03-4064-81f6-d9da308c2f41",
+            "revisionId": "79381e4e-2a7a-4af2-8c15-9d6e92ce7078",
+            "indexVersionId": "20000000-0000-4000-8000-000000000001",
+            "doc": "G0-决策记录.md",
+            "ext": ".md",
+            "page": null,
+            "section": "G0 决策记录（Kore-Rag） / 1. 用户本轮明确确认的决策",
+            "text": "| 决策 | 内容 | 状态 | 落地约束 |\n|---|---|---|---|\n| D-13 | 上传上限采用 Demo 的 50MB，可配置；代码硬上限 50MB | 已确认（用户开工指令） | 本期不实现上传，落地时硬上限与 UI 最大值一致；DB 手改更大值启动校验拒绝 |\n| D-14 | Demo 十一项指标与归一化公式保留，用于展示 parity | 已确认（用户开工指令） | p95、成本等归一化常数**不得**作为发布 SLA；阈值待真实基线后 ADR |\n| D-01～D-12a | 单产品壳、双控件、mode/think 独立快照、Agentic 强制思考 | 已确认（00 文档 G0 清单 + 开工指令） | RAG/Agentic 独立 modeSwitch；agentic+think=false 返回 400 |\n| D-21 | 先以 TDD 完整校验 RAG，再启动 Agentic | 已确认 | 本期不实现 Agentic 执行器，不建 recovery-policy |\n| D-22 | 外部多 Agent + Git Worktree | 已确认 | 本期建立 main + lane 分支；Worktree 与隔离端口按需再建 |\n| D-23 | Agentic 思考文本必须来自真实模型节点 | 已确认 | 本期仅冻结契约，不产生假 reasoning |\n| D-26 | 所有 Vue SFC 固定 `<template>` → `<script>` → `<style>` 区块顺序 | 已确认（2026-11-23 接管指令） | 现有组件统一重排；`sfc-order.test.ts` 防止后续回退 |",
+            "bm25": 10.522392272949219,
+            "vec": null,
+            "rrf": 0.01612903,
+            "ce": null,
+            "kept": false,
+            "drop": "budget",
+            "matchedBy": [
+              "bm25"
+            ]
+          },
+          {
+            "n": 5,
+            "chunkId": "2e142128-511f-407b-87e8-ac116f71e60c",
+            "documentId": "084e13e2-9639-40af-8cd6-75ee8b71c893",
+            "revisionId": "5fa891da-396d-489f-81ac-846306fd2e07",
+            "indexVersionId": "20000000-0000-4000-8000-000000000001",
+            "doc": "PRD.md",
+            "ext": ".md",
+            "page": null,
+            "section": "Kore-Rag 产品需求文档（PRD） / 10. 外部开发目标与非目标",
+            "text": "外部开发必须支持多个 Agent 在隔离 Git Worktree 中按 TDD 迁移，契约、测试、实现和 review 可追踪。该要求不属于 Kore-Rag 产品内部 Agent 功能。\n当前不做：\n- 重新设计一套视觉主题。\n- 在 RAG 中实现自主规划、多轮补证或权威性自我校验。\n- 用模板、预写文本或假工具冒充 Agentic 真实思考。\n- 在本轮创建 Kore-Rag、执行 migration、编写业务代码或实际创建 Git Worktree。\n- 把文档完成等同于实现和测试完成。\n仍需 G0 最终确认：\n- D-13：上传上限 20MB→Demo 50MB。\n- D-14：Demo 综合分归一化常数只用于展示，发布阈值由真实基线确定。\n- D-25：本文 4.3 的 RAG 固定 Web/mixed 语义。\n除上述待定项外，本文所列最新控件、模式与 UI 决策已作为规范写入；后续任何变更必须先提交变更说明并经用户 review。",
+            "bm25": 10.159927368164062,
+            "vec": null,
+            "rrf": 0.01587302,
+            "ce": null,
+            "kept": false,
+            "drop": "budget",
+            "matchedBy": [
+              "bm25"
+            ]
+          },
+          {
+            "n": 6,
+            "chunkId": "a937d40c-6294-4749-80a6-5da93e0a4679",
+            "documentId": "c3ba80d4-d592-419e-8d38-0a74db0685fe",
+            "revisionId": "eb5d917e-15af-46ce-801b-2a234952d561",
+            "indexVersionId": "20000000-0000-4000-8000-000000000001",
+            "doc": "00-迁移总纲.md",
+            "ext": ".md",
+            "page": null,
+            "section": "Kore-Rag 迁移总纲与变更预审 / 10. G0 用户审查清单",
+            "text": "* [x] 同意以真实 HTML 而非旧规格声明为最终产品基线。\n* [x] 同意取消 admin/workspace 双壳，但保留全部 Demo 功能入口。\n* [x] 同意 28→10 及其他模块的压缩目标，理解 “文件减少不等于测试减少”。\n* [x] 同意新增评测、Prompt、Dataset、Cost 等原项目缺失后端域。\n* [x] 确认 D-13 上传上限：推荐 50MB 可配置。\n* [x] 确认 D-14 指标权重 / 归一化：推荐展示先 parity，发布门槛另行校准。\n* [x] 确认 D-11 排队 / 插话、D-12 独立 mode/think 双控件和三种过程状态。\n* [x] 确认 RAG 固定 Web/mixed 语义 D-25；未确认前只实施 KB-only。\n* [x] 确认当前先完成 RAG TDD 门，再启动 Agentic；确认外部 Worktree 所有权和合并规则。\n* [x] 确认不自动迁移旧数据库、不复制 mock / 密钥 / 历史报告。\nG0 未全部结束前，只能修订文档，不能初始化业务实现。用户确认后，将本文件状态改为 `approved-for-P1`，记录审查人、时间和每项决策结果。",
+            "bm25": 9.460749626159668,
+            "vec": null,
+            "rrf": 0.01538462,
+            "ce": null,
+            "kept": false,
+            "drop": "budget",
+            "matchedBy": [
+              "bm25"
+            ]
+          },
+          {
+            "n": 7,
+            "chunkId": "dc96d5fe-b193-4dcf-87df-8fb9e02fb44a",
+            "documentId": "80cd23a9-4775-4d70-8ceb-dadcaf9484c9",
+            "revisionId": "e28df8d3-49cf-440b-8dbf-bb328a8c7f1a",
+            "indexVersionId": "20000000-0000-4000-8000-000000000001",
+            "doc": "07-外部多Agent开发与Git-Worktree规范.md",
+            "ext": ".md",
+            "page": null,
+            "section": "Kore-Rag 外部多 Agent 开发与 Git Worktree 规范 / 12. Review 与停止条件",
+            "text": "出现以下情况必须暂停并请求人类介入：\n- 需要改变 Demo 既有布局/样式/交互，或新增控件影响响应式。\n- 需要改变 RAG 单 attempt、双控件或 Agentic 强制思考语义。\n- 需要修改共享事件、DB schema、十一项指标或上传上限。\n- 测试无法在不伪造核心逻辑的情况下通过。\n- 发现原源码事实与审计文档不一致。\n- 需要暴露密钥、访问未授权目录或操作他人 Worktree。\n- 视觉差异无法确认是字体抗锯齿还是实际偏差。",
+            "bm25": 9.347431182861328,
+            "vec": null,
+            "rrf": 0.01515152,
+            "ce": null,
+            "kept": false,
+            "drop": "budget",
+            "matchedBy": [
+              "bm25"
+            ]
+          },
+          {
+            "n": 8,
+            "chunkId": "57d83d2b-0d7a-4165-8e6d-5b7db4150804",
+            "documentId": "4cea82f0-2f03-4de8-8ead-70387596bbdc",
+            "revisionId": "68c4aa30-de28-43c1-8aef-7f72ce9f2fbb",
+            "indexVersionId": "20000000-0000-4000-8000-000000000001",
+            "doc": "04-实施路线与人工审查.md",
+            "ext": ".md",
+            "page": null,
+            "section": "Kore-Rag 实施路线、TDD 门禁与人工审查 / 8. P5：KB、文档、索引与 RAG 全链 / 工作",
+            "text": "- 接入上传、解析、revision、IndexVersion manifest、软删除/恢复、重建。\n- 迁移必要 document-processing 能力，按 01 压缩 PDF 路由与薄 handler。\n- 完成 `E2E-001` 上传→索引→检索→流→引用→trace→历史。\n- 完成 `E2E-002` 删除/重建后旧 run 版本可复现、当前检索不命中删除文档。\n- D-13 未批准前不得擅自把原 20MB 改为 50MB。",
+            "bm25": 5.313578128814697,
+            "vec": null,
+            "rrf": 0.01470588,
+            "ce": null,
+            "kept": false,
+            "drop": "budget",
+            "matchedBy": [
+              "bm25"
+            ]
+          },
+          {
+            "n": 9,
+            "chunkId": "fc72a1ad-6c9b-45a9-85a4-59d9122ed81d",
+            "documentId": "d7da316e-6afd-449e-8024-dd2e7204fb73",
+            "revisionId": "09829544-bc61-4c32-8c10-acf8aab61234",
+            "indexVersionId": "20000000-0000-4000-8000-000000000001",
+            "doc": "03-功能迁移矩阵.md",
+            "ext": ".md",
+            "page": null,
+            "section": "03 Demo 功能、字段与迁移矩阵 / 4. 知识库与文档 / 4.2 文档列表与生命周期",
+            "text": "| ID | 字段/动作 | 来源与动作 | 验收 |\n|---|---|---|---|\n| DOC-01 | `id/kbId/name/ext/src` | document + source metadata | 来源为上传/同步的真实枚举和描述 |\n| DOC-02 | `chunks/status/at` | 当前 manifest 聚合、document 状态、updatedAt | 状态迁移和列表实时一致 |\n| DOC-03 | `err` | 结构化 PublicError | 显示真实 code/message，不显示伪堆栈 |\n| DOC-04 | 状态筛选、搜索、多选、全选/半选 | 服务端筛选 + 客户端选择 | 跨筛选批量操作只作用于明确 IDs |\n| DOC-05 | 上传 `PDF/DOCX/MD/TXT` | 统一解析入口；大小默认 50MB，待 D-13 确认 | 超限/伪造 MIME/路径穿越均拒绝 |\n| DOC-06 | 单篇/批量重建 | 创建 index job；按 revision 原子切换 | 中途失败不破坏旧 active revision |\n| DOC-07 | 软删除、回收站、恢复 | deletedAt/deletedBy + restore | 删除后检索命中=0；恢复到一致 manifest 流程 |\n| DOC-08 | 永久删除 | 显式 API；检查版本/run 引用 | 被不可变版本引用时按策略拒绝或保留快照，不静默级联丢历史 |\n| DOC-09 | 源同步 | source hash、job、autoSync/syncIntervalHours | 无变化不重复切块；源失败不清空当前索引 |",
+            "bm25": 3.4106664657592773,
+            "vec": null,
+            "rrf": 0.01449275,
+            "ce": null,
+            "kept": false,
+            "drop": "budget",
+            "matchedBy": [
+              "bm25"
+            ]
+          }
+        ],
+        "citations": [
+          {
+            "n": 1,
+            "chunkId": "afdd9257-0323-4d7e-801f-2a498cf91a3a",
+            "documentId": "c3ba80d4-d592-419e-8d38-0a74db0685fe",
+            "revisionId": "eb5d917e-15af-46ce-801b-2a234952d561",
+            "indexVersionId": "20000000-0000-4000-8000-000000000001",
+            "page": null,
+            "section": "Kore-Rag 迁移总纲与变更预审 / 5. 本轮提请 review 的全部重要变更",
+            "text": "| D-12a | mode/think 分别进入 run/queue 快照                         | 用户已确认   | `agentic+think=false` 非法；composer 后续切换不改活跃 / 排队 run                           |\n| D-13  | 上传上限采用 Demo 的 50MB                                   | **待确认** | 原后端为 20MB；推荐 50MB 可配置、代码硬上限 50MB，大文件异步解析                                      |\n| D-14  | 保留十一项指标、权重和 Demo 归一化公式                               | **待确认** | 推荐先保留展示口径，但不把 p95 / 成本阈值当发布门槛，待真实基线后校准                                        |\n| D-15  | 修正 Demo 中会导致误导的派生统计                                  | GO      | 平均分块只算 ready 文档；引用覆盖文档只算实际被引用文档；漏斗用唯一被引证据数而非引用标记总次数                           |\n| D-16  | `hits` 保留 BM25 / 向量 / RRF/CE 四列，但不强行全部归一到 0～1        | GO      | 展示原始分数和真实口径；未知显示 `—`，不伪造百分条                                                   |",
+            "documentName": "00-迁移总纲.md",
+            "score": 12.888029098510742
+          },
+          {
+            "n": 2,
+            "chunkId": "109366a1-9144-4bd6-8217-9087ac97db33",
+            "documentId": "4cea82f0-2f03-4de8-8ead-70387596bbdc",
+            "revisionId": "68c4aa30-de28-43c1-8aef-7f72ce9f2fbb",
+            "indexVersionId": "20000000-0000-4000-8000-000000000001",
+            "page": null,
+            "section": "Kore-Rag 实施路线、TDD 门禁与人工审查 / 14. 停止并请求人工介入的条件",
+            "text": "- 需要改变双控件、三种过程状态、RAG 单 attempt 或 Agentic 强制思考。\n- 需要改变 Demo 既有 UI、十一项指标、共享事件、DB schema 或上传上限。\n- 测试只能靠硬编码、假工具、删除断言或修改正确基线变绿。\n- 原源码事实与 01 审计不一致。\n- 跨 Worktree 所有权冲突、migration 冲突或共享契约漂移。\n- 需要访问未授权目录、密钥、真实用户数据或他人未提交改动。",
+            "documentName": "04-实施路线与人工审查.md",
+            "score": 10.075321197509766
+          },
+          {
+            "n": 3,
+            "chunkId": "8058efad-c17d-4aa2-873e-14711e0e80a2",
+            "documentId": "4cea82f0-2f03-4de8-8ead-70387596bbdc",
+            "revisionId": "68c4aa30-de28-43c1-8aef-7f72ce9f2fbb",
+            "indexVersionId": "20000000-0000-4000-8000-000000000001",
+            "page": null,
+            "section": "Kore-Rag 实施路线、TDD 门禁与人工审查 / 3. P0：G0 文档与变更审查 / 工作",
+            "text": "- 确认 D-01～D-24；重点确认双控件、三种过程状态、RAG 优先和外部 Worktree。\n- 决定待项 D-13 上传 50MB、D-14 指标展示/发布阈值、D-25 RAG 固定 Web/mixed。\n- 为每份文档记录版本、hash、reviewer 和批准范围。",
+            "documentName": "04-实施路线与人工审查.md",
+            "score": 5.700044631958008
+          }
+        ],
+        "citationErrors": [],
+        "agentic": null,
+        "error": null
+      },
+      "events": [
+        {
+          "v": 1,
+          "runId": "run-q-2",
+          "seq": 1,
+          "type": "run.accepted",
+          "occurredAt": "2026-11-23T16:19:04.036Z",
+          "data": {
+            "mode": "rag",
+            "think": false,
+            "web": false,
+            "rewrite": false,
+            "configVersion": 1,
+            "indexVersions": [
+              "20000000-0000-4000-8000-000000000001"
+            ],
+            "promptVersion": "real-qa-smoke",
+            "narrativeVersion": null
+          }
+        },
+        {
+          "v": 1,
+          "runId": "run-q-2",
+          "seq": 2,
+          "type": "stage.started",
+          "occurredAt": "2026-11-23T16:19:04.036Z",
+          "data": {
+            "name": "prepare_run",
+            "service": "runs",
+            "span": "span-run-q-2-1",
+            "start": 0
+          }
+        },
+        {
+          "v": 1,
+          "runId": "run-q-2",
+          "seq": 3,
+          "type": "stage.completed",
+          "occurredAt": "2026-11-23T16:19:04.036Z",
+          "data": {
+            "span": "span-run-q-2-1",
+            "name": "prepare_run",
+            "status": "ok",
+            "ms": 0,
+            "output": {
+              "mode": "rag",
+              "processKind": "dots"
+            }
+          }
+        },
+        {
+          "v": 1,
+          "runId": "run-q-2",
+          "seq": 4,
+          "type": "stage.started",
+          "occurredAt": "2026-11-23T16:19:04.036Z",
+          "data": {
+            "name": "rewrite_query",
+            "service": "query",
+            "span": "span-run-q-2-2",
+            "start": 0
+          }
+        },
+        {
+          "v": 1,
+          "runId": "run-q-2",
+          "seq": 5,
+          "type": "stage.completed",
+          "occurredAt": "2026-11-23T16:19:04.036Z",
+          "data": {
+            "span": "span-run-q-2-2",
+            "name": "rewrite_query",
+            "status": "skipped",
+            "ms": 0,
+            "output": {
+              "rewritten": null,
+              "reason": "disabled"
+            }
+          }
+        },
+        {
+          "v": 1,
+          "runId": "run-q-2",
+          "seq": 6,
+          "type": "route.decided",
+          "occurredAt": "2026-11-23T16:19:04.037Z",
+          "data": {
+            "planId": "plan-c7e65e4ea4",
+            "route": "knowledge",
+            "channels": [
+              "knowledge"
+            ],
+            "indexVersions": [
+              "20000000-0000-4000-8000-000000000001"
+            ]
+          }
+        },
+        {
+          "v": 1,
+          "runId": "run-q-2",
+          "seq": 7,
+          "type": "stage.started",
+          "occurredAt": "2026-11-23T16:19:04.037Z",
+          "data": {
+            "name": "hybrid_retrieval",
+            "service": "retrieval",
+            "span": "span-run-q-2-3",
+            "start": 1
+          }
+        },
+        {
+          "v": 1,
+          "runId": "run-q-2",
+          "seq": 8,
+          "type": "stage.completed",
+          "occurredAt": "2026-11-23T16:19:04.063Z",
+          "data": {
+            "span": "span-run-q-2-3",
+            "name": "hybrid_retrieval",
+            "status": "ok",
+            "ms": 26,
+            "output": {
+              "candidateCount": 9,
+              "recalled": 9,
+              "kept": 3,
+              "gate": "pass"
+            }
+          }
+        },
+        {
+          "v": 1,
+          "runId": "run-q-2",
+          "seq": 9,
+          "type": "retrieval.completed",
+          "occurredAt": "2026-11-23T16:19:04.063Z",
+          "data": {
+            "attempt": 1,
+            "candidateCount": 9,
+            "recalled": 9,
+            "kept": 3,
+            "candidateLimit": 24
+          }
+        },
+        {
+          "v": 1,
+          "runId": "run-q-2",
+          "seq": 10,
+          "type": "evidence.completed",
+          "occurredAt": "2026-11-23T16:19:04.063Z",
+          "data": {
+            "status": "pass",
+            "coverage": null,
+            "scopeCoverage": null,
+            "factCoverage": null,
+            "matchedRequirementIds": [],
+            "missingRequirementIds": [],
+            "reasonCodes": []
+          }
+        },
+        {
+          "v": 1,
+          "runId": "run-q-2",
+          "seq": 11,
+          "type": "stage.started",
+          "occurredAt": "2026-11-23T16:19:04.063Z",
+          "data": {
+            "name": "answer_generation",
+            "service": "generation",
+            "span": "span-run-q-2-4",
+            "start": 27
+          }
+        },
+        {
+          "v": 1,
+          "runId": "run-q-2",
+          "seq": 12,
+          "type": "answer.delta",
+          "occurredAt": "2026-11-23T16:19:04.063Z",
+          "data": {
+            "text": "以下回答基于检索片段抽取生成，未调用大模型。"
+          }
+        },
+        {
+          "v": 1,
+          "runId": "run-q-2",
+          "seq": 13,
+          "type": "answer.delta",
+          "occurredAt": "2026-11-23T16:19:04.063Z",
+          "data": {
+            "text": "《00-迁移总纲.md》（Kore-Rag 迁移总纲与变更预审 / 5. 本轮提请 review 的全部重要变更）：| D-12a | mode/think 分别进入 run/queue 快照                         | 用户已确认   | `agentic+think=false` 非法；composer 后续切换不改活跃 / 排队 run                           |\n| D-13  | 上传上限采用 Demo 的 50MB                                   | **待确认** | 原后端为 20MB；推荐 50MB 可配置、代码硬上限 50MB，大文件异步解析                              …[[1]]"
+          }
+        },
+        {
+          "v": 1,
+          "runId": "run-q-2",
+          "seq": 14,
+          "type": "answer.delta",
+          "occurredAt": "2026-11-23T16:19:04.063Z",
+          "data": {
+            "text": "《04-实施路线与人工审查.md》（Kore-Rag 实施路线、TDD 门禁与人工审查 / 14. 停止并请求人工介入的条件）：- 需要改变双控件、三种过程状态、RAG 单 attempt 或 Agentic 强制思考。\n- 需要改变 Demo 既有 UI、十一项指标、共享事件、DB schema 或上传上限。\n- 测试只能靠硬编码、假工具、删除断言或修改正确基线变绿。\n- 原源码事实与 01 审计不一致。\n- 跨 Worktree 所有权冲突、migration 冲突或共享契约漂移。\n- 需要访问未授权目录、密钥、真实用户数据或他人未提交改动。[[2]]"
+          }
+        },
+        {
+          "v": 1,
+          "runId": "run-q-2",
+          "seq": 15,
+          "type": "answer.delta",
+          "occurredAt": "2026-11-23T16:19:04.063Z",
+          "data": {
+            "text": "《04-实施路线与人工审查.md》（Kore-Rag 实施路线、TDD 门禁与人工审查 / 3. P0：G0 文档与变更审查 / 工作）：- 确认 D-01～D-24；重点确认双控件、三种过程状态、RAG 优先和外部 Worktree。\n- 决定待项 D-13 上传 50MB、D-14 指标展示/发布阈值、D-25 RAG 固定 Web/mixed。\n- 为每份文档记录版本、hash、reviewer 和批准范围。[[3]]"
+          }
+        },
+        {
+          "v": 1,
+          "runId": "run-q-2",
+          "seq": 16,
+          "type": "stage.completed",
+          "occurredAt": "2026-11-23T16:19:04.063Z",
+          "data": {
+            "span": "span-run-q-2-4",
+            "name": "answer_generation",
+            "status": "ok",
+            "ms": 0,
+            "output": {
+              "chunks": 4,
+              "genMs": 0
+            }
+          }
+        },
+        {
+          "v": 1,
+          "runId": "run-q-2",
+          "seq": 17,
+          "type": "citations.ready",
+          "occurredAt": "2026-11-23T16:19:04.063Z",
+          "data": {
+            "citations": [
+              {
+                "n": 1,
+                "chunkId": "afdd9257-0323-4d7e-801f-2a498cf91a3a",
+                "documentId": "c3ba80d4-d592-419e-8d38-0a74db0685fe",
+                "revisionId": "eb5d917e-15af-46ce-801b-2a234952d561",
+                "indexVersionId": "20000000-0000-4000-8000-000000000001",
+                "page": null,
+                "section": "Kore-Rag 迁移总纲与变更预审 / 5. 本轮提请 review 的全部重要变更",
+                "text": "| D-12a | mode/think 分别进入 run/queue 快照                         | 用户已确认   | `agentic+think=false` 非法；composer 后续切换不改活跃 / 排队 run                           |\n| D-13  | 上传上限采用 Demo 的 50MB                                   | **待确认** | 原后端为 20MB；推荐 50MB 可配置、代码硬上限 50MB，大文件异步解析                                      |\n| D-14  | 保留十一项指标、权重和 Demo 归一化公式                               | **待确认** | 推荐先保留展示口径，但不把 p95 / 成本阈值当发布门槛，待真实基线后校准                                        |\n| D-15  | 修正 Demo 中会导致误导的派生统计                                  | GO      | 平均分块只算 ready 文档；引用覆盖文档只算实际被引用文档；漏斗用唯一被引证据数而非引用标记总次数                           |\n| D-16  | `hits` 保留 BM25 / 向量 / RRF/CE 四列，但不强行全部归一到 0～1        | GO      | 展示原始分数和真实口径；未知显示 `—`，不伪造百分条                                                   |",
+                "documentName": "00-迁移总纲.md",
+                "score": 12.888029098510742
+              },
+              {
+                "n": 2,
+                "chunkId": "109366a1-9144-4bd6-8217-9087ac97db33",
+                "documentId": "4cea82f0-2f03-4de8-8ead-70387596bbdc",
+                "revisionId": "68c4aa30-de28-43c1-8aef-7f72ce9f2fbb",
+                "indexVersionId": "20000000-0000-4000-8000-000000000001",
+                "page": null,
+                "section": "Kore-Rag 实施路线、TDD 门禁与人工审查 / 14. 停止并请求人工介入的条件",
+                "text": "- 需要改变双控件、三种过程状态、RAG 单 attempt 或 Agentic 强制思考。\n- 需要改变 Demo 既有 UI、十一项指标、共享事件、DB schema 或上传上限。\n- 测试只能靠硬编码、假工具、删除断言或修改正确基线变绿。\n- 原源码事实与 01 审计不一致。\n- 跨 Worktree 所有权冲突、migration 冲突或共享契约漂移。\n- 需要访问未授权目录、密钥、真实用户数据或他人未提交改动。",
+                "documentName": "04-实施路线与人工审查.md",
+                "score": 10.075321197509766
+              },
+              {
+                "n": 3,
+                "chunkId": "8058efad-c17d-4aa2-873e-14711e0e80a2",
+                "documentId": "4cea82f0-2f03-4de8-8ead-70387596bbdc",
+                "revisionId": "68c4aa30-de28-43c1-8aef-7f72ce9f2fbb",
+                "indexVersionId": "20000000-0000-4000-8000-000000000001",
+                "page": null,
+                "section": "Kore-Rag 实施路线、TDD 门禁与人工审查 / 3. P0：G0 文档与变更审查 / 工作",
+                "text": "- 确认 D-01～D-24；重点确认双控件、三种过程状态、RAG 优先和外部 Worktree。\n- 决定待项 D-13 上传 50MB、D-14 指标展示/发布阈值、D-25 RAG 固定 Web/mixed。\n- 为每份文档记录版本、hash、reviewer 和批准范围。",
+                "documentName": "04-实施路线与人工审查.md",
+                "score": 5.700044631958008
+              }
+            ],
+            "citationErrors": []
+          }
+        },
+        {
+          "v": 1,
+          "runId": "run-q-2",
+          "seq": 18,
+          "type": "stream.metrics",
+          "occurredAt": "2026-11-23T16:19:04.063Z",
+          "data": {
+            "chunks": 4,
+            "batches": null,
+            "chars": 881,
+            "ms": 0,
+            "rate": null,
+            "peak": 881
+          }
+        },
+        {
+          "v": 1,
+          "runId": "run-q-2",
+          "seq": 19,
+          "type": "run.completed",
+          "occurredAt": "2026-11-23T16:19:04.063Z",
+          "data": {
+            "status": "ok",
+            "stopReason": null,
+            "savedTextLength": 881,
+            "messageId": null,
+            "partialMessageId": null,
+            "metrics": {
+              "retrievalAttempts": 1,
+              "agentToolCalls": 0,
+              "selfCheckCount": 0,
+              "reasoningEventCount": 0,
+              "reasoningMs": null
+            },
+            "error": null
+          }
+        }
+      ],
+      "citations": [
+        {
+          "n": 1,
+          "chunkId": "afdd9257-0323-4d7e-801f-2a498cf91a3a",
+          "documentId": "c3ba80d4-d592-419e-8d38-0a74db0685fe",
+          "documentName": "00-迁移总纲.md",
+          "section": "Kore-Rag 迁移总纲与变更预审 / 5. 本轮提请 review 的全部重要变更",
+          "score": 12.888029098510742,
+          "text": "| D-12a | mode/think 分别进入 run/queue 快照                         | 用户已确认   | `agentic+think=false` 非法；composer 后续切换不改活跃 / 排队 run                           |\n| D-13  | 上传上限采用 Demo 的 50MB                                   | **待确认** | 原后端为 20MB；推荐 50MB 可配置、代码硬上限 50MB，大文件异步解析                                      |\n| D-14  | 保留十一项指标、权重和 Demo 归一化公式                               | **待确认** | 推荐先保留展示口径，但不把 p95 / 成本阈值当发布门槛，待真实基线后校准                                        |\n| D-15  | 修正 Demo 中会导致误导的派生统计                                  | GO      | 平均分块只算 ready 文档；引用覆盖文档只算实际被引用文档；漏斗用唯一被引证据数而非引用标记总次数                           |\n| D-16  | `hits` 保留 BM25 / 向量 / RRF/CE 四列，但不强行全部归一到 0～1        | GO      | 展示原始分数和真实口径；未知显示 `—`，不伪造百分条                                                   |"
+        },
+        {
+          "n": 2,
+          "chunkId": "109366a1-9144-4bd6-8217-9087ac97db33",
+          "documentId": "4cea82f0-2f03-4de8-8ead-70387596bbdc",
+          "documentName": "04-实施路线与人工审查.md",
+          "section": "Kore-Rag 实施路线、TDD 门禁与人工审查 / 14. 停止并请求人工介入的条件",
+          "score": 10.075321197509766,
+          "text": "- 需要改变双控件、三种过程状态、RAG 单 attempt 或 Agentic 强制思考。\n- 需要改变 Demo 既有 UI、十一项指标、共享事件、DB schema 或上传上限。\n- 测试只能靠硬编码、假工具、删除断言或修改正确基线变绿。\n- 原源码事实与 01 审计不一致。\n- 跨 Worktree 所有权冲突、migration 冲突或共享契约漂移。\n- 需要访问未授权目录、密钥、真实用户数据或他人未提交改动。"
+        },
+        {
+          "n": 3,
+          "chunkId": "8058efad-c17d-4aa2-873e-14711e0e80a2",
+          "documentId": "4cea82f0-2f03-4de8-8ead-70387596bbdc",
+          "documentName": "04-实施路线与人工审查.md",
+          "section": "Kore-Rag 实施路线、TDD 门禁与人工审查 / 3. P0：G0 文档与变更审查 / 工作",
+          "score": 5.700044631958008,
+          "text": "- 确认 D-01～D-24；重点确认双控件、三种过程状态、RAG 优先和外部 Worktree。\n- 决定待项 D-13 上传 50MB、D-14 指标展示/发布阈值、D-25 RAG 固定 Web/mixed。\n- 为每份文档记录版本、hash、reviewer 和批准范围。"
+        }
+      ],
+      "metrics": {
+        "status": "ok",
+        "stopEnum": null,
+        "gate": "pass",
+        "executionMetrics": {
+          "retrievalAttempts": 1,
+          "agentToolCalls": 0,
+          "selfCheckCount": 0,
+          "reasoningEventCount": 0,
+          "reasoningMs": null
+        },
+        "candidateCount": 9,
+        "recalled": 9,
+        "kept": 3,
+        "cites": 3,
+        "citedEvidenceCount": 3,
+        "citedDocumentCount": 2,
+        "drops": {
+          "low_score": 0,
+          "duplicate": 0,
+          "budget": 6
+        },
+        "model": "extractive-evidence",
+        "usage": {
+          "input": null,
+          "output": null,
+          "total": null,
+          "source": "unknown"
+        },
+        "ttft": 27,
+        "genMs": 0,
+        "stream": {
+          "chunks": 4,
+          "batches": null,
+          "chars": 881,
+          "ms": 0,
+          "rate": null,
+          "peak": 881
+        },
+        "stages": [
+          {
+            "name": "prepare_run",
+            "service": "runs",
+            "status": "ok",
+            "ms": 0
+          },
+          {
+            "name": "rewrite_query",
+            "service": "query",
+            "status": "skipped",
+            "ms": 0
+          },
+          {
+            "name": "hybrid_retrieval",
+            "service": "retrieval",
+            "status": "ok",
+            "ms": 26
+          },
+          {
+            "name": "answer_generation",
+            "service": "generation",
+            "status": "ok",
+            "ms": 0
+          }
+        ],
+        "eventCount": 19,
+        "terminalEvent": "run.completed",
+        "citationErrors": []
+      }
+    }
+  ],
+  "gaps": [
+    "无真实 embedding provider：embed 恒 null，向量通道空返回，本轮仅 BM25 单通道。",
+    "无真实 LLM 生成：答案由 ExtractiveGenerator（model=extractive-evidence）基于检索片段本地抽取拼装；无 tokenizer，usage 置 null（source=unknown），ttft/genMs 为本地测量值，不是 provider 计量。",
+    "示例 KB：由 scripts/ingest-kb.ts 幂等入库的 docs/migration 文档切片，不是生产语料。",
+    "答案仅基于检索片段拼装，未做独立事实校验；证据不足时由门禁输出受限回答。",
+    "run / 事件 / 会话历史为进程内内存登记，重启丢失；无 DB 持久化、无长连接推送。"
+  ],
+  "defects": [],
+  "fixedDefects": [
+    {
+      "id": "query-shaping",
+      "status": "fixed",
+      "note": "查询塑形缺口已消除：本轮主问题 kept=3、cites=3、gate=pass；返修前自然问句 0 命中（候选/召回/保留/引用均 0，门禁 blocked）。"
+    },
+    {
+      "id": "revision-prune",
+      "status": "fixed",
+      "note": "旧修订残留已收敛：本轮非活跃 revision 片段 0 条；返修前残留 59 条（检索 SQL 经 active_revision_id 过滤不参与命中）。"
+    }
+  ]
+}

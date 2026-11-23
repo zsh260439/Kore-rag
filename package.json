@@ -11,6 +11,7 @@
     "test:watch": "vitest",
     "typecheck": "pnpm --filter @kore/share-type typecheck && pnpm --filter @kore/server typecheck && pnpm --filter @kore/client typecheck",
     "smoke": "tsx scripts/rag-smoke.ts",
+    "demo:kb": "tsx scripts/real-qa-smoke.ts",
     "verify": "pnpm typecheck && pnpm test"
   },
   "devDependencies": {
