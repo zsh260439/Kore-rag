@@ -23,7 +23,7 @@ export interface ProcessNarrative {
 
 export interface ProcessView {
   kind: ProcessKind
-  phase: 'dots' | 'template' | 'answer' | 'stopped' | 'failed' | 'done'
+  phase: 'dots' | 'template' | 'hidden' | 'answer' | 'stopped' | 'failed' | 'done'
   showDots: boolean
   narrativeText: string
   answerText: string
@@ -103,7 +103,8 @@ function resolvePhase(
   if (terminalType === 'run.failed') return 'failed'
   if (terminalType === 'run.cancelled') return 'stopped'
   if (answerText) return 'answer'
-  if (kind !== 'dots' && narrativeText) return 'template'
+  if (kind === 'reasoning') return 'hidden'
+  if (kind === 'template') return narrativeText.trim() ? 'template' : 'hidden'
 
   return 'dots'
 }

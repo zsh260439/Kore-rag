@@ -9,7 +9,7 @@
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc -p tsconfig.base.json --noEmit && tsc -p apps/server/tsconfig.json --noEmit && pnpm --filter @kore/client typecheck",
+    "typecheck": "pnpm --filter @kore/share-type typecheck && pnpm --filter @kore/server typecheck && pnpm --filter @kore/client typecheck",
     "smoke": "tsx scripts/rag-smoke.ts",
     "verify": "pnpm typecheck && pnpm test"
   },

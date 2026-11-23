@@ -118,6 +118,21 @@ describe('PROC-005 历史回放', () => {
 })
 
 describe('PROC-006 通道隔离', () => {
+  it('Agentic 未接入真实记录前，reasoning 投影为 hidden 而非 dots/template', () => {
+    const view = projectProcess([], 'reasoning')
+
+    expect(view.phase).toBe('hidden')
+    expect(view.showDots).toBe(false)
+    expect(view.narrativeText).toBe('')
+  })
+
+  it('RAG template 没有真实叙述时保持 hidden，不伪造思考阶段', () => {
+    const view = projectProcess([], 'template')
+
+    expect(view.phase).toBe('hidden')
+    expect(view.showDots).toBe(false)
+  })
+
   it('思考文本不进入答案，答案不进入思考区', async () => {
     const { executor } = createHarness()
     const execution = await executor.execute(makeSnapshot({ think: true }), new AbortController().signal)

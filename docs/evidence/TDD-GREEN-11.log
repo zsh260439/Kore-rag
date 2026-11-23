@@ -1,0 +1,109 @@
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90mC:/Users/123/Desktop/kore-rag[39m
+
+ [32m✓[39m apps/server/tests/tasks.tool.test.ts[2m > [22mTASKS-001 顺序与阻塞[2m > [22m只选依赖已完成的第一个 pending；阻塞任务不执行但进 frontier
+ [32m✓[39m apps/server/tests/tasks.tool.test.ts[2m > [22mTASKS-001 顺序与阻塞[2m > [22m下游依赖未完成时不会被提前挑走
+ [32m✓[39m apps/server/tests/tasks.tool.test.ts[2m > [22mTASKS-002 失败停机[2m > [22m存在 failed 任务时不再往下选，必须先处理
+ [32m✓[39m apps/server/tests/tasks.tool.test.ts[2m > [22mTASKS-002 失败停机[2m > [22m全部完成时为 idle，不虚构任务
+ [32m✓[39m apps/server/tests/tasks.tool.test.ts[2m > [22mTASKS-003 结果回写[2m > [22m成功写 done 与证据，失败写 failed 与原因，且不改其他行
+ [32m✓[39m apps/server/tests/tasks.tool.test.ts[2m > [22mTASKS-004 视图[2m > [22m渲染的 markdown 标明由 json 生成，并给出进度与阻塞原因
+ [32m✓[39m apps/server/tests/architecture.test.ts[2m > [22mMODE-004 RAG 架构边界[2m > [22m整个 modules 目录没有任何 Agent / recovery / 动态工具 import
+ [32m✓[39m apps/server/tests/architecture.test.ts[2m > [22mMODE-004 RAG 架构边界[2m > [22mRagRunExecutor 不出现 AgentService / AgentPlanner / recovery-policy 符号
+ [32m✓[39m apps/server/tests/architecture.test.ts[2m > [22mMODE-004 RAG 架构边界[2m > [22mretrieval 模块不依赖 runs，避免 RAG 反向耦合
+ [32m✓[39m apps/server/tests/architecture.test.ts[2m > [22mMODE-004 RAG 架构边界[2m > [22mprocess-narrative 不调用模型或 provider（模板只能由事实生成）
+ [32m✓[39m apps/server/tests/architecture.test.ts[2m > [22mMODE-004 RAG 架构边界[2m > [22mRAG 路径不出现 recovery-policy 生产文件
+ [32m✓[39m apps/client/src/utils/answer-tokens.test.ts[2m > [22mANSWER 段落解析[2m > [22m把 **加粗** 与 [[n]] 角标拆成独立片段，其余文字保持原样
+ [32m✓[39m apps/client/src/utils/answer-tokens.test.ts[2m > [22mANSWER 段落解析[2m > [22m没有标记时返回单个文本片段，不产生空片段
+ [32m✓[39m apps/client/src/utils/answer-tokens.test.ts[2m > [22mANSWER 段落解析[2m > [22m未闭合的 ** 与非法角标按普通文本保留，不吞内容
+ [32m✓[39m apps/client/src/utils/answer-tokens.test.ts[2m > [22mANSWER 段落解析[2m > [22m角标紧跟标点时绑成一组，避免句号被挤到下一行
+ [32m✓[39m apps/client/src/utils/answer-tokens.test.ts[2m > [22mANSWER 段落解析[2m > [22m角标正好在段末时标点不重复
+ [32m✓[39m apps/client/src/utils/answer-tokens.test.ts[2m > [22mANSWER 段落解析[2m > [22m角标后面是文字时不吞内容
+ [32m✓[39m apps/server/tests/api.contract.test.ts[2m > [22mAPI-001 缺省值与快照回显[2m > [22m省略 mode/think 时按显式 API 版本补 rag/false，并回显实际快照
+ [32m✓[39m apps/server/tests/api.contract.test.ts[2m > [22mAPI-001 缺省值与快照回显[2m > [22m显式 think=true 时保留 template 叙事版本，其余选项不被动过
+ [32m✓[39m apps/server/tests/api.contract.test.ts[2m > [22mAPI-001 缺省值与快照回显[2m > [22m请求里的 kbIds/documentIds 被原样记进快照，不去猜
+ [32m✓[39m apps/server/tests/api.contract.test.ts[2m > [22mAPI-002 非法组合与输入[2m > [22magentic + think=false 返回 400 INVALID_RUN_OPTIONS，不静默修正
+ [32m✓[39m apps/server/tests/api.contract.test.ts[2m > [22mAPI-002 非法组合与输入[2m > [22magentic 省略 think 时不替客户端补 true
+ [32m✓[39m apps/server/tests/api.contract.test.ts[2m > [22mAPI-002 非法组合与输入[2m > [22m空 query 返回 400 INVALID_INPUT
+ [32m✓[39m apps/server/tests/api.contract.test.ts[2m > [22mAPI-003 排队快照[2m > [22m排队项带 mode/think/processKind，与 run 快照一致
+ [32m✓[39m apps/server/tests/api.contract.test.ts[2m > [22mAPI-003 排队快照[2m > [22magentic 快照的排队项 processKind 为 reasoning
+ [32m✓[39m apps/client/src/process/process-view.test.ts[2m > [22mPROC-001 三点出现与消失[2m > [22mrun 且尚无 answer.delta 时显示三点
+ [32m✓[39m apps/client/src/process/process-view.test.ts[2m > [22mPROC-001 三点出现与消失[2m > [22m首个 answer.delta 到达后立即卸载三点，不设最短展示时长
+ [32m✓[39m apps/client/src/process/process-view.test.ts[2m > [22mPROC-003 停止与失败不无限加载[2m > [22mstop 且无 token 时不再显示三点
+ [32m✓[39m apps/client/src/process/process-view.test.ts[2m > [22mPROC-003 停止与失败不无限加载[2m > [22merror 且无 token 时不再显示三点
+ [32m✓[39m apps/client/src/process/process-view.test.ts[2m > [22mPROC-003 停止与失败不无限加载[2m > [22m历史终态（ok）不显示永久三点
+ [32m✓[39m apps/client/src/process/process-view.test.ts[2m > [22mPROC-004 模板与 reasoning 边界[2m > [22mthink=true 且有服务端 narrative 时显示模板过程
+ [32m✓[39m apps/client/src/process/process-view.test.ts[2m > [22mPROC-004 模板与 reasoning 边界[2m > [22m没有 narrative 时不虚构模板文本
+ [32m✓[39m apps/client/src/process/process-view.test.ts[2m > [22mPROC-004 模板与 reasoning 边界[2m > [22mreasoning 未接真实记录前不渲染，避免把模板冒充思考
+ [32m✓[39m apps/client/src/sfc-order.test.ts[2m > [22mVue SFC 项目结构约束[2m > [22m所有组件按 template → script → style 排列
+ [32m✓[39m apps/server/tests/mode.contract.test.ts[2m > [22mMODE-001 双控件映射[2m > [22mrag + think=false → dots
+ [32m✓[39m apps/server/tests/mode.contract.test.ts[2m > [22mMODE-001 双控件映射[2m > [22mrag + think=true → template
+ [32m✓[39m apps/server/tests/mode.contract.test.ts[2m > [22mMODE-001 双控件映射[2m > [22magentic → reasoning，与 think 无关
+ [32m✓[39m apps/server/tests/mode.contract.test.ts[2m > [22mMODE-002 Agentic 强制思考[2m > [22magentic + think=false 抛出 INVALID_RUN_OPTIONS，不静默修正
+ [32m✓[39m apps/server/tests/mode.contract.test.ts[2m > [22mMODE-002 Agentic 强制思考[2m > [22magentic + think=true 通过并保持 think=true
+ [32m✓[39m apps/server/tests/mode.contract.test.ts[2m > [22mMODE-002 Agentic 强制思考[2m > [22mrag + think=false 合法，不被强制改成 agentic 语义
+ [32m✓[39m apps/server/tests/mode.contract.test.ts[2m > [22mMODE-002 Agentic 强制思考[2m > [22m入队入口同样拒绝 agentic + think=false，不允许非法快照进队列
+ [32m✓[39m apps/server/tests/mode.contract.test.ts[2m > [22mMODE-003 快照隔离[2m > [22m排队快照不随 composer 后续切换改变
+ [32m✓[39m apps/server/tests/mode.contract.test.ts[2m > [22mMODE-003 快照隔离[2m > [22mRAG 开思考入队时固化 narrativeVersion，非执行期再猜
+ [32m✓[39m apps/client/src/composables/use-thread.test.ts[2m > [22mTHREAD-001 发送[2m > [22m空输入与纯空白不发送，也不产生消息
+ [32m✓[39m apps/client/src/composables/use-thread.test.ts[2m > [22mTHREAD-001 发送[2m > [22m发送后先落一条用户消息，再落一条 dots 态的助手消息
+ [32m✓[39m apps/client/src/composables/use-thread.test.ts[2m > [22mTHREAD-001 发送[2m > [22m生成中再次发送被忽略，不重复入队
+ [32m✓[39m apps/client/src/composables/use-thread.test.ts[2m > [22mTHREAD-002 停止[2m > [22m停止把进行中的助手消息置为 stopped，不编造回答
+ [32m✓[39m apps/client/src/composables/use-thread.test.ts[2m > [22mTHREAD-002 停止[2m > [22m没有进行中的消息时停止是无操作
+ [32m✓[39m apps/server/tests/retrieval.contract.test.ts[2m > [22mRAG-001 固定计划[2m > [22m同一输入快照产生同一 planId，且计划字段被固化
+ [32m✓[39m apps/server/tests/retrieval.contract.test.ts[2m > [22mRAG-001 固定计划[2m > [22mD-25 未确认：web=true 仍只建 knowledge 通道，不产生 web 补证
+ [32m✓[39m apps/server/tests/retrieval.contract.test.ts[2m > [22mRAG-001 固定计划[2m > [22m寒暄走 direct，不进入检索；hi 前缀的知识问题不被误判
+ [32m✓[39m apps/server/tests/retrieval.contract.test.ts[2m > [22mRAG-002 单 attempt 与守恒[2m > [22m知识问答 attempts=1，BM25/Vector 不重复计 attempt
+ [32m✓[39m apps/server/tests/retrieval.contract.test.ts[2m > [22mRAG-002 单 attempt 与守恒[2m > [22mduplicate = candidateCount - recalled；recalled = kept + low_score + budget
+ [32m✓[39m apps/server/tests/retrieval.contract.test.ts[2m > [22mRAG-003 改写最多一次且不增加 attempt[2m > [22mrewriteOnce 去掉口语前缀与疑问后缀，保留实词
+ [32m✓[39m apps/server/tests/retrieval.contract.test.ts[2m > [22mRAG-003 改写最多一次且不增加 attempt[2m > [22m不改写实词：目的/标的 不被破坏，无变化返回 null
+ [32m✓[39m apps/server/tests/retrieval.contract.test.ts[2m > [22mRAG-003 改写最多一次且不增加 attempt[2m > [22m改写后计划记录 rewrittenQuery，attempts 仍为 1
+ [32m✓[39m apps/server/tests/retrieval.contract.test.ts[2m > [22mRAG-004 空召回[2m > [22m没有候选时 gate=blocked，且不产生任何证据
+ [32m✓[39m apps/server/tests/retrieval.contract.test.ts[2m > [22mRAG-004 空召回[2m > [22m空召回只查一次两通道，不追加第二轮
+ [32m✓[39m apps/server/tests/retrieval.contract.test.ts[2m > [22mRAG-005 scope 边界[2m > [22m已删除文档与其他 KB 的 chunk 不进入命中表
+ [32m✓[39m apps/server/tests/retrieval.contract.test.ts[2m > [22mRAG-005 scope 边界[2m > [22mBM25 SQL 同时带 active / revision / kb / indexVersion 过滤
+ [32m✓[39m apps/server/tests/retrieval.contract.test.ts[2m > [22mRAG-005 scope 边界[2m > [22m向量 SQL 使用绑定 indexVersion 与余弦度量，并换算相似度
+ [32m✓[39m apps/server/tests/retrieval.contract.test.ts[2m > [22mRAG-006 配置边界[2m > [22mfinalK 决定进入证据的上限
+ [32m✓[39m apps/server/tests/retrieval.contract.test.ts[2m > [22mRAG-006 配置边界[2m > [22m阈值未启用时 low_score 恒为 0
+ [32m✓[39m apps/server/tests/retrieval.contract.test.ts[2m > [22mRAG-006 配置边界[2m > [22m启用阈值后只淘汰真实低于阈值的候选
+ [32m✓[39m apps/server/tests/retrieval.contract.test.ts[2m > [22mRAG-006 配置边界[2m > [22m计划快照保留 rrfK / 权重 / CE 开关，供 RunTrace 与回放使用
+ [32m✓[39m apps/server/tests/retrieval.contract.test.ts[2m > [22mRAG-007 引用映射[2m > [22m合法引用映射到同 run 的 kept 证据，非法编号被标记
+ [32m✓[39m apps/server/tests/retrieval.contract.test.ts[2m > [22mRAG-007 引用映射[2m > [22m未保留候选不能被引用
+ [32m✓[39m apps/server/tests/retrieval.contract.test.ts[2m > [22mRAG-002b 候选截断与守恒[2m > [22m唯一候选数超过 limit 时，recalled 仍等于合并后唯一数，守恒成立
+ [32m✓[39m apps/server/tests/retrieval.contract.test.ts[2m > [22mRAG-006b 阈值只作用于向量相似度[2m > [22m纯 BM25 候选没有相似度，不被阈值淘汰
+ [32m✓[39m apps/server/tests/retrieval.contract.test.ts[2m > [22mRAG-007b 引用计数口径[2m > [22m重复引用计多次 cites，唯一证据计一次，越界编号只进错误
+ [32m✓[39m apps/server/tests/retrieval.contract.test.ts[2m > [22mRAG-007b 引用计数口径[2m > [22m引用越出 run 绑定的 indexVersion 时被标记为越界
+ [32m✓[39m apps/server/tests/retrieval.contract.test.ts[2m > [22m重排：CE 主导与排除词下沉（保留算法，provider 接线在 P5）[2m > [22m有 CE 分时由模型分主导；无 CE 分时结构化编号覆盖优先
+ [32m✓[39m apps/server/tests/retrieval.contract.test.ts[2m > [22m重排：CE 主导与排除词下沉（保留算法，provider 接线在 P5）[2m > [22m命中排除词的片段下沉，但不被硬删除
+ [32m✓[39m apps/server/tests/retrieval.contract.test.ts[2m > [22mgate 与证据需求[2m > [22m需求被覆盖时 pass；需求缺失时 degraded，且 gate 不触发任何补证
+ [32m✓[39m apps/server/tests/process.contract.test.ts[2m > [22mPROC-001 三点出现（RAG think=false）[2m > [22m不产生任何思考叙述或 reasoning 事件，过程区只有三点
+ [32m✓[39m apps/server/tests/process.contract.test.ts[2m > [22mPROC-002 三点消失[2m > [22m首个 answer.delta 到达前沿用三点，到达后立即卸载且无最短伪时长
+ [32m✓[39m apps/server/tests/process.contract.test.ts[2m > [22mPROC-003 三点异常终态[2m > [22mstop 且无 answer token 时不无限抖动
+ [32m✓[39m apps/server/tests/process.contract.test.ts[2m > [22mPROC-004 模板事实一致[2m > [22m每个叙述数字都能在真实 span/facts 中找到依据
+ [32m✓[39m apps/server/tests/process.contract.test.ts[2m > [22mPROC-004 模板事实一致[2m > [22mthink=true 时 payload 的 narrativeVersion 与事件一致
+ [32m✓[39m apps/server/tests/process.contract.test.ts[2m > [22mPROC-005 历史回放[2m > [22m持久化事件重放后，叙述与答案与实时一致
+ [32m✓[39m apps/server/tests/process.contract.test.ts[2m > [22mPROC-006 通道隔离[2m > [22mAgentic 未接入真实记录前，reasoning 投影为 hidden 而非 dots/template
+ [32m✓[39m apps/server/tests/process.contract.test.ts[2m > [22mPROC-006 通道隔离[2m > [22mRAG template 没有真实叙述时保持 hidden，不伪造思考阶段
+ [32m✓[39m apps/server/tests/process.contract.test.ts[2m > [22mPROC-006 通道隔离[2m > [22m思考文本不进入答案，答案不进入思考区
+ [32m✓[39m apps/server/tests/process.contract.test.ts[2m > [22mPROC-001b think 隔离[2m > [22m同一快照 think=false/true：计划、attempt、候选与命中完全一致，仅过程区不同
+ [32m✓[39m apps/server/tests/process.contract.test.ts[2m > [22mPROC-004b 模板不越界断言[2m > [22mpass 且未配置需求时，不宣称“覆盖满足需求”
+ [32m✓[39m apps/server/tests/run.contract.test.ts[2m > [22mRAG-008 流终态与事件序号[2m > [22mseq 从 1 连续递增，终态唯一且位于末尾
+ [32m✓[39m apps/server/tests/run.contract.test.ts[2m > [22mRAG-008 流终态与事件序号[2m > [22m终态后禁止再写事件
+ [32m✓[39m apps/server/tests/run.contract.test.ts[2m > [22mRAG-008 流终态与事件序号[2m > [22mNDJSON 每行可解析且 runId 一致
+ [32m✓[39m apps/server/tests/run.contract.test.ts[2m > [22mRAG-009 停止[2m > [22mabort 后保留已生成文本，run=stopped，终态为 run.cancelled
+ [32m✓[39m apps/server/tests/run.contract.test.ts[2m > [22mRAG-009 停止[2m > [22m未产生 answer token 时停止，不残留三点（进程投影见 PROC-003）
+ [32m✓[39m apps/server/tests/run.contract.test.ts[2m > [22mRAG-010 队列[2m > [22m同会话串行：活跃期间不派发下一项，终态后按 position 派发
+ [32m✓[39m apps/server/tests/run.contract.test.ts[2m > [22mRAG-010 队列[2m > [22m插话只入队并标记下一轮，不抢占活跃 run
+ [32m✓[39m apps/server/tests/run.contract.test.ts[2m > [22mRAG-001/002 执行器维度[2m > [22m同一快照只创建一次计划，计划 ID 稳定
+ [32m✓[39m apps/server/tests/run.contract.test.ts[2m > [22mRAG-001/002 执行器维度[2m > [22mdirect 路由不检索，attempts=0，未执行检索的指标为 null 而非 0
+ [32m✓[39m apps/server/tests/run.contract.test.ts[2m > [22mRAG-001/002 执行器维度[2m > [22m已执行检索但空召回时保留真实 0，不与 direct 的 null 混淆
+ [32m✓[39m apps/server/tests/run.contract.test.ts[2m > [22mRAG-009b 中止与失败终态[2m > [22m检索中被 abort：不抛错、无 answer、终态为 run.cancelled
+ [32m✓[39m apps/server/tests/run.contract.test.ts[2m > [22mRAG-009b 中止与失败终态[2m > [22mprovider 返回空文本：run.failed + EMPTY_MODEL_RESPONSE
+ [32m✓[39m apps/server/tests/run.contract.test.ts[2m > [22mRAG-009b 中止与失败终态[2m > [22mprovider 中途抛错：已发 delta 保留为 ans，错误只进终态
+ [32m✓[39m apps/server/tests/run.contract.test.ts[2m > [22mRAG-009b 中止与失败终态[2m > [22m未绑定 indexVersion 视为配置错误，不伪装成无证据
+ [32m✓[39m apps/server/tests/run.contract.test.ts[2m > [22mRAG-009b 中止与失败终态[2m > [22m状态与终态事件一一对应
+
+[2m Test Files [22m [1m[32m11 passed[39m[22m[90m (11)[39m
+[2m      Tests [22m [1m[32m100 passed[39m[22m[90m (100)[39m
+[2m   Start at [22m 19:35:49
+[2m   Duration [22m 1.23s[2m (transform 762ms, setup 0ms, collect 2.33s, tests 98ms, environment 3ms, prepare 4.55s)[22m
+

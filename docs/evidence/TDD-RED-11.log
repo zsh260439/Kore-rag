@@ -1,0 +1,72 @@
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90mC:/Users/123/Desktop/kore-rag[39m
+
+ [32m✓[39m apps/server/tests/process.contract.test.ts[2m > [22mPROC-001 三点出现（RAG think=false）[2m > [22m不产生任何思考叙述或 reasoning 事件，过程区只有三点
+ [32m✓[39m apps/server/tests/process.contract.test.ts[2m > [22mPROC-002 三点消失[2m > [22m首个 answer.delta 到达前沿用三点，到达后立即卸载且无最短伪时长
+ [32m✓[39m apps/server/tests/process.contract.test.ts[2m > [22mPROC-003 三点异常终态[2m > [22mstop 且无 answer token 时不无限抖动
+ [32m✓[39m apps/server/tests/process.contract.test.ts[2m > [22mPROC-004 模板事实一致[2m > [22m每个叙述数字都能在真实 span/facts 中找到依据
+ [32m✓[39m apps/server/tests/process.contract.test.ts[2m > [22mPROC-004 模板事实一致[2m > [22mthink=true 时 payload 的 narrativeVersion 与事件一致
+ [32m✓[39m apps/server/tests/process.contract.test.ts[2m > [22mPROC-005 历史回放[2m > [22m持久化事件重放后，叙述与答案与实时一致
+ [31m×[39m apps/server/tests/process.contract.test.ts[2m > [22mPROC-006 通道隔离[2m > [22mAgentic 未接入真实记录前，reasoning 投影为 hidden 而非 dots/template
+[31m   → expected 'dots' to be 'hidden' // Object.is equality[39m
+ [31m×[39m apps/server/tests/process.contract.test.ts[2m > [22mPROC-006 通道隔离[2m > [22mRAG template 没有真实叙述时保持 hidden，不伪造思考阶段
+[31m   → expected 'dots' to be 'hidden' // Object.is equality[39m
+ [32m✓[39m apps/server/tests/process.contract.test.ts[2m > [22mPROC-006 通道隔离[2m > [22m思考文本不进入答案，答案不进入思考区
+ [32m✓[39m apps/server/tests/process.contract.test.ts[2m > [22mPROC-001b think 隔离[2m > [22m同一快照 think=false/true：计划、attempt、候选与命中完全一致，仅过程区不同
+ [32m✓[39m apps/server/tests/process.contract.test.ts[2m > [22mPROC-004b 模板不越界断言[2m > [22mpass 且未配置需求时，不宣称“覆盖满足需求”
+ [32m✓[39m apps/server/tests/run.contract.test.ts[2m > [22mRAG-008 流终态与事件序号[2m > [22mseq 从 1 连续递增，终态唯一且位于末尾
+ [32m✓[39m apps/server/tests/run.contract.test.ts[2m > [22mRAG-008 流终态与事件序号[2m > [22m终态后禁止再写事件
+ [32m✓[39m apps/server/tests/run.contract.test.ts[2m > [22mRAG-008 流终态与事件序号[2m > [22mNDJSON 每行可解析且 runId 一致
+ [32m✓[39m apps/server/tests/run.contract.test.ts[2m > [22mRAG-009 停止[2m > [22mabort 后保留已生成文本，run=stopped，终态为 run.cancelled
+ [32m✓[39m apps/server/tests/run.contract.test.ts[2m > [22mRAG-009 停止[2m > [22m未产生 answer token 时停止，不残留三点（进程投影见 PROC-003）
+ [32m✓[39m apps/server/tests/run.contract.test.ts[2m > [22mRAG-010 队列[2m > [22m同会话串行：活跃期间不派发下一项，终态后按 position 派发
+ [32m✓[39m apps/server/tests/run.contract.test.ts[2m > [22mRAG-010 队列[2m > [22m插话只入队并标记下一轮，不抢占活跃 run
+ [32m✓[39m apps/server/tests/run.contract.test.ts[2m > [22mRAG-001/002 执行器维度[2m > [22m同一快照只创建一次计划，计划 ID 稳定
+ [31m×[39m apps/server/tests/run.contract.test.ts[2m > [22mRAG-001/002 执行器维度[2m > [22mdirect 路由不检索，attempts=0，未执行检索的指标为 null 而非 0
+[31m   → expected +0 to be null[39m
+ [32m✓[39m apps/server/tests/run.contract.test.ts[2m > [22mRAG-009b 中止与失败终态[2m > [22m检索中被 abort：不抛错、无 answer、终态为 run.cancelled
+ [32m✓[39m apps/server/tests/run.contract.test.ts[2m > [22mRAG-009b 中止与失败终态[2m > [22mprovider 返回空文本：run.failed + EMPTY_MODEL_RESPONSE
+ [32m✓[39m apps/server/tests/run.contract.test.ts[2m > [22mRAG-009b 中止与失败终态[2m > [22mprovider 中途抛错：已发 delta 保留为 ans，错误只进终态
+ [32m✓[39m apps/server/tests/run.contract.test.ts[2m > [22mRAG-009b 中止与失败终态[2m > [22m未绑定 indexVersion 视为配置错误，不伪装成无证据
+ [32m✓[39m apps/server/tests/run.contract.test.ts[2m > [22mRAG-009b 中止与失败终态[2m > [22m状态与终态事件一一对应
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  apps/server/tests/process.contract.test.ts > PROC-006 通道隔离 > Agentic 未接入真实记录前，reasoning 投影为 hidden 而非 dots/template
+AssertionError: expected 'dots' to be 'hidden' // Object.is equality
+
+Expected: "hidden"
+Received: "dots"
+
+ ❯ apps/server/tests/process.contract.test.ts:124:24
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  apps/server/tests/process.contract.test.ts > PROC-006 通道隔离 > RAG template 没有真实叙述时保持 hidden，不伪造思考阶段
+AssertionError: expected 'dots' to be 'hidden' // Object.is equality
+
+Expected: "hidden"
+Received: "dots"
+
+ ❯ apps/server/tests/process.contract.test.ts:132:24
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  apps/server/tests/run.contract.test.ts > RAG-001/002 执行器维度 > direct 路由不检索，attempts=0，未执行检索的指标为 null 而非 0
+AssertionError: expected +0 to be null
+
+- Expected: 
+null
+
++ Received: 
+0
+
+ ❯ apps/server/tests/run.contract.test.ts:211:52
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+[2m Test Files [22m [1m[31m2 failed[39m[22m[90m (2)[39m
+[2m      Tests [22m [1m[31m3 failed[39m[22m[2m | [22m[1m[32m22 passed[39m[22m[90m (25)[39m
+[2m   Start at [22m 19:30:09
+[2m   Duration [22m 660ms[2m (transform 165ms, setup 0ms, collect 351ms, tests 33ms, environment 0ms, prepare 451ms)[22m
+

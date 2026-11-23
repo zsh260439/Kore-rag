@@ -143,47 +143,60 @@ export interface PayloadInput {
 
 function buildRetrievalTrace(input: PayloadInput): RetrievalTrace {
   const { plan, retrieval } = input
-
-  return {
-    attempts:
-      retrieval === null
-        ? []
-        : [
-            {
-              attempt: 1,
-              channel: 'knowledge',
-              plan: {
-                route: plan.route,
-                channels: plan.channels,
-                indexVersions: plan.indexVersions
-              },
-              planDiff: {},
-              toolCalls: [],
-              candidateCount: retrieval.candidateCount,
-              recalled: retrieval.recalled,
-              kept: retrieval.kept,
-              gate: retrieval.gate,
-              ms: retrieval.ms,
-              status: 'ok'
-            }
-          ],
+  const shared = {
     stopReason: input.stopReason,
     topK: plan.retrieval.finalK,
-    candidateLimit: retrieval?.candidateLimit ?? 0,
     candidateMultiplier: plan.retrieval.candidateMultiplier,
     bm25Weight: plan.retrieval.bm25Weight,
     vectorWeight: plan.retrieval.vectorWeight,
-    rrfK: plan.retrieval.rrfK,
-    candidateCount: retrieval?.candidateCount ?? 0,
-    recalled: retrieval?.recalled ?? 0,
-    kept: retrieval?.kept ?? 0,
-    drops: retrieval?.drops ?? { low_score: 0, duplicate: 0, budget: 0 }
+    rrfK: plan.retrieval.rrfK
+  }
+
+  if (retrieval === null) {
+    return {
+      ...shared,
+      attempts: [],
+      candidateLimit: null,
+      candidateCount: null,
+      recalled: null,
+      kept: null,
+      drops: null
+    }
+  }
+
+  return {
+    ...shared,
+    attempts: [
+      {
+        attempt: 1,
+        channel: 'knowledge',
+        plan: {
+          route: plan.route,
+          channels: plan.channels,
+          indexVersions: plan.indexVersions
+        },
+        planDiff: {},
+        toolCalls: [],
+        candidateCount: retrieval.candidateCount,
+        recalled: retrieval.recalled,
+        kept: retrieval.kept,
+        gate: retrieval.gate,
+        ms: retrieval.ms,
+        status: 'ok'
+      }
+    ],
+    candidateLimit: retrieval.candidateLimit,
+    candidateCount: retrieval.candidateCount,
+    recalled: retrieval.recalled,
+    kept: retrieval.kept,
+    drops: retrieval.drops
   }
 }
 
 export function buildRunPayload(input: PayloadInput): RunPayload {
   const { snapshot, citationMapping } = input
   const gate = resolveGate(input.retrieval, input.plan.route)
+  const retrievalTrace = buildRetrievalTrace(input)
   const citedDocuments = new Set(citationMapping.citations.map((citation) => citation.documentId))
 
   return {
@@ -209,14 +222,14 @@ export function buildRunPayload(input: PayloadInput): RunPayload {
       tin: input.generation.usage.input,
       tout: input.generation.usage.output,
       ttft: input.generation.ttft,
-      candidateCount: input.retrieval?.candidateCount ?? 0,
-      recalled: input.retrieval?.recalled ?? 0,
-      kept: input.retrieval?.kept ?? 0,
+      candidateCount: retrievalTrace.candidateCount,
+      recalled: retrievalTrace.recalled,
+      kept: retrievalTrace.kept,
       cites: citationMapping.validMarkerCount,
       citedEvidenceCount: citationMapping.citations.length,
       citedDocumentCount: citedDocuments.size,
       gate,
-      drops: input.retrieval?.drops ?? { low_score: 0, duplicate: 0, budget: 0 },
+      drops: retrievalTrace.drops,
       executionMetrics: {
         retrievalAttempts: input.retrieval === null ? 0 : 1,
         agentToolCalls: 0,
@@ -238,10 +251,10 @@ export function buildRunPayload(input: PayloadInput): RunPayload {
       },
       analysis: null
     },
-    retrieval: buildRetrievalTrace(input),
+    retrieval: retrievalTrace,
     generation: input.generation,
     stages: input.stages,
-    hits: input.retrieval?.hits ?? [],
+    hits: input.retrieval === null ? [] : input.retrieval.hits,
     citations: citationMapping.citations,
     citationErrors: citationMapping.citationErrors,
     agentic: null,

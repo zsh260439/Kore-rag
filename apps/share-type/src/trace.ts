@@ -94,20 +94,27 @@ export interface RetrievalAttempt {
   status: RunSpan['status']
 }
 
+export interface DropCounts {
+  low_score: number
+  duplicate: number
+  budget: number
+}
+
 export interface RetrievalTrace {
   attempts: RetrievalAttempt[]
   stopReason: StopReason | null
   topK: number
-  /** 本次真实入选上限（进 SQL LIMIT），不是配置静态最大值。 */
-  candidateLimit: number
+  /** 实际执行检索时的 SQL LIMIT；direct 未执行为 null。 */
+  candidateLimit: number | null
   candidateMultiplier: number
   bm25Weight: number
   vectorWeight: number
   rrfK: number
-  candidateCount: number
-  recalled: number
-  kept: number
-  drops: { low_score: number; duplicate: number; budget: number }
+  /** direct 未执行检索为 null；已执行但空召回保留真实 0。 */
+  candidateCount: number | null
+  recalled: number | null
+  kept: number | null
+  drops: DropCounts | null
 }
 
 export interface GenerationTrace {
@@ -154,14 +161,14 @@ export interface RunTrace {
   tin: number | null
   tout: number | null
   ttft: number | null
-  candidateCount: number
-  recalled: number
-  kept: number
+  candidateCount: number | null
+  recalled: number | null
+  kept: number | null
   cites: number
   citedEvidenceCount: number
   citedDocumentCount: number
   gate: GateResult
-  drops: { low_score: number; duplicate: number; budget: number }
+  drops: DropCounts | null
   executionMetrics: ExecutionMetrics
 }
 

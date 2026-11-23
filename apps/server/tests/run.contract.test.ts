@@ -16,9 +16,11 @@ import { createGenerator } from './fixtures/generator.js'
 import { createClock } from './fixtures/clock.js'
 import { makeSnapshot } from './fixtures/snapshot.js'
 
-function createHarness(overrides: { generator?: AnswerGenerator; config?: Partial<RetrievalConfig> } = {}) {
+function createHarness(
+  overrides: { generator?: AnswerGenerator; config?: Partial<RetrievalConfig>; corpus?: typeof CORPUS } = {}
+) {
   const clock = createClock()
-  const port = createPort(CORPUS)
+  const port = createPort(overrides.corpus ?? CORPUS)
   const retrieval = new RetrievalService(port, { nowMs: () => clock.nowMs() })
   const generator = overrides.generator ?? createGenerator(['按规范，冷链药品运输温度应保持在 2-8 摄氏度[1]。'])
   let plannerCalls = 0
@@ -201,13 +203,37 @@ describe('RAG-001/002 执行器维度', () => {
     expect(execution.payload.trace.executionMetrics.selfCheckCount).toBe(0)
   })
 
-  it('direct 路由不检索，attempts=0', async () => {
+  it('direct 路由不检索，attempts=0，未执行检索的指标为 null 而非 0', async () => {
     const { executor, port } = createHarness()
     const execution = await executor.execute(makeSnapshot({ query: '你好' }), new AbortController().signal)
 
     expect(port.calls).toEqual([])
     expect(execution.payload.retrieval.attempts).toEqual([])
     expect(execution.payload.trace.executionMetrics.retrievalAttempts).toBe(0)
+    expect(execution.payload.trace.candidateCount).toBeNull()
+    expect(execution.payload.trace.recalled).toBeNull()
+    expect(execution.payload.trace.kept).toBeNull()
+    expect(execution.payload.trace.drops).toBeNull()
+    expect(execution.payload.retrieval.candidateLimit).toBeNull()
+    expect(execution.payload.retrieval.candidateCount).toBeNull()
+    expect(execution.payload.retrieval.recalled).toBeNull()
+    expect(execution.payload.retrieval.kept).toBeNull()
+    expect(execution.payload.retrieval.drops).toBeNull()
+  })
+
+  it('已执行检索但空召回时保留真实 0，不与 direct 的 null 混淆', async () => {
+    const { executor, port } = createHarness({ corpus: [] })
+    const execution = await executor.execute(makeSnapshot(), new AbortController().signal)
+
+    expect(port.calls).toHaveLength(2)
+    expect(execution.payload.retrieval.attempts).toHaveLength(1)
+    expect(execution.payload.trace.executionMetrics.retrievalAttempts).toBe(1)
+    expect(execution.payload.trace.candidateCount).toBe(0)
+    expect(execution.payload.trace.recalled).toBe(0)
+    expect(execution.payload.trace.kept).toBe(0)
+    expect(execution.payload.trace.drops).toEqual({ low_score: 0, duplicate: 0, budget: 0 })
+    expect(execution.payload.retrieval.candidateLimit).toBe(24)
+    expect(execution.payload.retrieval.drops).toEqual({ low_score: 0, duplicate: 0, budget: 0 })
   })
 })
 
