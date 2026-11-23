@@ -13,6 +13,7 @@ export interface ScrollFollowOptions {
 }
 
 const DEFAULT_BOTTOM_GAP = 48
+const JUMP_BOTTOM_GAP = 180
 const SCROLL_UP_DELTA = 2
 
 /**
@@ -57,5 +58,10 @@ export function useScrollFollow(options: ScrollFollowOptions) {
     anchor()
   }
 
-  return { follow, atBottom, onScroll, stick, detach, reattach }
+  /** 回到底部悬浮按钮：脱离跟随且距底超出阈值才显示。 */
+  function showJump(): boolean {
+    return !follow.value && !atBottom(JUMP_BOTTOM_GAP)
+  }
+
+  return { follow, atBottom, onScroll, stick, detach, reattach, showJump }
 }

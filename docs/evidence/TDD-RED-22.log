@@ -1,0 +1,54 @@
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90mC:/Users/123/Desktop/kore-rag[39m
+
+ [31m❯[39m apps/client/src/composables/use-thread.test.ts [2m([22m[2m12 tests[22m[2m | [22m[31m2 failed[39m[2m)[22m[90m 12[2mms[22m[39m
+[31m   [31m×[31m THREAD-001 发送守卫与受理请求体[2m > [22m受理请求带 conversationId、rag/think 默认开启与裁剪后的 query[90m 6[2mms[22m[31m[39m
+[31m     → expected false to be true // Object.is equality[39m
+[31m   [31m×[31m THREAD-001 发送守卫与受理请求体[2m > [22m受理体取发送瞬间的 mode/think 快照；冻结期 mode 恒 rag，不发送 agentic[90m 1[2mms[22m[31m[39m
+[31m     → expected false to be true // Object.is equality[39m
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  apps/client/src/composables/use-thread.test.ts > THREAD-001 发送守卫与受理请求体 > 受理请求带 conversationId、rag/think 默认开启与裁剪后的 query
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ apps/client/src/composables/use-thread.test.ts:87:24
+     85|     expect(body.query).toBe('偏差记录要留哪些字段？')
+     86|     expect(body.mode).toBe('rag')
+     87|     expect(body.think).toBe(true)
+       |                        ^
+     88|     expect(body.web).toBe(false)
+     89|     expect(body.kbIds).toEqual([])
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  apps/client/src/composables/use-thread.test.ts > THREAD-001 发送守卫与受理请求体 > 受理体取发送瞬间的 mode/think 快照；冻结期 mode 恒 rag，不发送 agentic
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ apps/client/src/composables/use-thread.test.ts:110:44
+    108|     await thread.send('conv-1', '第二个问题')
+    109| 
+    110|     expect(fake.createCalls[1].body.think).toBe(true)
+       |                                            ^
+    111|     expect(fake.createCalls[1].body.mode).toBe('rag')
+    112|   })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m2 failed[39m[22m[2m | [22m[1m[32m10 passed[39m[22m[90m (12)[39m
+[2m   Start at [22m 22:31:51
+[2m   Duration [22m 701ms[2m (transform 51ms, setup 0ms, collect 165ms, tests 12ms, environment 0ms, prepare 242ms)[22m
+

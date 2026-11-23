@@ -16,7 +16,32 @@
     <div class="flex items-center gap-2 px-2 pt-[7px] pb-2">
       <div class="flex min-w-0 flex-1 items-center">
         <button
-          v-for="tool in tools"
+          v-for="tool in prefixTools"
+          :key="tool.label"
+          type="button"
+          class="grid size-7 place-items-center rounded-r2 transition-colors"
+          :class="tool.on ? 'bg-soft text-accent' : 'text-ink4 hover:bg-sunk hover:text-ink2'"
+          :aria-label="tool.label"
+          :aria-pressed="tool.on"
+        >
+          <AppIcon :name="tool.icon" class="size-[15px]" />
+        </button>
+
+        <ModeSwitch :mode="mode" :agentic-locked="agenticLocked" />
+
+        <button
+          type="button"
+          class="grid size-7 place-items-center rounded-r2 transition-colors"
+          :class="think ? 'bg-soft text-accent' : 'text-ink4 hover:bg-sunk hover:text-ink2'"
+          :aria-label="think ? '深度思考，开启' : '深度思考，关闭'"
+          :aria-pressed="think"
+          @click="emit('toggle-think')"
+        >
+          <AppIcon name="i-act" class="size-[15px]" />
+        </button>
+
+        <button
+          v-for="tool in suffixTools"
           :key="tool.label"
           type="button"
           class="grid size-7 place-items-center rounded-r2 transition-colors"
@@ -55,19 +80,34 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import type { ExecutionMode } from '@kore/share-type'
 import AppIcon from '../ui/AppIcon.vue'
+import ModeSwitch from './ModeSwitch.vue'
 import { shouldSendOnEnter } from '../../utils/composer-keys'
 
-const props = defineProps<{ modelValue: string; running: boolean }>()
-const emit = defineEmits<{ 'update:modelValue': [value: string]; send: []; stop: [] }>()
+const props = defineProps<{
+  modelValue: string
+  running: boolean
+  mode: ExecutionMode
+  think: boolean
+  agenticLocked: boolean
+}>()
+const emit = defineEmits<{
+  'update:modelValue': [value: string]
+  send: []
+  stop: []
+  'toggle-think': []
+}>()
 
 const box = ref<HTMLTextAreaElement | null>(null)
 const canSend = computed(() => props.modelValue.trim() !== '' && !props.running)
 
-const tools = [
+const prefixTools = [
   { icon: 'i-attach', label: '添加附件', on: false },
-  { icon: 'i-at', label: '引用文档', on: false },
-  { icon: 'i-act', label: '深度思考', on: false },
+  { icon: 'i-at', label: '引用文档', on: false }
+]
+
+const suffixTools = [
   { icon: 'i-web', label: '联网检索', on: true },
   { icon: 'i-retry', label: '查询改写', on: false }
 ]
@@ -100,10 +140,4 @@ onMounted(autoGrow)
 function submit() {
   if (canSend.value) emit('send')
 }
-
-function focus() {
-  box.value?.focus()
-}
-
-defineExpose({ focus })
 </script>

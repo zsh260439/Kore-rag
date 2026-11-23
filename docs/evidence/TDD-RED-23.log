@@ -1,0 +1,33 @@
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90mC:/Users/123/Desktop/kore-rag[39m
+
+ [31m❯[39m apps/client/src/composables/use-scroll-follow.test.ts [2m([22m[2m10 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[90m 9[2mms[22m[39m
+[31m   [31m×[31m THREAD-SCROLL-005 回到底部按钮显隐[2m > [22m脱离跟随且距底超过 180px 时显示回底按钮[90m 5[2mms[22m[31m[39m
+[31m     → expected false to be true // Object.is equality[39m
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  apps/client/src/composables/use-scroll-follow.test.ts > THREAD-SCROLL-005 回到底部按钮显隐 > 脱离跟随且距底超过 180px 时显示回底按钮
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ apps/client/src/composables/use-scroll-follow.test.ts:104:32
+    102|     setMetrics({ scrollTop: 300, scrollHeight: 1000, clientHeight: 400…
+    103| 
+    104|     expect(api.showJump.value).toBe(true)
+       |                                ^
+    105|   })
+    106| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m9 passed[39m[22m[90m (10)[39m
+[2m   Start at [22m 22:35:32
+[2m   Duration [22m 674ms[2m (transform 40ms, setup 0ms, collect 138ms, tests 9ms, environment 0ms, prepare 262ms)[22m
+

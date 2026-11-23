@@ -1,17 +1,30 @@
 <template>
-  <div
-    ref="box"
-    class="flex-1 overflow-y-auto pt-1.5 pb-1 [mask-image:linear-gradient(180deg,#000_0,#000_calc(100%-26px),rgba(0,0,0,0.06)_100%)]"
-    @scroll="onScroll"
-    @wheel="onWheel"
-    @touchstart="onTouchStart"
-    @touchmove="onTouchMove"
-    @keydown="onKeydown"
-  >
-    <template v-for="message in messages" :key="message.id">
-      <UserMessage v-if="message.role === 'user'" :message="message" />
-      <AssistantMessage v-else :message="message" />
-    </template>
+  <div class="relative flex min-h-0 flex-1">
+    <div
+      ref="box"
+      class="h-full overflow-y-auto pt-1.5 pb-1 [mask-image:linear-gradient(180deg,#000_0,#000_calc(100%-26px),rgba(0,0,0,0.06)_100%)]"
+      @scroll="onScroll"
+      @wheel="onWheel"
+      @touchstart="onTouchStart"
+      @touchmove="onTouchMove"
+      @keydown="onKeydown"
+    >
+      <template v-for="message in messages" :key="message.id">
+        <UserMessage v-if="message.role === 'user'" :message="message" />
+        <AssistantMessage v-else :message="message" />
+      </template>
+    </div>
+
+    <button
+      v-if="showJump()"
+      type="button"
+      class="absolute bottom-[128px] left-1/2 z-[6] flex h-[26px] -translate-x-1/2 items-center gap-[5px] rounded-full border border-line bg-panel px-[10px] text-[11.5px] text-ink3 shadow-sh2 transition-colors hover:border-line3 hover:text-ink2"
+      aria-label="回到底部"
+      @click="reattach"
+    >
+      回到底部
+      <AppIcon name="i-chevdown" class="size-[12px]" />
+    </button>
   </div>
 </template>
 
@@ -19,6 +32,7 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import type { ThreadMessage } from '../../types/thread'
 import { useScrollFollow, type ScrollMetrics } from '../../composables/use-scroll-follow'
+import AppIcon from '../ui/AppIcon.vue'
 import AssistantMessage from './AssistantMessage.vue'
 import UserMessage from './UserMessage.vue'
 
@@ -40,7 +54,7 @@ function scrollToBottom(): void {
   if (node) node.scrollTop = node.scrollHeight
 }
 
-const { onScroll, stick, detach } = useScrollFollow({
+const { onScroll, stick, detach, reattach, showJump } = useScrollFollow({
   getMetrics: readMetrics,
   scrollToBottom
 })

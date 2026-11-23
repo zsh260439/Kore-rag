@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { ref, type Ref } from 'vue'
+import type { ExecutionMode } from '@kore/share-type'
 import { useThread, type ThreadOptions } from './use-thread'
 import type { ChatTransport, RunEventEnvelope, TransportResponse } from '../api/chat-transport'
 
@@ -48,12 +50,14 @@ function createFakeTransport(): FakeTransport {
   }
 }
 
-function createThread(fake: FakeTransport) {
+function createThread(fake: FakeTransport, runOptions?: { mode?: Ref<ExecutionMode>; think?: Ref<boolean> }) {
   let n = 0
   const options: ThreadOptions = {
     now: () => '09:20',
     nextId: () => `t-${(n += 1)}`,
-    transport: fake.transport
+    transport: fake.transport,
+    mode: runOptions?.mode,
+    think: runOptions?.think
   }
   return useThread(options)
 }
@@ -70,7 +74,7 @@ describe('THREAD-001 发送守卫与受理请求体', () => {
     expect(fake.createCalls).toHaveLength(0)
   })
 
-  it('受理请求带 conversationId、rag/!think 选项与裁剪后的 query', async () => {
+  it('受理请求带 conversationId、rag/think 默认开启与裁剪后的 query', async () => {
     const fake = createFakeTransport()
     const thread = createThread(fake)
 
@@ -80,11 +84,31 @@ describe('THREAD-001 发送守卫与受理请求体', () => {
     expect(fake.createCalls[0].conversationId).toBe('conv-1')
     expect(body.query).toBe('偏差记录要留哪些字段？')
     expect(body.mode).toBe('rag')
-    expect(body.think).toBe(false)
+    expect(body.think).toBe(true)
     expect(body.web).toBe(false)
     expect(body.kbIds).toEqual([])
     expect(body.documentIds).toEqual([])
     expect(typeof body.clientMessageId).toBe('string')
+  })
+
+  it('受理体取发送瞬间的 mode/think 快照；冻结期 mode 恒 rag，不发送 agentic', async () => {
+    const fake = createFakeTransport()
+    fake.setEvents([makeEvent(1, 'run.completed', { status: 'ok' })])
+    const mode = ref<ExecutionMode>('rag')
+    const think = ref(false)
+    const thread = createThread(fake, { mode, think })
+
+    await thread.send('conv-1', '问题')
+
+    const body = fake.createCalls[0].body
+    expect(body.mode).toBe('rag')
+    expect(body.think).toBe(false)
+
+    think.value = true
+    await thread.send('conv-1', '第二个问题')
+
+    expect(fake.createCalls[1].body.think).toBe(true)
+    expect(fake.createCalls[1].body.mode).toBe('rag')
   })
 
   it('生成中再次发送被忽略，不重复入队', async () => {

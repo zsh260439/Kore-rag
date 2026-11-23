@@ -1,5 +1,5 @@
 import { computed, ref, type Ref } from 'vue'
-import type { PublicError } from '@kore/share-type'
+import type { ExecutionMode, PublicError } from '@kore/share-type'
 import type { ThreadMessage } from '../types/thread'
 import { applyRunEvent } from '../api/run-events'
 import { createHttpTransport, type ChatTransport, type RunEventEnvelope, type TransportResponse } from '../api/chat-transport'
@@ -8,6 +8,8 @@ export interface ThreadOptions {
   now: () => string
   nextId: () => string
   transport?: ChatTransport
+  mode?: Ref<ExecutionMode>
+  think?: Ref<boolean>
 }
 
 const FALLBACK_ERROR: PublicError = {
@@ -48,7 +50,7 @@ function readRunId(body: Record<string, unknown>): string | null {
 
 /**
  * 会话态：send 创建真实 run 并订阅事件流回放，stop 调用真实 cancel。
- * KB-only 固定 rag/!think；检索明细、引用等事件暂无渲染位，先不透传展示。
+ * KB-only 固定 rag；mode/think 取发送瞬间快照，think 默认开启；检索明细、引用等事件暂无渲染位，先不透传展示。
  */
 export function useThread(
   options: ThreadOptions,
@@ -66,12 +68,14 @@ export function useThread(
   }
 
   async function submit(conversationId: string, assistant: ThreadMessage, query: string): Promise<void> {
+    const mode = options.mode?.value ?? 'rag'
+    const think = options.think?.value ?? true
     try {
       const created: TransportResponse = await transport.createMessage(conversationId, {
         clientMessageId: assistant.id,
         query,
-        mode: 'rag',
-        think: false,
+        mode,
+        think,
         web: false,
         rewrite: false,
         kbIds: [],

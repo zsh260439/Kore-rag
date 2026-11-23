@@ -87,3 +87,29 @@ describe('THREAD-SCROLL-004 手动回底', () => {
     expect(scrollToBottom).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('THREAD-SCROLL-005 回到底部按钮显隐', () => {
+  it('跟随中即使上探也不显示回底按钮', () => {
+    const { api } = createFollow([{ scrollTop: 300, scrollHeight: 1000, clientHeight: 400 }])
+
+    expect(api.showJump()).toBe(false)
+  })
+
+  it('脱离跟随且距底超过 180px 时显示回底按钮', () => {
+    const { api, setMetrics } = createFollow([{ scrollTop: 100, scrollHeight: 1000, clientHeight: 400 }])
+    api.detach()
+
+    setMetrics({ scrollTop: 300, scrollHeight: 1000, clientHeight: 400 })
+
+    expect(api.showJump()).toBe(true)
+  })
+
+  it('脱离跟随但距底 180px 内不显示回底按钮', () => {
+    const { api, setMetrics } = createFollow([{ scrollTop: 100, scrollHeight: 1000, clientHeight: 400 }])
+    api.detach()
+
+    setMetrics({ scrollTop: 500, scrollHeight: 1000, clientHeight: 400 })
+
+    expect(api.showJump()).toBe(false)
+  })
+})

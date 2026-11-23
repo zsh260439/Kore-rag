@@ -1,0 +1,26 @@
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90mC:/Users/123/Desktop/kore-rag[39m
+
+ [31m❯[39m apps/client/src/composables/use-suggestion-pick.test.ts [2m([22m[2m2 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[90m 6[2mms[22m[39m
+[31m   [31m×[31m WELCOME-PICK-001 推荐问题点击即发送[2m > [22m填入草稿后经现有发送链路立即发送，submit 调用一次[90m 4[2mms[22m[31m[39m
+[31m     → expected "spy" to be called 1 times, but got 0 times[39m
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  apps/client/src/composables/use-suggestion-pick.test.ts > WELCOME-PICK-001 推荐问题点击即发送 > 填入草稿后经现有发送链路立即发送，submit 调用一次
+AssertionError: expected "spy" to be called 1 times, but got 0 times
+ ❯ apps/client/src/composables/use-suggestion-pick.test.ts:27:20
+     25| 
+     26|     expect(draft.value).toBe('索引重建后，旧版本的引用还能打开吗？')
+     27|     expect(submit).toHaveBeenCalledTimes(1)
+       |                    ^
+     28|   })
+     29| })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m1 passed[39m[22m[90m (2)[39m
+[2m   Start at [22m 22:38:06
+[2m   Duration [22m 662ms[2m (transform 32ms, setup 0ms, collect 126ms, tests 6ms, environment 0ms, prepare 256ms)[22m
+

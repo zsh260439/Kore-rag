@@ -9,14 +9,24 @@
       <MessageTimeline v-else :messages="messages" />
 
       <div class="px-8 pt-2.5 pb-[18px]">
-        <Composer ref="composer" v-model="draft" :running="running" @send="submit" @stop="stop" />
+        <Composer
+          v-model="draft"
+          :running="running"
+          :mode="mode"
+          :think="think"
+          :agentic-locked="agenticLocked"
+          @send="submit"
+          @stop="stop"
+          @toggle-think="toggleThink"
+        />
       </div>
     </section>
   </main>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, toRef } from 'vue'
+import { computed, inject, toRef } from 'vue'
+import { useRunOptions } from '../../composables/use-run-options'
 import { useSuggestionPick } from '../../composables/use-suggestion-pick'
 import { useThread } from '../../composables/use-thread'
 import type { SidebarConversation } from '../../composables/use-sidebar'
@@ -32,16 +42,20 @@ const emit = defineEmits<{ rename: [title: string]; touch: [] }>()
 let sequence = 0
 const messages = toRef(props.conversation, 'messages')
 const draft = toRef(props.conversation, 'draft')
+const pushToast = inject<(text: string) => void>('toastPush', () => {})
+const { mode, think, toggleThink, agenticLocked } = useRunOptions({ toast: pushToast })
+
 const { running, canSend, send, stop } = useThread(
   {
     now: () => new Date().toTimeString().slice(0, 5),
-    nextId: () => `m-${(sequence += 1)}`
+    nextId: () => `m-${(sequence += 1)}`,
+    mode,
+    think
   },
   messages,
   draft
 )
 
-const composer = ref<InstanceType<typeof Composer> | null>(null)
 const empty = computed(() => messages.value.length === 0)
 
 /** 统计接 KB 接口前显示 —，不搬 Demo 的假数字。 */
@@ -55,8 +69,5 @@ function submit() {
   if (props.conversation.title === '新会话') emit('rename', title)
 }
 
-const { pick } = useSuggestionPick(draft, {
-  focus: () => composer.value?.focus(),
-  submit
-})
+const { pick } = useSuggestionPick(draft, { submit })
 </script>

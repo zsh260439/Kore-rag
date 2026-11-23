@@ -1,0 +1,103 @@
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90mC:/Users/123/Desktop/kore-rag[39m
+
+ [31m❯[39m apps/client/src/composables/use-run-options.test.ts [2m([22m[2m4 tests[22m[2m | [22m[31m4 failed[39m[2m)[22m[90m 10[2mms[22m[39m
+[31m   [31m×[31m RUN-OPTION-001 默认选项[2m > [22m默认 RAG 模式、深度思考开启（D-31）[90m 6[2mms[22m[31m[39m
+[31m     → expected false to be true // Object.is equality[39m
+[31m   [31m×[31m RUN-OPTION-001 默认选项[2m > [22mAgentic 执行器冻结期选项锁定不可选（T-16）[90m 1[2mms[22m[31m[39m
+[31m     → expected false to be true // Object.is equality[39m
+[31m   [31m×[31m RUN-OPTION-002 深度思考开关反馈[2m > [22m关闭思考时推送「深度思考已关闭」瞬态提示[90m 2[2mms[22m[31m[39m
+[31m     → expected "spy" to be called with arguments: [ '深度思考已关闭' ][90m
+
+Received: 
+
+[31m[90m
+
+Number of calls: [1m0[22m
+[31m[39m
+[31m   [31m×[31m RUN-OPTION-002 深度思考开关反馈[2m > [22m再次开启时推送「深度思考已开启」瞬态提示[90m 1[2mms[22m[31m[39m
+[31m     → expected false to be true // Object.is equality[39m
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  apps/client/src/composables/use-run-options.test.ts > RUN-OPTION-001 默认选项 > 默认 RAG 模式、深度思考开启（D-31）
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ apps/client/src/composables/use-run-options.test.ts:15:33
+     13| 
+     14|     expect(options.mode.value).toBe('rag')
+     15|     expect(options.think.value).toBe(true)
+       |                                 ^
+     16|   })
+     17| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  apps/client/src/composables/use-run-options.test.ts > RUN-OPTION-001 默认选项 > Agentic 执行器冻结期选项锁定不可选（T-16）
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ apps/client/src/composables/use-run-options.test.ts:21:35
+     19|     const { options } = setup()
+     20| 
+     21|     expect(options.agenticLocked).toBe(true)
+       |                                   ^
+     22|   })
+     23| })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  apps/client/src/composables/use-run-options.test.ts > RUN-OPTION-002 深度思考开关反馈 > 关闭思考时推送「深度思考已关闭」瞬态提示
+AssertionError: expected "spy" to be called with arguments: [ '深度思考已关闭' ]
+
+Received: 
+
+
+
+Number of calls: 0
+
+ ❯ apps/client/src/composables/use-run-options.test.ts:32:19
+     30| 
+     31|     expect(options.think.value).toBe(false)
+     32|     expect(toast).toHaveBeenCalledWith('深度思考已关闭')
+       |                   ^
+     33|   })
+     34| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  apps/client/src/composables/use-run-options.test.ts > RUN-OPTION-002 深度思考开关反馈 > 再次开启时推送「深度思考已开启」瞬态提示
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ apps/client/src/composables/use-run-options.test.ts:41:33
+     39|     options.toggleThink()
+     40| 
+     41|     expect(options.think.value).toBe(true)
+       |                                 ^
+     42|     expect(toast).toHaveBeenLastCalledWith('深度思考已开启')
+     43|   })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m4 failed[39m[22m[90m (4)[39m
+[2m   Start at [22m 22:31:10
+[2m   Duration [22m 667ms[2m (transform 35ms, setup 0ms, collect 125ms, tests 10ms, environment 0ms, prepare 265ms)[22m
+
