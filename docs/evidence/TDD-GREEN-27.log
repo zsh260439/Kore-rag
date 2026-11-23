@@ -1,0 +1,28 @@
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90mC:/Users/123/Desktop/kore-rag[39m
+
+ [32m✓[39m apps/client/src/utils/composer-keys.test.ts[2m > [22mCOMPOSER-KEYS Enter 发送判定[2m > [22m普通 Enter 发送
+ [32m✓[39m apps/client/src/utils/composer-keys.test.ts[2m > [22mCOMPOSER-KEYS Enter 发送判定[2m > [22mShift/Alt+Enter 换行，不发送
+ [32m✓[39m apps/client/src/utils/composer-keys.test.ts[2m > [22mCOMPOSER-KEYS Enter 发送判定[2m > [22m输入法组字中的 Enter 是选词，不发送
+ [32m✓[39m apps/client/src/utils/composer-keys.test.ts[2m > [22mCOMPOSER-KEYS Enter 发送判定[2m > [22m非 Enter 键不触发发送
+ [32m✓[39m apps/client/src/utils/copy-text.test.ts[2m > [22mCOPY-TEXT 引用角标清理[2m > [22m复制时去除 [[n]] 角标，保留正文
+ [32m✓[39m apps/client/src/utils/copy-text.test.ts[2m > [22mCOPY-TEXT 引用角标清理[2m > [22m无角标时原样返回
+ [32m✓[39m apps/client/src/utils/copy-text.test.ts[2m > [22mCOPY-TEXT 引用角标清理[2m > [22m不误删单个方括号或普通数字
+ [32m✓[39m apps/client/src/composables/use-sidebar.test.ts[2m > [22mSIDEBAR-001 视图切换[2m > [22m默认进入对话视图，并可切换到知识库、链路追踪与评测台
+ [32m✓[39m apps/client/src/composables/use-sidebar.test.ts[2m > [22mSIDEBAR-002 真实本地会话[2m > [22m初始只有一条真实新会话，不预置静态样例
+ [32m✓[39m apps/client/src/composables/use-sidebar.test.ts[2m > [22mSIDEBAR-002 真实本地会话[2m > [22m新建会话插入列表顶部并立即选中
+ [32m✓[39m apps/client/src/composables/use-sidebar.test.ts[2m > [22mSIDEBAR-002 真实本地会话[2m > [22m选择会话只切换真实列表中的对象
+ [32m✓[39m apps/client/src/composables/use-sidebar.test.ts[2m > [22mSIDEBAR-002 真实本地会话[2m > [22m首条用户问题可重命名当前会话
+ [32m✓[39m apps/client/src/composables/use-sidebar.test.ts[2m > [22mSIDEBAR-003 会话搜索[2m > [22m按标题大小写不敏感过滤，空查询返回全部
+ [32m✓[39m apps/client/src/composables/use-sidebar.test.ts[2m > [22mSIDEBAR-004 删除会话[2m > [22m删除当前会话后选中剩余首条；删空后保留一条真实新会话
+ [32m✓[39m apps/client/src/composables/use-sidebar.test.ts[2m > [22mSIDEBAR-005 侧栏收起[2m > [22m默认展开，toggle 在展开/收起间切换
+ [32m✓[39m apps/client/src/composables/use-sidebar.test.ts[2m > [22mSIDEBAR-006 设置视图[2m > [22m可切换到设置视图，与其余视图互斥
+ [32m✓[39m apps/client/src/composables/use-sidebar.test.ts[2m > [22mSIDEBAR-007 会话草稿[2m > [22m每个会话保留独立草稿，切换不丢失
+ [32m✓[39m apps/client/src/composables/use-toast.test.ts[2m > [22mTOAST 生命周期[2m > [22mpush 立即出现，约 2.2s 后自动关闭
+ [32m✓[39m apps/client/src/composables/use-toast.test.ts[2m > [22mTOAST 生命周期[2m > [22m多条 toast 各自独立计时
+
+[2m Test Files [22m [1m[32m4 passed[39m[22m[90m (4)[39m
+[2m      Tests [22m [1m[32m19 passed[39m[22m[90m (19)[39m
+[2m   Start at [22m 20:45:20
+[2m   Duration [22m 685ms[2m (transform 85ms, setup 0ms, collect 342ms, tests 21ms, environment 1ms, prepare 975ms)[22m
+

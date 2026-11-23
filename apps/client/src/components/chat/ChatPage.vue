@@ -30,12 +30,14 @@ const emit = defineEmits<{ rename: [title: string] }>()
 
 let sequence = 0
 const messages = toRef(props.conversation, 'messages')
-const { draft, running, canSend, send, stop } = useThread(
+const draft = toRef(props.conversation, 'draft')
+const { running, canSend, send, stop } = useThread(
   {
     now: () => new Date().toTimeString().slice(0, 5),
     nextId: () => `m-${(sequence += 1)}`
   },
-  messages
+  messages,
+  draft
 )
 
 const composer = ref<InstanceType<typeof Composer> | null>(null)

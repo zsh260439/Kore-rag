@@ -8,6 +8,7 @@ export interface SidebarConversation {
   title: string
   group: string
   messages: ThreadMessage[]
+  draft: string
 }
 
 export interface SidebarOptions {
@@ -17,7 +18,7 @@ export interface SidebarOptions {
 /** 侧栏状态：视图切换与真实本地会话共用一份事实源，不预置静态样例。 */
 export function useSidebar(options: SidebarOptions) {
   function newConversation(): SidebarConversation {
-    return { id: options.nextId(), title: '新会话', group: '今天', messages: [] }
+    return { id: options.nextId(), title: '新会话', group: '今天', messages: [], draft: '' }
   }
 
   const initial = newConversation()

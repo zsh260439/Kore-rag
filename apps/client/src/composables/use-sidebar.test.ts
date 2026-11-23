@@ -117,3 +117,18 @@ describe('SIDEBAR-006 设置视图', () => {
     expect(sidebar.view.value).toBe('chat')
   })
 })
+
+describe('SIDEBAR-007 会话草稿', () => {
+  it('每个会话保留独立草稿，切换不丢失', () => {
+    const sidebar = createSidebar()
+    const firstId = sidebar.active.value.id
+
+    sidebar.active.value.draft = '第一个草稿'
+    sidebar.create()
+    expect(sidebar.active.value.draft).toBe('')
+
+    sidebar.active.value.draft = '第二个草稿'
+    sidebar.select(firstId)
+    expect(sidebar.active.value.draft).toBe('第一个草稿')
+  })
+})

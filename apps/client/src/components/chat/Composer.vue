@@ -6,11 +6,11 @@
       ref="box"
       :value="modelValue"
       rows="1"
-      class="block max-h-[240px] min-h-[46px] w-full resize-none bg-transparent px-3.5 pt-3 text-[14px] leading-[1.6] placeholder:text-ink4 focus:outline-none [field-sizing:content]"
+      class="block max-h-[180px] min-h-[46px] w-full resize-none overflow-y-auto bg-transparent px-3.5 pt-3 text-[14px] leading-[1.6] placeholder:text-ink4 focus:outline-none"
       placeholder="问点什么，或 @ 引用文档"
       aria-label="输入问题"
       @input="onInput"
-      @keydown.enter.exact.prevent="submit"
+      @keydown="onKeydown"
     />
 
     <div class="flex items-center gap-2 px-2 pt-[7px] pb-2">
@@ -54,8 +54,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import AppIcon from '../ui/AppIcon.vue'
+import { shouldSendOnEnter } from '../../utils/composer-keys'
 
 const props = defineProps<{ modelValue: string; running: boolean }>()
 const emit = defineEmits<{ 'update:modelValue': [value: string]; send: []; stop: [] }>()
@@ -73,7 +74,28 @@ const tools = [
 
 function onInput(event: Event) {
   emit('update:modelValue', (event.target as HTMLTextAreaElement).value)
+  autoGrow()
 }
+
+function onKeydown(event: KeyboardEvent) {
+  if (!shouldSendOnEnter(event)) return
+  event.preventDefault()
+  submit()
+}
+
+/** 自适应高度：先归零再按 scrollHeight 撑开，上限 180px 后内部滚动。 */
+function autoGrow() {
+  const element = box.value
+  if (!element) return
+  element.style.height = 'auto'
+  element.style.height = `${Math.min(element.scrollHeight, 180)}px`
+}
+
+watch(
+  () => props.modelValue,
+  () => nextTick(autoGrow)
+)
+onMounted(autoGrow)
 
 function submit() {
   if (canSend.value) emit('send')

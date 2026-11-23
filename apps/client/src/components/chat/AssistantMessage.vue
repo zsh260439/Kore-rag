@@ -26,14 +26,15 @@
 
     <ErrorBar v-if="notice.error" :error="notice.error" />
 
-    <MessageActions v-if="message.status !== 'run'" />
+    <MessageActions v-if="message.status !== 'run'" @copy="onCopy" />
   </MessageRow>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, inject } from 'vue'
 import type { ThreadMessage } from '../../types/thread'
 import { terminalNoticeOf } from '../../process/terminal-notice'
+import { copyToClipboard, stripCitationMarkers } from '../../utils/copy-text'
 import AnswerBody from './AnswerBody.vue'
 import ErrorBar from './ErrorBar.vue'
 import MessageActions from './MessageActions.vue'
@@ -43,4 +44,11 @@ import ProcessPanel from './ProcessPanel.vue'
 const props = defineProps<{ message: ThreadMessage }>()
 
 const notice = computed(() => terminalNoticeOf(props.message.status, props.message.text, props.message.error))
+
+const pushToast = inject<(text: string) => void>('toastPush', () => {})
+
+async function onCopy() {
+  const ok = await copyToClipboard(stripCitationMarkers(props.message.text))
+  pushToast(ok ? '已复制回答' : '复制失败')
+}
 </script>
