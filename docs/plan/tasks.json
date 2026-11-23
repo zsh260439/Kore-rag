@@ -1,0 +1,441 @@
+{
+  "version": 1,
+  "note": "任务表唯一事实源。只放任务与指针，规则正文在 docs/migration/。status 由 agent 执行后回写；blockedBy 非空表示等人工决定。",
+  "tasks": [
+    {
+      "id": "T-01",
+      "title": "开工包与仓库初始化",
+      "stage": "P0",
+      "gate": "G0",
+      "ruleRefs": [
+        "00 §3",
+        "07 §4",
+        "07 §5"
+      ],
+      "testIds": [],
+      "dependsOn": [],
+      "verify": [],
+      "status": "done",
+      "evidence": [
+        "docs/migration/G0-决策记录.md",
+        "docs/migration/migration-ledger.md"
+      ],
+      "blockedBy": null,
+      "note": "docs/migration 为只读包；CODEGEN_RULES 副本带 sha256"
+    },
+    {
+      "id": "T-02",
+      "title": "共享契约 share-type（RunOptions/RunSnapshot/RunPayload/错误码）",
+      "stage": "P1",
+      "gate": "G-CONTRACT",
+      "ruleRefs": [
+        "SPEC §3",
+        "SPEC §9.1",
+        "04 §4"
+      ],
+      "testIds": [
+        "MODE-001",
+        "MODE-002",
+        "MODE-003"
+      ],
+      "dependsOn": [
+        "T-01"
+      ],
+      "verify": [
+        {
+          "label": "typecheck",
+          "command": "node node_modules/typescript/bin/tsc -p apps/server/tsconfig.json --noEmit"
+        },
+        {
+          "label": "test",
+          "command": "node node_modules/vitest/vitest.mjs run --reporter=dot"
+        }
+      ],
+      "status": "done",
+      "evidence": [
+        "docs/evidence/TDD-RED-01.log",
+        "docs/evidence/TDD-GREEN-02.log"
+      ],
+      "blockedBy": null,
+      "note": "agentic+think=false 抛 INVALID_RUN_OPTIONS"
+    },
+    {
+      "id": "T-03",
+      "title": "固定检索核心 9 文件（无 recovery）",
+      "stage": "P2",
+      "gate": "G-RAG-CORE",
+      "ruleRefs": [
+        "SPEC §4",
+        "SPEC §10",
+        "04 §5"
+      ],
+      "testIds": [
+        "RAG-001",
+        "RAG-002",
+        "RAG-003",
+        "RAG-004",
+        "RAG-005",
+        "RAG-006",
+        "RAG-007"
+      ],
+      "dependsOn": [
+        "T-02"
+      ],
+      "verify": [
+        {
+          "label": "test",
+          "command": "node node_modules/vitest/vitest.mjs run --reporter=dot"
+        }
+      ],
+      "status": "done",
+      "evidence": [
+        "apps/server/src/modules/retrieval",
+        "docs/evidence/REVIEW-01.md"
+      ],
+      "blockedBy": null,
+      "note": "守卫：attempts 恒 1、think 不改计划、漏斗守恒"
+    },
+    {
+      "id": "T-04",
+      "title": "执行器、事件流、队列与 RunTrace",
+      "stage": "P3",
+      "gate": "G-RAG-CORE",
+      "ruleRefs": [
+        "SPEC §4.2",
+        "SPEC §7",
+        "04 §6"
+      ],
+      "testIds": [
+        "RAG-008",
+        "RAG-009",
+        "RAG-010"
+      ],
+      "dependsOn": [
+        "T-03"
+      ],
+      "verify": [
+        {
+          "label": "test",
+          "command": "node node_modules/vitest/vitest.mjs run --reporter=dot"
+        }
+      ],
+      "status": "done",
+      "evidence": [
+        "apps/server/src/modules/runs",
+        "apps/server/src/modules/chat/run-queue.ts"
+      ],
+      "blockedBy": null,
+      "note": "seq 单调、终态互斥、abort 保留已发文本"
+    },
+    {
+      "id": "T-05",
+      "title": "过程投影（dots / template / reasoning 隔离）",
+      "stage": "P3",
+      "gate": "G-RAG-CORE",
+      "ruleRefs": [
+        "SPEC §5",
+        "04 §6"
+      ],
+      "testIds": [
+        "PROC-001",
+        "PROC-002",
+        "PROC-003",
+        "PROC-004",
+        "PROC-005",
+        "PROC-006"
+      ],
+      "dependsOn": [
+        "T-04"
+      ],
+      "verify": [
+        {
+          "label": "test",
+          "command": "node node_modules/vitest/vitest.mjs run --reporter=dot"
+        }
+      ],
+      "status": "done",
+      "evidence": [
+        "apps/server/src/modules/runs/process-narrative.ts",
+        "docs/evidence/smoke/replay.json"
+      ],
+      "blockedBy": null,
+      "note": "纯函数，回放与实时同源"
+    },
+    {
+      "id": "T-06",
+      "title": "双评审发现项修正（16 项正确性缺陷）",
+      "stage": "P3",
+      "gate": "G-RAG-CORE",
+      "ruleRefs": [
+        "07 §12",
+        "04 §14"
+      ],
+      "testIds": [],
+      "dependsOn": [
+        "T-05"
+      ],
+      "verify": [
+        {
+          "label": "test",
+          "command": "node node_modules/vitest/vitest.mjs run --reporter=dot"
+        }
+      ],
+      "status": "done",
+      "evidence": [
+        "docs/evidence/REVIEW-01.md"
+      ],
+      "blockedBy": null,
+      "note": "6 项延期、3 项不采纳，理由已记录"
+    },
+    {
+      "id": "T-07",
+      "title": "最小纵向闭环 smoke（一个 KB 一次查询）",
+      "stage": "P3",
+      "gate": "G-RAG-CORE",
+      "ruleRefs": [
+        "04 §2",
+        "04 §7"
+      ],
+      "testIds": [
+        "PROC-005"
+      ],
+      "dependsOn": [
+        "T-06"
+      ],
+      "verify": [
+        {
+          "label": "smoke",
+          "command": "node_modules/.bin/tsx scripts/rag-smoke.ts"
+        }
+      ],
+      "status": "done",
+      "evidence": [
+        "docs/evidence/smoke/SUMMARY.md"
+      ],
+      "blockedBy": null,
+      "note": "dots/template/stopped 三次 run + 回放一致"
+    },
+    {
+      "id": "T-08",
+      "title": "接入 agent-autoloop 监控与任务台账工具",
+      "stage": "P3",
+      "gate": "G-RAG-CORE",
+      "ruleRefs": [
+        "07 §6.3",
+        "04 §2",
+        "04 §14"
+      ],
+      "testIds": [],
+      "dependsOn": [
+        "T-07"
+      ],
+      "verify": [
+        {
+          "label": "typecheck",
+          "command": "node node_modules/typescript/bin/tsc -p apps/server/tsconfig.json --noEmit"
+        },
+        {
+          "label": "test",
+          "command": "node node_modules/vitest/vitest.mjs run --reporter=dot"
+        }
+      ],
+      "status": "done",
+      "evidence": [
+        "docs/evidence/TDD-RED-02.log",
+        "docs/evidence/TDD-GREEN-03.log",
+        "docs/plan/tasks.json"
+      ],
+      "blockedBy": null,
+      "note": "6 条用例全绿；typecheck 0 错；autoloop 规则 kore-rag-loop 校验通过"
+    },
+    {
+      "id": "T-09",
+      "title": "API 增量子契约与排队快照（SPEC §8）",
+      "stage": "P1",
+      "gate": "G-CONTRACT",
+      "ruleRefs": [
+        "SPEC §8.1",
+        "SPEC §9.2",
+        "SPEC §3.2"
+      ],
+      "testIds": [
+        "API-001",
+        "API-002",
+        "API-003"
+      ],
+      "dependsOn": [
+        "T-02"
+      ],
+      "verify": [
+        {
+          "label": "typecheck",
+          "command": "node node_modules/typescript/bin/tsc -p apps/server/tsconfig.json --noEmit"
+        },
+        {
+          "label": "test",
+          "command": "node node_modules/vitest/vitest.mjs run --reporter=dot"
+        }
+      ],
+      "status": "pending",
+      "evidence": [],
+      "blockedBy": null,
+      "note": "缺省值只在显式 API 版本内生效并回显实际快照；不装 HTTP 层"
+    },
+    {
+      "id": "T-10",
+      "title": "ModeSwitch / ThinkLockedStatus 组件",
+      "stage": "P4",
+      "gate": "G-RAG-UI",
+      "ruleRefs": [
+        "PRD §4.1",
+        "SPEC §5.1",
+        "04 §7"
+      ],
+      "testIds": [
+        "UI-002",
+        "UI-003",
+        "MODE-002"
+      ],
+      "dependsOn": [
+        "T-08"
+      ],
+      "verify": [],
+      "status": "blocked",
+      "evidence": [
+        "docs/ui-expected/modeswitch-expected.png"
+      ],
+      "blockedBy": "human-decision: ModeSwitch 形态三问未答（位置/锁定态视觉/长耗时提示位置）",
+      "note": "确认前不写 Vue、不登记视觉基线"
+    },
+    {
+      "id": "T-11",
+      "title": "Demo 既有区域 Vue 复刻（UI-001）",
+      "stage": "P4",
+      "gate": "G-RAG-UI",
+      "ruleRefs": [
+        "PRD §7",
+        "05 §1",
+        "05 §10.2"
+      ],
+      "testIds": [
+        "UI-001"
+      ],
+      "dependsOn": [
+        "T-10"
+      ],
+      "verify": [],
+      "status": "blocked",
+      "evidence": [],
+      "blockedBy": "dependsOn: T-10",
+      "note": "computed style 与截图基线由 Test Owner 维护"
+    },
+    {
+      "id": "T-12",
+      "title": "E2E-001/002 全链（上传→索引→流→引用→trace→历史）",
+      "stage": "P5",
+      "gate": "G-RAG-UI",
+      "ruleRefs": [
+        "04 §8",
+        "SPEC §10"
+      ],
+      "testIds": [
+        "E2E-001",
+        "E2E-002"
+      ],
+      "dependsOn": [
+        "T-11",
+        "T-15"
+      ],
+      "verify": [],
+      "status": "blocked",
+      "evidence": [],
+      "blockedBy": "dependsOn: T-11、T-15",
+      "note": "删除/重建后旧 run 仍可复现"
+    },
+    {
+      "id": "T-13",
+      "title": "Nest / HTTP 装配",
+      "stage": "P1",
+      "gate": "G-CONTRACT",
+      "ruleRefs": [
+        "04 §4",
+        "SPEC §8"
+      ],
+      "testIds": [],
+      "dependsOn": [
+        "T-09"
+      ],
+      "verify": [],
+      "status": "blocked",
+      "evidence": [],
+      "blockedBy": "human-decision: G0-N1 是否提前装配",
+      "note": "领域层已完成，装配不改算法"
+    },
+    {
+      "id": "T-14",
+      "title": "RAG 固定 Web/mixed 通道（D-25）",
+      "stage": "P5",
+      "gate": "G-RAG",
+      "ruleRefs": [
+        "PRD §4.3",
+        "G0-决策记录 D-25"
+      ],
+      "testIds": [
+        "RAG-004",
+        "RAG-005"
+      ],
+      "dependsOn": [
+        "T-03"
+      ],
+      "verify": [],
+      "status": "blocked",
+      "evidence": [],
+      "blockedBy": "human-decision: D-25 未批准，当前 KB-only",
+      "note": "web=true 现在只记录许可，不检索"
+    },
+    {
+      "id": "T-15",
+      "title": "PostgreSQL / pgvector 真实集成",
+      "stage": "P5",
+      "gate": "G-RAG-INTEGRATION",
+      "ruleRefs": [
+        "04 §8",
+        "SPEC §9.2"
+      ],
+      "testIds": [
+        "RAG-005",
+        "RAG-006"
+      ],
+      "dependsOn": [
+        "T-03"
+      ],
+      "verify": [],
+      "status": "blocked",
+      "evidence": [],
+      "blockedBy": "env: 本机无 PG/pgvector 实例（G0-N2）",
+      "note": "SQL 构造器已在端口 fixture 下验证"
+    },
+    {
+      "id": "T-16",
+      "title": "Agentic lane（真实 planner/工具/self-check）",
+      "stage": "P8",
+      "gate": "G-AGENTIC-START",
+      "ruleRefs": [
+        "SPEC §11",
+        "04 §11"
+      ],
+      "testIds": [
+        "MODE-002",
+        "UI-003"
+      ],
+      "dependsOn": [
+        "T-12"
+      ],
+      "verify": [],
+      "status": "blocked",
+      "evidence": [],
+      "blockedBy": "human-decision: G-RAG 未验收，且需 G-AGENTIC-START 单独批准",
+      "note": "不以思考文字作为完成标准"
+    }
+  ]
+}
