@@ -117,13 +117,15 @@ Backend / UI 分别 cherry-pick 自己需要的测试 commit
 
 RED 测试分支不单独合入 main，避免 main 长期失败。功能分支合并时必须包含对应测试，因此不会先有无测试实现，也不会有长期无实现测试。
 
-### 6.2 测试提交拆分
+### 6.2 提交语言与测试拆分
+
+所有 Git 提交说明的标题和正文必须使用中文；任务 ID、文件路径、命令、哈希和代码标识符可以保留原文。禁止使用英文句子式提交说明。
 
 Test Owner 至少分为：
 
-1. `test(rag): add fixed pipeline contract tests`：MODE/RAG/PROC 后端与纯函数。
-2. `test(chat): add dual controls and process projection tests`：UI-001～003、过程组件。
-3. `test(e2e): add rag lifecycle coverage`：E2E-001～002。
+1. `测试：补充固定检索契约`：MODE/RAG/PROC 后端与纯函数。
+2. `测试：补充双控件与过程投影`：UI-001～003、过程组件。
+3. `测试：补充 RAG 全生命周期覆盖`：E2E-001～002。
 
 Backend/UI 只 cherry-pick 与自己相关的 commit。E2E 可在两者集成后由 Integration/Test Owner 激活；不得通过 mock 整个后端或整个前端伪造通过。
 
