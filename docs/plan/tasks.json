@@ -695,10 +695,12 @@
       ],
       "status": "pending",
       "evidence": [
-        "docs/evidence/EXEC-LOG.md"
+        "docs/evidence/EXEC-LOG.md",
+        "docs/ui-expected/err-terminal-expected.html",
+        "docs/evidence/T23-过程投影职责评估.md"
       ],
       "blockedBy": null,
-      "note": "剩余子项：① err 终态真实 code/message 呈现，实施前先出预期稿；② 评估客户端展示三态与服务端时间线 phase 是否确有重复，避免为统一而统一。原③重复空值防御、④reasoning 显式 hidden、⑤direct 指标 null 已由 T-25 完成"
+      "note": "预期稿与职责评估已产出，待用户 review 后再实施。① err 终态真实 code/message 呈现见 err-terminal-expected.html；② 三态内核确有重复，提案抽 share-type resolveProcessSlot，见 T23-过程投影职责评估.md。原③④⑤已由 T-25 完成"
     },
     {
       "id": "T-24",

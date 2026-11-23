@@ -21,6 +21,7 @@
 | SFC 结构约束 T-24（接管后） | 18 个 Vue SFC 机械重排为 template→script→style；新增持续防回退测试 | `TDD-RED-10.log`、`TDD-GREEN-10.log`、D-26 | 完成 |
 | 契约与验证入口 T-25（接管后） | direct 未检索质量计数改 null；真实空召回保留 0；空 template/reasoning phase=hidden；RunTrace 复用 RetrievalTrace；根 typecheck 覆盖三个包 | `TDD-RED-11.log`、`TDD-GREEN-11..14.log` | 完成 |
 | 侧栏视图与会话 T-21（本轮） | 真实本地会话替代静态样例；搜索/新建/切换/删除/首问重命名；知识库/链路/评测空态骨架；评测台独立控制台壳 | `TDD-RED-12.log`、`TDD-GREEN-15..19.log` | 完成 |
+| T-23 预期稿与评估（本轮） | err 终态预期稿（失败标签 + erbar，含无答案/有部分答案/stopped 对照）；过程投影三态内核重复评估与 resolveProcessSlot 提案 | `docs/ui-expected/err-terminal-expected.html`、`docs/evidence/T23-过程投影职责评估.md` | 待 review |
 | HTTP / Nest 装配 | 未创建 | — | 未开始（G0-N1） |
 | 真实 PG / pgvector | 未执行 | — | 未开始（G0-N2） |
 | 评测域与 Console | 未创建 | — | 未开始 |

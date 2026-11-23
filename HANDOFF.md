@@ -71,7 +71,7 @@ faf8f80  重构：统一前端组件模板优先顺序
 任务表快照（`tasks.json`，共 25 条）：**done 17 / pending 1 / blocked 7**。
 
 - 本轮 done：**T-24** SFC 顺序；**T-25** direct null / 空过程 hidden / 根类型检查；**T-21** 侧栏视图切换与真实会话搜索。
-- pending：**T-23** 仅剩 err 终态预期稿/呈现与过程投影职责评估；实施前先出预期稿。
+- pending：**T-23** err 终态预期稿与过程投影职责评估**已产出，待用户 review**；确认后再实施，不提前改 Vue/契约。
 - blocked（多为 human-decision，不要擅自解锁）：T-10 ModeSwitch 形态三问未答、T-11、T-12、T-13 G0-N1、T-14 D-25、T-15 缺 PG 环境、T-16 G-AGENTIC-START。
 - `docs\ui-expected\modeswitch-expected.html/png` 三状态**未获用户确认**；确认前不写 ModeSwitch Vue 代码。
 - 侧栏收起按钮与设置入口尚未接线，属 T-21 范围外，不宣称已完成。
