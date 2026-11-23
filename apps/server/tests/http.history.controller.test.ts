@@ -1,7 +1,7 @@
 import type { AnswerGenerator } from '../src/modules/runs/rag-run-executor.js'
 import type { RunSnapshot, SendMessageBody } from '@kore/share-type'
 import { describe, expect, it } from 'vitest'
-import { createChatModule } from '../src/http/chat.module.js'
+import { createChatModule } from '../src/modules/chat/chat.module.js'
 import { CORPUS } from './fixtures/corpus.js'
 import { createGenerator } from './fixtures/generator.js'
 

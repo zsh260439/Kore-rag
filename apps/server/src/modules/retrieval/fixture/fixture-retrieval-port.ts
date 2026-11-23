@@ -2,7 +2,7 @@ import type {
   ChunkRow,
   KnowledgeSearchQuery,
   RetrievalPort
-} from '../modules/retrieval/retrieval.types.js'
+} from '../retrieval.types.js'
 
 /**
  * 内存检索端口适配器：与 PG 适配器实现同一 RetrievalPort 接口。

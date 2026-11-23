@@ -4,7 +4,7 @@ import type {
   ConversationSummary,
   RunSummary
 } from '@kore/share-type'
-import type { TrackedRun } from './run-tracker.js'
+import type { TrackedRun } from '../runs/run-tracker.js'
 
 const TITLE_MAX_CHARS = 40
 

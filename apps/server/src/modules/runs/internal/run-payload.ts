@@ -16,8 +16,8 @@ import type {
   EvidenceRequirement,
   FixedRetrievalPlan,
   RetrievalOutcome
-} from '../retrieval/retrieval.types.js'
-import { normalizeQueryText } from '../../common/query-text.js'
+} from '../../retrieval/retrieval.types.js'
+import { normalizeQueryText } from '../../../common/query-text.js'
 
 const CITATION_MARKER = /\[(\d+)\]/g
 
@@ -93,7 +93,9 @@ export function mapCitations(
       indexVersionId: hit.indexVersionId,
       page: hit.page,
       section: hit.section,
-      text: hit.text
+      text: hit.text,
+      documentName: hit.doc || null,
+      score: hit.bm25 ?? null
     })
   }
 

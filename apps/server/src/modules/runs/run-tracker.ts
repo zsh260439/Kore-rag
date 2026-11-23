@@ -1,5 +1,5 @@
 import type { RunPayload, RunSnapshot, RunStatus } from '@kore/share-type'
-import type { RunEvent } from '../modules/runs/run-event-writer.js'
+import type { RunEvent } from './run-event-writer.js'
 
 /** 一次已受理 run 的进程内登记项；终态后事件与 payload 供流订阅与查询读取。 */
 export interface TrackedRun {

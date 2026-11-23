@@ -7,7 +7,7 @@ import type {
   RetrievalOutcome,
   RetrievalPort
 } from './retrieval.types.js'
-import { normalizeQueryText, effectiveQuery } from '../../common/query-text.js'
+import { normalizeQueryText, effectiveQuery, shapeQueryText } from '../../common/query-text.js'
 import { buildEvidence } from './context-builder.js'
 import { extractStructuredTerms, evaluateGate } from './evidence-policy.js'
 import { fuseChannels } from './fusion.js'
@@ -100,7 +100,7 @@ export class RetrievalService {
     )
 
     return {
-      query: normalizeQueryText(effectiveQuery(plan.query, plan.rewrittenQuery)),
+      query: normalizeQueryText(shapeQueryText(effectiveQuery(plan.query, plan.rewrittenQuery))),
       kbIds: plan.kbIds,
       documentIds: plan.documentIds,
       indexVersions: plan.indexVersions,

@@ -11,10 +11,11 @@ import {
   parseSendMessage,
   queueSnapshotOf
 } from '@kore/share-type'
-import type { RagRunExecutor } from '../modules/runs/rag-run-executor.js'
-import { toNdjson } from '../modules/runs/run-event-writer.js'
-import type { QueuedRun, RunQueue } from '../modules/chat/run-queue.js'
-import type { TrackedRun, RunTracker } from './run-tracker.js'
+import type { RagRunExecutor } from '../runs/rag-run-executor.js'
+import { toNdjson } from '../runs/run-event-writer.js'
+import type { QueuedRun, RunQueue } from './run-queue.js'
+import type { ChatSource } from './chat.types.js'
+import type { TrackedRun, RunTracker } from '../runs/run-tracker.js'
 import type { AttachmentStore } from './attachment-store.js'
 import { listConversationMessages, summarizeConversations, summarizeRuns } from './history-read-model.js'
 
@@ -25,12 +26,19 @@ export interface HttpResponse {
 }
 
 interface ChatControllerDeps {
+  executors: Record<ChatSource, RagRunExecutor>
+  /** 装配级默认来源：测试夹具强制 fixture；生产装配默认为 real。 */
+  defaultSource: ChatSource
   queue: RunQueue
   tracker: RunTracker
-  executor: RagRunExecutor
   attachments: AttachmentStore
   now: () => string
-  config: { configVersion: number; indexVersions: string[]; promptVersion: string }
+  config: {
+    configVersion: number
+    indexVersions: string[]
+    promptVersion: string
+    defaultKbIds: string[]
+  }
 }
 
 /**
@@ -40,13 +48,18 @@ interface ChatControllerDeps {
 export class ChatController {
   constructor(private readonly deps: ChatControllerDeps) {}
 
-  /** POST /api/conversations/:conversationId/messages */
+  /** POST /api/conversations/:conversationId/messages?source=real|fixture */
   async sendMessage(
     conversationId: string,
     body: SendMessageBody,
-    _idempotencyKey?: string
+    _idempotencyKey?: string,
+    source?: ChatSource
   ): Promise<HttpResponse> {
-    const queued = this.enqueue(conversationId, body)
+    const resolvedSource: ChatSource = source ?? this.deps.defaultSource
+    const effectiveBody: SendMessageBody = body.kbIds?.length
+      ? body
+      : { ...body, kbIds: this.deps.config.defaultKbIds }
+    const queued = this.enqueue(conversationId, effectiveBody, resolvedSource)
     if (queued instanceof RunOptionError) return this.runOptionError(queued)
     if (queued instanceof Error) throw queued
 
@@ -58,7 +71,7 @@ export class ChatController {
       indexVersions: this.deps.config.indexVersions,
       promptVersion: this.deps.config.promptVersion
     }
-    const parsed = parseSendMessage(body, context)
+    const parsed = parseSendMessage(effectiveBody, context)
     if (!parsed.ok) {
       this.deps.queue.cancel(queued.queueId)
       return { status: parsed.status, body: parsed, contentType: 'application/json' }
@@ -82,7 +95,7 @@ export class ChatController {
 
     const controller = new AbortController()
     const tracked = this.deps.tracker.register(snapshot, queued.queueId, controller)
-    void this.runInBackground(tracked)
+    void this.runInBackground(tracked, resolvedSource)
 
     return { status: 201, body: { ok: true, snapshot }, contentType: 'application/json' }
   }
@@ -154,7 +167,7 @@ export class ChatController {
     return { status: 201, body: { ok: true, attachment: result.record }, contentType: 'application/json' }
   }
 
-  private enqueue(conversationId: string, body: SendMessageBody): QueuedRun | Error {
+  private enqueue(conversationId: string, body: SendMessageBody, source: ChatSource): QueuedRun | Error {
     try {
       return this.deps.queue.enqueue({
         conversationId,
@@ -165,7 +178,8 @@ export class ChatController {
           web: body.web ?? false,
           rewrite: body.rewrite ?? false
         },
-        kbIds: body.kbIds ?? [],
+        source,
+        kbIds: body.kbIds?.length ? body.kbIds : this.deps.config.defaultKbIds,
         documentIds: body.documentIds ?? [],
         configVersion: this.deps.config.configVersion,
         indexVersions: this.deps.config.indexVersions,
@@ -176,9 +190,9 @@ export class ChatController {
     }
   }
 
-  private async runInBackground(tracked: TrackedRun): Promise<void> {
+  private async runInBackground(tracked: TrackedRun, source: ChatSource): Promise<void> {
     try {
-      const execution = await this.deps.executor.execute(tracked.snapshot, tracked.controller.signal)
+      const execution = await this.deps.executors[source].execute(tracked.snapshot, tracked.controller.signal)
       this.deps.tracker.complete(
         tracked.runId,
         execution.events,

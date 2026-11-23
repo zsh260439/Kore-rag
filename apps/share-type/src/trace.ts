@@ -71,6 +71,10 @@ export interface Citation {
   page: number | null
   section: string | null
   text: string
+  /** 命中片段所属文档名；无真实文档名来源时为 null，不编造。 */
+  documentName?: string | null
+  /** 检索分数（真实路径取 BM25 分数）；无分数来源时为 null，不编造。 */
+  score?: number | null
 }
 
 export interface QueryTrace {

@@ -15,9 +15,9 @@ import type { EvidenceItem, FixedRetrievalPlan, RetrievalConfig, RetrievalOutcom
 import type { PlanInput } from '../query/fixed-plan.js'
 import type { RunEvent, RunEventType } from './run-event-writer.js'
 import { RunEventWriter } from './run-event-writer.js'
-import { buildGapAnswer, buildRunPayload, mapCitations } from './run-payload.js'
-import type { CitationMapping } from './run-payload.js'
-import { buildNarrative } from './process-narrative.js'
+import { buildGapAnswer, buildRunPayload, mapCitations } from './internal/run-payload.js'
+import type { CitationMapping } from './internal/run-payload.js'
+import { buildNarrative } from './internal/process-narrative.js'
 
 export interface GenerateInput {
   question: string

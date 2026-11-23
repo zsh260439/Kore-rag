@@ -2,8 +2,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import type { Pool } from 'pg'
-import { createPgPool } from '../src/pg/pg-connection.js'
-import { PgRetrievalPort } from '../src/pg/pg-retrieval-port.js'
+import { createPgPool } from '../src/modules/retrieval/pg/pg-connection.js'
+import { PgRetrievalPort } from '../src/modules/retrieval/pg/pg-retrieval-port.js'
 import type { KnowledgeSearchQuery } from '../src/modules/retrieval/retrieval.types.js'
 
 const CONNECTION_STRING =
@@ -105,7 +105,7 @@ beforeAll(async () => {
     dbAvailable = false
     return
   }
-  const schemaSql = readFileSync(fileURLToPath(new URL('../src/pg/schema.sql', import.meta.url)), 'utf8')
+  const schemaSql = readFileSync(fileURLToPath(new URL('../src/modules/retrieval/pg/test-schema.sql', import.meta.url)), 'utf8')
   await pool.query(schemaSql)
   await seed(pool)
   port = new PgRetrievalPort({ pool, embed: () => QUERY_VECTOR, schema: SCHEMA })

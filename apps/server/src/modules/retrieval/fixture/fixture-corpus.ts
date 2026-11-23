@@ -1,4 +1,4 @@
-import type { ChunkRow } from '../modules/retrieval/retrieval.types.js'
+import type { ChunkRow } from '../retrieval.types.js'
 
 /**
  * 进程内 fixture 语料（G0-N2 解除前的内存适配器）。

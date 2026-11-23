@@ -1,5 +1,6 @@
 import type { RunSnapshot } from '@kore/share-type'
 import { NARRATIVE_VERSION, assertRunOptions, processKindOf } from '@kore/share-type'
+import type { ChatSource } from './chat.types.js'
 
 export type QueueStatus = 'wait' | 'dispatched' | 'cancelled' | 'done'
 
@@ -10,6 +11,7 @@ export interface QueuedRun {
   position: number
   status: QueueStatus
   steer: boolean
+  source: ChatSource
   snapshot: RunSnapshot
   createdAt: string
 }
@@ -18,6 +20,7 @@ export interface EnqueueInput {
   conversationId: string
   query: string
   options: { mode: 'rag' | 'agentic'; think: boolean; web: boolean; rewrite: boolean }
+  source: ChatSource
   kbIds: string[]
   documentIds?: string[]
   configVersion: number
@@ -75,6 +78,7 @@ export class RunQueue {
       position: siblings.length === 0 ? 0 : Math.max(...siblings.map((item) => item.position)) + 1,
       status: 'wait',
       steer: Boolean(input.steer),
+      source: input.source,
       snapshot,
       createdAt: this.now()
     }

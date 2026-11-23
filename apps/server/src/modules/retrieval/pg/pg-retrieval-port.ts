@@ -1,11 +1,11 @@
 import type { Pool } from 'pg'
-import { buildBm25Sql } from '../modules/retrieval/bm25-search.js'
-import { buildVectorSql } from '../modules/retrieval/vector-search.js'
+import { buildBm25Sql } from '../bm25-search.js'
+import { buildVectorSql } from '../vector-search.js'
 import type {
   ChunkRow,
   KnowledgeSearchQuery,
   RetrievalPort
-} from '../modules/retrieval/retrieval.types.js'
+} from '../retrieval.types.js'
 
 export interface PgRetrievalPortDeps {
   pool: Pool

@@ -1,25 +1,42 @@
-# BACKEND-INTEGRATION — 后端对接接口说明（T-13 / T-15 / T-12）
+# BACKEND-INTEGRATION — 后端对接接口说明（T-13 / T-15 / T-12 / D-32）
 
 > 适用范围：`apps/server`（含 `apps/share-type` 契约）。本文只描述当前代码真实落地的行为；未接入的能力按 `06 §1.3` 标 `null` / `—`，不编造检索数字、排名或耗时。
 > 冻结边界（D-25 / D-30 后仍生效）：KB-only 固定 RAG；`attempts` 恒为 1；无 recovery 策略、无 Agentic 动态工具、无二次检索；Web/mixed 路由与 Agentic lane 仍冻结，仅保留契约字段。
-> T-12 批次补齐 E2E 全链的会话历史、run 列表与附件元数据登记端点；索引/KB 管理链路因缺真实 embedding provider 与文档解析管线仍阻塞，见 §6 与 §8。
+> D-32 批次：服务端模块自治布局重构 + 真实 markdown 语料入库（schema `kore`）+ 默认聊天路径切真实 BM25 检索；fixture 仅作显式回退。
 
 ## 1. 服务启动与端口
 
-- 预留端口：**3101**（`environment-registry.md` 的 rag-backend lane），常量 `DEFAULT_PORT`（`apps/server/src/http/bootstrap.ts`）。
-- 启动入口：`startServer(port = 3101)`，内部 `createChatModule()` 装配默认模块 → `createHttpServer(controller)` → `server.listen(port)`。
-- 当前仓库未提供独立的 server 启动脚本（`apps/server/package.json` 无 `start` 命令）；本地联调由测试或后续入口调用 `startServer`。
-- 运行时：内置 `node:http` 适配器；控制器不感知传输协议，后续接 Nest 平台只替换适配器层（`http.adapter.ts`），控制器/模块边界不变。未安装 Nest/Express/Fastify 运行时依赖，也未引入 Nest DI。
+- 预留端口：**3101**（`environment-registry.md` 的 rag-backend lane），常量 `DEFAULT_PORT`（`apps/server/src/bootstrap/bootstrap.ts`）。
+- 启动入口：`startServer(port = 3101)`，内部 `createChatModule()` 装配默认模块（real 真实路径）→ `createHttpServer(controller)` → `server.listen(port)`。根装配 `createAppModule()`（`src/app.module.ts`）整合各业务模块；`bootstrap/` 仅做入口监听装配。
+- 当前仓库未提供独立的 server 启动脚本（`apps/server/package.json` 无 `start` 命令）；本地联调由测试、入库脚本或后续入口调用 `startServer`。
+- 运行时：内置 `node:http` 适配器；控制器不感知传输协议，后续接 Nest 平台只替换适配器层（`bootstrap/http.adapter.ts`），控制器/模块边界不变。未安装 Nest/Express/Fastify 运行时依赖，也未引入 Nest DI。
 
 ## 2. 适配器落地状态（如实标注，不含糊）
 
-| 层 | 默认 HTTP 路径实际使用的适配器 | 真实 PG 适配器状态 |
+### 2.1 D-32 模块自治布局
+
+`apps/server/src/modules/` 下按业务功能模块自治，每个模块固定三件套 `*.controller.ts` / `*.service.ts` / `*.module.ts`；私有依赖收进模块内部子文件夹：
+
+| 模块 | 目录 | 边界说明 |
 | --- | --- | --- |
-| 检索端口 `RetrievalPort` | **内存 fixture**：`createFixtureRetrievalPort(FIXTURE_CORPUS)`，3 行固定语料（`fixture-corpus.ts`） | `PgRetrievalPort`（`src/pg/pg-retrieval-port.ts`）已实现，并用真实库集成测试验证；**尚未注入默认 HTTP 模块**（范围内无真实 embedding provider / 持久化存储）。接入方式：`createChatModule({ port: new PgRetrievalPort({ pool, embed, schema }) })` |
-| 答案生成 `AnswerGenerator` | **内存 fixture**：`createFixtureGenerator()`，模型标记 `fixture-llm`，usage / ttft / genMs 为脚本值 | 真实 provider 未接入 |
-| run 登记 / 事件 | **进程内内存** `RunTracker`（Map 实现）；无 DB / Redis 持久化，重启后 run 与事件丢失 | 持久化存储适配器未落地 |
-| 会话 / 消息历史 | **进程内派生只读视图**：由 `RunTracker` 已登记 run 分组配对生成（`history-read-model.ts`）；无独立会话/消息表，重启后历史丢失 | DB 会话/消息持久化未落地 |
-| 附件登记 | **进程内内存** `AttachmentStore`（Map 实现）；只登记元数据，不落盘、不解析内容，重启丢失；`storage` 恒为 `memory-fixture` | 真实文件存储 / 解析管线未落地 |
+| runs | `modules/runs/` | 执行器 `rag-run-executor.ts`、公开契约 `run-tracker.ts` / `run-event-writer.ts`；私有 `internal/`：`run-payload.ts`、`process-narrative.ts` |
+| retrieval | `modules/retrieval/` | 检索编排服务与算法；PG 适配器 `pg/`，内存 fixture 适配器 `fixture/` |
+| chat | `modules/chat/` | HTTP 控制器、队列、附件登记、历史读模型、chat 服务 |
+| query | `modules/query/` | 固定计划与确定性口语改写门面 |
+| llm | `modules/llm/`（S2 分区） | 生成器 / embedding 端口；本分区只按既有路径与名字 import，不读改内部 |
+| agent | `modules/agent/` | 冻结边界占位（T-16）：不实现 planner / recovery / 动态工具 |
+
+跨模块共享仅留 `src/common/`；旧 `src/http/`、`src/pg/` 顶层目录已下沉，不再残留。
+
+### 2.2 装配适配器对照
+
+| 层 | 默认 HTTP 路径（real）实际使用的适配器 | fixture 回退（显式 `?source=fixture`） |
+| --- | --- | --- |
+| 检索端口 `RetrievalPort` | **真实 PG**：`PgRetrievalPort`，schema `kore`，BM25（pg_search `chinese_compatible`）通道打示例 KB；`embed` 恒返回 `null`，向量通道静默空返回 | 内存 `createFixtureRetrievalPort(FIXTURE_CORPUS)`，3 行固定语料（`fixture/fixture-corpus.ts`） |
+| 答案生成 `AnswerGenerator` | **抽取式生成器** `ExtractiveGenerator`（`modules/llm/generator/extractive-generator.ts`，S2 实现），模型标记 `extractive-evidence`，答案只由命中片段抽取，不调用外部 LLM | 内存 `createFixtureGenerator()`，模型标记 `fixture-llm`，usage / ttft / genMs 为脚本值 |
+| run 登记 / 事件 | **进程内内存** `RunTracker`（Map 实现）；无 DB / Redis 持久化，重启后 run 与事件丢失 | 同左（内存登记表在两套执行器间共享） |
+| 会话 / 消息历史 | **进程内派生只读视图**：由 `RunTracker` 已登记 run 分组配对生成（`chat/history-read-model.ts`）；无独立会话/消息表，重启后历史丢失 | 同左 |
+| 附件登记 | **进程内内存** `AttachmentStore`（Map 实现）；只登记元数据，不落盘、不解析内容，重启丢失；`storage` 恒为 `memory-fixture` | 同左 |
 
 fixture 诚实标注：
 
@@ -27,22 +44,24 @@ fixture 诚实标注：
 - fixture 生成器：`model = 'fixture-llm'`；`usage.input = 120`，`output` 按输出片段脚本累加，`total` 为脚本求和；`ttftMs = 12`、`genMs = 48`、`chunks` 按片段数计；这些不是真实 provider 计量。
 - 无真实来源的字段保持 `null`：如 `QueryTrace.analysis = null`、`RunPayload.agentic = null`；空召回保留真实 0，不补造命中数。
 
-## 3. 真实 PG 连接与 schema（T-15）
+## 3. 真实 PG 连接与 schema（T-15 / D-32）
 
-### 3.1 连接事实（D-30 实测）
+### 3.1 连接事实
 
 - 容器：`KoreAi-paradedb`，PostgreSQL 18.4。
-- 连接串默认：`postgres://postgres:postgres@localhost:5433/KoreAi`；测试可用环境变量 `KORE_PG_URL` 覆盖（`pg.retrieval.integration.test.ts`）。
+- 连接串默认：`postgres://postgres:postgres@localhost:5433/KoreAi`；可用环境变量 `KORE_PG_URL` 覆盖。
 - 已装扩展：`vector 0.8.2`、`pg_search 0.24.1`（BM25）、`postgis 3.6.4`。
-- 驱动：`pg ^8.23.1`，类型 `@types/pg ^8.23.1`（`apps/server/package.json`）；连接池工厂 `createPgPool(connectionString)`，`max = 4`，连接串由环境/配置注入，代码内不硬编码密钥。
+- 驱动：`pg ^8.23.1`，类型 `@types/pg ^8.23.1`；连接池工厂 `createPgPool(connectionString)`，`max = 4`，连接串由环境/配置注入，代码内不硬编码密钥。
 - 主机无 `psql`；核查经 `docker exec KoreAi-paradedb psql -U postgres -d KoreAi -c "..."` 或 Node `pg` 直连。
 
-### 3.2 schema / 迁移清单
+### 3.2 schema 版本与迁移清单
 
-当前**只有一份测试隔离 schema**，位于 `apps/server/src/pg/schema.sql`，schema 名 `kore_rag_test`：
+本期共两份隔离 schema，**写库范围仅限各自 schema，`public` 既有数据不增删改**（实测 `public.knowledge_chunks` 基线 61 行保持不变）。
 
-- 脚本开头 `DROP SCHEMA IF EXISTS kore_rag_test CASCADE`，测试自建自清理；`afterAll` 再次 `DROP SCHEMA ... CASCADE`。
-- 不触碰 `public` 下既有 Demo 表（`public.knowledge_chunks` 等只读参照，未写入）。
+**kore v1（生产 / 示例 KB，`modules/retrieval/pg/schema.sql`）**
+
+- 版本登记：`kore v1`（2026-11-23，D-32）。脚本幂等：`CREATE SCHEMA / TABLE / INDEX` 均带 `IF NOT EXISTS`；行级幂等由入库脚本按内容哈希 upsert 保证。
+- 固定标识：知识库 `10000000-0000-4000-8000-000000000001`（名称「Kore 规范库」）；索引版本 `20000000-0000-4000-8000-000000000001`（label `kore-v1`）。
 - 表（列名对齐既有检索 SQL 构造器，构造器不随本迁移改写）：
   - `knowledge_bases(id, name, status, created_at, updated_at)`
   - `knowledge_document_revisions(id, document_id, source_hash, chunk_count, created_at)`
@@ -51,14 +70,28 @@ fixture 诚实标注：
   - `knowledge_chunks(id, document_id, revision_id, index_version_id, knowledge_base_id, document_name, ext, page, section_path, content, document_role, tags jsonb, bm25_score, embedding vector(8), created_at)`
 - 索引：
   - BM25：`knowledge_chunks_bm25_idx`，`USING bm25 (id, knowledge_base_id, document_id, document_name, content, section_path)`，`key_field='id'`，`search_tokenizer='chinese_compatible'`。
-  - 向量：`knowledge_chunks_embedding_hnsw_idx`，`USING hnsw (embedding vector_cosine_ops) WHERE embedding IS NOT NULL`。
-- **生产 schema 版本号尚未登记**：`docs/migration/` 整包只读，本期未新增生产迁移；上表为测试契约落地，不等同生产迁移版本。
+  - 向量：`knowledge_chunks_embedding_hnsw_idx`，`USING hnsw (embedding vector_cosine_ops) WHERE embedding IS NOT NULL`（预留；本期 `embedding` 恒 NULL，索引不收录行）。
+- 诚实标注：`embedding vector(8)` 为预留列，本期无真实 embedding provider，入库恒 NULL，向量通道静默空返回，不编造向量。
+
+**kore_rag_test（集成测试隔离 schema，`modules/retrieval/pg/test-schema.sql`）**
+
+- 脚本开头 `DROP SCHEMA IF EXISTS kore_rag_test CASCADE`，测试自建自清理；`afterAll` 再次 `DROP SCHEMA ... CASCADE`。表形状与 `kore v1` 一致，专供 T-15 检索端口 scope/active/manifest 过滤验证。
 
 ### 3.3 PG 适配器行为
 
 - SQL 文本与参数完全复用既有构造器：`buildBm25Sql(query)`（`bm25-search.ts`）、`buildVectorSql(query, embedding)`（`vector-search.ts`）；适配器只负责连接、`search_path` 隔离（`SET search_path TO <schema>, public`）与行映射，不新增检索规则、不做第二轮检索。
-- 向量通道：`embed(query)` 返回 `null` 时静默空返回；返回向量后走 `buildVectorSql`。集成测试注入固定 8 维向量。
+- 向量通道：`embed(query)` 返回 `null` 时静默空返回；返回向量后走 `buildVectorSql`。默认真实路径 `embed` 恒为 `() => null`（同步签名；S2 的 async embedding 端口未在此接线）。
 - 检索过滤：KB、document、indexVersion 三处 scope 同时命中；仅返回未删除、活跃文档当前修订、manifest 包含的片段（与构造器既有规则一致）。
+- 查询塑形（`common/query-text.ts` 的 `shapeQueryText`）：进 BM25 前抽取 CJK 词组与字母/数字 token，剥离最小清单内的疑问/停用虚词（多少/什么/怎么/如何/哪些/请/一下/吗/呢/的/了 等）；只做词法清理，无同义词扩展、无第二轮检索、不改写既有 `buildBm25Sql`/`buildVectorSql` 构造器。fixture 端口匹配不读 query 文本，回退语义不受塑形影响。
+- 已知口径（T-15 记录）：BM25 长查询 conjunction 缺词会空匹配；入库文案保持原文，不做同义词扩展。
+
+### 3.4 示例 KB 入库（`scripts/ingest-kb.ts`）
+
+- 用法：`node node_modules/tsx/dist/cli.mjs scripts/ingest-kb.ts`；连接串可用 `KORE_PG_URL` 覆盖。
+- 数据源：`docs/migration/*.md`（只读，不改动源文档）；按 `# / ## / ### / ####` 标题切章节，章节内按段落累积约 800 字符切块，超长段落按句号/换行二次切分。
+- 写入 `kore` schema：KB / 索引版本 / 文档 / 修订 / 片段；`document_name` 落真实文件名；`document_role='spec'`，`tags=['migration-doc']`，`page=null`，`embedding=NULL`。
+- 幂等：主键由 `sha1(namespace:name)` 派生 UUID（v5 形状），重复执行 `ON CONFLICT DO NOTHING / DO UPDATE`，不产生重复片段。内容哈希 `source_hash` 为 sha256；文件内容变更后产生新修订，当前修订片段插入后，`pruneStaleRevisions`（`pg/prune-revisions.ts`）在同一事务内清理该文档非活跃修订的旧片段与旧修订行（外键顺序：先删 chunks 再删 revisions，最后回写 `active_revision_id`）；仅作用于 `kore` schema，`public` 不碰。脚本被 import 时不自动执行入库（直接调用入口才跑 `main()`）。
+- 实测（2026-11-24，本地 PG 18.4）：知识库 **1**、文档 **14**、片段 **334**（全部属活跃修订，非活跃残留 **0**，修订 **14**）；BM25 索引 `knowledge_chunks_bm25_idx`；连续复跑片段数保持 **334**（幂等成立）。
 
 ## 4. HTTP 端点
 
@@ -66,8 +99,9 @@ fixture 诚实标注：
 
 ### 4.1 发送消息（受理 / 排队）
 
-`POST /api/conversations/:conversationId/messages`
+`POST /api/conversations/:conversationId/messages?source=real|fixture`
 
+- 可选查询参数 `source`：`real`（缺省，真实 PG + 抽取式生成器）/ `fixture`（内存语料 + fixture 生成器，`model='fixture-llm'`）；缺省或非法值按装配默认来源处理。
 - 可选请求头：`Idempotency-Key: <uuid>`（当前解析并透传，尚未做幂等去重）。
 - 请求体 `SendMessageBody`：
 
@@ -79,7 +113,7 @@ fixture 诚实标注：
 | `think` | boolean | 否 | 默认 `false` |
 | `web` | boolean | 否 | 默认 `false`；Web 通道冻结，字段保留 |
 | `rewrite` | boolean | 否 | 默认 `false` |
-| `kbIds` | string[] | 否 | 默认 `[]` |
+| `kbIds` | string[] | 否 | 缺省：real 路径落示例 KB 固定 ID；fixture 路径落 `kb-1` |
 | `documentIds` | string[] | 否 | 默认 `[]` |
 | `attachments` | `{ id: string; name: string; sizeBytes: number }[]` | 否 | 默认 `[]` |
 | `clientConfigVersion` | number | — | 客户端配置版本号（服务端快照另以服务端 `configVersion` 为准） |
@@ -134,6 +168,18 @@ fixture 诚实标注：
   - `RunStatus`：`'run' | 'ok' | 'err' | 'stopped'`。
   - 运行中 `payload` 为 `null`；终态后返回完整 `RunPayload`（`mode/think/processKind/narrativeVersion/trace/query/retrieval/generation/stages/hits/citations/citationErrors/agentic/error`）。RAG 下 `agentic` 恒为 `null`。
 - **404** `RUN_NOT_FOUND`：`runId` 未登记。
+
+`Citation` 字段（`share-type/trace.ts`）：
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `n` | number | 引用编号，与命中表 kept 序号一一对应 |
+| `chunkId` / `documentId` / `revisionId` / `indexVersionId` | string | 命中片段与版本定位 |
+| `page` | number \| null | 页码；无来源为 null |
+| `section` | string \| null | 章节路径；无来源为 null |
+| `text` | string | 片段正文 |
+| `documentName` | string \| null（可选） | 命中片段所属真实文档名；无真实文档名来源时为 null，不编造。真实路径取 SQL `d.name`；fixture 路径按语料真值，缺名为 null |
+| `score` | number \| null（可选） | 检索分数；真实路径取 BM25 分数（`pg_search` rank），无分数来源时为 null，不编造 |
 
 ### 4.5 会话列表
 
@@ -196,10 +242,10 @@ fixture 诚实标注：
 
 - 请求体 `AttachmentUploadBody`：
 
-| 字段 | 类型 | 必填 | 说明 |
-| --- | --- | --- | --- |
-| `name` | string | 是 | 空白 → 400 `INVALID_INPUT` |
-| `sizeBytes` | number | 是 | 非有限数 / 负数 → 400 `INVALID_INPUT`；超过 **50MB**（`MAX_ATTACHMENT_BYTES = 50 × 1024 × 1024`，D-13 硬上限，不可调大）→ 400 `INVALID_INPUT` |
+| 字段 | 必填 | 说明 |
+| --- | --- | --- |
+| `name` | 是 | 空白 → 400 `INVALID_INPUT` |
+| `sizeBytes` | 是 | 非有限数 / 负数 → 400 `INVALID_INPUT`；超过 **50MB**（`MAX_ATTACHMENT_BYTES = 50 × 1024 × 1024`，D-13 硬上限，不可调大）→ 400 `INVALID_INPUT` |
 
 - **201**：`{ ok: true, attachment: AttachmentRecord }`。
   - `AttachmentRecord`：`id, name, sizeBytes, ext, uploadedAt, storage`；`ext` 由文件名扩展名小写提取，无扩展名或尾点为 null；`storage` 恒为 `'memory-fixture'`。
@@ -228,28 +274,45 @@ fixture 诚实标注：
 ## 6. 冻结与未落地事项（对接前须知）
 
 - **KB-only**：检索只走知识库通道；`web` 字段在快照中保留但无 Web 通道接线；D-25 Web/mixed 路由冻结。
-- **Agentic lane 冻结**：`mode=agentic` 仅校验 `think=true` 的契约；无真实计划修订、工具调用、自检与 reasoning 轨迹；`RunPayload.agentic` 恒 `null`。
+- **Agentic lane 冻结**：`mode=agentic` 仅校验 `think=true` 的契约；无真实计划修订、工具调用、自检与 reasoning 轨迹；`RunPayload.agentic` 恒 `null`。`modules/agent/` 仅边界占位。
 - **单 attempt**：检索 `attempts` 恒为 1；无 recovery 策略、无二次检索、无动态工具。
 - **无持久化**：run 登记、事件、队列、会话/消息历史、附件登记均在进程内存；刷新/重启后不可恢复（刷新恢复以 DB/event seq 为准的能力未落地）。
-- **无真实 embedding / provider**：向量通道在默认 HTTP 路径走 fixture；PG 适配器的 `embed` 注入点已留，待真实 embedding 服务接入。
-- **索引 / KB / 文档管理链路阻塞**：本期未装配 KB、文档、索引版本的创建/重建/激活端点，原因：
-  1. 无真实 embedding provider，无法为新文档生成向量并写入 `knowledge_chunks.embedding`；
-  2. 无文档解析 / 切块 / 修订（revision）管线，源文件不落盘；
-  3. 生产 schema 版本号尚未登记，测试隔离 schema `kore_rag_test` 用后自清理，`public` 下既有 Demo 表为只读参照，未写入。
+- **无真实 embedding provider**：向量通道在默认 real 路径 `embed=null` 静默空返回；`embedding` 列预留 `vector(8)` 恒 NULL。待真实 embedding 服务接入后再启用向量通道与 HNSW 索引。
+- **抽取式生成 ≠ LLM**：默认 real 路径生成器为 `ExtractiveGenerator`（S2 实现），答案由命中片段抽取拼接，`model='extractive-evidence'`，`usage` 为 `null / unknown`；不代表已接入大模型。
+- **索引 / KB / 文档管理端点仍阻塞**：本期入库脚本只服务 `docs/migration` 示例 KB；KB、文档、索引版本的在线创建/重建/激活端点未装配，原因：
+  1. 无真实 embedding provider，无法为新文档生成向量；
+  2. 无 DOCX/PDF 等复杂格式解析管线（本期仅 markdown 切块）；
+  3. 附件不落盘、不进入索引。
   在此之前不提供返回“索引成功”的占位端点，避免冒充真实索引结果。
 - **其余管理 API**：02 契约中保留的 queue 编辑、消息重新生成 / 反馈、Provider、Prompt、数据集、评测、成本、Console API 不在本次交付范围；附件 `GET/DELETE`、run `download/replay` 亦未装配。
 
-## 7. 验证记录（T-13 / T-15 / T-12）
+## 7. 验证记录
 
-- 单元/契约/集成测试：2026-11-23 收尾定向实测，vitest 全量 **27 文件 / 187 用例通过**（退出 0；其中 `apps/server` 12 文件 / 105 用例，`apps/client` 15 文件 / 82 用例）。计数时点随并行分区新增用例浮动，以复核者整批全量复跑为准。
-- 类型检查：`@kore/share-type`、`@kore/server` 本轮 `tsc --noEmit` 退出 0；`@kore/client` 类型检查与前端构建由整批复核统一复跑。
-- smoke：`scripts/rag-smoke.ts` 上批退出 0（dots / template / stopped 三条闭环，`attempts=1`）；本轮未重跑。
+### 7.1 D-32 批次实测（2026-11-23，本地 PG 18.4 / KoreAi-paradedb）
+
+- 入库：`scripts/ingest-kb.ts` 首跑 1 库 / 14 文档 / 334 片段；复跑片段数保持 334（幂等）；BM25 索引 `knowledge_chunks_bm25_idx`；`public.knowledge_chunks` 保持 61 行未变。
+- 真实检索（real，示例 KB，query「模块 自治 布局 边界」）：`candidateCount=24`、`recalled=24`、`kept=4`、`cites=4`；`model='extractive-evidence'`；4 条 citation 均带真实 `documentName`，`score` 为真实 BM25 分数（35.86 / 13.85 / 11.02 / 9.40）。
+- 端口级只读探测（query「迁移 规范 契约」，limit 10）：BM25 命中 10 条，命中片段 `documentName` 非空。
+- 测试：`apps/server` 15 文件 / **124** 用例通过（含新增 `pg.real-kb.integration.test.ts` 3 用例、`architecture.module-layout.test.ts` 5 用例）；`tests/e2e` 2 文件 / **12** 用例通过（显式 fixture 来源，`model='fixture-llm'` 旧语义固定）。PG 不可达时真实库集成测试自动跳过。
+- 类型检查：`@kore/share-type`、`@kore/server` 本轮 `tsc --noEmit` 退出 0。
+
+### 7.3 返修批次实测（2026-11-24，本地 PG 18.4 / KoreAi-paradedb）
+
+- 缺陷1 查询塑形：自然问句「上传上限是多少」经 `shapeQueryText` 剥离虚词后塑形为「上传上限」再进 BM25；真实路径 `gate=pass`、`status=ok`、`reasonCodes=[]`，`candidateCount=6`、`recalled=6`、`kept=3`、`cites=3`、证据 3 条 / 文档 3 个，`retrievalAttempts=1`，`model='extractive-evidence'`。3 条真实引用（`documentName` / 真实 BM25 score）：`04-实施路线与人工审查.md` 10.08、`07-外部多Agent开发与Git-Worktree规范.md` 9.35、`PRD.md` 7.46。
+- 缺陷2 旧修订残留：返修前基线 chunks 393（活跃 334 / 非活跃残留 59，revisions 15）；入库脚本接入 `pruneStaleRevisions` 后复跑收敛为 chunks **334**（活跃 334 / 残留 **0**，revisions **14**），再复跑一次仍 334（幂等成立）；`public.knowledge_chunks` 未触碰。
+- 测试：`apps/server` 16 文件 / **130** 用例通过（含新增 `query-text.test.ts` 5 用例、`pg.real-kb.integration.test.ts` 4 用例含 prune 断言）；`tests/e2e` 2 文件 / **12** 用例通过。PG 不可达时真实库集成测试自动跳过。
+- 类型检查：`@kore/share-type`、`@kore/server` 本轮 `tsc --noEmit` 退出 0。
+
+### 7.2 历史记录（T-13 / T-15 / T-12）
+
+- 单元/契约/集成测试：上批 vitest 全量 27 文件 / 187 用例通过；计数时点随并行分区新增用例浮动，以复核者整批全量复跑为准。
+- smoke：`scripts/rag-smoke.ts` 上批退出 0（dots / template / stopped 三条闭环，`attempts=1`）。
 - TDD 证据（`docs/evidence/`）：
   - `TDD-RED-B1.log` / `TDD-GREEN-B1.log`：控制器 8 用例 RED → GREEN。
   - `TDD-RED-B2.log` / `TDD-GREEN-B2.log`：HTTP 适配器往返 3 用例 RED → GREEN。
   - `TDD-RED-B3.log` / `TDD-GREEN-B3.log`：真实 PG 检索端口 4 用例 RED（3 失败 / 1 通过）→ GREEN（4 通过，真实库 `kore_rag_test` 隔离 schema，用后自清理）。
   - `TDD-RED-B4.log` / `TDD-GREEN-B4.log`：会话历史 / run 列表 / 附件上传控制器 5 用例 RED（501 桩 → 断言失败）→ GREEN（5 通过）。
-  - `TDD-GREEN-B5.log`：HTTP 适配器往返接线回归 2 用例（会话列表 / 消息 / run 列表可读回；附件 201 与超限 400），随控制器 RED-B4 行为证据一并验证。
+  - `TDD-GREEN-B5.log`：HTTP 适配器往返接线回归 2 用例。
 - 集成测试在 DB 不可用时自动跳过（`dbAvailable=false`），不阻塞无 PG 环境的其余测试。
 
 ## 8. E2E 全链环节状态（E2E-001 对照）
@@ -257,10 +320,11 @@ fixture 诚实标注：
 | 环节 | 状态 | 落地方式 / 诚实阻塞说明 |
 | --- | --- | --- |
 | 上传 | **部分可用（fixture / 内存）** | `POST /api/chat/attachments` 只登记元数据（名称 / 大小 / 扩展名 / 时间），`storage='memory-fixture'`；不落盘、不解析内容、不进入检索。50MB 硬上限沿用 D-13，未调大。 |
-| 索引 | **阻塞** | 缺真实 embedding provider（无法生成向量写入 `knowledge_chunks.embedding`）；缺文档解析 / 切块 / 修订管线；生产 schema 版本号未登记。未提供返回“索引成功”的占位端点；`public` 既有 Demo 表只读未写。 |
-| 检索 | **可用（默认 fixture）** | 默认 HTTP 路径走内存 fixture 语料；`PgRetrievalPort`（PG 18.4 + vector 0.8.2 / pg_search 0.24.1）已用真实库集成测试验证，但**未注入默认模块**，`embed` 注入点待真实 embedding 服务接入。 |
+| 索引 | **示例 KB 已入库；管理端点仍阻塞** | `scripts/ingest-kb.ts` 把 `docs/migration/*.md` 切块写入 `kore` schema（334 片段）；在线 KB/文档/索引版本创建重建端点未装配（无 embedding provider、无复杂格式解析、附件不落盘）。 |
+| 检索 | **默认可用（真实 PG BM25）** | 默认 real 路径走 `PgRetrievalPort`（schema `kore`）；向量通道 `embed=null` 静默空返回。`?source=fixture` 显式回退内存 fixture 语料。 |
+| 生成 | **抽取式（real）/ fixture（回退）** | real：`ExtractiveGenerator`，`model='extractive-evidence'`，片段抽取不调 LLM；fixture：`createFixtureGenerator`，`model='fixture-llm'`，脚本计量。 |
 | 流 | **可用（内存回放）** | `POST /api/chat/stream` 返回 NDJSON 一次性回放；事件进程内登记，非长连接推送；终态互斥，末事件为终态。 |
-| 引用 | **可用** | 引用映射结果（`citations` / `citationErrors`）在 `GET /api/runs/:runId` payload 与流事件 `citations.ready` 中；契约未设独立引用端点，越界 / 悬空编号进 `citationErrors`，不静默丢弃。 |
+| 引用 | **可用** | `citations` / `citationErrors` 在 `GET /api/runs/:runId` payload 与流事件 `citations.ready` 中；`documentName` / `score` 取真实命中值，无来源为 null；越界 / 悬空编号进 `citationErrors`，不静默丢弃。 |
 | trace | **部分可用（内存）** | `GET /api/runs/:runId` 返回完整 `RunPayload.trace`；`GET /api/runs` 提供追踪面板列表索引。trace 随 run 进程内登记，重启丢失；持久化 span/hit/citation 表未落地。 |
 | 历史 | **部分可用（内存派生）** | `GET /api/conversations`、`GET /api/conversations/:conversationId/messages` 由已登记 run 分组配对派生；无独立会话 / 消息表，重启后历史不可见。 |
 

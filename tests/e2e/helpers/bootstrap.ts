@@ -3,8 +3,8 @@
  * 不依赖外部常驻服务；run / 历史 / 附件登记均为进程内存（BACKEND-INTEGRATION §2/§6）。
  */
 import type { Server } from 'node:http'
-import { createChatModule } from '../../../apps/server/src/http/chat.module.js'
-import { createHttpServer } from '../../../apps/server/src/http/http.adapter.js'
+import { createChatModule } from '../../../apps/server/src/modules/chat/chat.module.js'
+import { createHttpServer } from '../../../apps/server/src/bootstrap/http.adapter.js'
 
 export interface E2eServer {
   server: Server
@@ -12,8 +12,12 @@ export interface E2eServer {
   close: () => Promise<void>
 }
 
+/**
+ * E2E 进程内 bootstrap：显式装配 fixture 来源（内存语料 + fixture 生成器，model='fixture-llm'），
+ * 固定旧语义；真实 PG 路径由独立集成测试覆盖。不依赖外部常驻服务。
+ */
 export async function startE2eServer(): Promise<E2eServer> {
-  const module = createChatModule()
+  const module = createChatModule({ source: 'fixture' })
   const server = createHttpServer(module.controller)
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
   const address = server.address()

@@ -23,10 +23,15 @@ function importSpecifiers(source: string): string[] {
 }
 
 describe('MODE-004 RAG 架构边界', () => {
-  it('整个 modules 目录没有任何 Agent / recovery / 动态工具 import', () => {
+  it('modules 目录不引入 recovery / 动态工具；agent 边界仅由 agent 模块内部引用', () => {
+    const agentDir = join(modulesDir, 'agent')
     const offenders = collectTsFiles(modulesDir).flatMap((file) =>
       importSpecifiers(readFileSync(file, 'utf8'))
-        .filter((specifier) => /agent|recovery|tool-selector|candidate-filter/i.test(specifier))
+        .filter((specifier) => {
+          if (/recovery|tool-selector|candidate-filter/i.test(specifier)) return true
+          if (/agent/i.test(specifier)) return !file.startsWith(agentDir)
+          return false
+        })
         .map((specifier) => `${file} → ${specifier}`)
     )
 
@@ -43,17 +48,17 @@ describe('MODE-004 RAG 架构边界', () => {
   })
 
   it('retrieval 模块不依赖 runs，避免 RAG 反向耦合', () => {
-    const files = readdirSync(join(modulesDir, 'retrieval')).filter((name) => name.endsWith('.ts'))
+    const files = collectTsFiles(join(modulesDir, 'retrieval'))
 
     for (const file of files) {
-      const specifiers = importSpecifiers(readModule(`retrieval/${file}`))
+      const specifiers = importSpecifiers(readFileSync(file, 'utf8'))
       const forbidden = specifiers.filter((specifier) => /runs\//.test(specifier))
       expect(forbidden).toEqual([])
     }
   })
 
   it('process-narrative 不调用模型或 provider（模板只能由事实生成）', () => {
-    const source = readModule('runs/process-narrative.ts')
+    const source = readModule('runs/internal/process-narrative.ts')
 
     expect(importSpecifiers(source).filter((specifier) => /provider|generator|llm/i.test(specifier))).toEqual([])
     expect(source).not.toMatch(/Math\.random/)

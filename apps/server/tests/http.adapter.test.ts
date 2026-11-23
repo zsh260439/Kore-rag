@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Server } from 'node:http'
-import { createChatModule } from '../src/http/chat.module.js'
-import { createHttpServer } from '../src/http/http.adapter.js'
+import { createChatModule } from '../src/modules/chat/chat.module.js'
+import { createHttpServer } from '../src/bootstrap/http.adapter.js'
 import { createGenerator } from './fixtures/generator.js'
 import { CORPUS } from './fixtures/corpus.js'
 
