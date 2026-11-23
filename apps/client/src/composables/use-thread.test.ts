@@ -120,17 +120,17 @@ describe('THREAD-002 事件流消费', () => {
     expect(assistant.status).toBe('ok')
   })
 
-  it('process.narrative 写入过程文案与 template 类型', async () => {
+  it('process.narrative 只写入过程文案，过程 kind 不从事件反推', async () => {
     const fake = createFakeTransport()
     fake.setEvents([
-      makeEvent(1, 'process.narrative', { kind: 'template', text: '正在比对证据条目…' }),
+      makeEvent(1, 'process.narrative', { narrativeId: 'narrative-run-1-1', text: '正在比对证据条目…', facts: {} }),
       makeEvent(2, 'run.completed', { status: 'ok' })
     ])
     const thread = createThread(fake)
 
     await thread.send('conv-1', '问题')
 
-    expect(thread.messages.value[1].process).toMatchObject({ kind: 'template', narrative: '正在比对证据条目…' })
+    expect(thread.messages.value[1].process).toMatchObject({ kind: 'dots', narrative: '正在比对证据条目…' })
   })
 
   it('run.failed 落 err 终态并保留结构化错误', async () => {

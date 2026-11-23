@@ -1,8 +1,6 @@
-import type { ProcessKind, PublicError } from '@kore/share-type'
+import type { PublicError } from '@kore/share-type'
 import type { ThreadMessage } from '../types/thread'
 import type { RunEventEnvelope } from './chat-transport'
-
-const PROCESS_KINDS: readonly ProcessKind[] = ['dots', 'template', 'reasoning']
 
 function normalizeError(value: unknown): PublicError | null {
   if (!value || typeof value !== 'object') return null
@@ -28,10 +26,6 @@ export function applyRunEvent(message: ThreadMessage, event: RunEventEnvelope): 
     }
     case 'process.narrative': {
       if (!message.process) return
-      const kind = event.data.kind
-      if (typeof kind === 'string' && PROCESS_KINDS.includes(kind as ProcessKind)) {
-        message.process.kind = kind as ProcessKind
-      }
       message.process.narrative = typeof event.data.text === 'string' ? event.data.text : ''
       return
     }
