@@ -1,64 +1,220 @@
 import { describe, expect, it } from 'vitest'
-import { useThread } from './use-thread'
+import { useThread, type ThreadOptions } from './use-thread'
+import type { ChatTransport, RunEventEnvelope, TransportResponse } from '../api/chat-transport'
 
-function createThread() {
-  let n = 0
-
-  return useThread({ now: () => '09:20', nextId: () => `t-${(n += 1)}` })
+function makeEvent(seq: number, type: string, data: Record<string, unknown>): RunEventEnvelope {
+  return { v: 1, runId: 'run-1', seq, type, occurredAt: '2026-11-23T00:00:00.000Z', data }
 }
 
-describe('THREAD-001 发送', () => {
-  it('空输入与纯空白不发送，也不产生消息', () => {
-    const thread = createThread()
+interface FakeTransport {
+  transport: ChatTransport
+  createCalls: Array<{ conversationId: string; body: Record<string, unknown> }>
+  cancelCalls: Array<{ runId: string; reason?: string }>
+  setCreateResponse: (response: TransportResponse) => void
+  setEvents: (events: RunEventEnvelope[]) => void
+}
 
-    thread.send('   ')
+function createFakeTransport(): FakeTransport {
+  const createCalls: FakeTransport['createCalls'] = []
+  const cancelCalls: FakeTransport['cancelCalls'] = []
+  let createResponse: TransportResponse = { status: 201, body: { ok: true, snapshot: { runId: 'run-1' } } }
+  let events: RunEventEnvelope[] = []
+
+  const transport: ChatTransport = {
+    async createMessage(conversationId, body) {
+      createCalls.push({ conversationId, body: body as unknown as Record<string, unknown> })
+      return createResponse
+    },
+    async openStream(runId) {
+      void runId
+      return { status: 200, body: { events } }
+    },
+    async cancel(runId, reason) {
+      cancelCalls.push({ runId, reason })
+      return { status: 200, body: { ok: true, runId, cancelled: true } }
+    }
+  }
+
+  return {
+    transport,
+    createCalls,
+    cancelCalls,
+    setCreateResponse: (response) => {
+      createResponse = response
+    },
+    setEvents: (next) => {
+      events = next
+    }
+  }
+}
+
+function createThread(fake: FakeTransport) {
+  let n = 0
+  const options: ThreadOptions = {
+    now: () => '09:20',
+    nextId: () => `t-${(n += 1)}`,
+    transport: fake.transport
+  }
+  return useThread(options)
+}
+
+describe('THREAD-001 发送守卫与受理请求体', () => {
+  it('空输入与纯空白不发送，也不产生消息', () => {
+    const fake = createFakeTransport()
+    const thread = createThread(fake)
+
+    thread.send('conv-1', '   ')
 
     expect(thread.messages.value).toHaveLength(0)
     expect(thread.canSend.value).toBe(false)
+    expect(fake.createCalls).toHaveLength(0)
   })
 
-  it('发送后先落一条用户消息，再落一条 dots 态的助手消息', () => {
-    const thread = createThread()
+  it('受理请求带 conversationId、rag/!think 选项与裁剪后的 query', async () => {
+    const fake = createFakeTransport()
+    const thread = createThread(fake)
 
-    thread.send('偏差记录要留哪些字段？')
+    await thread.send('conv-1', '  偏差记录要留哪些字段？  ')
 
-    expect(thread.messages.value).toHaveLength(2)
-    expect(thread.messages.value[0]).toMatchObject({ role: 'user', text: '偏差记录要留哪些字段？', status: 'ok' })
-    expect(thread.messages.value[1].role).toBe('assistant')
-    expect(thread.messages.value[1].status).toBe('run')
-    expect(thread.messages.value[1].text).toBe('')
-    expect(thread.messages.value[1].process).toEqual({ kind: 'dots', narrative: '', hasAnswerDelta: false })
-    expect(thread.running.value).toBe(true)
+    const body = fake.createCalls[0].body
+    expect(fake.createCalls[0].conversationId).toBe('conv-1')
+    expect(body.query).toBe('偏差记录要留哪些字段？')
+    expect(body.mode).toBe('rag')
+    expect(body.think).toBe(false)
+    expect(body.web).toBe(false)
+    expect(body.kbIds).toEqual([])
+    expect(body.documentIds).toEqual([])
+    expect(typeof body.clientMessageId).toBe('string')
   })
 
-  it('生成中再次发送被忽略，不重复入队', () => {
-    const thread = createThread()
+  it('生成中再次发送被忽略，不重复入队', async () => {
+    const fake = createFakeTransport()
+    const thread = createThread(fake)
 
-    thread.send('第一个问题')
-    thread.send('第二个问题')
+    thread.send('conv-1', '第一个问题')
+    thread.send('conv-1', '第二个问题')
+    await thread.send('conv-1', '第三个问题')
 
+    expect(fake.createCalls).toHaveLength(1)
     expect(thread.messages.value).toHaveLength(2)
     expect(thread.draft.value).toBe('')
   })
 })
 
-describe('THREAD-002 停止', () => {
-  it('停止把进行中的助手消息置为 stopped，不编造回答', () => {
-    const thread = createThread()
-    thread.send('问题')
+describe('THREAD-002 事件流消费', () => {
+  it('answer.delta 累加正文并标记已出答案，completed 落 ok 终态', async () => {
+    const fake = createFakeTransport()
+    fake.setEvents([
+      makeEvent(1, 'answer.delta', { text: '偏差记录' }),
+      makeEvent(2, 'answer.delta', { text: '需要保留编号与结论。' }),
+      makeEvent(3, 'run.completed', { status: 'ok' })
+    ])
+    const thread = createThread(fake)
 
-    thread.stop()
+    await thread.send('conv-1', '偏差记录要留哪些字段？')
+
+    const assistant = thread.messages.value[1]
+    expect(assistant.runId).toBe('run-1')
+    expect(assistant.text).toBe('偏差记录需要保留编号与结论。')
+    expect(assistant.process?.hasAnswerDelta).toBe(true)
+    expect(assistant.status).toBe('ok')
+  })
+
+  it('process.narrative 写入过程文案与 template 类型', async () => {
+    const fake = createFakeTransport()
+    fake.setEvents([
+      makeEvent(1, 'process.narrative', { kind: 'template', text: '正在比对证据条目…' }),
+      makeEvent(2, 'run.completed', { status: 'ok' })
+    ])
+    const thread = createThread(fake)
+
+    await thread.send('conv-1', '问题')
+
+    expect(thread.messages.value[1].process).toMatchObject({ kind: 'template', narrative: '正在比对证据条目…' })
+  })
+
+  it('run.failed 落 err 终态并保留结构化错误', async () => {
+    const fake = createFakeTransport()
+    fake.setEvents([
+      makeEvent(1, 'run.failed', {
+        status: 'err',
+        error: { code: 'EMPTY_MODEL_RESPONSE', message: 'provider 返回空回答', stage: '生成', details: null, requestId: null, spanId: 'span-1' }
+      })
+    ])
+    const thread = createThread(fake)
+
+    await thread.send('conv-1', '问题')
+
+    const assistant = thread.messages.value[1]
+    expect(assistant.status).toBe('err')
+    expect(assistant.error?.code).toBe('EMPTY_MODEL_RESPONSE')
+    expect(assistant.error?.message).toBe('provider 返回空回答')
+  })
+
+  it('run.cancelled 落 stopped 终态', async () => {
+    const fake = createFakeTransport()
+    fake.setEvents([makeEvent(1, 'run.cancelled', { status: 'stopped' })])
+    const thread = createThread(fake)
+
+    await thread.send('conv-1', '问题')
 
     expect(thread.messages.value[1].status).toBe('stopped')
-    expect(thread.messages.value[1].text).toBe('')
-    expect(thread.running.value).toBe(false)
+  })
+})
+
+describe('THREAD-003 受理与流错误路径', () => {
+  it('400 受理失败落 err 结构化错误，不订阅事件流', async () => {
+    const fake = createFakeTransport()
+    fake.setCreateResponse({ status: 400, body: { ok: false, status: 400, code: 'INVALID_INPUT', message: 'query 不能为空' } })
+    const thread = createThread(fake)
+
+    await thread.send('conv-1', '问题')
+
+    const assistant = thread.messages.value[1]
+    expect(assistant.status).toBe('err')
+    expect(assistant.error?.code).toBe('INVALID_INPUT')
+    expect(assistant.error?.message).toBe('query 不能为空')
+  })
+
+  it('流订阅 404 落 err 终态', async () => {
+    const fake = createFakeTransport()
+    fake.setEvents([])
+    const thread = createThread(fake)
+    fake.transport.openStream = async () => ({
+      status: 404,
+      body: { ok: false, status: 404, code: 'RUN_NOT_FOUND', message: '资源不存在', events: [] }
+    })
+
+    await thread.send('conv-1', '问题')
+
+    const assistant = thread.messages.value[1]
+    expect(assistant.status).toBe('err')
+    expect(assistant.error?.code).toBe('RUN_NOT_FOUND')
+  })
+})
+
+describe('THREAD-004 停止', () => {
+  it('停止携带 runId 调用真实 cancel，并保留部分正文', async () => {
+    const fake = createFakeTransport()
+    fake.setEvents([makeEvent(1, 'answer.delta', { text: '部分回答' })])
+    const thread = createThread(fake)
+
+    await thread.send('conv-1', '问题')
+    thread.messages.value[1].status = 'run'
+    await thread.stop()
+
+    expect(fake.cancelCalls[0].runId).toBe('run-1')
+    expect(thread.messages.value[1].status).toBe('stopped')
+    expect(thread.messages.value[1].text).toBe('部分回答')
   })
 
   it('没有进行中的消息时停止是无操作', () => {
-    const thread = createThread()
+    const fake = createFakeTransport()
+    const thread = createThread(fake)
 
     thread.stop()
 
     expect(thread.messages.value).toHaveLength(0)
+    expect(fake.cancelCalls).toHaveLength(0)
   })
 })

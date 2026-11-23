@@ -1,0 +1,50 @@
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90mC:/Users/123/Desktop/kore-rag[39m
+
+ [31m❯[39m apps/client/src/composables/use-scroll-follow.test.ts [2m([22m[2m7 tests[22m[2m | [22m[31m3 failed[39m[2m)[22m[90m 11[2mms[22m[39m
+[31m   [31m×[31m THREAD-SCROLL-002 新内容贴底[2m > [22m跟随中 stick 调用贴底[90m 4[2mms[22m[31m[39m
+[31m     → expected "spy" to be called 1 times, but got 0 times[39m
+[31m   [31m×[31m THREAD-SCROLL-003 滚动锚定裁决[2m > [22mscrollTop 明显变小（用户上滑）时取消跟随[90m 2[2mms[22m[31m[39m
+[31m     → expected true to be false // Object.is equality[39m
+[31m   [31m×[31m THREAD-SCROLL-003 滚动锚定裁决[2m > [22m回到底部 48px 间隙内恢复自动跟随[90m 1[2mms[22m[31m[39m
+[31m     → expected false to be true // Object.is equality[39m
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  apps/client/src/composables/use-scroll-follow.test.ts > THREAD-SCROLL-002 新内容贴底 > 跟随中 stick 调用贴底
+AssertionError: expected "spy" to be called 1 times, but got 0 times
+ ❯ apps/client/src/composables/use-scroll-follow.test.ts:34:28
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  apps/client/src/composables/use-scroll-follow.test.ts > THREAD-SCROLL-003 滚动锚定裁决 > scrollTop 明显变小（用户上滑）时取消跟随
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ apps/client/src/composables/use-scroll-follow.test.ts:55:30
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  apps/client/src/composables/use-scroll-follow.test.ts > THREAD-SCROLL-003 滚动锚定裁决 > 回到底部 48px 间隙内恢复自动跟随
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ apps/client/src/composables/use-scroll-follow.test.ts:65:30
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m3 failed[39m[22m[2m | [22m[1m[32m4 passed[39m[22m[90m (7)[39m
+[2m   Start at [22m 21:06:33
+[2m   Duration [22m 635ms[2m (transform 51ms, setup 0ms, collect 126ms, tests 11ms, environment 0ms, prepare 237ms)[22m
+

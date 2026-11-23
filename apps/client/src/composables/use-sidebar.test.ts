@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { useSidebar } from './use-sidebar'
 
+const NOW = new Date(2026, 10, 23, 9, 41, 0).getTime()
+
 function createSidebar() {
   let n = 0
-  return useSidebar({ nextId: () => `c-${(n += 1)}` })
+  return useSidebar({ nextId: () => `c-${(n += 1)}`, now: () => NOW })
 }
 
 describe('SIDEBAR-001 视图切换', () => {
@@ -130,5 +132,39 @@ describe('SIDEBAR-007 会话草稿', () => {
     sidebar.active.value.draft = '第二个草稿'
     sidebar.select(firstId)
     expect(sidebar.active.value.draft).toBe('第一个草稿')
+  })
+})
+
+describe('SIDEBAR-008 会话分组与相对时间', () => {
+  it('新会话没有时间戳：分组为 null，相对时间显示 —', () => {
+    const sidebar = createSidebar()
+
+    expect(sidebar.entries.value).toHaveLength(1)
+    const entry = sidebar.entries.value[0]
+    expect(entry.conversation.id).toBe(sidebar.active.value.id)
+    expect(entry.group).toBeNull()
+    expect(entry.time).toBe('—')
+  })
+
+  it('发送消息后 touchActive 打上当前时间戳，entries 派生今天分组与时分', () => {
+    const sidebar = createSidebar()
+
+    sidebar.touchActive()
+
+    expect(sidebar.active.value.updatedAt).toBe(NOW)
+    const entry = sidebar.entries.value[0]
+    expect(entry.group).toBe('今天')
+    expect(entry.time).toBe('09:41')
+  })
+
+  it('entries 跟随搜索过滤结果', () => {
+    const sidebar = createSidebar()
+    sidebar.renameActive('冷链药品运输温度要求')
+    sidebar.create()
+    sidebar.renameActive('偏差记录的字段口径')
+
+    sidebar.query.value = '冷链'
+
+    expect(sidebar.entries.value.map((item) => item.conversation.title)).toEqual(['冷链药品运输温度要求'])
   })
 })

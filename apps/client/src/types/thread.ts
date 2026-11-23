@@ -14,6 +14,8 @@ export interface ThreadMessage {
   at: string
   text: string
   status: RunStatus
+  /** 后端 run 标识；受理成功后回填，停止/流订阅复用。 */
+  runId?: string | null
   process?: MessageProcess
   error?: PublicError
 }

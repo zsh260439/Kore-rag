@@ -10,6 +10,7 @@
     @keydown.space.prevent="emit('select')"
   >
     <span class="min-w-0 flex-1 truncate">{{ title }}</span>
+    <span class="shrink-0 text-[11px] font-normal tabular-nums text-ink4">{{ time }}</span>
     <button
       type="button"
       class="opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
@@ -24,6 +25,6 @@
 <script setup lang="ts">
 import AppIcon from '../ui/AppIcon.vue'
 
-defineProps<{ title: string; active?: boolean }>()
+defineProps<{ title: string; time: string; active?: boolean }>()
 const emit = defineEmits<{ select: []; remove: [] }>()
 </script>

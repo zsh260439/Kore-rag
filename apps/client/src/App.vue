@@ -4,7 +4,7 @@
       v-if="view !== 'eval'"
       v-model:query="query"
       :view="view"
-      :conversations="filtered"
+      :entries="entries"
       :active-id="active.id"
       :collapsed="collapsed"
       @navigate="go"
@@ -19,6 +19,7 @@
       :key="active.id"
       :conversation="active"
       @rename="renameActive"
+      @touch="touchActive"
     />
     <WorkspacePage v-else-if="view === 'kb'" view="kb" />
     <WorkspacePage v-else-if="view === 'trace'" view="trace" />
@@ -41,8 +42,9 @@ import { useToast } from './composables/use-toast'
 import type { ThreadMessage } from './types/thread'
 
 let sequence = 0
-const { view, active, filtered, query, collapsed, go, toggleCollapsed, create, select, remove, renameActive } = useSidebar({
-  nextId: () => `c-${(sequence += 1)}`
+const { view, active, entries, query, collapsed, go, toggleCollapsed, create, select, remove, renameActive, touchActive } = useSidebar({
+  nextId: () => `c-${(sequence += 1)}`,
+  now: () => Date.now()
 })
 
 const gridClass = computed(() => {

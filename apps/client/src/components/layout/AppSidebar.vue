@@ -53,21 +53,22 @@
         </label>
 
         <div class="flex-1 overflow-auto px-[3px] pb-2.5" role="list">
-          <div v-if="conversations.length === 0" class="px-2 pt-[14px] pb-[6px] text-[10px] leading-[10px] font-medium text-ink4">
+          <div v-if="entries.length === 0" class="px-2 pt-[14px] pb-[6px] text-[10px] leading-[10px] font-medium text-ink4">
             没有匹配的会话
           </div>
-          <template v-for="(item, index) in conversations" :key="item.id">
+          <template v-for="(entry, index) in entries" :key="entry.conversation.id">
             <div
-              v-if="!query.trim() && (index === 0 || conversations[index - 1].group !== item.group)"
+              v-if="!query.trim() && entry.group && (index === 0 || entries[index - 1].group !== entry.group)"
               class="px-2 pt-[14px] pb-[6px] text-[10px] leading-[10px] font-medium text-ink4"
             >
-              {{ item.group }}
+              {{ entry.group }}
             </div>
             <ConversationRow
-              :title="item.title"
-              :active="item.id === activeId"
-              @select="emit('select', item.id)"
-              @remove="emit('remove', item.id)"
+              :title="entry.conversation.title"
+              :time="entry.time"
+              :active="entry.conversation.id === activeId"
+              @select="emit('select', entry.conversation.id)"
+              @remove="emit('remove', entry.conversation.id)"
             />
           </template>
         </div>
@@ -94,14 +95,14 @@
 </template>
 
 <script setup lang="ts">
-import type { SidebarConversation, SidebarView } from '../../composables/use-sidebar'
+import type { SidebarEntry, SidebarView } from '../../composables/use-sidebar'
 import AppIcon from '../ui/AppIcon.vue'
 import ConversationRow from './ConversationRow.vue'
 import SidebarNavItem from './SidebarNavItem.vue'
 
 defineProps<{
   view: SidebarView
-  conversations: SidebarConversation[]
+  entries: SidebarEntry[]
   activeId: string
   collapsed: boolean
 }>()

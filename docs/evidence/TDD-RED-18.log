@@ -1,0 +1,34 @@
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90mC:/Users/123/Desktop/kore-rag[39m
+
+ [31m❯[39m apps/client/src/composables/use-suggestion-pick.test.ts [2m([22m[2m3 tests[22m[2m | [22m[31m2 failed[39m[2m)[22m[90m 10[2mms[22m[39m
+[31m   [31m×[31m WELCOME-PICK-001 推荐问题填入草稿[2m > [22m点击推荐问题把问题原样写入会话草稿[90m 7[2mms[22m[31m[39m
+[31m     → expected '' to be '偏差发生后的首次处置时限是多久？' // Object.is equality[39m
+[31m   [31m×[31m WELCOME-PICK-001 推荐问题填入草稿[2m > [22m填入后请求输入区聚焦[90m 1[2mms[22m[31m[39m
+[31m     → expected "spy" to be called 1 times, but got 0 times[39m
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  apps/client/src/composables/use-suggestion-pick.test.ts > WELCOME-PICK-001 推荐问题填入草稿 > 点击推荐问题把问题原样写入会话草稿
+AssertionError: expected '' to be '偏差发生后的首次处置时限是多久？' // Object.is equality
+
+- Expected
++ Received
+
+- 偏差发生后的首次处置时限是多久？
+
+ ❯ apps/client/src/composables/use-suggestion-pick.test.ts:19:25
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  apps/client/src/composables/use-suggestion-pick.test.ts > WELCOME-PICK-001 推荐问题填入草稿 > 填入后请求输入区聚焦
+AssertionError: expected "spy" to be called 1 times, but got 0 times
+ ❯ apps/client/src/composables/use-suggestion-pick.test.ts:27:19
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m2 failed[39m[22m[2m | [22m[1m[32m1 passed[39m[22m[90m (3)[39m
+[2m   Start at [22m 21:10:07
+[2m   Duration [22m 628ms[2m (transform 39ms, setup 0ms, collect 128ms, tests 10ms, environment 0ms, prepare 231ms)[22m
+

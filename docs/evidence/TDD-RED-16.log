@@ -1,0 +1,149 @@
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90mC:/Users/123/Desktop/kore-rag[39m
+
+ [31m❯[39m apps/client/src/utils/conversation-time.test.ts [2m([22m[2m9 tests[22m[2m | [22m[31m7 failed[39m[2m)[22m[90m 13[2mms[22m[39m
+[31m   [31m×[31m SIDEBAR-008 会话分组派生[2m > [22m同一天归入「今天」[90m 5[2mms[22m[31m[39m
+[31m     → expected null to be '今天' // Object.is equality[39m
+[31m   [31m×[31m SIDEBAR-008 会话分组派生[2m > [22m前一天归入「昨天」[90m 1[2mms[22m[31m[39m
+[31m     → expected null to be '昨天' // Object.is equality[39m
+[31m   [31m×[31m SIDEBAR-008 会话分组派生[2m > [22m更早日期兜底归入「更早」[90m 1[2mms[22m[31m[39m
+[31m     → expected null to be '更早' // Object.is equality[39m
+[31m   [31m×[31m SIDEBAR-008 会话分组派生[2m > [22m跨零点边界：昨天 23:59 相对今天 00:30 仍属「昨天」[90m 0[2mms[22m[31m[39m
+[31m     → expected null to be '昨天' // Object.is equality[39m
+[31m   [31m×[31m SIDEBAR-008 相对时间派生[2m > [22m今天显示时分[90m 2[2mms[22m[31m[39m
+[31m     → expected '—' to be '09:41' // Object.is equality[39m
+[31m   [31m×[31m SIDEBAR-008 相对时间派生[2m > [22m昨天显示「昨天」[90m 1[2mms[22m[31m[39m
+[31m     → expected '—' to be '昨天' // Object.is equality[39m
+[31m   [31m×[31m SIDEBAR-008 相对时间派生[2m > [22m更早日期显示月-日[90m 1[2mms[22m[31m[39m
+[31m     → expected '—' to be '11-12' // Object.is equality[39m
+ [31m❯[39m apps/client/src/composables/use-sidebar.test.ts [2m([22m[2m13 tests[22m[2m | [22m[31m3 failed[39m[2m)[22m[90m 15[2mms[22m[39m
+[31m   [31m×[31m SIDEBAR-008 会话分组与相对时间[2m > [22m新会话没有时间戳：分组为 null，相对时间显示 —[90m 7[2mms[22m[31m[39m
+[31m     → expected [] to have a length of 1 but got +0[39m
+[31m   [31m×[31m SIDEBAR-008 会话分组与相对时间[2m > [22m发送消息后 touchActive 打上当前时间戳，entries 派生今天分组与时分[90m 1[2mms[22m[31m[39m
+[31m     → Cannot read properties of undefined (reading 'group')[39m
+[31m   [31m×[31m SIDEBAR-008 会话分组与相对时间[2m > [22mentries 跟随搜索过滤结果[90m 1[2mms[22m[31m[39m
+[31m     → expected [] to deeply equal [ '冷链药品运输温度要求' ][39m
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 10 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  apps/client/src/composables/use-sidebar.test.ts > SIDEBAR-008 会话分组与相对时间 > 新会话没有时间戳：分组为 null，相对时间显示 —
+AssertionError: expected [] to have a length of 1 but got +0
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ apps/client/src/composables/use-sidebar.test.ts:142:35
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/10]⎯
+
+ FAIL  apps/client/src/composables/use-sidebar.test.ts > SIDEBAR-008 会话分组与相对时间 > 发送消息后 touchActive 打上当前时间戳，entries 派生今天分组与时分
+TypeError: Cannot read properties of undefined (reading 'group')
+ ❯ apps/client/src/composables/use-sidebar.test.ts:156:18
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/10]⎯
+
+ FAIL  apps/client/src/composables/use-sidebar.test.ts > SIDEBAR-008 会话分组与相对时间 > entries 跟随搜索过滤结果
+AssertionError: expected [] to deeply equal [ '冷链药品运输温度要求' ]
+
+- Expected
++ Received
+
+- Array [
+-   "冷链药品运输温度要求",
+- ]
++ Array []
+
+ ❯ apps/client/src/composables/use-sidebar.test.ts:168:74
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/10]⎯
+
+ FAIL  apps/client/src/utils/conversation-time.test.ts > SIDEBAR-008 会话分组派生 > 同一天归入「今天」
+AssertionError: expected null to be '今天' // Object.is equality
+
+- Expected: 
+"今天"
+
++ Received: 
+null
+
+ ❯ apps/client/src/utils/conversation-time.test.ts:17:61
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/10]⎯
+
+ FAIL  apps/client/src/utils/conversation-time.test.ts > SIDEBAR-008 会话分组派生 > 前一天归入「昨天」
+AssertionError: expected null to be '昨天' // Object.is equality
+
+- Expected: 
+"昨天"
+
++ Received: 
+null
+
+ ❯ apps/client/src/utils/conversation-time.test.ts:21:61
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/10]⎯
+
+ FAIL  apps/client/src/utils/conversation-time.test.ts > SIDEBAR-008 会话分组派生 > 更早日期兜底归入「更早」
+AssertionError: expected null to be '更早' // Object.is equality
+
+- Expected: 
+"更早"
+
++ Received: 
+null
+
+ ❯ apps/client/src/utils/conversation-time.test.ts:25:61
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/10]⎯
+
+ FAIL  apps/client/src/utils/conversation-time.test.ts > SIDEBAR-008 会话分组派生 > 跨零点边界：昨天 23:59 相对今天 00:30 仍属「昨天」
+AssertionError: expected null to be '昨天' // Object.is equality
+
+- Expected: 
+"昨天"
+
++ Received: 
+null
+
+ ❯ apps/client/src/utils/conversation-time.test.ts:30:67
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/10]⎯
+
+ FAIL  apps/client/src/utils/conversation-time.test.ts > SIDEBAR-008 相对时间派生 > 今天显示时分
+AssertionError: expected '—' to be '09:41' // Object.is equality
+
+Expected: "09:41"
+Received: "—"
+
+ ❯ apps/client/src/utils/conversation-time.test.ts:40:56
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/10]⎯
+
+ FAIL  apps/client/src/utils/conversation-time.test.ts > SIDEBAR-008 相对时间派生 > 昨天显示「昨天」
+AssertionError: expected '—' to be '昨天' // Object.is equality
+
+Expected: "昨天"
+Received: "—"
+
+ ❯ apps/client/src/utils/conversation-time.test.ts:44:56
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/10]⎯
+
+ FAIL  apps/client/src/utils/conversation-time.test.ts > SIDEBAR-008 相对时间派生 > 更早日期显示月-日
+AssertionError: expected '—' to be '11-12' // Object.is equality
+
+Expected: "11-12"
+Received: "—"
+
+ ❯ apps/client/src/utils/conversation-time.test.ts:48:56
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/10]⎯
+
+[2m Test Files [22m [1m[31m2 failed[39m[22m[90m (2)[39m
+[2m      Tests [22m [1m[31m10 failed[39m[22m[2m | [22m[1m[32m12 passed[39m[22m[90m (22)[39m
+[2m   Start at [22m 21:01:50
+[2m   Duration [22m 706ms[2m (transform 68ms, setup 0ms, collect 187ms, tests 28ms, environment 0ms, prepare 579ms)[22m
+

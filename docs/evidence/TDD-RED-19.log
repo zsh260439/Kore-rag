@@ -1,0 +1,224 @@
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90mC:/Users/123/Desktop/kore-rag[39m
+
+ [31m❯[39m apps/client/src/api/chat-transport.test.ts [2m([22m[2m2 tests[22m[2m | [22m[31m2 failed[39m[2m)[22m[90m 9[2mms[22m[39m
+[31m   [31m×[31m RUN-STREAM-001 NDJSON 解析[2m > [22m逐行解析为事件数组，保留事件类型与数据[90m 8[2mms[22m[31m[39m
+[31m     → expected [] to have a length of 2 but got +0[39m
+[31m   [31m×[31m RUN-STREAM-001 NDJSON 解析[2m > [22m忽略空行与纯空白行[90m 1[2mms[22m[31m[39m
+[31m     → expected [] to have a length of 2 but got +0[39m
+ [31m❯[39m apps/client/src/composables/use-thread.test.ts [2m([22m[2m11 tests[22m[2m | [22m[31m9 failed[39m[2m)[22m[90m 20[2mms[22m[39m
+[31m   [31m×[31m THREAD-001 发送守卫与受理请求体[2m > [22m受理请求带 conversationId、rag/!think 选项与裁剪后的 query[90m 5[2mms[22m[31m[39m
+[31m     → Cannot read properties of undefined (reading 'body')[39m
+[31m   [31m×[31m THREAD-001 发送守卫与受理请求体[2m > [22m生成中再次发送被忽略，不重复入队[90m 3[2mms[22m[31m[39m
+[31m     → expected [] to have a length of 1 but got +0[39m
+[31m   [31m×[31m THREAD-002 事件流消费[2m > [22manswer.delta 累加正文并标记已出答案，completed 落 ok 终态[90m 1[2mms[22m[31m[39m
+[31m     → expected undefined to be 'run-1' // Object.is equality[39m
+[31m   [31m×[31m THREAD-002 事件流消费[2m > [22mprocess.narrative 写入过程文案与 template 类型[90m 3[2mms[22m[31m[39m
+[31m     → expected { kind: 'dots', narrative: '', …(1) } to match object { kind: 'template', …(1) }
+(1 matching property omitted from actual)[39m
+[31m   [31m×[31m THREAD-002 事件流消费[2m > [22mrun.failed 落 err 终态并保留结构化错误[90m 1[2mms[22m[31m[39m
+[31m     → expected 'run' to be 'err' // Object.is equality[39m
+[31m   [31m×[31m THREAD-002 事件流消费[2m > [22mrun.cancelled 落 stopped 终态[90m 1[2mms[22m[31m[39m
+[31m     → expected 'run' to be 'stopped' // Object.is equality[39m
+[31m   [31m×[31m THREAD-003 受理与流错误路径[2m > [22m400 受理失败落 err 结构化错误，不订阅事件流[90m 1[2mms[22m[31m[39m
+[31m     → expected 'run' to be 'err' // Object.is equality[39m
+[31m   [31m×[31m THREAD-003 受理与流错误路径[2m > [22m流订阅 404 落 err 终态[90m 1[2mms[22m[31m[39m
+[31m     → expected 'run' to be 'err' // Object.is equality[39m
+[31m   [31m×[31m THREAD-004 停止[2m > [22m停止携带 runId 调用真实 cancel，并保留部分正文[90m 1[2mms[22m[31m[39m
+[31m     → Cannot read properties of undefined (reading 'runId')[39m
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 11 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  apps/client/src/api/chat-transport.test.ts > RUN-STREAM-001 NDJSON 解析 > 逐行解析为事件数组，保留事件类型与数据
+AssertionError: expected [] to have a length of 2 but got +0
+
+- Expected
++ Received
+
+- 2
++ 0
+
+ ❯ apps/client/src/api/chat-transport.test.ts:14:20
+     12|     const events = parseNdjson(text)
+     13| 
+     14|     expect(events).toHaveLength(2)
+       |                    ^
+     15|     expect(events[0].type).toBe('run.accepted')
+     16|     expect(events[1].data).toEqual({ text: '偏差记录' })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/11]⎯
+
+ FAIL  apps/client/src/api/chat-transport.test.ts > RUN-STREAM-001 NDJSON 解析 > 忽略空行与纯空白行
+AssertionError: expected [] to have a length of 2 but got +0
+
+- Expected
++ Received
+
+- 2
++ 0
+
+ ❯ apps/client/src/api/chat-transport.test.ts:22:31
+     20|     const text = `${line(1, 'run.accepted', {})}\n\n   \n${line(2, 'ru…
+     21| 
+     22|     expect(parseNdjson(text)).toHaveLength(2)
+       |                               ^
+     23|   })
+     24| })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/11]⎯
+
+ FAIL  apps/client/src/composables/use-thread.test.ts > THREAD-001 发送守卫与受理请求体 > 受理请求带 conversationId、rag/!think 选项与裁剪后的 query
+TypeError: Cannot read properties of undefined (reading 'body')
+ ❯ apps/client/src/composables/use-thread.test.ts:79:38
+     77|     await thread.send('conv-1', '  偏差记录要留哪些字段？  ')
+     78| 
+     79|     const body = fake.createCalls[0].body
+       |                                      ^
+     80|     expect(fake.createCalls[0].conversationId).toBe('conv-1')
+     81|     expect(body.query).toBe('偏差记录要留哪些字段？')
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/11]⎯
+
+ FAIL  apps/client/src/composables/use-thread.test.ts > THREAD-001 发送守卫与受理请求体 > 生成中再次发送被忽略，不重复入队
+AssertionError: expected [] to have a length of 1 but got +0
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ apps/client/src/composables/use-thread.test.ts:98:30
+     96|     await thread.send('conv-1', '第三个问题')
+     97| 
+     98|     expect(fake.createCalls).toHaveLength(1)
+       |                              ^
+     99|     expect(thread.messages.value).toHaveLength(2)
+    100|     expect(thread.draft.value).toBe('')
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/11]⎯
+
+ FAIL  apps/client/src/composables/use-thread.test.ts > THREAD-002 事件流消费 > answer.delta 累加正文并标记已出答案，completed 落 ok 终态
+AssertionError: expected undefined to be 'run-1' // Object.is equality
+
+- Expected: 
+"run-1"
+
++ Received: 
+undefined
+
+ ❯ apps/client/src/composables/use-thread.test.ts:117:29
+    115| 
+    116|     const assistant = thread.messages.value[1]
+    117|     expect(assistant.runId).toBe('run-1')
+       |                             ^
+    118|     expect(assistant.text).toBe('偏差记录需要保留编号与结论。')
+    119|     expect(assistant.process?.hasAnswerDelta).toBe(true)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/11]⎯
+
+ FAIL  apps/client/src/composables/use-thread.test.ts > THREAD-002 事件流消费 > process.narrative 写入过程文案与 template 类型
+AssertionError: expected { kind: 'dots', narrative: '', …(1) } to match object { kind: 'template', …(1) }
+(1 matching property omitted from actual)
+
+- Expected
++ Received
+
+  Object {
+-   "kind": "template",
+-   "narrative": "正在比对证据条目…",
++   "kind": "dots",
++   "narrative": "",
+  }
+
+ ❯ apps/client/src/composables/use-thread.test.ts:133:46
+    131|     await thread.send('conv-1', '问题')
+    132| 
+    133|     expect(thread.messages.value[1].process).toMatchObject({ kind: 'te…
+       |                                              ^
+    134|   })
+    135| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/11]⎯
+
+ FAIL  apps/client/src/composables/use-thread.test.ts > THREAD-002 事件流消费 > run.failed 落 err 终态并保留结构化错误
+AssertionError: expected 'run' to be 'err' // Object.is equality
+
+Expected: "err"
+Received: "run"
+
+ ❯ apps/client/src/composables/use-thread.test.ts:149:30
+    147| 
+    148|     const assistant = thread.messages.value[1]
+    149|     expect(assistant.status).toBe('err')
+       |                              ^
+    150|     expect(assistant.error?.code).toBe('EMPTY_MODEL_RESPONSE')
+    151|     expect(assistant.error?.message).toBe('provider 返回空回答')
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/11]⎯
+
+ FAIL  apps/client/src/composables/use-thread.test.ts > THREAD-002 事件流消费 > run.cancelled 落 stopped 终态
+AssertionError: expected 'run' to be 'stopped' // Object.is equality
+
+Expected: "stopped"
+Received: "run"
+
+ ❯ apps/client/src/composables/use-thread.test.ts:161:45
+    159|     await thread.send('conv-1', '问题')
+    160| 
+    161|     expect(thread.messages.value[1].status).toBe('stopped')
+       |                                             ^
+    162|   })
+    163| })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/11]⎯
+
+ FAIL  apps/client/src/composables/use-thread.test.ts > THREAD-003 受理与流错误路径 > 400 受理失败落 err 结构化错误，不订阅事件流
+AssertionError: expected 'run' to be 'err' // Object.is equality
+
+Expected: "err"
+Received: "run"
+
+ ❯ apps/client/src/composables/use-thread.test.ts:174:30
+    172| 
+    173|     const assistant = thread.messages.value[1]
+    174|     expect(assistant.status).toBe('err')
+       |                              ^
+    175|     expect(assistant.error?.code).toBe('INVALID_INPUT')
+    176|     expect(assistant.error?.message).toBe('query 不能为空')
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/11]⎯
+
+ FAIL  apps/client/src/composables/use-thread.test.ts > THREAD-003 受理与流错误路径 > 流订阅 404 落 err 终态
+AssertionError: expected 'run' to be 'err' // Object.is equality
+
+Expected: "err"
+Received: "run"
+
+ ❯ apps/client/src/composables/use-thread.test.ts:190:30
+    188| 
+    189|     const assistant = thread.messages.value[1]
+    190|     expect(assistant.status).toBe('err')
+       |                              ^
+    191|     expect(assistant.error?.code).toBe('RUN_NOT_FOUND')
+    192|   })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/11]⎯
+
+ FAIL  apps/client/src/composables/use-thread.test.ts > THREAD-004 停止 > 停止携带 runId 调用真实 cancel，并保留部分正文
+TypeError: Cannot read properties of undefined (reading 'runId')
+ ❯ apps/client/src/composables/use-thread.test.ts:205:32
+    203|     await thread.stop()
+    204| 
+    205|     expect(fake.cancelCalls[0].runId).toBe('run-1')
+       |                                ^
+    206|     expect(thread.messages.value[1].status).toBe('stopped')
+    207|     expect(thread.messages.value[1].text).toBe('部分回答')
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/11]⎯
+
+[2m Test Files [22m [1m[31m2 failed[39m[22m[90m (2)[39m
+[2m      Tests [22m [1m[31m11 failed[39m[22m[2m | [22m[1m[32m2 passed[39m[22m[90m (13)[39m
+[2m   Start at [22m 21:41:56
+[2m   Duration [22m 678ms[2m (transform 48ms, setup 0ms, collect 182ms, tests 29ms, environment 0ms, prepare 493ms)[22m
+

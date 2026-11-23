@@ -17,6 +17,7 @@
 
 <script setup lang="ts">
 import { computed, ref, toRef } from 'vue'
+import { useSuggestionPick } from '../../composables/use-suggestion-pick'
 import { useThread } from '../../composables/use-thread'
 import type { SidebarConversation } from '../../composables/use-sidebar'
 import { welcomeSuggestions } from '../../dev/welcome-fixture'
@@ -26,7 +27,7 @@ import MessageTimeline from './MessageTimeline.vue'
 import WelcomeView from './WelcomeView.vue'
 
 const props = defineProps<{ conversation: SidebarConversation }>()
-const emit = defineEmits<{ rename: [title: string] }>()
+const emit = defineEmits<{ rename: [title: string]; touch: [] }>()
 
 let sequence = 0
 const messages = toRef(props.conversation, 'messages')
@@ -49,12 +50,13 @@ const stats = { ready: null, chunks: null, kbCount: null, pending: null }
 function submit() {
   if (!canSend.value) return
   const title = draft.value.trim()
-  send(draft.value)
+  send(props.conversation.id, draft.value)
+  emit('touch')
   if (props.conversation.title === '新会话') emit('rename', title)
 }
 
-function pick(question: string) {
-  draft.value = question
-  composer.value?.focus()
-}
+const { pick } = useSuggestionPick(draft, {
+  focus: () => composer.value?.focus(),
+  submit
+})
 </script>

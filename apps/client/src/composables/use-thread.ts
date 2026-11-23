@@ -1,44 +1,143 @@
 import { computed, ref, type Ref } from 'vue'
+import type { PublicError } from '@kore/share-type'
 import type { ThreadMessage } from '../types/thread'
+import { applyRunEvent } from '../api/run-events'
+import { createHttpTransport, type ChatTransport, type RunEventEnvelope, type TransportResponse } from '../api/chat-transport'
 
 export interface ThreadOptions {
   now: () => string
   nextId: () => string
+  transport?: ChatTransport
+}
+
+const FALLBACK_ERROR: PublicError = {
+  code: 'PROVIDER_ERROR',
+  message: '无法连接后端服务',
+  stage: null,
+  details: null,
+  requestId: null,
+  spanId: null
+}
+
+function errorFromResponse(status: number, body: unknown): PublicError {
+  if (body && typeof body === 'object') {
+    const record = body as Record<string, unknown>
+    if (typeof record.code === 'string') {
+      return {
+        code: record.code,
+        message: typeof record.message === 'string' ? record.message : '请求被拒绝',
+        stage: null,
+        details: null,
+        requestId: null,
+        spanId: null
+      }
+    }
+  }
+  return { ...FALLBACK_ERROR, message: `后端返回 ${status}` }
+}
+
+function readRunId(body: Record<string, unknown>): string | null {
+  if (typeof body.runId === 'string') return body.runId
+  const snapshot = body.snapshot
+  if (snapshot && typeof snapshot === 'object') {
+    const candidate = (snapshot as Record<string, unknown>).runId
+    if (typeof candidate === 'string') return candidate
+  }
+  return null
 }
 
 /**
- * 会话态：只做本地插入与停止，不伪造回答、不模拟流式。
- * 接后端后 send 改为创建 run，按事件流更新同一条助手消息。
+ * 会话态：send 创建真实 run 并订阅事件流回放，stop 调用真实 cancel。
+ * KB-only 固定 rag/!think；检索明细、引用等事件暂无渲染位，先不透传展示。
  */
 export function useThread(
   options: ThreadOptions,
   messages: Ref<ThreadMessage[]> = ref<ThreadMessage[]>([]),
   draft: Ref<string> = ref('')
 ) {
+  const transport = options.transport ?? createHttpTransport()
+
   const running = computed(() => messages.value.some((message) => message.status === 'run'))
   const canSend = computed(() => draft.value.trim() !== '' && !running.value)
 
-  function send(text: string) {
+  function failMessage(active: ThreadMessage, error: PublicError): void {
+    active.status = 'err'
+    active.error = error
+  }
+
+  async function submit(conversationId: string, assistant: ThreadMessage, query: string): Promise<void> {
+    try {
+      const created: TransportResponse = await transport.createMessage(conversationId, {
+        clientMessageId: assistant.id,
+        query,
+        mode: 'rag',
+        think: false,
+        web: false,
+        rewrite: false,
+        kbIds: [],
+        documentIds: [],
+        attachments: [],
+        clientConfigVersion: 0
+      })
+
+      if (created.status === 400 || created.status === 500) {
+        failMessage(assistant, errorFromResponse(created.status, created.body))
+        return
+      }
+
+      const body = (created.body ?? {}) as Record<string, unknown>
+      const runId = readRunId(body)
+      if (!runId) {
+        failMessage(assistant, { ...FALLBACK_ERROR, message: '受理响应缺少 runId' })
+        return
+      }
+      assistant.runId = runId
+
+      const stream = await transport.openStream(runId)
+      if (stream.status !== 200) {
+        failMessage(assistant, errorFromResponse(stream.status, stream.body))
+        return
+      }
+
+      const events = (stream.body as { events: RunEventEnvelope[] } | null)?.events ?? []
+      for (const event of events) applyRunEvent(assistant, event)
+    } catch {
+      if (assistant.status === 'run') failMessage(assistant, FALLBACK_ERROR)
+    }
+  }
+
+  function send(conversationId: string, text: string): Promise<void> {
     const query = text.trim()
-    if (!query || running.value) return
+    if (!query || running.value) return Promise.resolve()
 
     const id = options.nextId()
     const at = options.now()
     messages.value.push({ id: `${id}-u`, role: 'user', at, text: query, status: 'ok' })
-    messages.value.push({
+    const assistant: ThreadMessage = {
       id: `${id}-a`,
       role: 'assistant',
       at,
       text: '',
       status: 'run',
+      runId: null,
       process: { kind: 'dots', narrative: '', hasAnswerDelta: false }
-    })
+    }
+    messages.value.push(assistant)
     draft.value = ''
+    return submit(conversationId, assistant, query)
   }
 
-  function stop() {
+  async function stop(): Promise<void> {
     const active = messages.value.find((message) => message.status === 'run')
-    if (active) active.status = 'stopped'
+    if (!active) return
+    if (active.runId) {
+      try {
+        await transport.cancel(active.runId, '用户停止')
+      } catch {
+        /* 取消结果以事件流终态为准，本地不重复报错 */
+      }
+    }
+    active.status = 'stopped'
   }
 
   return { messages, draft, running, canSend, send, stop }
