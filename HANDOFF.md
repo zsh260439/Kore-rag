@@ -4,7 +4,7 @@
 
 **性质**：状态快照 + 权威文档指针 + 独立复核方法。**不复述规则正文**（用户明确要求：规则在 `docs/migration/`，不要另写一份）。
 
-**生成**：2026-11-23 20:50 GMT+8，基于当时的真实 git / 文件状态。
+**生成**：2026-11-23 22:10 GMT+8，基于当时的真实 git / 文件状态。
 
 **两份副本**：
 
@@ -28,7 +28,7 @@
 
 2. 后端最小纵向闭环已完成并通过 TDD；前端骨架（外壳 / 消息流 / 过程区 / 欢迎屏 / 输入区）已完成并可构建；HTTP 装配、真实 PG、E2E 未做。
 
-3. 接手会话已独立复核并完成 T-24/T-25/T-21/T-23/T-26/T-27/T-28/T-29，且按 D-27 使用中文提交说明。最终 126/126 测试、根类型检查、构建与 smoke 通过。对话输入与消息基础交互模块已提交；历史失误见 §7。
+3. 接手会话已独立复核并完成 T-24\~T-33 与 T-13/T-15，且按 D-27 使用中文提交说明。最终 175/175 测试、根类型检查、构建与 smoke 通过。前端交互+后端装配+真实 PG+对接整批已提交；历史失误见 §7。
 
 ## 1. 必读顺序（全部为绝对路径）
 
@@ -83,37 +83,36 @@
 
 * 停机卡 8 条见 `EXEC-LOG.md` §4；触发即停并请求确认，Agent 不取默认值。
 
-## 3. 当前真实状态（2026-11-23 20:50）
+## 3. 当前真实状态（2026-11-23 22:10）
 
 仓库 `C:\Users\123\Desktop\Kore-Rag`，分支 `main`，工作区干净；最近提交（新→旧，均为中文说明）：
 
 
 
 ```
-0b0bca3  功能：补齐对话草稿、键盘守卫与消息复制反馈
-ff836e8  规范：新增 D-28 权威文档兜底裁决
-b628d9d  文档：登记 T-26 完成与接管状态
-9c4b074  功能：补齐侧栏收起轨道态与设置入口
-3004672  文档：登记 T-23 完成与接管状态
-4fc37bd  功能：收敛过程三态内核并呈现 err 终态
+65c2041  修复：收敛过程事件归约，不从 narrative 事件反推过程 kind
+5ebf385  功能：会话分组相对时间、消息流滚动锚定、推荐问题联动并对接真实后端
+9a85899  功能：装配 T-13 HTTP 分层路由并接入 T-15 真实 PG/pgvector 检索端口
+91e0140  规范：登记 D-30 真实 PG 可达并解除 T-15
+7fe9c8f  规范：登记 D-29 批准提前装配并解除 T-13
 ...
 ```
 
-任务表快照（`tasks.json`，共 29 条）：**done 22 / pending 0 / blocked 7**。
+任务表快照（`tasks.json`，共 33 条）：**done 28 / pending 0 / blocked 5**。
 
 
 
-* 本轮 done：**T-27** 会话草稿持久化；**T-28** Composer 键盘守卫与 autoGrow；**T-29** 消息真实复制 + toast。此前 T-24/T-25/T-21/T-23/T-26 已完成。
+* 本轮 done：**T-30** 会话分组相对时间；**T-31** 消息流滚动锚定；**T-32** 推荐问题联动；**T-33** useThread 接真实 run 流；**T-13** HTTP 装配；**T-15** 真实 PG 集成。
 
-* 所有可执行任务已完成；剩余 7 项均为 human-decision /env 阻塞，不要擅自解锁。
+* 剩余 5 项均为 human-decision 阻塞，不要擅自解锁：T-10 ModeSwitch 三问、T-11、T-12、T-14 D-25、T-16 G-AGENTIC-START。
 
-* blocked：T-10 ModeSwitch 形态三问未答、T-11、T-12、T-13 G0-N1、T-14 D-25、T-15 缺 PG 环境、T-16 G-AGENTIC-START。
+* blocked：T-10 ModeSwitch 形态三问未答、T-11、T-12、T-14 D-25、T-16 G-AGENTIC-START。（T-13/T-15 已由 D-29/D-30 解除并完成）
 
 * `docs\ui-expected\modeswitch-expected.html/png` 三状态**未获用户确认**；确认前不写 ModeSwitch Vue 代码。
 
 * 侧栏收起轨道态与设置入口已由 T-26 接线；设置页为真实空态骨架，不搬假配置。
 
-* 本轮 smoke 重写的时间戳 /payload 噪声已撤回；日志 `TDD-GREEN-23.log` 保留真实运行结果。
+* 本轮 smoke 重写的时间戳 /payload 噪声已撤回；日志 `TDD-GREEN-33.log` 保留真实运行结果。
 
 ## 4. 已完成产物
 
@@ -145,15 +144,19 @@ b628d9d  文档：登记 T-26 完成与接管状态
 
 * 对话输入与消息基础交互：会话级草稿持久化（切换不丢）；Composer `shouldSendOnEnter` 排除输入法组字与 Shift/Alt，autoGrow 上限 180px；消息复制走真实剪贴板并去除 `[[n]]` 角标，toast 约 2.2s 自动关闭。重新生成 / 链路 / 反馈按钮待后端事件，不伪造
 
+* 会话分组相对时间（T-30）、消息流滚动锚定 useScrollFollow（T-31）、推荐问题联动 useSuggestionPick（T-32）、useThread 接真实 run 流 chat-transport + run-events 归约（T-33）
+
+* 后端 HTTP 分层路由（T-13，端口 3101，node:http 未引 Nest 运行时）与真实 PG 检索端口 PgRetrievalPort（T-15，localhost:5433/KoreAi，vector+pg_search）；端点与 payload 见 `docs/evidence/BACKEND-INTEGRATION.md`。诚实标注：默认 HTTP 仍 fixture 检索/生成/内存 RunTracker；PgRetrievalPort 未注入默认模块；流为终态一次性回放；run 内存登记重启丢失
+
 ## 5. 未完成 / 阻塞要点
 
 
 
-* HTTP/Nest 装配、真实 PG/pgvector、Web/mixed 通道、Agentic lane、E2E 全链、Demo 视觉 UI-001 截图 diff 验收。
+* Web/mixed 通道、Agentic lane、E2E 全链、Demo 视觉 UI-001 截图 diff 验收、真实 embedding provider/持久化与生产 schema、长连接流式推送。（HTTP 装配与真实 PG 检索端口已完成，见 §4）
 
-* 未决 4 项（Agent 不取默认值）：ModeSwitch 形态三问、D-25、evidence requirements 归属、HTTP/Nest 是否提前。
+* 未决 3 项（Agent 不取默认值）：ModeSwitch 形态三问、D-25、evidence requirements 归属。（HTTP/Nest 提前已由 D-29 批准）
 
-* 已偏离：G0-N1（仅领域层）、G0-N2（SQL 构造器 + 端口 fixture，未连真实 PG）；G0-N3「客户端未创建」已由用户指令解除。
+* 已偏离解除：G0-N1（D-29 装配）、G0-N2（D-30 真实 PG）；G0-N3「客户端未创建」早前已解除。
 
 ## 6. 已知问题清单
 
@@ -178,6 +181,8 @@ b628d9d  文档：登记 T-26 完成与接管状态
 9. **T-26 已修**：侧栏收起 64px 轨道态与设置 set 视图入口已接线；设置页为真实空态骨架。
 
 10. **T-27\~T-29 已修**：会话草稿挂在会话对象上；Enter 组字/Shift/Alt 守卫与 autoGrow 180px 对齐 Demo；消息真实复制去角标 + toast 自动关闭。消息操作其余按钮仍 inert，待后端。
+
+11. **T-30\~T-33/T-13/T-15 已完成**：复核发现项 F1 已修（65c2041，不从 narrative 反推过程 kind）；F2（stop 空 catch 有「终态以事件流为准」降级理由）/F3（集成文档用例计数时点差）为非阻塞披露。待裁决：M3 推荐问题 Demo 点击即发送 vs 当前只填入（Main 按 PRD 1:1 恢复）；M2 回底按钮视觉归 T-11。
 
 ## 7. 本会话已确认的失误（**接手时按 §8 复核，勿直接继承结论**）
 
@@ -228,7 +233,7 @@ b628d9d  文档：登记 T-26 完成与接管状态
 
 
 ```
-node node_modules/vitest/vitest.mjs run --reporter=dot            # 预期 17 files / 126 tests 全通过
+node node_modules/vitest/vitest.mjs run --reporter=dot            # 预期 25 files / 175 tests 全通过
 pnpm typecheck                                                   # share-type/server/client，预期 exit 0
 pnpm --filter @kore/client build                                   # 预期 ✓ built
 node node_modules/tsx/dist/cli.mjs scripts/rag-smoke.ts            # 最小纵向闭环

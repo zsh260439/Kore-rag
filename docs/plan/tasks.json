@@ -372,10 +372,16 @@
         "T-09"
       ],
       "verify": [],
-      "status": "pending",
-      "evidence": [],
+      "status": "done",
+      "evidence": [
+        "docs/evidence/TDD-RED-B1.log",
+        "docs/evidence/TDD-RED-B2.log",
+        "docs/evidence/TDD-GREEN-B1.log",
+        "docs/evidence/TDD-GREEN-B2.log",
+        "docs/evidence/BACKEND-INTEGRATION.md"
+      ],
       "blockedBy": null,
-      "note": "D-29 用户批准提前装配；领域层已完成，装配不改算法；KB-only 固定 RAG"
+      "note": "D-29 批准；分层路由跑 node:http（未引 Nest 运行时），只加 controller/module/适配器，算法零改动；端口 3101"
     },
     {
       "id": "T-14",
@@ -416,10 +422,14 @@
         "T-03"
       ],
       "verify": [],
-      "status": "pending",
-      "evidence": [],
+      "status": "done",
+      "evidence": [
+        "docs/evidence/TDD-RED-B3.log",
+        "docs/evidence/TDD-GREEN-B3.log",
+        "docs/evidence/BACKEND-INTEGRATION.md"
+      ],
       "blockedBy": null,
-      "note": "D-30 实测本机 PG 可达（localhost:5433/KoreAi，vector+pg_search 已装）；SQL 构造器已在端口 fixture 下验证，待真实库集成"
+      "note": "D-30 真实 PG（localhost:5433/KoreAi，vector+pg_search）；PgRetrievalPort 复用 SQL 构造器，隔离 schema 自建自清理，4 用例真实库通过；默认 HTTP 仍 fixture 并诚实标注"
     },
     {
       "id": "T-16",
@@ -934,6 +944,62 @@
       ],
       "blockedBy": null,
       "note": "复制去除 [[n]] 角标并写真实剪贴板；toast 约 2.2s 自动关闭；重新生成/链路/反馈待后端不伪造；126/126 测试、typecheck、build、smoke 通过"
+    },
+    {
+      "id": "T-30",
+      "title": "会话分组与相对时间展示",
+      "stage": "P4",
+      "gate": "G-RAG-UI",
+      "ruleRefs": ["05 §8.5", "PRD §7.3"],
+      "testIds": ["SIDEBAR-008"],
+      "dependsOn": ["T-21"],
+      "verify": [{ "label": "test", "command": "node node_modules/vitest/vitest.mjs run --reporter=dot" }],
+      "status": "done",
+      "evidence": ["docs/evidence/TDD-RED-16.log", "docs/evidence/TDD-GREEN-29.log"],
+      "blockedBy": null,
+      "note": "时间戳派生今天/昨天/更早与相对时间；缺失 null/— 不搬假日期；发送后 touchActive 打点"
+    },
+    {
+      "id": "T-31",
+      "title": "消息流自动滚动与锚定",
+      "stage": "P4",
+      "gate": "G-RAG-UI",
+      "ruleRefs": ["05 §4", "PRD §7.2"],
+      "testIds": ["SCROLL-001"],
+      "dependsOn": ["T-18"],
+      "verify": [{ "label": "test", "command": "node node_modules/vitest/vitest.mjs run --reporter=dot" }],
+      "status": "done",
+      "evidence": ["docs/evidence/TDD-RED-17.log", "docs/evidence/TDD-GREEN-30.log"],
+      "blockedBy": null,
+      "note": "useScrollFollow 默认跟随、上滑>2px 脱离、48px 回底恢复、流式贴底；回底按钮视觉归 T-11"
+    },
+    {
+      "id": "T-32",
+      "title": "欢迎屏推荐问题与输入区联动",
+      "stage": "P4",
+      "gate": "G-RAG-UI",
+      "ruleRefs": ["05 §3.1", "PRD §7.2"],
+      "testIds": ["SUGGEST-001"],
+      "dependsOn": ["T-20", "T-27", "T-28"],
+      "verify": [{ "label": "test", "command": "node node_modules/vitest/vitest.mjs run --reporter=dot" }],
+      "status": "done",
+      "evidence": ["docs/evidence/TDD-RED-18.log", "docs/evidence/TDD-GREEN-31.log"],
+      "blockedBy": null,
+      "note": "useSuggestionPick 只填草稿+聚焦，测试守卫零发送；Demo 点击即发送口径待按 PRD 1:1 恢复（Main 裁决）"
+    },
+    {
+      "id": "T-33",
+      "title": "useThread 接真实后端 run 流",
+      "stage": "P4",
+      "gate": "G-RAG-UI",
+      "ruleRefs": ["SPEC §8", "02 §8"],
+      "testIds": ["TRANSPORT-001"],
+      "dependsOn": ["T-13"],
+      "verify": [{ "label": "test", "command": "node node_modules/vitest/vitest.mjs run --reporter=dot" }],
+      "status": "done",
+      "evidence": ["docs/evidence/TDD-RED-19.log", "docs/evidence/TDD-GREEN-32.log", "docs/evidence/BACKEND-INTEGRATION.md"],
+      "blockedBy": null,
+      "note": "chat-transport 受理/ndjson 流/cancel + run-events 纯归约；400/404/网络异常落结构化 err；KB-only 不伪造"
     }
   ]
 }

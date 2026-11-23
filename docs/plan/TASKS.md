@@ -3,7 +3,7 @@
 > 由 `docs/plan/tasks.json` 生成，**请勿手改**；改状态请走 `node_modules/.bin/tsx tools/tasks.ts`。
 > 规则正文唯一来源：`docs/migration/`。本表只记任务、门禁、证据与阻塞原因。
 
-完成 22 · 待执行 2 · 阻塞 5 · 失败 0 · 共 29
+完成 28 · 待执行 0 · 阻塞 5 · 失败 0 · 共 33
 
 | ID | 任务 | 阶段 | 门禁 | 依据 | 测试 ID | 状态 | 阻塞原因 | 证据 |
 |---|---|---|---|---|---|---|---|---|
@@ -19,9 +19,9 @@
 | T-10 | ModeSwitch / ThinkLockedStatus 组件 | P4 | G-RAG-UI | PRD §4.1<br>SPEC §5.1<br>04 §7 | UI-002, UI-003, MODE-002 | 阻塞 | human-decision: ModeSwitch 形态三问未答（位置/锁定态视觉/长耗时提示位置） | docs/ui-expected/modeswitch-expected.png |
 | T-11 | Demo 既有区域视觉与交互验收（UI-001 截图 diff） | P4 | G-RAG-UI | PRD §7<br>05 §1<br>05 §10.2 | UI-001 | 阻塞 | dependsOn: T-19、T-21、T-10 | — |
 | T-12 | E2E-001/002 全链（上传→索引→流→引用→trace→历史） | P5 | G-RAG-UI | 04 §8<br>SPEC §10 | E2E-001, E2E-002 | 阻塞 | dependsOn: T-11、T-15 | — |
-| T-13 | Nest / HTTP 装配 | P1 | G-CONTRACT | 04 §4<br>SPEC §8 | — | 待执行 | — | — |
+| T-13 | Nest / HTTP 装配 | P1 | G-CONTRACT | 04 §4<br>SPEC §8 | — | 完成 | — | docs/evidence/TDD-RED-B1.log<br>docs/evidence/TDD-RED-B2.log<br>docs/evidence/TDD-GREEN-B1.log<br>docs/evidence/TDD-GREEN-B2.log<br>docs/evidence/BACKEND-INTEGRATION.md |
 | T-14 | RAG 固定 Web/mixed 通道（D-25） | P5 | G-RAG | PRD §4.3<br>G0-决策记录 D-25 | RAG-004, RAG-005 | 阻塞 | human-decision: D-25 未批准，当前 KB-only | — |
-| T-15 | PostgreSQL / pgvector 真实集成 | P5 | G-RAG-INTEGRATION | 04 §8<br>SPEC §9.2 | RAG-005, RAG-006 | 待执行 | — | — |
+| T-15 | PostgreSQL / pgvector 真实集成 | P5 | G-RAG-INTEGRATION | 04 §8<br>SPEC §9.2 | RAG-005, RAG-006 | 完成 | — | docs/evidence/TDD-RED-B3.log<br>docs/evidence/TDD-GREEN-B3.log<br>docs/evidence/BACKEND-INTEGRATION.md |
 | T-16 | Agentic lane（真实 planner/工具/self-check） | P8 | G-AGENTIC-START | SPEC §11<br>04 §11 | MODE-002, UI-003 | 阻塞 | human-decision: G-RAG 未验收，且需 G-AGENTIC-START 单独批准 | — |
 | T-17 | 前端骨架：Vue+Vite+Tailwind 外壳、侧栏、头部、静态 composer | P4 | G-RAG-UI | 05 §1<br>05 §2<br>05 §3<br>PRD §7 | UI-001 | 完成 | — | docs/evidence/ui/skeleton-02.png<br>docs/evidence/ui/demo-1440.png<br>docs/evidence/demo-computed.json |
 | T-18 | 消息流：用户/助手消息、引用角标、Markdown 渲染 | P4 | G-RAG-UI | 05 §3.2<br>05 §4<br>PRD §7.2 | UI-001 | 完成 | — | docs/evidence/ui/thread-04.png<br>docs/evidence/TDD-RED-04.log<br>docs/evidence/TDD-GREEN-05.log<br>apps/client/src/components/chat |
@@ -36,3 +36,7 @@
 | T-27 | 会话级草稿持久化 | P4 | G-RAG-UI | 05 §4<br>PRD §7.2 | SIDEBAR-007 | 完成 | — | docs/evidence/TDD-RED-15.log<br>docs/evidence/TDD-GREEN-27.log<br>docs/evidence/TDD-GREEN-28.log |
 | T-28 | Composer 键盘守卫与自适应高度 | P4 | G-RAG-UI | 05 §4<br>PRD §7.2 | COMPOSER-KEYS-001 | 完成 | — | docs/evidence/TDD-RED-15.log<br>docs/evidence/TDD-GREEN-27.log<br>docs/evidence/TDD-GREEN-28.log |
 | T-29 | 消息真实复制与 toast 反馈 | P4 | G-RAG-UI | 05 §4<br>PRD §7.2 | COPY-TEXT-001, TOAST-001 | 完成 | — | docs/evidence/TDD-RED-15.log<br>docs/evidence/TDD-GREEN-27.log<br>docs/evidence/TDD-GREEN-28.log |
+| T-30 | 会话分组与相对时间展示 | P4 | G-RAG-UI | 05 §8.5<br>PRD §7.3 | SIDEBAR-008 | 完成 | — | docs/evidence/TDD-RED-16.log<br>docs/evidence/TDD-GREEN-29.log |
+| T-31 | 消息流自动滚动与锚定 | P4 | G-RAG-UI | 05 §4<br>PRD §7.2 | SCROLL-001 | 完成 | — | docs/evidence/TDD-RED-17.log<br>docs/evidence/TDD-GREEN-30.log |
+| T-32 | 欢迎屏推荐问题与输入区联动 | P4 | G-RAG-UI | 05 §3.1<br>PRD §7.2 | SUGGEST-001 | 完成 | — | docs/evidence/TDD-RED-18.log<br>docs/evidence/TDD-GREEN-31.log |
+| T-33 | useThread 接真实后端 run 流 | P4 | G-RAG-UI | SPEC §8<br>02 §8 | TRANSPORT-001 | 完成 | — | docs/evidence/TDD-RED-19.log<br>docs/evidence/TDD-GREEN-32.log<br>docs/evidence/BACKEND-INTEGRATION.md |

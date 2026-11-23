@@ -27,8 +27,9 @@
 | T-23 实施（本轮）           | share-type resolveProcessSlot 唯一内核；客户端 / 服务端接入；err 失败标签 + ErrorBar 真实 code/message/stage；PublicError 增 stage  | `TDD-RED-13.log`、`TDD-GREEN-20..23.log`                                       | 完成         |
 | T-26 侧栏收起与设置（本轮） | 64px 轨道态收起 / 展开；设置 set 视图空态骨架；useSidebar 增 collapsed/toggleCollapsed                                              | `TDD-RED-14.log`、`TDD-GREEN-24..26.log`                                       | 完成         |
 | 对话输入与消息交互 T-27\~T-29（本轮） | 会话级草稿持久化；Enter 组字/Shift/Alt 守卫与 autoGrow 180px；消息真实复制去角标 + toast 约 2.2s 自动关闭                                              | `TDD-RED-15.log`、`TDD-GREEN-27..28.log`                                       | 完成         |
-| HTTP / Nest 装配        | 未创建                                                                                                           | —                                                                             | 未开始（G0-N1） |
-| 真实 PG /pgvector       | 未执行                                                                                                           | —                                                                             | 未开始（G0-N2） |
+| 前端交互+后端装配+真实PG T-30\~T-33/T-13/T-15（本轮） | 会话分组相对时间；消息流滚动锚定；推荐问题联动；useThread 接真实 run 流；HTTP 分层路由端口 3101；PgRetrievalPort 真实库集成                                              | `TDD-RED-16..20.log`、`TDD-GREEN-29..33.log`、`TDD-RED-B1..B3.log`、`TDD-GREEN-B1..B3.log`、`BACKEND-INTEGRATION.md`                                       | 完成         |
+| HTTP / Nest 装配        | 已装配（T-13，D-29）：分层路由跑 node:http，端口 3101                                                                                                           | `BACKEND-INTEGRATION.md`                                                                             | 完成         |
+| 真实 PG /pgvector       | 已集成（T-15，D-30）：PgRetrievalPort 真实库 4 用例通过；默认 HTTP 仍 fixture 并诚实标注                                                                                                           | `TDD-GREEN-B3.log`                                                                             | 完成         |
 | 评测域与 Console          | 未创建                                                                                                           | —                                                                             | 未开始        |
 
 本轮收敛说明（不属规则，属事实）：`HEAD` 的 `bindRefPunctuation` 会把紧跟角标的中文标点（含 `，`）并入角标片段；合并重构不改变既有行为，只把两道工序合成一次遍历。上一轮合并时新写的测试把该处期望误写成 "逗号留在文本"，本轮按已提交基线纠正期望值，并**重跑有效 RED**（stub 返回整段文本，4 条真实断言失败，`TDD-RED-09.log`）后才 GREEN。这是修正未通过过的新测试，不是改已绿基线。验证结果：96/96 用例通过、`vue-tsc` 0 错、client `vite build` 成功。
@@ -44,6 +45,8 @@ T-21 验证补充：RED-12 为 6 个真实侧栏行为断言失败；GREEN 后 1
 T-23 验证补充：RED-13 为 5 个真实断言失败（三态内核 dots/template、err/stopped 通知）。实施后 14 个测试文件 / 114 条用例通过，根 typecheck、client build、RAG smoke 与回放一致。`resolveProcessSlot` 成为客户端 / 服务端共用三态内核；`PublicError.stage` 为真实阶段名，未知 null。err 终态按已确认预期稿呈现失败标签与 ErrorBar，stopped 行为保持。
 
 T-27\~T-29 验证补充：RED-15 为 5 个真实断言失败（Enter 发送判定、角标清理、toast 生命周期、会话草稿）。实施后 17 个测试文件 / 126 条用例通过，根 typecheck、client build、RAG smoke 与回放一致。草稿挂在会话对象上，切换不丢；Composer 用 `shouldSendOnEnter` 排除输入法组字与 Shift/Alt，autoGrow 上限 180px 对齐 Demo；复制走真实剪贴板并去除 `[[n]]` 角标，toast 约 2.2s 自动关闭。重新生成 / 查看链路 / 反馈按钮仍待后端事件，不伪造语义。
+
+T-30\~T-33 / T-13 / T-15 验证补充：整批由子 Agent 串行推进、Main 统一登记。最终 25 个测试文件 / 175 条用例通过，根 typecheck、client build、RAG smoke 与回放一致（提交 9a85899 / 5ebf385 / 65c2041）。HTTP 分层路由端口 3101（未引 Nest 运行时）；真实 PG localhost:5433/KoreAi（vector 0.8.2 / pg_search 0.24.1），隔离 schema kore_rag_test 自建自清理，public 既有数据未触碰。诚实标注：默认 HTTP 路径仍走 fixture 检索/生成/内存 RunTracker；PgRetrievalPort 已验证但未注入默认模块（缺真实 embedding provider/持久化）；流为终态后一次性回放；run 登记在进程内存重启丢失。复核发现项 F1 已修（65c2041）；F2（stop 空 catch 有降级理由）/F3（集成文档用例计数时点差）为非阻塞披露。待裁决：M3 推荐问题 Demo 点击即发送 vs 当前只填入（Main 按 PRD 1:1 恢复）；M2 回底按钮视觉归 T-11。
 
 自检 Agent 复查结论（只读；全量文档 + 客户端 32 个文件 + 服务端 4 文件抽查）：
 
