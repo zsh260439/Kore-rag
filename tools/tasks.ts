@@ -30,6 +30,7 @@ function next(): void {
     console.log(`说明：${task.note}`)
     for (const step of task.verify) console.log(`验证[${step.label}]：${step.command}`)
     console.log(`回写：node_modules/.bin/tsx tools/tasks.ts done ${task.id} --evidence <路径> --note "<结论>"`)
+    console.log('交付前必答：本轮是否遵守 CODEGEN_RULES（逐条自查 + 偏离项处理）')
   } else {
     console.log(`无任务可执行：${selection.reason}`)
   }
