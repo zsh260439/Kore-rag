@@ -1,36 +1,3 @@
-<script setup lang="ts">
-import { computed, ref } from 'vue'
-import AppIcon from '../ui/AppIcon.vue'
-
-const props = defineProps<{ modelValue: string; running: boolean }>()
-const emit = defineEmits<{ 'update:modelValue': [value: string]; send: []; stop: [] }>()
-
-const box = ref<HTMLTextAreaElement | null>(null)
-const canSend = computed(() => props.modelValue.trim() !== '' && !props.running)
-
-const tools = [
-  { icon: 'i-attach', label: '添加附件', on: false },
-  { icon: 'i-at', label: '引用文档', on: false },
-  { icon: 'i-act', label: '深度思考', on: false },
-  { icon: 'i-web', label: '联网检索', on: true },
-  { icon: 'i-retry', label: '查询改写', on: false }
-]
-
-function onInput(event: Event) {
-  emit('update:modelValue', (event.target as HTMLTextAreaElement).value)
-}
-
-function submit() {
-  if (canSend.value) emit('send')
-}
-
-function focus() {
-  box.value?.focus()
-}
-
-defineExpose({ focus })
-</script>
-
 <template>
   <div
     class="mx-auto w-full max-w-[760px] rounded-[16px] border border-line2 bg-panel shadow-composer focus-within:border-[rgb(23_107_117_/_0.45)] focus-within:ring-[3px] focus-within:ring-[rgb(23_107_117_/_0.07)]"
@@ -85,3 +52,36 @@ defineExpose({ focus })
     </div>
   </div>
 </template>
+
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import AppIcon from '../ui/AppIcon.vue'
+
+const props = defineProps<{ modelValue: string; running: boolean }>()
+const emit = defineEmits<{ 'update:modelValue': [value: string]; send: []; stop: [] }>()
+
+const box = ref<HTMLTextAreaElement | null>(null)
+const canSend = computed(() => props.modelValue.trim() !== '' && !props.running)
+
+const tools = [
+  { icon: 'i-attach', label: '添加附件', on: false },
+  { icon: 'i-at', label: '引用文档', on: false },
+  { icon: 'i-act', label: '深度思考', on: false },
+  { icon: 'i-web', label: '联网检索', on: true },
+  { icon: 'i-retry', label: '查询改写', on: false }
+]
+
+function onInput(event: Event) {
+  emit('update:modelValue', (event.target as HTMLTextAreaElement).value)
+}
+
+function submit() {
+  if (canSend.value) emit('send')
+}
+
+function focus() {
+  box.value?.focus()
+}
+
+defineExpose({ focus })
+</script>

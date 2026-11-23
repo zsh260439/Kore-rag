@@ -1,13 +1,3 @@
-<script setup lang="ts">
-import type { ThreadMessage } from '../../types/thread'
-import AnswerBody from './AnswerBody.vue'
-import MessageActions from './MessageActions.vue'
-import MessageRow from './MessageRow.vue'
-import ProcessPanel from './ProcessPanel.vue'
-
-defineProps<{ message: ThreadMessage }>()
-</script>
-
 <template>
   <MessageRow :at="message.at" tone="assistant">
     <div class="mt-0.5 mb-2 flex items-center gap-[7px]">
@@ -36,3 +26,13 @@ defineProps<{ message: ThreadMessage }>()
     <MessageActions v-if="message.status !== 'run'" />
   </MessageRow>
 </template>
+
+<script setup lang="ts">
+import type { ThreadMessage } from '../../types/thread'
+import AnswerBody from './AnswerBody.vue'
+import MessageActions from './MessageActions.vue'
+import MessageRow from './MessageRow.vue'
+import ProcessPanel from './ProcessPanel.vue'
+
+defineProps<{ message: ThreadMessage }>()
+</script>

@@ -1,15 +1,3 @@
-<script setup lang="ts">
-import AppIcon from '../ui/AppIcon.vue'
-
-const actions = [
-  { icon: 'i-copy', label: '复制' },
-  { icon: 'i-retry', label: '重新生成' },
-  { icon: 'i-trace', label: '查看链路' },
-  { icon: 'i-up', label: '有帮助' },
-  { icon: 'i-down', label: '没帮助' }
-]
-</script>
-
 <template>
   <div class="mt-3 flex items-center gap-[3px] opacity-0 transition-opacity group-hover/msg:opacity-100 focus-within:opacity-100">
     <template v-for="(action, index) in actions" :key="action.label">
@@ -24,3 +12,15 @@ const actions = [
     </template>
   </div>
 </template>
+
+<script setup lang="ts">
+import AppIcon from '../ui/AppIcon.vue'
+
+const actions = [
+  { icon: 'i-copy', label: '复制' },
+  { icon: 'i-retry', label: '重新生成' },
+  { icon: 'i-trace', label: '查看链路' },
+  { icon: 'i-up', label: '有帮助' },
+  { icon: 'i-down', label: '没帮助' }
+]
+</script>

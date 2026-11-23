@@ -1,3 +1,20 @@
+<template>
+  <main class="flex min-w-0 flex-col">
+    <PageHeader :title="title" />
+
+    <section class="flex min-h-0 flex-1 flex-col">
+      <div v-if="empty" class="flex-1 overflow-y-auto pt-1.5">
+        <WelcomeView :stats="stats" :suggestions="welcomeSuggestions" @pick="pick" />
+      </div>
+      <MessageTimeline v-else :messages="messages" />
+
+      <div class="px-8 pt-2.5 pb-[18px]">
+        <Composer ref="composer" v-model="draft" :running="running" @send="send(draft)" @stop="stop" />
+      </div>
+    </section>
+  </main>
+</template>
+
 <script setup lang="ts">
 import { computed, inject, ref } from 'vue'
 import { useThread } from '../../composables/use-thread'
@@ -28,20 +45,3 @@ function pick(question: string) {
   composer.value?.focus()
 }
 </script>
-
-<template>
-  <main class="flex min-w-0 flex-col">
-    <PageHeader :title="title" />
-
-    <section class="flex min-h-0 flex-1 flex-col">
-      <div v-if="empty" class="flex-1 overflow-y-auto pt-1.5">
-        <WelcomeView :stats="stats" :suggestions="welcomeSuggestions" @pick="pick" />
-      </div>
-      <MessageTimeline v-else :messages="messages" />
-
-      <div class="px-8 pt-2.5 pb-[18px]">
-        <Composer ref="composer" v-model="draft" :running="running" @send="send(draft)" @stop="stop" />
-      </div>
-    </section>
-  </main>
-</template>

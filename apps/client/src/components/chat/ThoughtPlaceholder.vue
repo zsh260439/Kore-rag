@@ -1,7 +1,3 @@
-<script setup lang="ts">
-const DELAY = ['', '[animation-delay:200ms]', '[animation-delay:400ms]']
-</script>
-
 <template>
   <span class="mb-2 inline-flex items-center gap-[3px]" role="status" aria-label="正在生成回答">
     <span
@@ -12,3 +8,7 @@ const DELAY = ['', '[animation-delay:200ms]', '[animation-delay:400ms]']
     />
   </span>
 </template>
+
+<script setup lang="ts">
+const DELAY = ['', '[animation-delay:200ms]', '[animation-delay:400ms]']
+</script>

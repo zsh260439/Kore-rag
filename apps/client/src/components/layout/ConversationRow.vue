@@ -1,9 +1,3 @@
-<script setup lang="ts">
-import AppIcon from '../ui/AppIcon.vue'
-
-defineProps<{ title: string; active?: boolean }>()
-</script>
-
 <template>
   <div
     class="group flex h-8 w-full items-center gap-[7px] rounded-r2 px-2 text-[13px] font-[550] transition-colors"
@@ -21,3 +15,9 @@ defineProps<{ title: string; active?: boolean }>()
     </button>
   </div>
 </template>
+
+<script setup lang="ts">
+import AppIcon from '../ui/AppIcon.vue'
+
+defineProps<{ title: string; active?: boolean }>()
+</script>

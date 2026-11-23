@@ -1,7 +1,3 @@
-<script setup lang="ts">
-defineProps<{ at: string; tone: 'user' | 'assistant' }>()
-</script>
-
 <template>
   <div class="group/msg relative">
     <div class="relative mx-auto w-full max-w-[824px] px-8 pt-0.5 pb-[22px]">
@@ -23,3 +19,7 @@ defineProps<{ at: string; tone: 'user' | 'assistant' }>()
     </div>
   </div>
 </template>
+
+<script setup lang="ts">
+defineProps<{ at: string; tone: 'user' | 'assistant' }>()
+</script>

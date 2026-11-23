@@ -1,14 +1,3 @@
-<script setup lang="ts">
-import { computed } from 'vue'
-import { parseAnswerParagraph } from '../../utils/answer-tokens'
-
-const props = defineProps<{ text: string }>()
-
-const paragraphs = computed(() =>
-  props.text.split('\n\n').map((item) => parseAnswerParagraph(item.trim()))
-)
-</script>
-
 <template>
   <div class="max-w-[70ch] text-[15.5px] leading-[1.85] tracking-[0.008em] text-ink2 break-words">
     <p v-for="(inline, index) in paragraphs" :key="index" class="mb-3.5 last:mb-0">
@@ -24,3 +13,14 @@ const paragraphs = computed(() =>
     </p>
   </div>
 </template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { parseAnswerParagraph } from '../../utils/answer-tokens'
+
+const props = defineProps<{ text: string }>()
+
+const paragraphs = computed(() =>
+  props.text.split('\n\n').map((item) => parseAnswerParagraph(item.trim()))
+)
+</script>

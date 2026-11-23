@@ -1,3 +1,8 @@
+<template>
+  <ThoughtPlaceholder v-if="view === 'dots'" />
+  <TemplateThought v-else-if="view === 'template'" :narrative="narrative" />
+</template>
+
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { ProcessKind, RunStatus } from '@kore/share-type'
@@ -21,8 +26,3 @@ const view = computed(() =>
   })
 )
 </script>
-
-<template>
-  <ThoughtPlaceholder v-if="view === 'dots'" />
-  <TemplateThought v-else-if="view === 'template'" :narrative="narrative" />
-</template>

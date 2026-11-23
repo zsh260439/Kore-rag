@@ -1,7 +1,3 @@
-<script setup lang="ts">
-defineProps<{ name: string }>()
-</script>
-
 <template>
   <svg
     class="size-4 shrink-0 fill-none stroke-current"
@@ -13,3 +9,7 @@ defineProps<{ name: string }>()
     <use :href="`/icons.svg#${name}`" />
   </svg>
 </template>
+
+<script setup lang="ts">
+defineProps<{ name: string }>()
+</script>

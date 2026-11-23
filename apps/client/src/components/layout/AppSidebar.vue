@@ -1,22 +1,3 @@
-<script setup lang="ts">
-import AppIcon from '../ui/AppIcon.vue'
-import ConversationRow from './ConversationRow.vue'
-import SidebarNavItem from './SidebarNavItem.vue'
-
-const nav = [
-  { icon: 'i-chat', label: '对话', active: true },
-  { icon: 'i-db', label: '知识库' },
-  { icon: 'i-act', label: '链路追踪' },
-  { icon: 'i-scale', label: '评测台' }
-]
-
-const conversations = [
-  { group: '今天', title: '冷链药品运输温度要求', active: true },
-  { group: '今天', title: '偏差记录的字段口径' },
-  { group: '昨天', title: '知识库索引重建记录' }
-]
-</script>
-
 <template>
   <aside class="flex flex-col overflow-hidden border-r border-line bg-side px-2.5 pt-4 pb-2.5" aria-label="主导航">
     <div class="flex items-center gap-2 px-0.5 pt-1 pb-3.5">
@@ -79,3 +60,22 @@ const conversations = [
     </div>
   </aside>
 </template>
+
+<script setup lang="ts">
+import AppIcon from '../ui/AppIcon.vue'
+import ConversationRow from './ConversationRow.vue'
+import SidebarNavItem from './SidebarNavItem.vue'
+
+const nav = [
+  { icon: 'i-chat', label: '对话', active: true },
+  { icon: 'i-db', label: '知识库' },
+  { icon: 'i-act', label: '链路追踪' },
+  { icon: 'i-scale', label: '评测台' }
+]
+
+const conversations = [
+  { group: '今天', title: '冷链药品运输温度要求', active: true },
+  { group: '今天', title: '偏差记录的字段口径' },
+  { group: '昨天', title: '知识库索引重建记录' }
+]
+</script>

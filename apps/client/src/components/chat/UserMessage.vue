@@ -1,10 +1,3 @@
-<script setup lang="ts">
-import type { ThreadMessage } from '../../types/thread'
-import MessageRow from './MessageRow.vue'
-
-defineProps<{ message: ThreadMessage }>()
-</script>
-
 <template>
   <MessageRow :at="message.at" tone="user">
     <div
@@ -14,3 +7,10 @@ defineProps<{ message: ThreadMessage }>()
     </div>
   </MessageRow>
 </template>
+
+<script setup lang="ts">
+import type { ThreadMessage } from '../../types/thread'
+import MessageRow from './MessageRow.vue'
+
+defineProps<{ message: ThreadMessage }>()
+</script>

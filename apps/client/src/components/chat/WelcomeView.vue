@@ -1,28 +1,3 @@
-<script setup lang="ts">
-import { computed } from 'vue'
-import type { WelcomeSuggestion } from '../../dev/welcome-fixture'
-
-const props = defineProps<{
-  stats: { ready: number | null; chunks: number | null; kbCount: number | null; pending: number | null }
-  suggestions: WelcomeSuggestion[]
-}>()
-
-const emit = defineEmits<{ pick: [question: string] }>()
-
-const cells = computed(() => [
-  { key: '已就绪', value: props.stats.ready, unit: '个文档' },
-  { key: '分块', value: props.stats.chunks, unit: '块' },
-  { key: '知识库', value: props.stats.kbCount, unit: '个' },
-  { key: '待处理', value: props.stats.pending, unit: '个' }
-])
-
-const lede = computed(() =>
-  props.stats.ready === null
-    ? '知识库数据尚未接入，统计暂显示为 —。'
-    : `${props.stats.ready} 个文档已就绪，覆盖 ${props.stats.kbCount} 个知识库。`
-)
-</script>
-
 <template>
   <div class="mx-auto w-full max-w-[824px] px-8">
     <h1 class="mb-[11px] text-[31px] leading-[1.32] font-[650] tracking-[-0.02em] text-ink">
@@ -60,3 +35,28 @@ const lede = computed(() =>
     </div>
   </div>
 </template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import type { WelcomeSuggestion } from '../../dev/welcome-fixture'
+
+const props = defineProps<{
+  stats: { ready: number | null; chunks: number | null; kbCount: number | null; pending: number | null }
+  suggestions: WelcomeSuggestion[]
+}>()
+
+const emit = defineEmits<{ pick: [question: string] }>()
+
+const cells = computed(() => [
+  { key: '已就绪', value: props.stats.ready, unit: '个文档' },
+  { key: '分块', value: props.stats.chunks, unit: '块' },
+  { key: '知识库', value: props.stats.kbCount, unit: '个' },
+  { key: '待处理', value: props.stats.pending, unit: '个' }
+])
+
+const lede = computed(() =>
+  props.stats.ready === null
+    ? '知识库数据尚未接入，统计暂显示为 —。'
+    : `${props.stats.ready} 个文档已就绪，覆盖 ${props.stats.kbCount} 个知识库。`
+)
+</script>

@@ -1,15 +1,3 @@
-<script setup lang="ts">
-import { computed, ref } from 'vue'
-import AppIcon from '../ui/AppIcon.vue'
-
-const props = defineProps<{ narrative: string }>()
-
-const open = ref(false)
-const lines = computed(() => props.narrative.split('\n').map((line) => line.trim()).filter(Boolean))
-const simple = computed(() => lines.value.length <= 1)
-const expanded = computed(() => simple.value || open.value)
-</script>
-
 <template>
   <div class="mb-3 mt-0.5">
     <button
@@ -29,3 +17,15 @@ const expanded = computed(() => simple.value || open.value)
     </div>
   </div>
 </template>
+
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import AppIcon from '../ui/AppIcon.vue'
+
+const props = defineProps<{ narrative: string }>()
+
+const open = ref(false)
+const lines = computed(() => props.narrative.split('\n').map((line) => line.trim()).filter(Boolean))
+const simple = computed(() => lines.value.length <= 1)
+const expanded = computed(() => simple.value || open.value)
+</script>

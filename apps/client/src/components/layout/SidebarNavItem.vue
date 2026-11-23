@@ -1,9 +1,3 @@
-<script setup lang="ts">
-import AppIcon from '../ui/AppIcon.vue'
-
-defineProps<{ icon: string; label: string; active?: boolean }>()
-</script>
-
 <template>
   <button
     type="button"
@@ -15,3 +9,9 @@ defineProps<{ icon: string; label: string; active?: boolean }>()
     <span>{{ label }}</span>
   </button>
 </template>
+
+<script setup lang="ts">
+import AppIcon from '../ui/AppIcon.vue'
+
+defineProps<{ icon: string; label: string; active?: boolean }>()
+</script>
