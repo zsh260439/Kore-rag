@@ -372,10 +372,10 @@
         "T-09"
       ],
       "verify": [],
-      "status": "blocked",
+      "status": "pending",
       "evidence": [],
-      "blockedBy": "human-decision: G0-N1 是否提前装配",
-      "note": "领域层已完成，装配不改算法"
+      "blockedBy": null,
+      "note": "D-29 用户批准提前装配；领域层已完成，装配不改算法；KB-only 固定 RAG"
     },
     {
       "id": "T-14",
