@@ -14,6 +14,7 @@ import { FIXTURE_CORPUS } from './fixture-corpus.js'
 import { createFixtureRetrievalPort } from './fixture-retrieval-port.js'
 import { createFixtureGenerator } from './fixture-generator.js'
 import { RunTracker } from './run-tracker.js'
+import { AttachmentStore } from './attachment-store.js'
 import { ChatController } from './chat.controller.js'
 
 export interface ChatModuleConfig {
@@ -52,10 +53,12 @@ export function createChatModule(config: ChatModuleConfig = {}) {
   const idFactory = () => `q-${(sequence += 1)}`
   const queue = new RunQueue({ now, idFactory })
   const tracker = new RunTracker()
+  const attachments = new AttachmentStore(now)
   const controller = new ChatController({
     queue,
     tracker,
     executor,
+    attachments,
     now,
     config: {
       configVersion: config.configVersion ?? 1,
@@ -64,5 +67,5 @@ export function createChatModule(config: ChatModuleConfig = {}) {
     }
   })
 
-  return { controller, tracker, queue, executor, retrieval }
+  return { controller, tracker, queue, executor, retrieval, attachments }
 }

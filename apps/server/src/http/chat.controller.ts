@@ -1,4 +1,5 @@
 import type {
+  AttachmentUploadBody,
   RunCancelBody,
   SendMessageBody,
   SendMessageContext
@@ -14,6 +15,8 @@ import type { RagRunExecutor } from '../modules/runs/rag-run-executor.js'
 import { toNdjson } from '../modules/runs/run-event-writer.js'
 import type { QueuedRun, RunQueue } from '../modules/chat/run-queue.js'
 import type { TrackedRun, RunTracker } from './run-tracker.js'
+import type { AttachmentStore } from './attachment-store.js'
+import { listConversationMessages, summarizeConversations, summarizeRuns } from './history-read-model.js'
 
 export interface HttpResponse {
   status: number
@@ -25,6 +28,7 @@ interface ChatControllerDeps {
   queue: RunQueue
   tracker: RunTracker
   executor: RagRunExecutor
+  attachments: AttachmentStore
   now: () => string
   config: { configVersion: number; indexVersions: string[]; promptVersion: string }
 }
@@ -116,6 +120,38 @@ export class ChatController {
       body: { ok: true, status: run.status, payload: run.payload },
       contentType: 'application/json'
     }
+  }
+
+  /** GET /api/conversations：会话摘要列表（内存派生只读视图）。 */
+  listConversations(): HttpResponse {
+    const conversations = summarizeConversations(this.deps.tracker.list())
+    return { status: 200, body: { ok: true, conversations }, contentType: 'application/json' }
+  }
+
+  /** GET /api/conversations/:conversationId/messages：会话消息配对历史。 */
+  listConversationMessages(conversationId: string): HttpResponse {
+    const messages = listConversationMessages(this.deps.tracker.list(), conversationId)
+    if (messages === null) return this.notFound(API_ERROR.notFound)
+    return { status: 200, body: { ok: true, messages }, contentType: 'application/json' }
+  }
+
+  /** GET /api/runs：run 列表摘要，供链路追踪面板索引。 */
+  listRuns(): HttpResponse {
+    const runs = summarizeRuns(this.deps.tracker.list())
+    return { status: 200, body: { ok: true, runs }, contentType: 'application/json' }
+  }
+
+  /** POST /api/chat/attachments：登记附件元数据（内存 fixture，不落盘）。 */
+  uploadAttachment(body: AttachmentUploadBody): HttpResponse {
+    const result = this.deps.attachments.upload(body)
+    if (!result.ok) {
+      return {
+        status: 400,
+        body: { ok: false, status: 400, code: result.code, message: result.message },
+        contentType: 'application/json'
+      }
+    }
+    return { status: 201, body: { ok: true, attachment: result.record }, contentType: 'application/json' }
   }
 
   private enqueue(conversationId: string, body: SendMessageBody): QueuedRun | Error {

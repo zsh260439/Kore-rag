@@ -1,11 +1,14 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
-import { API_ERROR, type SendMessageBody } from '@kore/share-type'
+import { API_ERROR, type AttachmentUploadBody, type SendMessageBody } from '@kore/share-type'
 import type { ChatController, HttpResponse } from './chat.controller.js'
 
 const MAX_BODY_BYTES = 1024 * 1024
 
+const CONVERSATIONS_PATH = '/api/conversations'
 const CONVERSATION_MESSAGES = /^\/api\/conversations\/(?<conversationId>[^/]+)\/messages$/
 const STREAM_PATH = '/api/chat/stream'
+const ATTACHMENTS_PATH = '/api/chat/attachments'
+const RUNS_PATH = '/api/runs'
 const RUN_CANCEL = /^\/api\/runs\/(?<runId>[^/]+)\/cancel$/
 const RUN_GET = /^\/api\/runs\/(?<runId>[^/]+)$/
 
@@ -47,6 +50,26 @@ async function dispatch(controller: ChatController, req: IncomingMessage, res: S
       const runId = RUN_CANCEL.exec(path)?.groups?.runId ?? ''
       const body = await readBody(req)
       const httpRes = controller.cancelRun(runId, body ?? {})
+      return writeHttp(res, httpRes)
+    }
+
+    if (req.method === 'GET' && path === CONVERSATIONS_PATH) {
+      return writeHttp(res, controller.listConversations())
+    }
+
+    if (req.method === 'GET' && CONVERSATION_MESSAGES.test(path)) {
+      const conversationId = CONVERSATION_MESSAGES.exec(path)?.groups?.conversationId ?? ''
+      return writeHttp(res, controller.listConversationMessages(conversationId))
+    }
+
+    if (req.method === 'GET' && path === RUNS_PATH) {
+      return writeHttp(res, controller.listRuns())
+    }
+
+    if (req.method === 'POST' && path === ATTACHMENTS_PATH) {
+      const body = await readBody(req)
+      if (body === undefined) return writeError(res, 400, API_ERROR.invalidInput, '请求体不是合法 JSON')
+      const httpRes = controller.uploadAttachment(body as unknown as AttachmentUploadBody)
       return writeHttp(res, httpRes)
     }
 

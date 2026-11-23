@@ -1,7 +1,8 @@
-# BACKEND-INTEGRATION — 后端对接接口说明（T-13 / T-15）
+# BACKEND-INTEGRATION — 后端对接接口说明（T-13 / T-15 / T-12）
 
 > 适用范围：`apps/server`（含 `apps/share-type` 契约）。本文只描述当前代码真实落地的行为；未接入的能力按 `06 §1.3` 标 `null` / `—`，不编造检索数字、排名或耗时。
 > 冻结边界（D-25 / D-30 后仍生效）：KB-only 固定 RAG；`attempts` 恒为 1；无 recovery 策略、无 Agentic 动态工具、无二次检索；Web/mixed 路由与 Agentic lane 仍冻结，仅保留契约字段。
+> T-12 批次补齐 E2E 全链的会话历史、run 列表与附件元数据登记端点；索引/KB 管理链路因缺真实 embedding provider 与文档解析管线仍阻塞，见 §6 与 §8。
 
 ## 1. 服务启动与端口
 
@@ -17,6 +18,8 @@
 | 检索端口 `RetrievalPort` | **内存 fixture**：`createFixtureRetrievalPort(FIXTURE_CORPUS)`，3 行固定语料（`fixture-corpus.ts`） | `PgRetrievalPort`（`src/pg/pg-retrieval-port.ts`）已实现，并用真实库集成测试验证；**尚未注入默认 HTTP 模块**（范围内无真实 embedding provider / 持久化存储）。接入方式：`createChatModule({ port: new PgRetrievalPort({ pool, embed, schema }) })` |
 | 答案生成 `AnswerGenerator` | **内存 fixture**：`createFixtureGenerator()`，模型标记 `fixture-llm`，usage / ttft / genMs 为脚本值 | 真实 provider 未接入 |
 | run 登记 / 事件 | **进程内内存** `RunTracker`（Map 实现）；无 DB / Redis 持久化，重启后 run 与事件丢失 | 持久化存储适配器未落地 |
+| 会话 / 消息历史 | **进程内派生只读视图**：由 `RunTracker` 已登记 run 分组配对生成（`history-read-model.ts`）；无独立会话/消息表，重启后历史丢失 | DB 会话/消息持久化未落地 |
+| 附件登记 | **进程内内存** `AttachmentStore`（Map 实现）；只登记元数据，不落盘、不解析内容，重启丢失；`storage` 恒为 `memory-fixture` | 真实文件存储 / 解析管线未落地 |
 
 fixture 诚实标注：
 
@@ -132,7 +135,78 @@ fixture 诚实标注：
   - 运行中 `payload` 为 `null`；终态后返回完整 `RunPayload`（`mode/think/processKind/narrativeVersion/trace/query/retrieval/generation/stages/hits/citations/citationErrors/agentic/error`）。RAG 下 `agentic` 恒为 `null`。
 - **404** `RUN_NOT_FOUND`：`runId` 未登记。
 
-### 4.5 路由兜底
+### 4.5 会话列表
+
+`GET /api/conversations`
+
+- **200**：`{ ok: true, conversations: ConversationSummary[] }`，按 `updatedAt` 倒序。
+- `ConversationSummary` 字段：
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `conversationId` | string | 会话标识 |
+| `title` | string | 由首条用户 query 截断（≤40 字符）；无持久化标题来源，不补造 |
+| `mode` | `'rag' \| 'agentic'` | 组内首条 run 的模式 |
+| `think` | boolean | 组内首条 run 的深度思考开关 |
+| `processKind` | `'dots' \| 'template' \| 'reasoning'` | 由 mode/think 唯一决定 |
+| `lastStatus` | `RunStatus` | 组内最后一条 run 状态 |
+| `runCount` | number | 组内 run 数 |
+| `messageCount` | number | `runCount × 2`（每条 run 派生 user + assistant 一条） |
+| `startedAt` | string \| null | 首条 run 首事件时间；无事件为 null |
+| `updatedAt` | string \| null | 末条 run 首事件时间；无事件为 null |
+
+- 诚实标注：列表由进程内已登记 run 派生，无独立会话表；重启后不可见。
+
+### 4.6 会话消息历史
+
+`GET /api/conversations/:conversationId/messages`
+
+- **200**：`{ ok: true, messages: ConversationMessage[] }`，按 run 时间升序，每条 run 先 user 后 assistant。
+- **404** `NOT_FOUND`：该会话在登记表中无任何 run。
+- `ConversationMessage` 字段：
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `id` | string | `${runId}-u` / `${runId}-a` |
+| `role` | `'user' \| 'assistant'` | 消息角色 |
+| `conversationId` | string | 会话标识 |
+| `runId` | string | 关联 run 标识 |
+| `clientMessageId` | string | 受理时客户端消息标识 |
+| `mode` / `think` / `processKind` | — | 与 run 快照一致 |
+| `text` | string | user 为 query；assistant 为终态 `trace.ans`，运行中尚无答案时为空串 |
+| `status` | `RunStatus` | 关联 run 状态 |
+| `narrativeVersion` | string \| null | 与 run 快照一致 |
+| `createdAt` | string \| null | run 首事件时间；无事件为 null |
+| `error` | `PublicError \| null` | 终态错误；无错误为 null |
+
+- 诚实标注：历史为内存派生视图，不持久化；assistant 文本取自已落定 payload，未落定 run 不补造答案。
+
+### 4.7 run 列表（链路追踪索引）
+
+`GET /api/runs`
+
+- **200**：`{ ok: true, runs: RunSummary[] }`，按 `startedAt` 升序。
+- `RunSummary` 字段：`runId, conversationId, mode, think, processKind, status, query, narrativeVersion, startedAt, model`。
+  - `model` 取终态 payload 的 `trace.model`；运行中或无模型标记为 null。
+- 明细（trace / hits / citations / stages）仍走 `GET /api/runs/:runId`；本端点只做追踪面板索引。
+
+### 4.8 附件上传（元数据登记）
+
+`POST /api/chat/attachments`
+
+- 请求体 `AttachmentUploadBody`：
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `name` | string | 是 | 空白 → 400 `INVALID_INPUT` |
+| `sizeBytes` | number | 是 | 非有限数 / 负数 → 400 `INVALID_INPUT`；超过 **50MB**（`MAX_ATTACHMENT_BYTES = 50 × 1024 × 1024`，D-13 硬上限，不可调大）→ 400 `INVALID_INPUT` |
+
+- **201**：`{ ok: true, attachment: AttachmentRecord }`。
+  - `AttachmentRecord`：`id, name, sizeBytes, ext, uploadedAt, storage`；`ext` 由文件名扩展名小写提取，无扩展名或尾点为 null；`storage` 恒为 `'memory-fixture'`。
+- **400** `INVALID_INPUT`：名称空白 / 大小不合法 / 超上限；非法 JSON 同样 400。
+- 诚实标注：本期只登记元数据，**不落盘、不解析内容、不进入索引管线**；无真实文件存储与 embedding provider，附件不参与检索。`GET/DELETE /chat/attachments/:id` 契约端点本期未装配。
+
+### 4.9 路由兜底
 
 - 未匹配方法/路径：**404** `{ ok: false, status: 404, code: 'NOT_FOUND', message: '路由不存在' }`。
 
@@ -143,7 +217,7 @@ fixture 诚实标注：
 | `INVALID_RUN_OPTIONS` | 是（400） | agentic + think=false |
 | `INVALID_INPUT` | 是（400） | 缺字段 / 空白 query / 非法 JSON / 缺 runId |
 | `RUN_NOT_FOUND` | 是（404） | 流订阅、取消、查询未知 run |
-| `NOT_FOUND` | 是（404） | 未知路由 |
+| `NOT_FOUND` | 是（404） | 未知路由；未知会话的消息历史 |
 | `PROVIDER_ERROR` | 是（500） | 队列派发失败等内部错误 |
 | `PLAN_UNSUPPORTED_ROUTE` | 否（保留契约） | Web/mixed 路由冻结，未经 HTTP 抛出 |
 | `EVIDENCE_INSUFFICIENT` | 否（保留契约） | 证据门禁内部使用 |
@@ -156,18 +230,38 @@ fixture 诚实标注：
 - **KB-only**：检索只走知识库通道；`web` 字段在快照中保留但无 Web 通道接线；D-25 Web/mixed 路由冻结。
 - **Agentic lane 冻结**：`mode=agentic` 仅校验 `think=true` 的契约；无真实计划修订、工具调用、自检与 reasoning 轨迹；`RunPayload.agentic` 恒 `null`。
 - **单 attempt**：检索 `attempts` 恒为 1；无 recovery 策略、无二次检索、无动态工具。
-- **无持久化**：run 登记、事件、队列均在进程内存；刷新/重启后不可恢复（刷新恢复以 DB/event seq 为准的能力未落地）。
+- **无持久化**：run 登记、事件、队列、会话/消息历史、附件登记均在进程内存；刷新/重启后不可恢复（刷新恢复以 DB/event seq 为准的能力未落地）。
 - **无真实 embedding / provider**：向量通道在默认 HTTP 路径走 fixture；PG 适配器的 `embed` 注入点已留，待真实 embedding 服务接入。
-- **文档/KB/会话/配置等管理 API**：本期未在 HTTP 装配中暴露；02 契约中保留的会话、queue、文档、KB、Provider、Prompt、评测、成本、Console API 不在本次交付范围。
+- **索引 / KB / 文档管理链路阻塞**：本期未装配 KB、文档、索引版本的创建/重建/激活端点，原因：
+  1. 无真实 embedding provider，无法为新文档生成向量并写入 `knowledge_chunks.embedding`；
+  2. 无文档解析 / 切块 / 修订（revision）管线，源文件不落盘；
+  3. 生产 schema 版本号尚未登记，测试隔离 schema `kore_rag_test` 用后自清理，`public` 下既有 Demo 表为只读参照，未写入。
+  在此之前不提供返回“索引成功”的占位端点，避免冒充真实索引结果。
+- **其余管理 API**：02 契约中保留的 queue 编辑、消息重新生成 / 反馈、Provider、Prompt、数据集、评测、成本、Console API 不在本次交付范围；附件 `GET/DELETE`、run `download/replay` 亦未装配。
 
-## 7. 验证记录（T-13 / T-15）
+## 7. 验证记录（T-13 / T-15 / T-12）
 
-- 单元/契约/集成测试：vitest 全量 **23 文件 / 163 用例通过**（退出 0）。
-- 类型检查：`@kore/share-type`、`@kore/server`、`@kore/client` 均退出 0。
-- 前端构建：`@kore/client` vite build 退出 0。
-- smoke：`scripts/rag-smoke.ts` 退出 0（dots / template / stopped 三条闭环，`attempts=1`）。
+- 单元/契约/集成测试：2026-11-23 收尾定向实测，vitest 全量 **27 文件 / 187 用例通过**（退出 0；其中 `apps/server` 12 文件 / 105 用例，`apps/client` 15 文件 / 82 用例）。计数时点随并行分区新增用例浮动，以复核者整批全量复跑为准。
+- 类型检查：`@kore/share-type`、`@kore/server` 本轮 `tsc --noEmit` 退出 0；`@kore/client` 类型检查与前端构建由整批复核统一复跑。
+- smoke：`scripts/rag-smoke.ts` 上批退出 0（dots / template / stopped 三条闭环，`attempts=1`）；本轮未重跑。
 - TDD 证据（`docs/evidence/`）：
   - `TDD-RED-B1.log` / `TDD-GREEN-B1.log`：控制器 8 用例 RED → GREEN。
   - `TDD-RED-B2.log` / `TDD-GREEN-B2.log`：HTTP 适配器往返 3 用例 RED → GREEN。
   - `TDD-RED-B3.log` / `TDD-GREEN-B3.log`：真实 PG 检索端口 4 用例 RED（3 失败 / 1 通过）→ GREEN（4 通过，真实库 `kore_rag_test` 隔离 schema，用后自清理）。
+  - `TDD-RED-B4.log` / `TDD-GREEN-B4.log`：会话历史 / run 列表 / 附件上传控制器 5 用例 RED（501 桩 → 断言失败）→ GREEN（5 通过）。
+  - `TDD-GREEN-B5.log`：HTTP 适配器往返接线回归 2 用例（会话列表 / 消息 / run 列表可读回；附件 201 与超限 400），随控制器 RED-B4 行为证据一并验证。
 - 集成测试在 DB 不可用时自动跳过（`dbAvailable=false`），不阻塞无 PG 环境的其余测试。
+
+## 8. E2E 全链环节状态（E2E-001 对照）
+
+| 环节 | 状态 | 落地方式 / 诚实阻塞说明 |
+| --- | --- | --- |
+| 上传 | **部分可用（fixture / 内存）** | `POST /api/chat/attachments` 只登记元数据（名称 / 大小 / 扩展名 / 时间），`storage='memory-fixture'`；不落盘、不解析内容、不进入检索。50MB 硬上限沿用 D-13，未调大。 |
+| 索引 | **阻塞** | 缺真实 embedding provider（无法生成向量写入 `knowledge_chunks.embedding`）；缺文档解析 / 切块 / 修订管线；生产 schema 版本号未登记。未提供返回“索引成功”的占位端点；`public` 既有 Demo 表只读未写。 |
+| 检索 | **可用（默认 fixture）** | 默认 HTTP 路径走内存 fixture 语料；`PgRetrievalPort`（PG 18.4 + vector 0.8.2 / pg_search 0.24.1）已用真实库集成测试验证，但**未注入默认模块**，`embed` 注入点待真实 embedding 服务接入。 |
+| 流 | **可用（内存回放）** | `POST /api/chat/stream` 返回 NDJSON 一次性回放；事件进程内登记，非长连接推送；终态互斥，末事件为终态。 |
+| 引用 | **可用** | 引用映射结果（`citations` / `citationErrors`）在 `GET /api/runs/:runId` payload 与流事件 `citations.ready` 中；契约未设独立引用端点，越界 / 悬空编号进 `citationErrors`，不静默丢弃。 |
+| trace | **部分可用（内存）** | `GET /api/runs/:runId` 返回完整 `RunPayload.trace`；`GET /api/runs` 提供追踪面板列表索引。trace 随 run 进程内登记，重启丢失；持久化 span/hit/citation 表未落地。 |
+| 历史 | **部分可用（内存派生）** | `GET /api/conversations`、`GET /api/conversations/:conversationId/messages` 由已登记 run 分组配对派生；无独立会话 / 消息表，重启后历史不可见。 |
+
+状态口径：**可用** = 链路在默认装配下可走通；**部分可用** = 端点可读 / 可登记，但数据为内存 fixture 或派生视图，无真实持久化 / provider；**阻塞** = 冻结边界内缺前置条件，不装配伪实现。

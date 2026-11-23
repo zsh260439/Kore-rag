@@ -1,0 +1,117 @@
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90mC:/Users/123/Desktop/kore-rag[39m
+
+ [31m❯[39m apps/server/tests/http.history.controller.test.ts [2m([22m[2m5 tests[22m[2m | [22m[31m5 failed[39m[2m)[22m[90m 15[2mms[22m[39m
+[31m   [31m×[31m T-12 会话与历史（controller）[2m > [22mGET 会话列表：两个会话各一条终态 run，返回摘要且带 mode/think/processKind/lastStatus/runCount[90m 10[2mms[22m[31m[39m
+[31m     → expected 501 to be 200 // Object.is equality[39m
+[31m   [31m×[31m T-12 会话与历史（controller）[2m > [22mGET 会话消息：user/assistant 配对，assistant 文本来自终态 payload，runId 一致；未知会话 404[90m 1[2mms[22m[31m[39m
+[31m     → expected 501 to be 200 // Object.is equality[39m
+[31m   [31m×[31m T-12 会话与历史（controller）[2m > [22mGET run 列表：返回每条 run 的 mode/think/processKind/status/query，供链路追踪面板索引[90m 1[2mms[22m[31m[39m
+[31m     → expected 501 to be 200 // Object.is equality[39m
+[31m   [31m×[31m T-12 附件上传（controller）[2m > [22m合法附件返回 201 元数据快照，storage 标记 memory-fixture，不落盘[90m 0[2mms[22m[31m[39m
+[31m     → expected 501 to be 201 // Object.is equality[39m
+[31m   [31m×[31m T-12 附件上传（controller）[2m > [22m空名称与超过 50MB 上限均返回 400 INVALID_INPUT[90m 0[2mms[22m[31m[39m
+[31m     → expected 501 to be 400 // Object.is equality[39m
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  apps/server/tests/http.history.controller.test.ts > T-12 会话与历史（controller） > GET 会话列表：两个会话各一条终态 run，返回摘要且带 mode/think/processKind/lastStatus/runCount
+AssertionError: expected 501 to be 200 // Object.is equality
+
+- Expected
++ Received
+
+- 200
++ 501
+
+ ❯ apps/server/tests/http.history.controller.test.ts:43:24
+     41|     const res = mod.controller.listConversations()
+     42| 
+     43|     expect(res.status).toBe(200)
+       |                        ^
+     44|     const conversations = (res.body as { conversations: Array<Record<s…
+     45|     expect(conversations).toHaveLength(2)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  apps/server/tests/http.history.controller.test.ts > T-12 会话与历史（controller） > GET 会话消息：user/assistant 配对，assistant 文本来自终态 payload，runId 一致；未知会话 404
+AssertionError: expected 501 to be 200 // Object.is equality
+
+- Expected
++ Received
+
+- 200
++ 501
+
+ ❯ apps/server/tests/http.history.controller.test.ts:65:24
+     63|     const res = mod.controller.listConversationMessages('conv-a')
+     64| 
+     65|     expect(res.status).toBe(200)
+       |                        ^
+     66|     const messages = (res.body as { messages: Array<Record<string, unk…
+     67|     expect(messages).toHaveLength(2)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  apps/server/tests/http.history.controller.test.ts > T-12 会话与历史（controller） > GET run 列表：返回每条 run 的 mode/think/processKind/status/query，供链路追踪面板索引
+AssertionError: expected 501 to be 200 // Object.is equality
+
+- Expected
++ Received
+
+- 200
++ 501
+
+ ❯ apps/server/tests/http.history.controller.test.ts:89:24
+     87|     const res = mod.controller.listRuns()
+     88| 
+     89|     expect(res.status).toBe(200)
+       |                        ^
+     90|     const runs = (res.body as { runs: Array<Record<string, unknown>> }…
+     91|     expect(runs).toHaveLength(2)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  apps/server/tests/http.history.controller.test.ts > T-12 附件上传（controller） > 合法附件返回 201 元数据快照，storage 标记 memory-fixture，不落盘
+AssertionError: expected 501 to be 201 // Object.is equality
+
+- Expected
++ Received
+
+- 201
++ 501
+
+ ❯ apps/server/tests/http.history.controller.test.ts:109:24
+    107|     const res = mod.controller.uploadAttachment({ name: '规范.md', siz…
+    108| 
+    109|     expect(res.status).toBe(201)
+       |                        ^
+    110|     expect(res.body).toMatchObject({
+    111|       attachment: { name: '规范.md', sizeBytes: 2048, ext: 'md', stora…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  apps/server/tests/http.history.controller.test.ts > T-12 附件上传（controller） > 空名称与超过 50MB 上限均返回 400 INVALID_INPUT
+AssertionError: expected 501 to be 400 // Object.is equality
+
+- Expected
++ Received
+
+- 400
++ 501
+
+ ❯ apps/server/tests/http.history.controller.test.ts:119:26
+    117| 
+    118|     const empty = mod.controller.uploadAttachment({ name: '   ', sizeB…
+    119|     expect(empty.status).toBe(400)
+       |                          ^
+    120|     expect((empty.body as { code: string }).code).toBe('INVALID_INPUT')
+    121| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m5 failed[39m[22m[90m (5)[39m
+[2m   Start at [22m 22:29:07
+[2m   Duration [22m 947ms[2m (transform 146ms, setup 0ms, collect 420ms, tests 15ms, environment 0ms, prepare 258ms)[22m
+
