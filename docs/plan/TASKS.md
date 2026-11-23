@@ -3,7 +3,7 @@
 > 由 `docs/plan/tasks.json` 生成，**请勿手改**；改状态请走 `node_modules/.bin/tsx tools/tasks.ts`。
 > 规则正文唯一来源：`docs/migration/`。本表只记任务、门禁、证据与阻塞原因。
 
-完成 18 · 待执行 0 · 阻塞 7 · 失败 0 · 共 25
+完成 19 · 待执行 0 · 阻塞 7 · 失败 0 · 共 26
 
 | ID | 任务 | 阶段 | 门禁 | 依据 | 测试 ID | 状态 | 阻塞原因 | 证据 |
 |---|---|---|---|---|---|---|---|---|
@@ -32,3 +32,4 @@
 | T-23 | 自检余项：过程投影职责统一评估 / err 终态预期稿与呈现 | P4 | G-RAG-UI | SPEC §5.2<br>SPEC §5.4<br>02 §5.1<br>CODEGEN_RULES §一.7<br>CODEGEN_RULES §二.1 | PROC-003 | 完成 | — | docs/evidence/TDD-RED-13.log<br>docs/evidence/TDD-GREEN-20.log<br>docs/evidence/TDD-GREEN-21.log<br>docs/evidence/TDD-GREEN-22.log<br>docs/evidence/TDD-GREEN-23.log<br>docs/ui-expected/err-terminal-expected.html<br>docs/evidence/T23-过程投影职责评估.md |
 | T-24 | Vue SFC 统一 template → script → style 并加入架构测试 | P4 | G-RAG-UI | 05 §4<br>G0-决策记录 D-26 | SFC-ORDER-001 | 完成 | — | docs/evidence/TDD-RED-10.log<br>docs/evidence/TDD-GREEN-10.log<br>apps/client/src/sfc-order.test.ts |
 | T-25 | direct 指标 null 语义、空过程 hidden 与根类型检查入口 | P4 | G-RAG-UI | 02 §5.2<br>02 §5.5<br>SPEC §5.4<br>CODEGEN_RULES §一.7 | RAG-001, RAG-002, PROC-006 | 完成 | — | docs/evidence/TDD-RED-11.log<br>docs/evidence/TDD-GREEN-11.log<br>docs/evidence/TDD-GREEN-12.log<br>docs/evidence/TDD-GREEN-13.log<br>docs/evidence/TDD-GREEN-14.log |
+| T-26 | 侧栏收起轨道态与设置入口 | P4 | G-RAG-UI | 05 §8.5<br>PRD §7.3 | SIDEBAR-005, SIDEBAR-006 | 完成 | — | docs/evidence/TDD-RED-14.log<br>docs/evidence/TDD-GREEN-24.log<br>docs/evidence/TDD-GREEN-25.log<br>docs/evidence/TDD-GREEN-26.log |

@@ -791,6 +791,46 @@
       ],
       "blockedBy": null,
       "note": "direct 未检索计数改 null，真实空召回仍为 0；template/reasoning 空态 hidden；100/100 测试、根 typecheck、client build、RAG smoke 全通过"
+    },
+    {
+      "id": "T-26",
+      "title": "侧栏收起轨道态与设置入口",
+      "stage": "P4",
+      "gate": "G-RAG-UI",
+      "ruleRefs": [
+        "05 §8.5",
+        "PRD §7.3"
+      ],
+      "testIds": [
+        "SIDEBAR-005",
+        "SIDEBAR-006"
+      ],
+      "dependsOn": [
+        "T-21"
+      ],
+      "verify": [
+        {
+          "label": "test",
+          "command": "node node_modules/vitest/vitest.mjs run --reporter=dot"
+        },
+        {
+          "label": "typecheck",
+          "command": "pnpm typecheck"
+        },
+        {
+          "label": "build",
+          "command": "pnpm --filter @kore/client build"
+        }
+      ],
+      "status": "done",
+      "evidence": [
+        "docs/evidence/TDD-RED-14.log",
+        "docs/evidence/TDD-GREEN-24.log",
+        "docs/evidence/TDD-GREEN-25.log",
+        "docs/evidence/TDD-GREEN-26.log"
+      ],
+      "blockedBy": null,
+      "note": "侧栏收起 64px 轨道态与设置 set 视图空态骨架接线；116/116 测试、typecheck、build 通过"
     }
   ]
 }

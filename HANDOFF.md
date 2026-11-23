@@ -1,63 +1,93 @@
 # HANDOFF — Kore-Rag 迁移项目交接文档
 
 **面向对象**：接手的 AI agent（含首次进入本项目的会话）。
+
 **性质**：状态快照 + 权威文档指针 + 独立复核方法。**不复述规则正文**（用户明确要求：规则在 `docs/migration/`，不要另写一份）。
-**生成**：2026-11-23 20:12 GMT+8，基于当时的真实 git / 文件状态。
+
+**生成**：2026-11-23 20:28 GMT+8，基于当时的真实 git / 文件状态。
+
 **两份副本**：
-- `C:\Users\123\Desktop\Kore-Rag\HANDOFF.md` — 权威版，已入 git，随仓库走
-- `C:\Users\123\Desktop\Mustfollow-prompt\HANDOFF.md` — 工作区根目录副本，其他 AI 打开该工作区即可看到
+
+
+
+* `C:\Users\123\Desktop\Kore-Rag\HANDOFF.md` — 权威版，已入 git，随仓库走
+
+* `C:\Users\123\Desktop\Mustfollow-prompt\HANDOFF.md` — 工作区根目录副本，其他 AI 打开该工作区即可看到
 
 两者内容一致；若不一致，以 Kore-Rag 内已提交版本为准。
 
----
+
+
+***
 
 ## 0. 三句话现状
 
+
+
 1. 目标是把 KoreAI Demo（单文件 HTML）按 PRD/SPEC 迁移为 Vue 3 + Vite + TS 前端 + NestJS 领域层的 RAG 应用；当前只做 RAG 固定链路，Agentic 冻结。
+
 2. 后端最小纵向闭环已完成并通过 TDD；前端骨架（外壳 / 消息流 / 过程区 / 欢迎屏 / 输入区）已完成并可构建；HTTP 装配、真实 PG、E2E 未做。
-3. 接手会话已独立复核并完成 T-24/T-25/T-21/T-23，且按 D-27 使用中文提交说明。最终 114/114 测试、根类型检查、构建与 smoke 通过。T-23 实施变更待提交；历史失误见 §7。
+
+3. 接手会话已独立复核并完成 T-24/T-25/T-21/T-23/T-26，且按 D-27 使用中文提交说明。最终 116/116 测试、根类型检查、构建与 smoke 通过。T-26 实施变更待提交；历史失误见 §7。
 
 ## 1. 必读顺序（全部为绝对路径）
 
 **规则与需求**（`C:\Users\123\Desktop\Kore-Rag\docs\migration\`，权威来源；产品语义变化先声明并评审，修正后与 `Mustfollow-prompt/docs/Kore-Rag/` 同步）：
 
-| 文件 | 重点 |
-|---|---|
-| `SPEC.md` | §1 权威顺序、§9.1 TDD、§10 RAG 边界、§11 Agentic |
-| `PRD.md` | 第 196–206 行「唯一视觉与既有交互来源」（极易被引错） |
-| `00-迁移总纲.md` | §3 事实来源与冲突优先级（裁决文档冲突时用）；D-13/D-14/D-03 |
-| `01-现状审计与删减清单.md` | 删减清单，禁止把删掉的东西捡回来 |
-| `02-目标架构与契约.md` | §5 RunTrace 字段类型、§8/§10 契约与指标 |
-| `03-功能迁移矩阵.md` | 功能对照 |
-| `04-实施路线与人工审查.md` | §14 停机条件 |
-| `05-前端重构与验收.md` | §3.1 视觉锚点、§6.2 前端不编造检索数量、§9.6 组件库、§10.2 基线变更 |
-| `06-指标口径与验收基线.md` | §1.3 无数据为 null/—，不得用 0 补齐 |
-| `07-外部多Agent开发与Git-Worktree规范.md` | §5 所有权、§7.2 测试、§12 评审 |
-| `G0-决策记录.md` | D-13 50MB、D-14 指标、G0-N1/N2/N3、D-25、D-26 SFC 顺序 |
-| `CODEGEN_RULES.copy.md` | 全局编码硬约束（sha256 前缀 `706d5c8c…`）；原件在 `C:\Users\123\.workbuddy\CODEGEN_RULES.md` |
+
+
+| 文件                                | 重点                                                                            |
+| --------------------------------- | ----------------------------------------------------------------------------- |
+| `SPEC.md`                         | §1 权威顺序、§9.1 TDD、§10 RAG 边界、§11 Agentic                                       |
+| `PRD.md`                          | 第 196–206 行「唯一视觉与既有交互来源」（极易被引错）                                               |
+| `00-迁移总纲.md`                      | §3 事实来源与冲突优先级（裁决文档冲突时用）；D-13/D-14/D-03                                        |
+| `01-现状审计与删减清单.md`                 | 删减清单，禁止把删掉的东西捡回来                                                              |
+| `02-目标架构与契约.md`                   | §5 RunTrace 字段类型、§8/§10 契约与指标                                                 |
+| `03-功能迁移矩阵.md`                    | 功能对照                                                                          |
+| `04-实施路线与人工审查.md`                 | §14 停机条件                                                                      |
+| `05-前端重构与验收.md`                   | §3.1 视觉锚点、§6.2 前端不编造检索数量、§9.6 组件库、§10.2 基线变更                                  |
+| `06-指标口径与验收基线.md`                 | §1.3 无数据为 null/—，不得用 0 补齐                                                     |
+| `07-外部多Agent开发与Git-Worktree规范.md` | §5 所有权、§7.2 测试、§12 评审                                                         |
+| `G0-决策记录.md`                      | D-13 50MB、D-14 指标、G0-N1/N2/N3、D-25、D-26 SFC 顺序                                |
+| `CODEGEN_RULES.copy.md`           | 全局编码硬约束（sha256 前缀 `706d5c8c…`）；原件在 `C:\Users\123\.workbuddy\CODEGEN_RULES.md` |
 
 **状态与证据**（均在 `C:\Users\123\Desktop\Kore-Rag\` 下）：
 
-- `docs\plan\tasks.json` — **任务表唯一事实源**；`docs\plan\TASKS.md` 是 `tools/tasks.ts render` 生成的视图，不要手改
-- `docs\evidence\EXEC-LOG.md` — 只记文档里没有的东西：台账 / 偏离 / 未决 / 停机卡
-- `docs\evidence\REVIEW-01.md` — 双评审 31 项，16 项正确性缺陷已修
-- `docs\evidence\TDD-RED-01..11.log`、`TDD-GREEN-01..14.log` — TDD 与验证证据链；历史 RED-05/06/09 有先实现后补 RED 的披露，RED-10/11 为真实行为/结构断言失败
-- `docs\evidence\demo-*-computed.json` — Demo 1440×900 实测值；`docs\evidence\ui\*.png` 视觉基线截图
-- `docs\evidence\smoke\` — 纵向闭环回放；`docs\ui-expected\` — ModeSwitch 三状态预期稿（**未经用户确认**）
-- `docs\migration\environment-registry.md`、`migration-ledger.md`；`docs\decisions.md`、`docs\declined.md`
+
+
+* `docs\plan\tasks.json` — **任务表唯一事实源**；`docs\plan\TASKS.md` 是 `tools/tasks.ts render` 生成的视图，不要手改
+
+* `docs\evidence\EXEC-LOG.md` — 只记文档里没有的东西：台账 / 偏离 / 未决 / 停机卡
+
+* `docs\evidence\REVIEW-01.md` — 双评审 31 项，16 项正确性缺陷已修
+
+* `docs\evidence\TDD-RED-01..14.log`、`TDD-GREEN-01..26.log` — TDD 与验证证据链；历史 RED-05/06/09 有先实现后补 RED 的披露，RED-10 起为真实行为 / 结构断言失败
+
+* `docs\evidence\demo-*-computed.json` — Demo 1440×900 实测值；`docs\evidence\ui\*.png` 视觉基线截图
+
+* `docs\evidence\smoke\` — 纵向闭环回放；`docs\ui-expected\` — ModeSwitch 三状态预期稿（**未经用户确认**）
+
+* `docs\migration\environment-registry.md`、`migration-ledger.md`；`docs\decisions.md`、`docs\declined.md`
 
 **代码**：`apps\share-type\src\`（契约）、`apps\server\src\modules\`（检索 / 执行 / 流）、`apps\client\src\`（前端）、`test\`（架构边界测试）、`scripts\rag-smoke.ts`、`tools\`（任务表工具）。
 
 ## 2. 用户硬约束（只给入口，不复述）
 
-- 五点铁律与三项数值决策来自用户 2026-11-23 开工指令，落在会话历史中；其中 D-13（上传 50MB 可配置、代码硬上限 50MB）、D-14（指标公式仅展示，p95 / 成本归一化常数不作 SLA）已固化在 `G0-决策记录.md` 第 11–12 行。
-- 其余（最小纵向闭环、新增控件先视觉确认、RED 必须真实断言失败、RAG 边界靠架构测试守住、Agentic 不以思考文字为完成标准）请回到 `SPEC.md` §9.1/§10/§11、`PRD.md` §4、`04` §14 原文核对，**不要以本文摘要为准**。
-- 每轮交付必须回答「本轮是否遵守 CODEGEN_RULES（逐条自查 + 偏离项处理）」；`tools/tasks.ts next` 会打印该提醒。
-- 停机卡 8 条见 `EXEC-LOG.md` §4；触发即停并请求确认，Agent 不取默认值。
 
-## 3. 当前真实状态（2026-11-23 20:12）
+
+* 五点铁律与三项数值决策来自用户 2026-11-23 开工指令，落在会话历史中；其中 D-13（上传 50MB 可配置、代码硬上限 50MB）、D-14（指标公式仅展示，p95 / 成本归一化常数不作 SLA）已固化在 `G0-决策记录.md` 第 11–12 行。
+
+* 其余（最小纵向闭环、新增控件先视觉确认、RED 必须真实断言失败、RAG 边界靠架构测试守住、Agentic 不以思考文字为完成标准）请回到 `SPEC.md` §9.1/§10/§11、`PRD.md` §4、`04` §14 原文核对，**不要以本文摘要为准**。
+
+* 每轮交付必须回答「本轮是否遵守 CODEGEN\_RULES（逐条自查 + 偏离项处理）」；`tools/tasks.ts next` 会打印该提醒。
+
+* 停机卡 8 条见 `EXEC-LOG.md` §4；触发即停并请求确认，Agent 不取默认值。
+
+## 3. 当前真实状态（2026-11-23 20:28）
 
 仓库 `C:\Users\123\Desktop\Kore-Rag`，分支 `main`，**T-23 实施变更未提交**；最近提交（新→旧，均为中文说明）：
+
+
 
 ```
 67ea779  文档：产出 T-23 err 终态预期稿与过程投影评估
@@ -69,78 +99,132 @@ faf8f80  重构：统一前端组件模板优先顺序
 ...
 ```
 
-任务表快照（`tasks.json`，共 25 条）：**done 18 / pending 0 / blocked 7**。
+任务表快照（`tasks.json`，共 26 条）：**done 19 / pending 0 / blocked 7**。
 
-- 本轮 done：**T-24** SFC 顺序；**T-25** direct null / 空过程 hidden / 根类型检查；**T-21** 侧栏视图与真实会话；**T-23** 共享三态内核 + err 终态呈现。
-- 所有可执行任务已完成；剩余 7 项均为 human-decision / env 阻塞，不要擅自解锁。
-- blocked：T-10 ModeSwitch 形态三问未答、T-11、T-12、T-13 G0-N1、T-14 D-25、T-15 缺 PG 环境、T-16 G-AGENTIC-START。
-- `docs\ui-expected\modeswitch-expected.html/png` 三状态**未获用户确认**；确认前不写 ModeSwitch Vue 代码。
-- 侧栏收起按钮与设置入口尚未接线，属 T-21 范围外，不宣称已完成。
-- 本轮 smoke 重写的时间戳/payload 噪声已撤回；日志 `TDD-GREEN-23.log` 保留真实运行结果。
+
+
+* 本轮 done：**T-24** SFC 顺序；**T-25** direct null / 空过程 hidden / 根类型检查；**T-21** 侧栏视图与真实会话；**T-23** 共享三态内核 + err 终态呈现；**T-26** 侧栏收起轨道态 + 设置入口。
+
+* 所有可执行任务已完成；剩余 7 项均为 human-decision /env 阻塞，不要擅自解锁。
+
+* blocked：T-10 ModeSwitch 形态三问未答、T-11、T-12、T-13 G0-N1、T-14 D-25、T-15 缺 PG 环境、T-16 G-AGENTIC-START。
+
+* `docs\ui-expected\modeswitch-expected.html/png` 三状态**未获用户确认**；确认前不写 ModeSwitch Vue 代码。
+
+* 侧栏收起轨道态与设置入口已由 T-26 接线；设置页为真实空态骨架，不搬假配置。
+
+* 本轮 smoke 重写的时间戳 /payload 噪声已撤回；日志 `TDD-GREEN-23.log` 保留真实运行结果。
 
 ## 4. 已完成产物
 
-- 共享契约 `apps/share-type/src/`（run/trace/errors/api；`ApiVersion 1` 才应用缺省并回显快照；agentic 缺 `think` → 400 `INVALID_RUN_OPTIONS`）
-- 检索核心 `apps/server/src/modules/retrieval/`（9 文件，固定计划、单次 retrieval、无 recovery）
-- 执行器 / 事件流 / 队列 / RunTrace / 过程投影 `apps/server/src/modules/runs/`、`chat/run-queue.ts`（seq 单调、终态互斥、abort 保留已发文本）
-- 架构边界测试：扫描 `src/modules/**` import，断言 `RagRunExecutor` 不依赖 Agent/recovery、attempts 恒 1、think 不改计划/候选/排序
-- 纵向闭环 smoke：`scripts/rag-smoke.ts`，dots / template / stopped 三次 run + 回放一致
-- 前端 `apps/client/src/`：仅 Tailwind v4 `@theme` 单一组件库；外壳、消息流（引用角标）、过程区三态、欢迎屏、输入区本地发送/停止；`?thread=demo` 版式样例
-- 过程投影纯函数 `resolveProcessView`：dots/template/hidden 三态，`reasoning` 在 Agentic 前恒 hidden，stop/error/ok 不显示永久三点
-- SFC 顶层区块统一为 template→script→style；`apps/client/src/sfc-order.test.ts` 对全部 18 个组件持续校验
-- direct 未检索时汇总质量指标为 null，真实空召回为 0；`buildRunPayload` 复用同一 `RetrievalTrace`，服务端空 template/reasoning phase 为 hidden
-- 根 `pnpm typecheck` 分别检查 share-type/server/client，不再把无 include 的 `tsconfig.base.json` 当项目检查
-- 侧栏视图切换与真实本地会话：搜索/新建/切换/删除/首问重命名；知识库/链路追踪/评测台为空态骨架，评测台独立控制台壳
-- 过程区三态内核 `resolveProcessSlot`（share-type）为客户端/服务端唯一事实源；err 终态失败标签 + ErrorBar 真实 code/message/stage，`PublicError.stage` 未知为 null
+
+
+* 共享契约 `apps/share-type/src/`（run/trace/errors/api；`ApiVersion 1` 才应用缺省并回显快照；agentic 缺 `think` → 400 `INVALID_RUN_OPTIONS`）
+
+* 检索核心 `apps/server/src/modules/retrieval/`（9 文件，固定计划、单次 retrieval、无 recovery）
+
+* 执行器 / 事件流 / 队列 / RunTrace / 过程投影 `apps/server/src/modules/runs/`、`chat/run-queue.ts`（seq 单调、终态互斥、abort 保留已发文本）
+
+* 架构边界测试：扫描 `src/modules/**` import，断言 `RagRunExecutor` 不依赖 Agent/recovery、attempts 恒 1、think 不改计划 / 候选 / 排序
+
+* 纵向闭环 smoke：`scripts/rag-smoke.ts`，dots /template/stopped 三次 run + 回放一致
+
+* 前端 `apps/client/src/`：仅 Tailwind v4 `@theme` 单一组件库；外壳、消息流（引用角标）、过程区三态、欢迎屏、输入区本地发送 / 停止；`?thread=demo` 版式样例
+
+* 过程投影纯函数 `resolveProcessView`：dots/template/hidden 三态，`reasoning` 在 Agentic 前恒 hidden，stop/error/ok 不显示永久三点
+
+* SFC 顶层区块统一为 template→script→style；`apps/client/src/sfc-order.test.ts` 对全部 18 个组件持续校验
+
+* direct 未检索时汇总质量指标为 null，真实空召回为 0；`buildRunPayload` 复用同一 `RetrievalTrace`，服务端空 template/reasoning phase 为 hidden
+
+* 根 `pnpm typecheck` 分别检查 share-type/server/client，不再把无 include 的 `tsconfig.base.json` 当项目检查
+
+* 侧栏视图切换与真实本地会话：搜索 / 新建 / 切换 / 删除 / 首问重命名；知识库 / 链路追踪 / 评测台为空态骨架，评测台独立控制台壳
+
+* 过程区三态内核 `resolveProcessSlot`（share-type）为客户端 / 服务端唯一事实源；err 终态失败标签 + ErrorBar 真实 code/message/stage，`PublicError.stage` 未知为 null
 
 ## 5. 未完成 / 阻塞要点
 
-- HTTP/Nest 装配、真实 PG/pgvector、Web/mixed 通道、Agentic lane、E2E 全链、Demo 视觉 UI-001 截图 diff 验收。
-- 未决 4 项（Agent 不取默认值）：ModeSwitch 形态三问、D-25、evidence requirements 归属、HTTP/Nest 是否提前。
-- 已偏离：G0-N1（仅领域层）、G0-N2（SQL 构造器 + 端口 fixture，未连真实 PG）；G0-N3「客户端未创建」已由用户指令解除。
+
+
+* HTTP/Nest 装配、真实 PG/pgvector、Web/mixed 通道、Agentic lane、E2E 全链、Demo 视觉 UI-001 截图 diff 验收。
+
+* 未决 4 项（Agent 不取默认值）：ModeSwitch 形态三问、D-25、evidence requirements 归属、HTTP/Nest 是否提前。
+
+* 已偏离：G0-N1（仅领域层）、G0-N2（SQL 构造器 + 端口 fixture，未连真实 PG）；G0-N3「客户端未创建」已由用户指令解除。
 
 ## 6. 已知问题清单
 
+
+
 1. **T-23 已修**：err 终态呈现失败标签 + ErrorBar 真实 code/message/stage，按已确认预期稿落位。
+
 2. **T-23 已修**：三态内核收敛为 share-type `resolveProcessSlot`；服务端时间线 phase 保留，不强行合并枚举。
+
 3. **T-25 已修**：`run-payload.ts` 重复 `?.`/`??` 已归一为 direct/retrieval 分支，RunTrace 复用 RetrievalTrace。
+
 4. **T-25 已修**：服务端空 reasoning/template 不再回退 dots；无内容时 phase=hidden。
+
 5. **T-25 已修**：direct 的 `candidateLimit/candidateCount/recalled/kept/drops=null`；真实执行次数、空召回 0 与引用 0 不误改。共享类型与 `02` §5.2/§5.5 已同步。
+
 6. **根验证已修**：`pnpm typecheck` 现覆盖 share-type/server/client，退出码 0；pnpm 预安装警告仍存在。
+
 7. `theme.css` 实测 token 与 05 §3.1 锚点差异 — **文档已裁决**：按真实 HTML 最终 computed style。剩余动作是核对 `probe-demo.mjs` 是否量到最终层叠值并补 baseline diff。
+
 8. 未采纳：Composer / WelcomeView 的 arbitrary value 收进 `@theme` token（1:1 复刻语境下先确认，05 §3.1、§9.6）。
-9. 侧栏收起按钮与设置入口尚未接线（T-21 范围外）；后续任务需按 Demo 交互补齐，不宣称当前已完成。
+
+9. **T-26 已修**：侧栏收起 64px 轨道态与设置 set 视图入口已接线；设置页为真实空态骨架。
 
 ## 7. 本会话已确认的失误（**接手时按 §8 复核，勿直接继承结论**）
 
-1. 多次**先实现后补 RED**，后用 stub 回退补真实失败日志（RED-05/06/09）；RED 必须真实断言失败，不能是 import/语法失败。
+
+
+1. 多次**先实现后补 RED**，后用 stub 回退补真实失败日志（RED-05/06/09）；RED 必须真实断言失败，不能是 import / 语法失败。
+
 2. 合并 `answer-tokens` 时只改工具文件、漏改消费者 `AnswerBody.vue`，`vue-tsc` 报 TS2305、`vite build` 报 rollup 找不到导出，直到 `030a055` 才修。
+
 3. 把文档已裁决的两件事（颜色基线、`0` 计数）错误降级为「需用户裁决」，被用户指出后撤回（`9e5de8a`）。根因：没按 `00 §3` 冲突优先级与 `PRD:200` 原文复核，照抄了自检 Agent 的结论。
+
 4. 早期重复撰写规则、自建 agent loop（本机已有 `~/.agent-autoloop`）、擅自取舍 Demo 体验导致与 Demo 差异大，均被用户纠正。
-5. `*.log` 曾忽略全部 TDD 证据，RED-01~08 / GREEN-01~07 长期未入库，后加白名单补交。
+
+5. `*.log` 曾忽略全部 TDD 证据，RED-01\~08 / GREEN-01\~07 长期未入库，后加白名单补交。
+
 6. 并行拉多个自检 Agent + 连续重读全量文档触发 `429 使用量超出频率限制`，子 Agent 失败、主对话中断。
-7. `theme.css` 曾写「05 §3.1 是旧值，不要改回」——由代码注释裁决文档，已改为中性表述。
-8. 接管后补“真实空召回”测试时漏写一个闭合括号，造成一次 transform/typecheck 语法失败；已补齐并重跑至 100/100。该语法失败未被包装成有效 RED，真实 RED-11 仍是此前的 3 个行为断言失败。
+
+7. `theme.css` 曾写「05 §3.1 是旧值，不要改回」—— 由代码注释裁决文档，已改为中性表述。
+
+8. 接管后补 “真实空召回” 测试时漏写一个闭合括号，造成一次 transform/typecheck 语法失败；已补齐并重跑至 100/100。该语法失败未被包装成有效 RED，真实 RED-11 仍是此前的 3 个行为断言失败。
 
 ## 8. 给接手 AI 的独立复核清单
 
 按顺序做，结论以原文 / 实测为准：
 
+
+
 1. 读 `SPEC.md` §1 权威顺序、`00-迁移总纲.md` §3 冲突优先级、`PRD.md` 第 196–206 行；任何「文档冲突」先按这三处裁决，不要升级成用户未决项。
-2. 按 `CODEGEN_RULES.copy.md` 逐条扫 `apps/client/src/` 与 `apps/server/src/modules/`：§一 过度防御、§二.1 单一职责（找「框架 + 补丁函数」）、§二.3/§二.4 分层与单一组件库、§二.5 体量。
+
+2. 按 `CODEGEN_RULES.copy.md` 逐条扫 `apps/client/src/` 与 `apps/server/src/modules/`：§ 一 过度防御、§ 二.1 单一职责（找「框架 + 补丁函数」）、§ 二.3/§ 二.4 分层与单一组件库、§ 二.5 体量。
+
 3. 查 TDD 证据：`docs/evidence/TDD-RED-*.log` 是否「真实断言失败」而非 import 失败；是否有「改测试期望让已绿基线变绿」。
+
 4. 查 Demo 1:1 复刻：把 `docs/evidence/demo-*-computed.json` 与 `apps/client/src/styles/theme.css`、各组件 arbitrary value 逐项对；`probe-demo.mjs` 采集对象是否确为最终层叠 computed style（**当前未复核**）。
-5. 查 RAG 边界：跑架构测试，确认无第二次检索 / recovery / Agent 依赖 / 动态工具；`attempts` 恒 1。
-6. 查过程态：客户端与服务端 reasoning 空态均 hidden、停止/错误无永久三点；再评估展示三态与时间线 phase 是否存在真实重复，而非强求枚举数量相同。
+
+5. 查 RAG 边界：跑架构测试，确认无第二次检索 /recovery/ Agent 依赖 / 动态工具；`attempts` 恒 1。
+
+6. 查过程态：客户端与服务端 reasoning 空态均 hidden、停止 / 错误无永久三点；再评估展示三态与时间线 phase 是否存在真实重复，而非强求枚举数量相同。
+
 7. 查契约一致性：`apps/share-type/src/` 与 `02-目标架构与契约.md` §5 字段类型是否漂移（尤其 nullable 字段与 `0` 填充）。
+
 8. 跑 §9 全部验证命令，记录退出码；不要只看摘要。
 
 ## 9. 验证命令
 
 在 `C:\Users\123\Desktop\Kore-Rag`（bash 路径 `/c/Users/123/Desktop/Kore-Rag`）下：
 
+
+
 ```
-node node_modules/vitest/vitest.mjs run --reporter=dot            # 预期 14 files / 114 tests 全通过
+node node_modules/vitest/vitest.mjs run --reporter=dot            # 预期 14 files / 116 tests 全通过
 pnpm typecheck                                                   # share-type/server/client，预期 exit 0
 pnpm --filter @kore/client build                                   # 预期 ✓ built
 node node_modules/tsx/dist/cli.mjs scripts/rag-smoke.ts            # 最小纵向闭环
@@ -152,20 +236,34 @@ node node_modules/tsx/dist/cli.mjs tools/tasks.ts render           # 刷新 TASK
 
 ## 10. 环境与坑
 
-- pnpm 11 不再读根 `package.json` 的 `pnpm.onlyBuiltDependencies`（该配置已存在于 `pnpm-workspace.yaml`）；`pnpm exec` 会打印 `ERR_PNPM_IGNORED_BUILDS` 与 install 警告，**退出码仍为 0，不影响产物**，不要因此改依赖配置。
-- `.gitignore` 有 `*.log` + 白名单 `!docs/evidence/*.log`；新增证据日志确认已入库。
-- 依赖安装曾受代理/registry 拦截，用干净 `HOME=/tmp/kore-home` + 临时 npmrc + 允许 esbuild build 解决；node_modules 当前可用。
-- 不要并行拉多个子 Agent + 连续重读全量文档，易触发 429。
-- `.workbuddy/` 是项目数据，不是临时缓存，不要删。
+
+
+* pnpm 11 不再读根 `package.json` 的 `pnpm.onlyBuiltDependencies`（该配置已存在于 `pnpm-workspace.yaml`）；`pnpm exec` 会打印 `ERR_PNPM_IGNORED_BUILDS` 与 install 警告，**退出码仍为 0，不影响产物**，不要因此改依赖配置。
+
+* `.gitignore` 有 `*.log` + 白名单 `!docs/evidence/*.log`；新增证据日志确认已入库。
+
+* 依赖安装曾受代理 /registry 拦截，用干净 `HOME=/tmp/kore-home` + 临时 npmrc + 允许 esbuild build 解决；node\_modules 当前可用。
+
+* 不要并行拉多个子 Agent + 连续重读全量文档，易触发 429。
+
+* `.workbuddy/` 是项目数据，不是临时缓存，不要删。
 
 ## 11. 下一步建议（不擅自开工，先确认）
 
-1. 所有可执行任务已完成；继续推进需先解除人工/环境阻塞（ModeSwitch 三问、D-25、G0-N1、PG 环境、G-AGENTIC-START）。
-2. 侧栏收起与设置入口按 Demo 交互补齐（T-21 范围外，需另立任务或并入后续 UI 任务）。
-3. 按 §8 复核实际文件与日志，避免继承旧 HANDOFF 的“已完成”声明。
+
+
+1. 所有可执行任务已完成；继续推进需先解除人工 / 环境阻塞（ModeSwitch 三问、D-25、G0-N1、PG 环境、G-AGENTIC-START）。
+
+2. 其余 Demo 交互（composer 工具按钮、消息操作、引用弹窗等）按 03 矩阵逐项另立任务推进，不搬假数据。
+
+3. 按 §8 复核实际文件与日志，避免继承旧 HANDOFF 的 “已完成” 声明。
+
 4. 所有后续 Git 提交说明使用中文（D-27）。
 
 ## 12. 本文维护
 
-- 状态变化只更新本文 §3 / §5 / §6 / §7；规则变化写回 `docs/migration/`，不要在本文复制规则正文。
-- 修改后同步两份副本；Kore-Rag 内权威版在变更通过评审后提交，不把未提交状态写成干净工作区。
+
+
+* 状态变化只更新本文 §3 / §5 / §6 / §7；规则变化写回 `docs/migration/`，不要在本文复制规则正文。
+
+* 修改后同步两份副本；Kore-Rag 内权威版在变更通过评审后提交，不把未提交状态写成干净工作区。
