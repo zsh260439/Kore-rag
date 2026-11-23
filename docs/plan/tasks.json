@@ -276,10 +276,14 @@
           "command": "node node_modules/vitest/vitest.mjs run --reporter=dot"
         }
       ],
-      "status": "pending",
-      "evidence": [],
+      "status": "done",
+      "evidence": [
+        "docs/evidence/TDD-RED-03.log",
+        "docs/evidence/TDD-GREEN-04.log",
+        "apps/share-type/src/api.ts"
+      ],
       "blockedBy": null,
-      "note": "缺省值只在显式 API 版本内生效并回显实际快照；不装 HTTP 层"
+      "note": "8 条用例全绿（API-001~003）；缺省值只在 API v1 生效并回显；agentic+false 返回 400"
     },
     {
       "id": "T-10",

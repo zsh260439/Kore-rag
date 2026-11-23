@@ -1,1 +1,2 @@
 - 2026-11-23T00:09:53.563Z T-08 done 6 条用例全绿；typecheck 0 错；autoloop 规则 kore-rag-loop 校验通过 · docs/evidence/TDD-RED-02.log, docs/evidence/TDD-GREEN-03.log, docs/plan/tasks.json
+- 2026-11-23T00:11:03.095Z T-09 done 8 条用例全绿（API-001~003）；缺省值只在 API v1 生效并回显；agentic+false 返回 400 · docs/evidence/TDD-RED-03.log, docs/evidence/TDD-GREEN-04.log, apps/share-type/src/api.ts
