@@ -530,10 +530,15 @@
           "command": "pnpm --filter @kore/client build"
         }
       ],
-      "status": "pending",
-      "evidence": [],
+      "status": "done",
+      "evidence": [
+        "docs/evidence/ui/process-02.png",
+        "docs/evidence/TDD-RED-06.log",
+        "docs/evidence/TDD-RED-07.log",
+        "docs/evidence/TDD-GREEN-06.log"
+      ],
       "blockedBy": null,
-      "note": "组件按 processKind 切换，不生成假 reasoning"
+      "note": "91 用例全绿；三态投影按 SPEC §5.2/5.3 判定；reasoning 未实施前恒 hidden"
     }
   ]
 }

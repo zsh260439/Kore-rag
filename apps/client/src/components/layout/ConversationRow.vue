@@ -7,7 +7,7 @@ defineProps<{ title: string; active?: boolean }>()
 <template>
   <div
     class="group flex h-8 w-full items-center gap-[7px] rounded-r2 px-2 text-[13px] font-[550] transition-colors"
-    :class="active ? 'bg-[rgb(23_107_117_/_0.07)] text-ink' : 'text-ink2 hover:bg-[rgb(32_42_48_/_0.045)]'"
+    :class="active ? 'bg-[rgb(23_107_117_/_0.07)] text-ink' : 'text-ink2 hover:bg-tint'"
     role="listitem"
     tabindex="0"
   >

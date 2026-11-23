@@ -1,3 +1,4 @@
 - 2026-11-23T00:09:53.563Z T-08 done 6 条用例全绿；typecheck 0 错；autoloop 规则 kore-rag-loop 校验通过 · docs/evidence/TDD-RED-02.log, docs/evidence/TDD-GREEN-03.log, docs/plan/tasks.json
 - 2026-11-23T00:11:03.095Z T-09 done 8 条用例全绿（API-001~003）；缺省值只在 API v1 生效并回显；agentic+false 返回 400 · docs/evidence/TDD-RED-03.log, docs/evidence/TDD-GREEN-04.log, apps/share-type/src/api.ts
 - 2026-11-23T00:42:53.554Z T-18 done 82 用例全绿；vue-tsc 0 错；气泡/竖线/时间戳按实测值 · docs/evidence/ui/thread-04.png, docs/evidence/TDD-RED-04.log, docs/evidence/TDD-GREEN-05.log, apps/client/src/components/chat
+- 2026-11-23T01:02:08.783Z T-19 done 91 用例全绿；三态投影按 SPEC §5.2/5.3 判定；reasoning 未实施前恒 hidden · docs/evidence/ui/process-02.png, docs/evidence/TDD-RED-06.log, docs/evidence/TDD-RED-07.log, docs/evidence/TDD-GREEN-06.log

@@ -20,10 +20,10 @@ const conversations = [
 <template>
   <aside class="flex flex-col overflow-hidden border-r border-line bg-side px-2.5 pt-4 pb-2.5" aria-label="主导航">
     <div class="flex items-center gap-2 px-0.5 pt-1 pb-3.5">
-      <span class="text-[19px] leading-none font-semibold tracking-[-0.02em] text-[#2d3a3d]">KoreAI</span>
+      <span class="text-[19px] leading-none font-semibold tracking-[-0.02em] text-logo">KoreAI</span>
       <button
         type="button"
-        class="ml-auto grid size-7 place-items-center rounded-r2 text-ink3 transition-colors hover:bg-[rgb(32_42_48_/_0.05)] hover:text-ink2"
+        class="ml-auto grid size-7 place-items-center rounded-r2 text-ink3 transition-colors hover:bg-hover hover:text-ink2"
         aria-label="收起侧栏"
       >
         <AppIcon name="i-side" />

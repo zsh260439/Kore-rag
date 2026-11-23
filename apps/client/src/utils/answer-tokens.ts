@@ -45,10 +45,10 @@ export function bindRefPunctuation(segments: Segment[]): Inline[] {
     const punct = PUNCT.includes(nextText.charAt(0)) ? nextText.charAt(0) : ''
     inline.push({ kind: 'ref-punct', n: segment.n, punct })
 
-    if (punct && nextText.length > 1) {
+    if (punct) {
       segments[index + 1] = { kind: 'text', text: nextText.slice(1) }
     }
   })
 
-  return inline
+  return inline.filter((segment) => segment.kind !== 'text' || segment.text !== '')
 }

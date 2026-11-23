@@ -16,7 +16,7 @@ const actions = [
       <span v-if="index === 3" class="mx-1 h-3 w-px bg-line2" />
       <button
         type="button"
-        class="grid size-8 place-items-center rounded-r1 text-ink3 transition-colors hover:bg-[#eef0f3] hover:text-ink"
+        class="grid size-8 place-items-center rounded-r1 text-ink3 transition-colors hover:bg-hover2 hover:text-ink"
         :aria-label="action.label"
       >
         <AppIcon :name="action.icon" class="size-[16.5px]" />

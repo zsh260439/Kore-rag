@@ -16,7 +16,7 @@ const paragraphs = computed(() =>
         <strong v-if="segment.kind === 'strong'" class="font-semibold">{{ segment.text }}</strong>
         <span v-else-if="segment.kind === 'ref-punct'" class="whitespace-nowrap"><button
             type="button"
-            class="inline-block min-w-[15px] rounded-[3px] bg-[#eef1f6] px-[3px] text-center align-[1.5px] text-[10px] leading-[15px] font-medium text-ink3 transition-colors hover:bg-[rgb(23_107_117_/_0.16)] hover:text-accent2"
+            class="inline-block min-w-[15px] rounded-[3px] bg-chip px-[3px] text-center align-[1.5px] text-[10px] leading-[15px] font-medium text-ink3 transition-colors hover:bg-soft2 hover:text-accent2"
             :aria-label="`引用 ${segment.n}`"
           >{{ segment.n }}</button>{{ segment.punct }}</span>
         <span v-else-if="segment.kind === 'text'">{{ segment.text }}</span>

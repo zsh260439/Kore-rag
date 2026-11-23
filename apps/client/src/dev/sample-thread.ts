@@ -10,7 +10,7 @@ export const sampleThread: ThreadMessage[] = [
     role: 'user',
     at: '09:12',
     text: '偏差记录里哪些字段是必须留痕的？',
-    status: 'done'
+    status: 'ok'
   },
   {
     id: 'm-2',
@@ -19,6 +19,19 @@ export const sampleThread: ThreadMessage[] = [
     text:
       '按《偏差处理规范》3.2，必填字段分三类：**发生时间与批次**、**判定依据**、**处置人与复核人**[[1]]。\n\n' +
       '缺任一项时系统不允许提交，草稿保留 7 天[[2]]。',
-    status: 'done'
+    status: 'ok',
+    process: {
+      kind: 'template',
+      narrative: '已检索 1 个知识库，命中 12 个候选片段\n按证据阈值保留 4 条，预算内拼接 3 条',
+      hasAnswerDelta: true
+    }
+  },
+  {
+    id: 'm-3',
+    role: 'assistant',
+    at: '09:13',
+    text: '',
+    status: 'run',
+    process: { kind: 'dots', narrative: '', hasAnswerDelta: false }
   }
 ]

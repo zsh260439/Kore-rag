@@ -1,11 +1,18 @@
+import type { ProcessKind, RunStatus } from '@kore/share-type'
+
 export type MessageRole = 'user' | 'assistant'
 
-export type MessageStatus = 'done' | 'streaming' | 'stopped'
+export interface MessageProcess {
+  kind: ProcessKind
+  narrative: string
+  hasAnswerDelta: boolean
+}
 
 export interface ThreadMessage {
   id: string
   role: MessageRole
   at: string
   text: string
-  status: MessageStatus
+  status: RunStatus
+  process?: MessageProcess
 }

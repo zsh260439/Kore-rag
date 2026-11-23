@@ -26,6 +26,9 @@ importers:
 
   apps/client:
     dependencies:
+      '@kore/share-type':
+        specifier: workspace:*
+        version: link:../share-type
       vue:
         specifier: ^3.5.34
         version: 3.5.46(typescript@5.9.3)

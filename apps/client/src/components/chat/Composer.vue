@@ -11,7 +11,7 @@ const tools = [
 </script>
 
 <template>
-  <div class="mx-auto w-full max-w-[760px] rounded-[16px] border border-line2 bg-panel shadow-[0_1px_2px_rgb(32_42_48_/_0.04),0_12px_28px_-24px_rgb(32_42_48_/_0.35)] focus-within:border-[rgb(23_107_117_/_0.45)] focus-within:ring-[3px] focus-within:ring-[rgb(23_107_117_/_0.07)]">
+  <div class="mx-auto w-full max-w-[760px] rounded-[16px] border border-line2 bg-panel shadow-composer focus-within:border-[rgb(23_107_117_/_0.45)] focus-within:ring-[3px] focus-within:ring-[rgb(23_107_117_/_0.07)]">
     <textarea
       rows="1"
       class="block max-h-[240px] min-h-[46px] w-full resize-none bg-transparent px-3.5 pt-3 text-[14px] leading-[1.6] placeholder:text-ink4 focus:outline-none"

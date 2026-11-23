@@ -23,3 +23,14 @@ describe('ANSWER-TOKENS 角标与标点绑定', () => {
     ])
   })
 })
+
+describe('ANSWER-TOKENS 段末角标', () => {
+  it('角标正好在段末时标点不重复', () => {
+    const inline = bindRefPunctuation(tokenizeParagraph('见[[1]]。'))
+
+    expect(inline).toEqual([
+      { kind: 'text', text: '见' },
+      { kind: 'ref-punct', n: 1, punct: '。' }
+    ])
+  })
+})
