@@ -693,14 +693,18 @@
           "command": "pnpm --filter @kore/client exec vue-tsc --noEmit -p tsconfig.json"
         }
       ],
-      "status": "pending",
+      "status": "done",
       "evidence": [
-        "docs/evidence/EXEC-LOG.md",
+        "docs/evidence/TDD-RED-13.log",
+        "docs/evidence/TDD-GREEN-20.log",
+        "docs/evidence/TDD-GREEN-21.log",
+        "docs/evidence/TDD-GREEN-22.log",
+        "docs/evidence/TDD-GREEN-23.log",
         "docs/ui-expected/err-terminal-expected.html",
         "docs/evidence/T23-过程投影职责评估.md"
       ],
       "blockedBy": null,
-      "note": "预期稿与职责评估已产出，待用户 review 后再实施。① err 终态真实 code/message 呈现见 err-terminal-expected.html；② 三态内核确有重复，提案抽 share-type resolveProcessSlot，见 T23-过程投影职责评估.md。原③④⑤已由 T-25 完成"
+      "note": "共享 resolveProcessSlot 内核落地；err 终态失败标签+erbar 真实 code/message/stage；PublicError 增 stage；114/114 测试、typecheck、build、smoke 通过"
     },
     {
       "id": "T-24",

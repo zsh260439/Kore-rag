@@ -21,7 +21,8 @@
 | SFC 结构约束 T-24（接管后） | 18 个 Vue SFC 机械重排为 template→script→style；新增持续防回退测试 | `TDD-RED-10.log`、`TDD-GREEN-10.log`、D-26 | 完成 |
 | 契约与验证入口 T-25（接管后） | direct 未检索质量计数改 null；真实空召回保留 0；空 template/reasoning phase=hidden；RunTrace 复用 RetrievalTrace；根 typecheck 覆盖三个包 | `TDD-RED-11.log`、`TDD-GREEN-11..14.log` | 完成 |
 | 侧栏视图与会话 T-21（本轮） | 真实本地会话替代静态样例；搜索/新建/切换/删除/首问重命名；知识库/链路/评测空态骨架；评测台独立控制台壳 | `TDD-RED-12.log`、`TDD-GREEN-15..19.log` | 完成 |
-| T-23 预期稿与评估（本轮） | err 终态预期稿（失败标签 + erbar，含无答案/有部分答案/stopped 对照）；过程投影三态内核重复评估与 resolveProcessSlot 提案 | `docs/ui-expected/err-terminal-expected.html`、`docs/evidence/T23-过程投影职责评估.md` | 待 review |
+| T-23 预期稿与评估（本轮） | err 终态预期稿（失败标签 + erbar，含无答案/有部分答案/stopped 对照）；过程投影三态内核重复评估与 resolveProcessSlot 提案 | `docs/ui-expected/err-terminal-expected.html`、`docs/evidence/T23-过程投影职责评估.md` | 已确认 |
+| T-23 实施（本轮） | share-type resolveProcessSlot 唯一内核；客户端/服务端接入；err 失败标签 + ErrorBar 真实 code/message/stage；PublicError 增 stage | `TDD-RED-13.log`、`TDD-GREEN-20..23.log` | 完成 |
 | HTTP / Nest 装配 | 未创建 | — | 未开始（G0-N1） |
 | 真实 PG / pgvector | 未执行 | — | 未开始（G0-N2） |
 | 评测域与 Console | 未创建 | — | 未开始 |
@@ -35,6 +36,8 @@
 T-25 是既定 null 语义与文档类型的一致性修复，不是新指标：`retrievalAttempts=0`、`attempts=[]`、真实空召回的 0 均保留；只有 direct 下不适用的 `candidateLimit/candidateCount/recalled/kept/drops` 改为 null。`02` §5.2/§5.5 与 `apps/share-type/src/trace.ts` 已同步。
 
 T-21 验证补充：RED-12 为 6 个真实侧栏行为断言失败；GREEN 后 12 个测试文件 / 107 条用例通过，根 `pnpm typecheck`、client build、RAG smoke 与历史回放一致。会话列表不再预置静态样例；知识库/链路追踪/评测台为空态骨架，不搬 Demo 假数据。`05` 新增 §8.5 侧栏验收口径。
+
+T-23 验证补充：RED-13 为 5 个真实断言失败（三态内核 dots/template、err/stopped 通知）。实施后 14 个测试文件 / 114 条用例通过，根 typecheck、client build、RAG smoke 与回放一致。`resolveProcessSlot` 成为客户端/服务端共用三态内核；`PublicError.stage` 为真实阶段名，未知 null。err 终态按已确认预期稿呈现失败标签与 ErrorBar，stopped 行为保持。
 
 自检 Agent 复查结论（只读；全量文档 + 客户端 32 个文件 + 服务端 4 文件抽查）：
 

@@ -2,7 +2,7 @@
 
 **面向对象**：接手的 AI agent（含首次进入本项目的会话）。
 **性质**：状态快照 + 权威文档指针 + 独立复核方法。**不复述规则正文**（用户明确要求：规则在 `docs/migration/`，不要另写一份）。
-**生成**：2026-11-23 19:56 GMT+8，基于当时的真实 git / 文件状态。
+**生成**：2026-11-23 20:12 GMT+8，基于当时的真实 git / 文件状态。
 **两份副本**：
 - `C:\Users\123\Desktop\Kore-Rag\HANDOFF.md` — 权威版，已入 git，随仓库走
 - `C:\Users\123\Desktop\Mustfollow-prompt\HANDOFF.md` — 工作区根目录副本，其他 AI 打开该工作区即可看到
@@ -15,7 +15,7 @@
 
 1. 目标是把 KoreAI Demo（单文件 HTML）按 PRD/SPEC 迁移为 Vue 3 + Vite + TS 前端 + NestJS 领域层的 RAG 应用；当前只做 RAG 固定链路，Agentic 冻结。
 2. 后端最小纵向闭环已完成并通过 TDD；前端骨架（外壳 / 消息流 / 过程区 / 欢迎屏 / 输入区）已完成并可构建；HTTP 装配、真实 PG、E2E 未做。
-3. 接手会话已独立复核并完成 T-24/T-25/T-21，且按 D-27 使用中文提交说明。最终 107/107 测试、根类型检查、构建与 smoke 通过。当前仅文档同步变更未提交；历史失误见 §7。
+3. 接手会话已独立复核并完成 T-24/T-25/T-21/T-23，且按 D-27 使用中文提交说明。最终 114/114 测试、根类型检查、构建与 smoke 通过。T-23 实施变更待提交；历史失误见 §7。
 
 ## 1. 必读顺序（全部为绝对路径）
 
@@ -55,27 +55,28 @@
 - 每轮交付必须回答「本轮是否遵守 CODEGEN_RULES（逐条自查 + 偏离项处理）」；`tools/tasks.ts next` 会打印该提醒。
 - 停机卡 8 条见 `EXEC-LOG.md` §4；触发即停并请求确认，Agent 不取默认值。
 
-## 3. 当前真实状态（2026-11-23 19:56）
+## 3. 当前真实状态（2026-11-23 20:12）
 
-仓库 `C:\Users\123\Desktop\Kore-Rag`，分支 `main`，**仅文档同步变更未提交**；最近提交（新→旧，均为中文说明）：
+仓库 `C:\Users\123\Desktop\Kore-Rag`，分支 `main`，**T-23 实施变更未提交**；最近提交（新→旧，均为中文说明）：
 
 ```
+67ea779  文档：产出 T-23 err 终态预期稿与过程投影评估
+f016a6a  文档：同步侧栏任务状态与接管证据
 1af170b  功能：实现侧栏视图切换与真实会话搜索
 b59f6ec  修复：区分未检索与真实空召回指标
 faf8f80  重构：统一前端组件模板优先顺序
 74beb85  规范：固化中文提交与组件区块顺序
-6cfbdfb  docs: add HANDOFF for incoming agents (status, pointers, review checklist)
 ...
 ```
 
-任务表快照（`tasks.json`，共 25 条）：**done 17 / pending 1 / blocked 7**。
+任务表快照（`tasks.json`，共 25 条）：**done 18 / pending 0 / blocked 7**。
 
-- 本轮 done：**T-24** SFC 顺序；**T-25** direct null / 空过程 hidden / 根类型检查；**T-21** 侧栏视图切换与真实会话搜索。
-- pending：**T-23** err 终态预期稿与过程投影职责评估**已产出，待用户 review**；确认后再实施，不提前改 Vue/契约。
-- blocked（多为 human-decision，不要擅自解锁）：T-10 ModeSwitch 形态三问未答、T-11、T-12、T-13 G0-N1、T-14 D-25、T-15 缺 PG 环境、T-16 G-AGENTIC-START。
+- 本轮 done：**T-24** SFC 顺序；**T-25** direct null / 空过程 hidden / 根类型检查；**T-21** 侧栏视图与真实会话；**T-23** 共享三态内核 + err 终态呈现。
+- 所有可执行任务已完成；剩余 7 项均为 human-decision / env 阻塞，不要擅自解锁。
+- blocked：T-10 ModeSwitch 形态三问未答、T-11、T-12、T-13 G0-N1、T-14 D-25、T-15 缺 PG 环境、T-16 G-AGENTIC-START。
 - `docs\ui-expected\modeswitch-expected.html/png` 三状态**未获用户确认**；确认前不写 ModeSwitch Vue 代码。
 - 侧栏收起按钮与设置入口尚未接线，属 T-21 范围外，不宣称已完成。
-- 本轮 smoke 重写的时间戳/payload 噪声已撤回；日志 `TDD-GREEN-19.log` 保留真实运行结果。
+- 本轮 smoke 重写的时间戳/payload 噪声已撤回；日志 `TDD-GREEN-23.log` 保留真实运行结果。
 
 ## 4. 已完成产物
 
@@ -90,6 +91,7 @@ faf8f80  重构：统一前端组件模板优先顺序
 - direct 未检索时汇总质量指标为 null，真实空召回为 0；`buildRunPayload` 复用同一 `RetrievalTrace`，服务端空 template/reasoning phase 为 hidden
 - 根 `pnpm typecheck` 分别检查 share-type/server/client，不再把无 include 的 `tsconfig.base.json` 当项目检查
 - 侧栏视图切换与真实本地会话：搜索/新建/切换/删除/首问重命名；知识库/链路追踪/评测台为空态骨架，评测台独立控制台壳
+- 过程区三态内核 `resolveProcessSlot`（share-type）为客户端/服务端唯一事实源；err 终态失败标签 + ErrorBar 真实 code/message/stage，`PublicError.stage` 未知为 null
 
 ## 5. 未完成 / 阻塞要点
 
@@ -99,8 +101,8 @@ faf8f80  重构：统一前端组件模板优先顺序
 
 ## 6. 已知问题清单
 
-1. **T-23 剩余**：`err` 终态无真实 code/message 呈现，只有空泡（SPEC §5.2、PROC-003）。实施前先出预期稿。
-2. **T-23 剩余**：客户端展示三态与服务端时间线 phase 的职责需评估；两者不是天然同层结构，不应为统一而统一。
+1. **T-23 已修**：err 终态呈现失败标签 + ErrorBar 真实 code/message/stage，按已确认预期稿落位。
+2. **T-23 已修**：三态内核收敛为 share-type `resolveProcessSlot`；服务端时间线 phase 保留，不强行合并枚举。
 3. **T-25 已修**：`run-payload.ts` 重复 `?.`/`??` 已归一为 direct/retrieval 分支，RunTrace 复用 RetrievalTrace。
 4. **T-25 已修**：服务端空 reasoning/template 不再回退 dots；无内容时 phase=hidden。
 5. **T-25 已修**：direct 的 `candidateLimit/candidateCount/recalled/kept/drops=null`；真实执行次数、空召回 0 与引用 0 不误改。共享类型与 `02` §5.2/§5.5 已同步。
@@ -138,7 +140,7 @@ faf8f80  重构：统一前端组件模板优先顺序
 在 `C:\Users\123\Desktop\Kore-Rag`（bash 路径 `/c/Users/123/Desktop/Kore-Rag`）下：
 
 ```
-node node_modules/vitest/vitest.mjs run --reporter=dot            # 预期 12 files / 107 tests 全通过
+node node_modules/vitest/vitest.mjs run --reporter=dot            # 预期 14 files / 114 tests 全通过
 pnpm typecheck                                                   # share-type/server/client，预期 exit 0
 pnpm --filter @kore/client build                                   # 预期 ✓ built
 node node_modules/tsx/dist/cli.mjs scripts/rag-smoke.ts            # 最小纵向闭环
@@ -158,7 +160,7 @@ node node_modules/tsx/dist/cli.mjs tools/tasks.ts render           # 刷新 TASK
 
 ## 11. 下一步建议（不擅自开工，先确认）
 
-1. **T-23** 先出 err 终态预期稿；过程投影只做职责评估，不再重复处理已修复的 3/4/5 子项。
+1. 所有可执行任务已完成；继续推进需先解除人工/环境阻塞（ModeSwitch 三问、D-25、G0-N1、PG 环境、G-AGENTIC-START）。
 2. 侧栏收起与设置入口按 Demo 交互补齐（T-21 范围外，需另立任务或并入后续 UI 任务）。
 3. 按 §8 复核实际文件与日志，避免继承旧 HANDOFF 的“已完成”声明。
 4. 所有后续 Git 提交说明使用中文（D-27）。
