@@ -23,7 +23,7 @@
 import { computed } from 'vue'
 import AppIcon from '../ui/AppIcon.vue'
 
-const props = defineProps<{ view: 'kb' | 'trace' }>()
+const props = defineProps<{ view: 'kb' | 'trace' | 'set' }>()
 
 const pages = {
   kb: {
@@ -37,6 +37,12 @@ const pages = {
     icon: 'i-act',
     empty: '暂无运行记录',
     hint: '完成一次问答后可查看链路与证据'
+  },
+  set: {
+    title: '设置',
+    icon: 'i-gear',
+    empty: '暂无可配置项',
+    hint: '接入真实配置后可在此管理模型与检索参数'
   }
 } as const
 

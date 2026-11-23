@@ -1,7 +1,7 @@
 import { computed, ref } from 'vue'
 import type { ThreadMessage } from '../types/thread'
 
-export type SidebarView = 'chat' | 'kb' | 'trace' | 'eval'
+export type SidebarView = 'chat' | 'kb' | 'trace' | 'eval' | 'set'
 
 export interface SidebarConversation {
   id: string
@@ -25,6 +25,7 @@ export function useSidebar(options: SidebarOptions) {
   const conversations = ref<SidebarConversation[]>([initial])
   const active = ref<SidebarConversation>(initial)
   const query = ref('')
+  const collapsed = ref(false)
   const filtered = computed(() => {
     const keyword = query.value.trim().toLowerCase()
     if (!keyword) return conversations.value
@@ -33,6 +34,10 @@ export function useSidebar(options: SidebarOptions) {
 
   function go(next: SidebarView) {
     view.value = next
+  }
+
+  function toggleCollapsed() {
+    collapsed.value = !collapsed.value
   }
 
   function create() {
@@ -69,5 +74,5 @@ export function useSidebar(options: SidebarOptions) {
     active.value.title = trimmed.slice(0, 40)
   }
 
-  return { view, conversations, active, query, filtered, go, create, select, remove, renameActive }
+  return { view, conversations, active, query, collapsed, filtered, go, toggleCollapsed, create, select, remove, renameActive }
 }

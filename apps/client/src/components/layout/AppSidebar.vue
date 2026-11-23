@@ -1,11 +1,17 @@
 <template>
-  <aside class="flex flex-col overflow-hidden border-r border-line bg-side px-2.5 pt-4 pb-2.5" aria-label="主导航">
-    <div class="flex items-center gap-2 px-0.5 pt-1 pb-3.5">
-      <span class="text-[19px] leading-none font-semibold tracking-[-0.02em] text-logo">KoreAI</span>
+  <aside
+    class="flex flex-col overflow-hidden border-r border-line bg-side pt-4 pb-2.5"
+    :class="collapsed ? 'px-2' : 'px-2.5'"
+    aria-label="主导航"
+  >
+    <div class="flex items-center gap-2 px-0.5 pt-1 pb-3.5" :class="collapsed ? 'justify-center' : ''">
+      <span v-if="!collapsed" class="text-[19px] leading-none font-semibold tracking-[-0.02em] text-logo">KoreAI</span>
       <button
         type="button"
-        class="ml-auto grid size-7 place-items-center rounded-r2 text-ink3 transition-colors hover:bg-hover hover:text-ink2"
-        aria-label="收起侧栏"
+        class="grid size-7 place-items-center rounded-r2 text-ink3 transition-colors hover:bg-hover hover:text-ink2"
+        :class="collapsed ? '' : 'ml-auto'"
+        :aria-label="collapsed ? '展开侧栏' : '收起侧栏'"
+        @click="emit('toggle')"
       >
         <AppIcon name="i-side" />
       </button>
@@ -18,60 +24,70 @@
         :icon="item.icon"
         :label="item.label"
         :active="item.view === view"
+        :collapsed="collapsed"
         @select="emit('navigate', item.view)"
       />
     </nav>
 
-    <div class="mx-2 mt-2.5 h-px bg-line" />
+    <template v-if="!collapsed">
+      <div class="mx-2 mt-2.5 h-px bg-line" />
 
-    <section class="flex min-h-0 flex-1 flex-col border-b border-line pt-3 pb-[11px]" aria-label="会话">
-      <div class="flex h-6 items-center gap-1.5 px-[9px]">
-        <span class="text-[10.5px] font-medium text-ink4">会话</span>
-        <button
-          type="button"
-          class="ml-auto grid size-7 place-items-center rounded-r2 text-ink4 transition-colors hover:bg-sunk hover:text-ink2"
-          aria-label="新会话"
-          @click="emit('new')"
-        >
-          <AppIcon name="i-plus" class="size-[15px]" />
-        </button>
-      </div>
-
-      <label
-        class="mx-[3px] mt-2 mb-1.5 flex h-[30px] items-center gap-1.5 rounded-r2 border border-transparent px-2 text-ink4 transition-colors focus-within:border-line2 focus-within:bg-panel"
-      >
-        <AppIcon name="i-search" class="size-[14px]" />
-        <input v-model="query" class="w-full text-[13px] placeholder:text-ink4 focus:outline-none" placeholder="搜索会话" aria-label="搜索会话" />
-      </label>
-
-      <div class="flex-1 overflow-auto px-[3px] pb-2.5" role="list">
-        <div v-if="conversations.length === 0" class="px-2 pt-[14px] pb-[6px] text-[10px] leading-[10px] font-medium text-ink4">
-          没有匹配的会话
-        </div>
-        <template v-for="(item, index) in conversations" :key="item.id">
-          <div
-            v-if="!query.trim() && (index === 0 || conversations[index - 1].group !== item.group)"
-            class="px-2 pt-[14px] pb-[6px] text-[10px] leading-[10px] font-medium text-ink4"
+      <section class="flex min-h-0 flex-1 flex-col border-b border-line pt-3 pb-[11px]" aria-label="会话">
+        <div class="flex h-6 items-center gap-1.5 px-[9px]">
+          <span class="text-[10.5px] font-medium text-ink4">会话</span>
+          <button
+            type="button"
+            class="ml-auto grid size-7 place-items-center rounded-r2 text-ink4 transition-colors hover:bg-sunk hover:text-ink2"
+            aria-label="新会话"
+            @click="emit('new')"
           >
-            {{ item.group }}
-          </div>
-          <ConversationRow
-            :title="item.title"
-            :active="item.id === activeId"
-            @select="emit('select', item.id)"
-            @remove="emit('remove', item.id)"
-          />
-        </template>
-      </div>
-    </section>
+            <AppIcon name="i-plus" class="size-[15px]" />
+          </button>
+        </div>
 
-    <div class="pt-2 pb-0.5">
+        <label
+          class="mx-[3px] mt-2 mb-1.5 flex h-[30px] items-center gap-1.5 rounded-r2 border border-transparent px-2 text-ink4 transition-colors focus-within:border-line2 focus-within:bg-panel"
+        >
+          <AppIcon name="i-search" class="size-[14px]" />
+          <input v-model="query" class="w-full text-[13px] placeholder:text-ink4 focus:outline-none" placeholder="搜索会话" aria-label="搜索会话" />
+        </label>
+
+        <div class="flex-1 overflow-auto px-[3px] pb-2.5" role="list">
+          <div v-if="conversations.length === 0" class="px-2 pt-[14px] pb-[6px] text-[10px] leading-[10px] font-medium text-ink4">
+            没有匹配的会话
+          </div>
+          <template v-for="(item, index) in conversations" :key="item.id">
+            <div
+              v-if="!query.trim() && (index === 0 || conversations[index - 1].group !== item.group)"
+              class="px-2 pt-[14px] pb-[6px] text-[10px] leading-[10px] font-medium text-ink4"
+            >
+              {{ item.group }}
+            </div>
+            <ConversationRow
+              :title="item.title"
+              :active="item.id === activeId"
+              @select="emit('select', item.id)"
+              @remove="emit('remove', item.id)"
+            />
+          </template>
+        </div>
+      </section>
+    </template>
+
+    <div class="mt-auto pt-2 pb-0.5">
       <button
         type="button"
-        class="flex h-8 w-full items-center gap-[9px] rounded-r2 px-[9px] text-[13px] text-ink3 transition-colors hover:bg-hover hover:text-ink2"
+        class="flex h-8 w-full items-center gap-[9px] rounded-r2 text-[13px] transition-colors"
+        :class="[
+          view === 'set' ? 'bg-soft text-ink' : 'text-ink3 hover:bg-hover hover:text-ink2',
+          collapsed ? 'justify-center px-0' : 'px-[9px]'
+        ]"
+        :aria-label="collapsed ? '设置' : undefined"
+        :title="collapsed ? '设置' : undefined"
+        @click="emit('navigate', 'set')"
       >
         <AppIcon name="i-gear" class="size-[15px]" />
-        <span>设置</span>
+        <span v-if="!collapsed">设置</span>
       </button>
     </div>
   </aside>
@@ -87,10 +103,12 @@ defineProps<{
   view: SidebarView
   conversations: SidebarConversation[]
   activeId: string
+  collapsed: boolean
 }>()
 
 const emit = defineEmits<{
   navigate: [view: SidebarView]
+  toggle: []
   new: []
   select: [id: string]
   remove: [id: string]

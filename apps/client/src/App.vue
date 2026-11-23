@@ -1,15 +1,14 @@
 <template>
-  <div
-    class="grid h-full overflow-hidden bg-bg"
-    :class="view === 'eval' ? 'grid-cols-1' : 'grid-cols-[236px_minmax(0,1fr)]'"
-  >
+  <div class="grid h-full overflow-hidden bg-bg" :class="gridClass">
     <AppSidebar
       v-if="view !== 'eval'"
       v-model:query="query"
       :view="view"
       :conversations="filtered"
       :active-id="active.id"
+      :collapsed="collapsed"
       @navigate="go"
+      @toggle="toggleCollapsed"
       @new="create"
       @select="select"
       @remove="remove"
@@ -23,12 +22,13 @@
     />
     <WorkspacePage v-else-if="view === 'kb'" view="kb" />
     <WorkspacePage v-else-if="view === 'trace'" view="trace" />
+    <WorkspacePage v-else-if="view === 'set'" view="set" />
     <EvalConsole v-else @exit="go('chat')" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { inject } from 'vue'
+import { computed, inject } from 'vue'
 import ChatPage from './components/chat/ChatPage.vue'
 import AppSidebar from './components/layout/AppSidebar.vue'
 import EvalConsole from './components/layout/EvalConsole.vue'
@@ -37,8 +37,13 @@ import { useSidebar } from './composables/use-sidebar'
 import type { ThreadMessage } from './types/thread'
 
 let sequence = 0
-const { view, active, filtered, query, go, create, select, remove, renameActive } = useSidebar({
+const { view, active, filtered, query, collapsed, go, toggleCollapsed, create, select, remove, renameActive } = useSidebar({
   nextId: () => `c-${(sequence += 1)}`
+})
+
+const gridClass = computed(() => {
+  if (view.value === 'eval') return 'grid-cols-1'
+  return collapsed.value ? 'grid-cols-[64px_minmax(0,1fr)]' : 'grid-cols-[236px_minmax(0,1fr)]'
 })
 
 active.value.messages.push(...inject<ThreadMessage[]>('demoSeed', []))

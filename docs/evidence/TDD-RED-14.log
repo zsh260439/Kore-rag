@@ -1,0 +1,27 @@
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90mC:/Users/123/Desktop/kore-rag[39m
+
+ [32m✓[39m apps/client/src/composables/use-sidebar.test.ts[2m > [22mSIDEBAR-001 视图切换[2m > [22m默认进入对话视图，并可切换到知识库、链路追踪与评测台
+ [32m✓[39m apps/client/src/composables/use-sidebar.test.ts[2m > [22mSIDEBAR-002 真实本地会话[2m > [22m初始只有一条真实新会话，不预置静态样例
+ [32m✓[39m apps/client/src/composables/use-sidebar.test.ts[2m > [22mSIDEBAR-002 真实本地会话[2m > [22m新建会话插入列表顶部并立即选中
+ [32m✓[39m apps/client/src/composables/use-sidebar.test.ts[2m > [22mSIDEBAR-002 真实本地会话[2m > [22m选择会话只切换真实列表中的对象
+ [32m✓[39m apps/client/src/composables/use-sidebar.test.ts[2m > [22mSIDEBAR-002 真实本地会话[2m > [22m首条用户问题可重命名当前会话
+ [32m✓[39m apps/client/src/composables/use-sidebar.test.ts[2m > [22mSIDEBAR-003 会话搜索[2m > [22m按标题大小写不敏感过滤，空查询返回全部
+ [32m✓[39m apps/client/src/composables/use-sidebar.test.ts[2m > [22mSIDEBAR-004 删除会话[2m > [22m删除当前会话后选中剩余首条；删空后保留一条真实新会话
+ [31m×[39m apps/client/src/composables/use-sidebar.test.ts[2m > [22mSIDEBAR-005 侧栏收起[2m > [22m默认展开，toggle 在展开/收起间切换
+[31m   → Cannot read properties of undefined (reading 'value')[39m
+ [32m✓[39m apps/client/src/composables/use-sidebar.test.ts[2m > [22mSIDEBAR-006 设置视图[2m > [22m可切换到设置视图，与其余视图互斥
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  apps/client/src/composables/use-sidebar.test.ts > SIDEBAR-005 侧栏收起 > 默认展开，toggle 在展开/收起间切换
+TypeError: Cannot read properties of undefined (reading 'value')
+ ❯ apps/client/src/composables/use-sidebar.test.ts:102:30
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m8 passed[39m[22m[90m (9)[39m
+[2m   Start at [22m 20:25:45
+[2m   Duration [22m 613ms[2m (transform 41ms, setup 0ms, collect 127ms, tests 10ms, environment 0ms, prepare 213ms)[22m
+

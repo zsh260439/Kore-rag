@@ -94,3 +94,26 @@ describe('SIDEBAR-004 删除会话', () => {
     expect(sidebar.conversations.value[0].title).toBe('新会话')
   })
 })
+
+describe('SIDEBAR-005 侧栏收起', () => {
+  it('默认展开，toggle 在展开/收起间切换', () => {
+    const sidebar = createSidebar()
+
+    expect(sidebar.collapsed.value).toBe(false)
+    sidebar.toggleCollapsed()
+    expect(sidebar.collapsed.value).toBe(true)
+    sidebar.toggleCollapsed()
+    expect(sidebar.collapsed.value).toBe(false)
+  })
+})
+
+describe('SIDEBAR-006 设置视图', () => {
+  it('可切换到设置视图，与其余视图互斥', () => {
+    const sidebar = createSidebar()
+
+    sidebar.go('set')
+    expect(sidebar.view.value).toBe('set')
+    sidebar.go('chat')
+    expect(sidebar.view.value).toBe('chat')
+  })
+})

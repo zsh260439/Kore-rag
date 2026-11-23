@@ -1,0 +1,23 @@
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90mC:/Users/123/Desktop/kore-rag[39m
+
+ [32m✓[39m apps/server/tests/architecture.test.ts [2m([22m[2m5 tests[22m[2m)[22m[90m 16[2mms[22m[39m
+ [32m✓[39m apps/client/src/utils/answer-tokens.test.ts [2m([22m[2m6 tests[22m[2m)[22m[90m 4[2mms[22m[39m
+ [32m✓[39m apps/server/tests/tasks.tool.test.ts [2m([22m[2m6 tests[22m[2m)[22m[90m 6[2mms[22m[39m
+ [32m✓[39m apps/client/src/process/process-view.test.ts [2m([22m[2m8 tests[22m[2m)[22m[90m 4[2mms[22m[39m
+ [32m✓[39m apps/server/tests/api.contract.test.ts [2m([22m[2m8 tests[22m[2m)[22m[90m 7[2mms[22m[39m
+ [32m✓[39m apps/client/src/composables/use-thread.test.ts [2m([22m[2m5 tests[22m[2m)[22m[90m 8[2mms[22m[39m
+ [32m✓[39m apps/client/src/composables/use-sidebar.test.ts [2m([22m[2m9 tests[22m[2m)[22m[90m 10[2mms[22m[39m
+ [32m✓[39m apps/server/tests/mode.contract.test.ts [2m([22m[2m9 tests[22m[2m)[22m[90m 7[2mms[22m[39m
+ [32m✓[39m apps/server/tests/retrieval.contract.test.ts [2m([22m[2m26 tests[22m[2m)[22m[90m 20[2mms[22m[39m
+ [32m✓[39m apps/server/tests/process.contract.test.ts [2m([22m[2m11 tests[22m[2m)[22m[90m 17[2mms[22m[39m
+ [32m✓[39m apps/server/tests/run.contract.test.ts [2m([22m[2m15 tests[22m[2m)[22m[90m 21[2mms[22m[39m
+ [32m✓[39m apps/client/src/process/terminal-notice.test.ts [2m([22m[2m4 tests[22m[2m)[22m[90m 3[2mms[22m[39m
+ [32m✓[39m apps/client/src/sfc-order.test.ts [2m([22m[2m1 test[22m[2m)[22m[90m 14[2mms[22m[39m
+ [32m✓[39m apps/server/tests/process-slot.contract.test.ts [2m([22m[2m3 tests[22m[2m)[22m[90m 2[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m14 passed[39m[22m[90m (14)[39m
+[2m      Tests [22m [1m[32m116 passed[39m[22m[90m (116)[39m
+[2m   Start at [22m 20:27:48
+[2m   Duration [22m 1.58s[2m (transform 922ms, setup 0ms, collect 3.09s, tests 140ms, environment 3ms, prepare 5.98s)[22m
+
