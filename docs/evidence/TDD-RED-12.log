@@ -1,0 +1,101 @@
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90mC:/Users/123/Desktop/kore-rag[39m
+
+ [31m×[39m apps/client/src/composables/use-sidebar.test.ts[2m > [22mSIDEBAR-001 视图切换[2m > [22m默认进入对话视图，并可切换到知识库、链路追踪与评测台
+[31m   → expected 'chat' to be 'kb' // Object.is equality[39m
+ [31m×[39m apps/client/src/composables/use-sidebar.test.ts[2m > [22mSIDEBAR-002 真实本地会话[2m > [22m初始只有一条真实新会话，不预置静态样例
+[31m   → expected [] to have a length of 1 but got +0[39m
+ [31m×[39m apps/client/src/composables/use-sidebar.test.ts[2m > [22mSIDEBAR-002 真实本地会话[2m > [22m新建会话插入列表顶部并立即选中
+[31m   → expected [] to have a length of 2 but got +0[39m
+ [32m✓[39m apps/client/src/composables/use-sidebar.test.ts[2m > [22mSIDEBAR-002 真实本地会话[2m > [22m选择会话只切换真实列表中的对象
+ [31m×[39m apps/client/src/composables/use-sidebar.test.ts[2m > [22mSIDEBAR-002 真实本地会话[2m > [22m首条用户问题可重命名当前会话
+[31m   → expected undefined to be '冷链药品运输温度要求' // Object.is equality[39m
+ [31m×[39m apps/client/src/composables/use-sidebar.test.ts[2m > [22mSIDEBAR-003 会话搜索[2m > [22m按标题大小写不敏感过滤，空查询返回全部
+[31m   → expected [] to deeply equal [ '冷链药品运输温度要求' ][39m
+ [31m×[39m apps/client/src/composables/use-sidebar.test.ts[2m > [22mSIDEBAR-004 删除会话[2m > [22m删除当前会话后选中剩余首条；删空后保留一条真实新会话
+[31m   → expected [] to have a length of 1 but got +0[39m
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  apps/client/src/composables/use-sidebar.test.ts > SIDEBAR-001 视图切换 > 默认进入对话视图，并可切换到知识库、链路追踪与评测台
+AssertionError: expected 'chat' to be 'kb' // Object.is equality
+
+Expected: "kb"
+Received: "chat"
+
+ ❯ apps/client/src/composables/use-sidebar.test.ts:15:32
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  apps/client/src/composables/use-sidebar.test.ts > SIDEBAR-002 真实本地会话 > 初始只有一条真实新会话，不预置静态样例
+AssertionError: expected [] to have a length of 1 but got +0
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ apps/client/src/composables/use-sidebar.test.ts:29:41
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  apps/client/src/composables/use-sidebar.test.ts > SIDEBAR-002 真实本地会话 > 新建会话插入列表顶部并立即选中
+AssertionError: expected [] to have a length of 2 but got +0
+
+- Expected
++ Received
+
+- 2
++ 0
+
+ ❯ apps/client/src/composables/use-sidebar.test.ts:40:41
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+ FAIL  apps/client/src/composables/use-sidebar.test.ts > SIDEBAR-002 真实本地会话 > 首条用户问题可重命名当前会话
+AssertionError: expected undefined to be '冷链药品运输温度要求' // Object.is equality
+
+- Expected: 
+"冷链药品运输温度要求"
+
++ Received: 
+undefined
+
+ ❯ apps/client/src/composables/use-sidebar.test.ts:60:41
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+
+ FAIL  apps/client/src/composables/use-sidebar.test.ts > SIDEBAR-003 会话搜索 > 按标题大小写不敏感过滤，空查询返回全部
+AssertionError: expected [] to deeply equal [ '冷链药品运输温度要求' ]
+
+- Expected
++ Received
+
+- Array [
+-   "冷链药品运输温度要求",
+- ]
++ Array []
+
+ ❯ apps/client/src/composables/use-sidebar.test.ts:72:62
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯
+
+ FAIL  apps/client/src/composables/use-sidebar.test.ts > SIDEBAR-004 删除会话 > 删除当前会话后选中剩余首条；删空后保留一条真实新会话
+AssertionError: expected [] to have a length of 1 but got +0
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ apps/client/src/composables/use-sidebar.test.ts:93:41
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m6 failed[39m[22m[2m | [22m[1m[32m1 passed[39m[22m[90m (7)[39m
+[2m   Start at [22m 19:51:44
+[2m   Duration [22m 647ms[2m (transform 42ms, setup 0ms, collect 132ms, tests 14ms, environment 0ms, prepare 212ms)[22m
+

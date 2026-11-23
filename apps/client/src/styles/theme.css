@@ -1,8 +1,8 @@
 @import 'tailwindcss';
 
 /* 取值来源：tools/probe-demo.mjs 在 1440x900 下实测 Demo 的最终变量（docs/evidence/demo-computed.json）。
-   与 05 §3.1 明文锚点存在差异（bg / side / line / accent2 / r2）：基线归属待用户裁决，
-   见 EXEC-LOG §3 未决项；裁决前不改动取值，也不由代码注释裁决文档。 */
+   与 05 §3.1 明文锚点存在差异（bg / side / line / accent2 / r2）：处置以 00 §3 优先级 2 与 PRD 第 200 行为准，
+   取真实 HTML 的最终 computed style。 */
 @theme {
   --color-bg: #faf9f6;
   --color-panel: #ffffff;

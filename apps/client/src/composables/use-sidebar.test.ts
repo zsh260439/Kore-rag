@@ -1,0 +1,96 @@
+import { describe, expect, it } from 'vitest'
+import { useSidebar } from './use-sidebar'
+
+function createSidebar() {
+  let n = 0
+  return useSidebar({ nextId: () => `c-${(n += 1)}` })
+}
+
+describe('SIDEBAR-001 视图切换', () => {
+  it('默认进入对话视图，并可切换到知识库、链路追踪与评测台', () => {
+    const sidebar = createSidebar()
+
+    expect(sidebar.view.value).toBe('chat')
+    sidebar.go('kb')
+    expect(sidebar.view.value).toBe('kb')
+    sidebar.go('trace')
+    expect(sidebar.view.value).toBe('trace')
+    sidebar.go('eval')
+    expect(sidebar.view.value).toBe('eval')
+    sidebar.go('chat')
+    expect(sidebar.view.value).toBe('chat')
+  })
+})
+
+describe('SIDEBAR-002 真实本地会话', () => {
+  it('初始只有一条真实新会话，不预置静态样例', () => {
+    const sidebar = createSidebar()
+
+    expect(sidebar.conversations.value).toHaveLength(1)
+    expect(sidebar.conversations.value[0].title).toBe('新会话')
+    expect(sidebar.active.value?.id).toBe(sidebar.conversations.value[0].id)
+  })
+
+  it('新建会话插入列表顶部并立即选中', () => {
+    const sidebar = createSidebar()
+    const firstId = sidebar.active.value?.id
+
+    sidebar.create()
+
+    expect(sidebar.conversations.value).toHaveLength(2)
+    expect(sidebar.active.value?.id).not.toBe(firstId)
+    expect(sidebar.conversations.value[0].id).toBe(sidebar.active.value?.id)
+  })
+
+  it('选择会话只切换真实列表中的对象', () => {
+    const sidebar = createSidebar()
+    const firstId = sidebar.active.value?.id
+    sidebar.create()
+
+    sidebar.select(firstId!)
+
+    expect(sidebar.active.value?.id).toBe(firstId)
+  })
+
+  it('首条用户问题可重命名当前会话', () => {
+    const sidebar = createSidebar()
+
+    sidebar.renameActive('冷链药品运输温度要求')
+
+    expect(sidebar.active.value?.title).toBe('冷链药品运输温度要求')
+  })
+})
+
+describe('SIDEBAR-003 会话搜索', () => {
+  it('按标题大小写不敏感过滤，空查询返回全部', () => {
+    const sidebar = createSidebar()
+    sidebar.renameActive('冷链药品运输温度要求')
+    sidebar.create()
+    sidebar.renameActive('偏差记录的字段口径')
+
+    sidebar.query.value = '冷链'
+    expect(sidebar.filtered.value.map((item) => item.title)).toEqual(['冷链药品运输温度要求'])
+
+    sidebar.query.value = '不存在'
+    expect(sidebar.filtered.value).toEqual([])
+
+    sidebar.query.value = '  '
+    expect(sidebar.filtered.value).toHaveLength(2)
+  })
+})
+
+describe('SIDEBAR-004 删除会话', () => {
+  it('删除当前会话后选中剩余首条；删空后保留一条真实新会话', () => {
+    const sidebar = createSidebar()
+    const firstId = sidebar.active.value?.id
+    sidebar.create()
+    const secondId = sidebar.active.value?.id
+
+    sidebar.remove(secondId!)
+    expect(sidebar.active.value?.id).toBe(firstId)
+
+    sidebar.remove(firstId!)
+    expect(sidebar.conversations.value).toHaveLength(1)
+    expect(sidebar.conversations.value[0].title).toBe('新会话')
+  })
+})

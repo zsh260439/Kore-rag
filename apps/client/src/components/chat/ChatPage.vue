@@ -1,6 +1,6 @@
 <template>
   <main class="flex min-w-0 flex-col">
-    <PageHeader :title="title" />
+    <PageHeader :title="conversation.title" />
 
     <section class="flex min-h-0 flex-1 flex-col">
       <div v-if="empty" class="flex-1 overflow-y-auto pt-1.5">
@@ -9,36 +9,47 @@
       <MessageTimeline v-else :messages="messages" />
 
       <div class="px-8 pt-2.5 pb-[18px]">
-        <Composer ref="composer" v-model="draft" :running="running" @send="send(draft)" @stop="stop" />
+        <Composer ref="composer" v-model="draft" :running="running" @send="submit" @stop="stop" />
       </div>
     </section>
   </main>
 </template>
 
 <script setup lang="ts">
-import { computed, inject, ref } from 'vue'
+import { computed, ref, toRef } from 'vue'
 import { useThread } from '../../composables/use-thread'
+import type { SidebarConversation } from '../../composables/use-sidebar'
 import { welcomeSuggestions } from '../../dev/welcome-fixture'
-import type { ThreadMessage } from '../../types/thread'
 import PageHeader from '../layout/PageHeader.vue'
 import Composer from './Composer.vue'
 import MessageTimeline from './MessageTimeline.vue'
 import WelcomeView from './WelcomeView.vue'
 
-let sequence = 0
-const { messages, draft, running, send, stop } = useThread({
-  now: () => new Date().toTimeString().slice(0, 5),
-  nextId: () => `m-${(sequence += 1)}`
-})
+const props = defineProps<{ conversation: SidebarConversation }>()
+const emit = defineEmits<{ rename: [title: string] }>()
 
-messages.value.push(...inject<ThreadMessage[]>('demoSeed', []))
+let sequence = 0
+const messages = toRef(props.conversation, 'messages')
+const { draft, running, canSend, send, stop } = useThread(
+  {
+    now: () => new Date().toTimeString().slice(0, 5),
+    nextId: () => `m-${(sequence += 1)}`
+  },
+  messages
+)
 
 const composer = ref<InstanceType<typeof Composer> | null>(null)
 const empty = computed(() => messages.value.length === 0)
-const title = computed(() => messages.value.find((message) => message.role === 'user')?.text ?? '新会话')
 
 /** 统计接 KB 接口前显示 —，不搬 Demo 的假数字。 */
 const stats = { ready: null, chunks: null, kbCount: null, pending: null }
+
+function submit() {
+  if (!canSend.value) return
+  const title = draft.value.trim()
+  send(draft.value)
+  if (props.conversation.title === '新会话') emit('rename', title)
+}
 
 function pick(question: string) {
   draft.value = question

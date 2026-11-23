@@ -1,0 +1,16 @@
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90mC:/Users/123/Desktop/kore-rag[39m
+
+ [32m✓[39m apps/client/src/composables/use-sidebar.test.ts[2m > [22mSIDEBAR-001 视图切换[2m > [22m默认进入对话视图，并可切换到知识库、链路追踪与评测台
+ [32m✓[39m apps/client/src/composables/use-sidebar.test.ts[2m > [22mSIDEBAR-002 真实本地会话[2m > [22m初始只有一条真实新会话，不预置静态样例
+ [32m✓[39m apps/client/src/composables/use-sidebar.test.ts[2m > [22mSIDEBAR-002 真实本地会话[2m > [22m新建会话插入列表顶部并立即选中
+ [32m✓[39m apps/client/src/composables/use-sidebar.test.ts[2m > [22mSIDEBAR-002 真实本地会话[2m > [22m选择会话只切换真实列表中的对象
+ [32m✓[39m apps/client/src/composables/use-sidebar.test.ts[2m > [22mSIDEBAR-002 真实本地会话[2m > [22m首条用户问题可重命名当前会话
+ [32m✓[39m apps/client/src/composables/use-sidebar.test.ts[2m > [22mSIDEBAR-003 会话搜索[2m > [22m按标题大小写不敏感过滤，空查询返回全部
+ [32m✓[39m apps/client/src/composables/use-sidebar.test.ts[2m > [22mSIDEBAR-004 删除会话[2m > [22m删除当前会话后选中剩余首条；删空后保留一条真实新会话
+
+[2m Test Files [22m [1m[32m1 passed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[32m7 passed[39m[22m[90m (7)[39m
+[2m   Start at [22m 19:52:03
+[2m   Duration [22m 568ms[2m (transform 41ms, setup 0ms, collect 112ms, tests 6ms, environment 0ms, prepare 215ms)[22m
+
