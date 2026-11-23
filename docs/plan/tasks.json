@@ -496,10 +496,15 @@
           "command": "pnpm --filter @kore/client build"
         }
       ],
-      "status": "pending",
-      "evidence": [],
+      "status": "done",
+      "evidence": [
+        "docs/evidence/ui/thread-04.png",
+        "docs/evidence/TDD-RED-04.log",
+        "docs/evidence/TDD-GREEN-05.log",
+        "apps/client/src/components/chat"
+      ],
       "blockedBy": null,
-      "note": "先静态数据，接后端时换 data props"
+      "note": "82 用例全绿；vue-tsc 0 错；气泡/竖线/时间戳按实测值"
     },
     {
       "id": "T-19",

@@ -3,7 +3,7 @@
 > 由 `docs/plan/tasks.json` 生成，**请勿手改**；改状态请走 `node_modules/.bin/tsx tools/tasks.ts`。
 > 规则正文唯一来源：`docs/migration/`。本表只记任务、门禁、证据与阻塞原因。
 
-完成 10 · 待执行 2 · 阻塞 7 · 失败 0 · 共 19
+完成 11 · 待执行 1 · 阻塞 7 · 失败 0 · 共 19
 
 | ID | 任务 | 阶段 | 门禁 | 依据 | 测试 ID | 状态 | 阻塞原因 | 证据 |
 |---|---|---|---|---|---|---|---|---|
@@ -24,5 +24,5 @@
 | T-15 | PostgreSQL / pgvector 真实集成 | P5 | G-RAG-INTEGRATION | 04 §8<br>SPEC §9.2 | RAG-005, RAG-006 | 阻塞 | env: 本机无 PG/pgvector 实例（G0-N2） | — |
 | T-16 | Agentic lane（真实 planner/工具/self-check） | P8 | G-AGENTIC-START | SPEC §11<br>04 §11 | MODE-002, UI-003 | 阻塞 | human-decision: G-RAG 未验收，且需 G-AGENTIC-START 单独批准 | — |
 | T-17 | 前端骨架：Vue+Vite+Tailwind 外壳、侧栏、头部、静态 composer | P4 | G-RAG-UI | 05 §1<br>05 §2<br>05 §3<br>PRD §7 | UI-001 | 完成 | — | docs/evidence/ui/skeleton-02.png<br>docs/evidence/ui/demo-1440.png<br>docs/evidence/demo-computed.json |
-| T-18 | 消息流：用户/助手消息、引用角标、Markdown 渲染 | P4 | G-RAG-UI | 05 §3.2<br>05 §4<br>PRD §7.2 | UI-001 | 待执行 | — | — |
+| T-18 | 消息流：用户/助手消息、引用角标、Markdown 渲染 | P4 | G-RAG-UI | 05 §3.2<br>05 §4<br>PRD §7.2 | UI-001 | 完成 | — | docs/evidence/ui/thread-04.png<br>docs/evidence/TDD-RED-04.log<br>docs/evidence/TDD-GREEN-05.log<br>apps/client/src/components/chat |
 | T-19 | 过程区三态：dots / template / reasoning 占位 | P4 | G-RAG-UI | SPEC §5.2<br>SPEC §5.3<br>05 §6 | PROC-001, PROC-002, PROC-003 | 待执行 | — | — |

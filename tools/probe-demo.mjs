@@ -37,6 +37,14 @@ const SELECTORS = [
   '.iconbtn',
   '.view',
   '.thread',
+  '.msg.u',
+  '.msg.u .wrap',
+  '.msg.u .turn',
+  '.msg.u .bubble',
+  '.msg.a',
+  '.msg.a .body',
+  '.msg.a .who',
+  '.msg.a .acts',
   '.cw',
   '.composer',
   '.cbar',
@@ -68,6 +76,8 @@ const PROPS = [
 ]
 
 const probe = `<script>
+const sugg = document.querySelector('.sugg button');
+if (sugg) sugg.click();
 setTimeout(() => {
   const rows = ${JSON.stringify(SELECTORS)}.map((sel) => {
     const el = document.querySelector(sel);
@@ -90,7 +100,7 @@ setTimeout(() => {
   pre.id = 'probe-out';
   pre.textContent = JSON.stringify(rows, null, 1);
   document.body.appendChild(pre);
-}, 1200);
+}, 9000);
 </script>`
 
 const html = readFileSync(source, 'utf8').replace('</body>', `${probe}\n</body>`)
@@ -99,7 +109,7 @@ writeFileSync(temp, html, 'utf8')
 
 const dumped = execFileSync(
   EDGE,
-  ['--headless=new', '--disable-gpu', '--window-size=1440,900', '--virtual-time-budget=4000', '--dump-dom', `file:///${temp.replace(/\\/g, '/')}`],
+  ['--headless=new', '--disable-gpu', '--window-size=1440,900', '--virtual-time-budget=14000', '--dump-dom', `file:///${temp.replace(/\\/g, '/')}`],
   { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }
 )
 const match = dumped.match(/<pre id="probe-out">([\s\S]*?)<\/pre>/)
