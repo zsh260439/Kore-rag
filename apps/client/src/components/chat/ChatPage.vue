@@ -1,5 +1,5 @@
 <template>
-  <main class="flex min-w-0 flex-col">
+  <main class="flex min-h-0 min-w-0 flex-col overflow-hidden">
     <PageHeader :title="conversation.title" />
 
     <section class="flex min-h-0 flex-1 flex-col">

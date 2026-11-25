@@ -30,7 +30,7 @@
       </nav>
     </aside>
 
-    <main class="min-w-0 overflow-auto px-8 pt-6 pb-14" tabindex="-1">
+    <main class="min-h-0 min-w-0 overflow-auto px-8 pt-6 pb-14" tabindex="-1">
       <h1 class="text-[24px] leading-[1.25] font-[650] tracking-[-0.018em] text-ink">{{ current.label }}</h1>
       <div class="mt-1.5 text-[12.5px] text-ink4">—</div>
       <div class="px-4 py-14 text-center text-ink4">

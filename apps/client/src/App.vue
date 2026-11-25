@@ -1,5 +1,5 @@
 <template>
-  <div class="grid h-full overflow-hidden bg-bg" :class="gridClass">
+  <div class="grid h-full grid-rows-[minmax(0,1fr)] overflow-hidden bg-bg" :class="gridClass">
     <AppSidebar
       v-if="view !== 'eval'"
       v-model:query="query"
