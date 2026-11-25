@@ -1,0 +1,1010 @@
+{
+  "capturedAt": "2026-11-25T12:58:55.710Z",
+  "frontendUrl": "http://localhost:5173",
+  "backendUrl": "http://localhost:3102",
+  "question": "接口版本与兼容规则",
+  "finalSnapshot": {
+    "answer": "固定流程 · 单次知识库检索（knowledge）\n已检索获得 48 条候选，保留 4 条证据。\n已取得可用证据，本轮未配置证据需求，因此只做证据保留，不做覆盖判定。\n引用文档：API-SPEC-001-接口版本与兼容、API-SPEC-004-认证与密钥管理、CACHE-DESIGN-003-限流与熔断、API-SPEC-003-限流配额说明。\n接口版本与兼容规则如下：\n- 对外接口采用 URL 版本号，版本一旦发布不得做破坏性变更；路径形如 /v1/、/v2/ [1]。\n- 新增可选字段不算破坏性变更；删除字段、修改字段类型、收紧取值范围属于破坏性变更，必须升大版本 [1]。\n- 弃用流程：发布弃用公告并标注弃用日期；旧版本至少保留 6 个月；6 个月后返回 410 Gone，不再返回兼容逻辑 [1]。\n- 字段命名统一使用蛇形命名（snake_case）；同一含义在不同版本中不得改名 [1]。\n- 版本记录：v1.1 2026-09-08，弃用保留期由 3 个月延长为 6 个月 [1]。\nAPI-SPEC-001-接口版本与兼容\n接口版本与兼容 · 修订 ff773194-c4b2-4407-95f5-e96c8b3df962 · 索引 20000000-0000-4000-8000-000000000001 · 5cd2f9b1-1d8b-4a22-aebd-a98b06ce18a3\n接口版本与兼容\n\n概述\n\n对外接口采用 URL 版本号，版本一旦发布不得做破坏性变更。\n\n版本规则\n\n路径形如 /v1/、/v2/。 新增可选字段不算破坏性变更。 删除字段、修改字段类型、收紧取值范围属于破坏性变更，必须升大版本。\n\n弃用流程\n\n发布弃用公告，标注弃用日期。 旧版本至少保留 6 个月。 6 个月后返回 410 Gone，不再返回兼容逻辑。\n\n字段命名\n\n统一蛇形命名（snake_case）。同一含义在不同版本中不得改名。\n\n版本记录\n\nv1.1 2026-09-08：弃用保留期由 3 个月延长为 6 个月。",
+    "summary": "思考过程 · 6 步",
+    "steps": [
+      {
+        "title": "准备运行",
+        "state": "state-done",
+        "ms": "0ms",
+        "open": false
+      },
+      {
+        "title": "查询改写",
+        "state": "state-done",
+        "ms": "0ms",
+        "open": false
+      },
+      {
+        "title": "路由决策",
+        "state": "state-done",
+        "ms": "0ms",
+        "open": false
+      },
+      {
+        "title": "混合检索",
+        "state": "state-done",
+        "ms": "223ms",
+        "open": false
+      },
+      {
+        "title": "检索小结",
+        "state": "state-done",
+        "ms": "0ms",
+        "open": false
+      },
+      {
+        "title": "生成回答",
+        "state": "state-done",
+        "ms": "1227ms",
+        "open": false
+      }
+    ],
+    "refs": 1
+  },
+  "expandedSnapshot": {
+    "answer": "固定流程 · 单次知识库检索（knowledge）\n已检索获得 48 条候选，保留 4 条证据。\n已取得可用证据，本轮未配置证据需求，因此只做证据保留，不做覆盖判定。\n引用文档：API-SPEC-001-接口版本与兼容、API-SPEC-004-认证与密钥管理、CACHE-DESIGN-003-限流与熔断、API-SPEC-003-限流配额说明。\n接口版本与兼容规则如下：\n- 对外接口采用 URL 版本号，版本一旦发布不得做破坏性变更；路径形如 /v1/、/v2/ [1]。\n- 新增可选字段不算破坏性变更；删除字段、修改字段类型、收紧取值范围属于破坏性变更，必须升大版本 [1]。\n- 弃用流程：发布弃用公告并标注弃用日期；旧版本至少保留 6 个月；6 个月后返回 410 Gone，不再返回兼容逻辑 [1]。\n- 字段命名统一使用蛇形命名（snake_case）；同一含义在不同版本中不得改名 [1]。\n- 版本记录：v1.1 2026-09-08，弃用保留期由 3 个月延长为 6 个月 [1]。\nAPI-SPEC-001-接口版本与兼容\n接口版本与兼容 · 修订 ff773194-c4b2-4407-95f5-e96c8b3df962 · 索引 20000000-0000-4000-8000-000000000001 · 5cd2f9b1-1d8b-4a22-aebd-a98b06ce18a3\n接口版本与兼容\n\n概述\n\n对外接口采用 URL 版本号，版本一旦发布不得做破坏性变更。\n\n版本规则\n\n路径形如 /v1/、/v2/。 新增可选字段不算破坏性变更。 删除字段、修改字段类型、收紧取值范围属于破坏性变更，必须升大版本。\n\n弃用流程\n\n发布弃用公告，标注弃用日期。 旧版本至少保留 6 个月。 6 个月后返回 410 Gone，不再返回兼容逻辑。\n\n字段命名\n\n统一蛇形命名（snake_case）。同一含义在不同版本中不得改名。\n\n版本记录\n\nv1.1 2026-09-08：弃用保留期由 3 个月延长为 6 个月。",
+    "summary": "思考过程 · 6 步",
+    "steps": [
+      {
+        "title": "准备运行",
+        "state": "state-done",
+        "ms": "0ms",
+        "open": false
+      },
+      {
+        "title": "查询改写",
+        "state": "state-done",
+        "ms": "0ms",
+        "open": false
+      },
+      {
+        "title": "路由决策",
+        "state": "state-done",
+        "ms": "0ms",
+        "open": false
+      },
+      {
+        "title": "混合检索",
+        "state": "state-done",
+        "ms": "223ms",
+        "open": true
+      },
+      {
+        "title": "检索小结",
+        "state": "state-done",
+        "ms": "0ms",
+        "open": false
+      },
+      {
+        "title": "生成回答",
+        "state": "state-done",
+        "ms": "1227ms",
+        "open": false
+      }
+    ],
+    "refs": 1
+  },
+  "observations": [
+    {
+      "at": 1795611531038,
+      "snapshot": {
+        "answer": "固定流程 · 单次知识库检索（knowledge）\n已检索获得 48 条候选，保留 4 条证据。\n已取得可用证据，本轮未配置证据需求，因此只做证据保留，不做覆盖判定。\n引用文档：API-SPEC-001-接口版本与兼容、API-SPEC-004-认证与密钥管理、CACHE-DESIGN-003-限流与熔断、API-SPEC-003-限流配额说明。\n接口版本与兼容规则如下",
+        "summary": "思考过程 · 6 步",
+        "steps": [
+          {
+            "title": "准备运行",
+            "state": "state-done",
+            "ms": "0ms",
+            "open": false
+          },
+          {
+            "title": "查询改写",
+            "state": "state-done",
+            "ms": "0ms",
+            "open": false
+          },
+          {
+            "title": "路由决策",
+            "state": "state-done",
+            "ms": "0ms",
+            "open": false
+          },
+          {
+            "title": "混合检索",
+            "state": "state-done",
+            "ms": "223ms",
+            "open": false
+          },
+          {
+            "title": "检索小结",
+            "state": "state-done",
+            "ms": "0ms",
+            "open": false
+          },
+          {
+            "title": "生成回答",
+            "state": "state-run",
+            "ms": "",
+            "open": false
+          }
+        ],
+        "refs": 0
+      }
+    },
+    {
+      "at": 1795611531781,
+      "snapshot": {
+        "answer": "固定流程 · 单次知识库检索（knowledge）\n已检索获得 48 条候选，保留 4 条证据。\n已取得可用证据，本轮未配置证据需求，因此只做证据保留，不做覆盖判定。\n引用文档：API-SPEC-001-接口版本与兼容、API-SPEC-004-认证与密钥管理、CACHE-DESIGN-003-限流与熔断、API-SPEC-003-限流配额说明。\n接口版本与兼容规则如下：\n- 对外接口采用 URL 版本号，版本一旦发布不得做破坏性变更；路径形如 /v1/、/v2/ [1]。\n- 新增可选字段不算破坏性变更；删除字段、修改字段类型、收紧取值范围属于破坏性变更，必须升大版本 [1]。\n- 弃用流程：发布弃用公告并标注弃用日期；旧版本至少保留 6 个月；6 个月后返回 410 Gone，不再返回兼容逻辑 [1]。\n- 字段命名统一使用蛇形命名（snake_case）；同一含义在不同版本中不得改名 [1]。\n- 版本记录：v1.1 2026-09-08，弃用保留期由 3 个月延长为 6 个月 [1",
+        "summary": "思考过程 · 6 步",
+        "steps": [
+          {
+            "title": "准备运行",
+            "state": "state-done",
+            "ms": "0ms",
+            "open": false
+          },
+          {
+            "title": "查询改写",
+            "state": "state-done",
+            "ms": "0ms",
+            "open": false
+          },
+          {
+            "title": "路由决策",
+            "state": "state-done",
+            "ms": "0ms",
+            "open": false
+          },
+          {
+            "title": "混合检索",
+            "state": "state-done",
+            "ms": "223ms",
+            "open": false
+          },
+          {
+            "title": "检索小结",
+            "state": "state-done",
+            "ms": "0ms",
+            "open": false
+          },
+          {
+            "title": "生成回答",
+            "state": "state-run",
+            "ms": "",
+            "open": false
+          }
+        ],
+        "refs": 0
+      }
+    },
+    {
+      "at": 1795611532481,
+      "snapshot": {
+        "answer": "固定流程 · 单次知识库检索（knowledge）\n已检索获得 48 条候选，保留 4 条证据。\n已取得可用证据，本轮未配置证据需求，因此只做证据保留，不做覆盖判定。\n引用文档：API-SPEC-001-接口版本与兼容、API-SPEC-004-认证与密钥管理、CACHE-DESIGN-003-限流与熔断、API-SPEC-003-限流配额说明。\n接口版本与兼容规则如下：\n- 对外接口采用 URL 版本号，版本一旦发布不得做破坏性变更；路径形如 /v1/、/v2/ [1]。\n- 新增可选字段不算破坏性变更；删除字段、修改字段类型、收紧取值范围属于破坏性变更，必须升大版本 [1]。\n- 弃用流程：发布弃用公告并标注弃用日期；旧版本至少保留 6 个月；6 个月后返回 410 Gone，不再返回兼容逻辑 [1]。\n- 字段命名统一使用蛇形命名（snake_case）；同一含义在不同版本中不得改名 [1]。\n- 版本记录：v1.1 2026-09-08，弃用保留期由 3 个月延长为 6 个月 [1]。\nAPI-SPEC-001-接口版本与兼容\n接口版本与兼容 · 修订 ff773194-c4b2-4407-95f5-e96c8b3df962 · 索引 20000000-0000-4000-8000-000000000001 · 5cd2f9b1-1d8b-4a22-aebd-a98b06ce18a3\n接口版本与兼容\n\n概述\n\n对外接口采用 URL 版本号，版本一旦发布不得做破坏性变更。\n\n版本规则\n\n路径形如 /v1/、/v2/。 新增可选字段不算破坏性变更。 删除字段、修改字段类型、收紧取值范围属于破坏性变更，必须升大版本。\n\n弃用流程\n\n发布弃用公告，标注弃用日期。 旧版本至少保留 6 个月。 6 个月后返回 410 Gone，不再返回兼容逻辑。\n\n字段命名\n\n统一蛇形命名（snake_case）。同一含义在不同版本中不得改名。\n\n版本记录\n\nv1.1 2026-09-08：弃用保留期由 3 个月延长为 6 个月。",
+        "summary": "思考过程 · 6 步",
+        "steps": [
+          {
+            "title": "准备运行",
+            "state": "state-done",
+            "ms": "0ms",
+            "open": false
+          },
+          {
+            "title": "查询改写",
+            "state": "state-done",
+            "ms": "0ms",
+            "open": false
+          },
+          {
+            "title": "路由决策",
+            "state": "state-done",
+            "ms": "0ms",
+            "open": false
+          },
+          {
+            "title": "混合检索",
+            "state": "state-done",
+            "ms": "223ms",
+            "open": false
+          },
+          {
+            "title": "检索小结",
+            "state": "state-done",
+            "ms": "0ms",
+            "open": false
+          },
+          {
+            "title": "生成回答",
+            "state": "state-done",
+            "ms": "1227ms",
+            "open": false
+          }
+        ],
+        "refs": 1
+      }
+    },
+    {
+      "at": 1795611533183,
+      "snapshot": {
+        "answer": "固定流程 · 单次知识库检索（knowledge）\n已检索获得 48 条候选，保留 4 条证据。\n已取得可用证据，本轮未配置证据需求，因此只做证据保留，不做覆盖判定。\n引用文档：API-SPEC-001-接口版本与兼容、API-SPEC-004-认证与密钥管理、CACHE-DESIGN-003-限流与熔断、API-SPEC-003-限流配额说明。\n接口版本与兼容规则如下：\n- 对外接口采用 URL 版本号，版本一旦发布不得做破坏性变更；路径形如 /v1/、/v2/ [1]。\n- 新增可选字段不算破坏性变更；删除字段、修改字段类型、收紧取值范围属于破坏性变更，必须升大版本 [1]。\n- 弃用流程：发布弃用公告并标注弃用日期；旧版本至少保留 6 个月；6 个月后返回 410 Gone，不再返回兼容逻辑 [1]。\n- 字段命名统一使用蛇形命名（snake_case）；同一含义在不同版本中不得改名 [1]。\n- 版本记录：v1.1 2026-09-08，弃用保留期由 3 个月延长为 6 个月 [1]。\nAPI-SPEC-001-接口版本与兼容\n接口版本与兼容 · 修订 ff773194-c4b2-4407-95f5-e96c8b3df962 · 索引 20000000-0000-4000-8000-000000000001 · 5cd2f9b1-1d8b-4a22-aebd-a98b06ce18a3\n接口版本与兼容\n\n概述\n\n对外接口采用 URL 版本号，版本一旦发布不得做破坏性变更。\n\n版本规则\n\n路径形如 /v1/、/v2/。 新增可选字段不算破坏性变更。 删除字段、修改字段类型、收紧取值范围属于破坏性变更，必须升大版本。\n\n弃用流程\n\n发布弃用公告，标注弃用日期。 旧版本至少保留 6 个月。 6 个月后返回 410 Gone，不再返回兼容逻辑。\n\n字段命名\n\n统一蛇形命名（snake_case）。同一含义在不同版本中不得改名。\n\n版本记录\n\nv1.1 2026-09-08：弃用保留期由 3 个月延长为 6 个月。",
+        "summary": "思考过程 · 6 步",
+        "steps": [
+          {
+            "title": "准备运行",
+            "state": "state-done",
+            "ms": "0ms",
+            "open": false
+          },
+          {
+            "title": "查询改写",
+            "state": "state-done",
+            "ms": "0ms",
+            "open": false
+          },
+          {
+            "title": "路由决策",
+            "state": "state-done",
+            "ms": "0ms",
+            "open": false
+          },
+          {
+            "title": "混合检索",
+            "state": "state-done",
+            "ms": "223ms",
+            "open": false
+          },
+          {
+            "title": "检索小结",
+            "state": "state-done",
+            "ms": "0ms",
+            "open": false
+          },
+          {
+            "title": "生成回答",
+            "state": "state-done",
+            "ms": "1227ms",
+            "open": false
+          }
+        ],
+        "refs": 1
+      }
+    },
+    {
+      "at": 1795611533887,
+      "snapshot": {
+        "answer": "固定流程 · 单次知识库检索（knowledge）\n已检索获得 48 条候选，保留 4 条证据。\n已取得可用证据，本轮未配置证据需求，因此只做证据保留，不做覆盖判定。\n引用文档：API-SPEC-001-接口版本与兼容、API-SPEC-004-认证与密钥管理、CACHE-DESIGN-003-限流与熔断、API-SPEC-003-限流配额说明。\n接口版本与兼容规则如下：\n- 对外接口采用 URL 版本号，版本一旦发布不得做破坏性变更；路径形如 /v1/、/v2/ [1]。\n- 新增可选字段不算破坏性变更；删除字段、修改字段类型、收紧取值范围属于破坏性变更，必须升大版本 [1]。\n- 弃用流程：发布弃用公告并标注弃用日期；旧版本至少保留 6 个月；6 个月后返回 410 Gone，不再返回兼容逻辑 [1]。\n- 字段命名统一使用蛇形命名（snake_case）；同一含义在不同版本中不得改名 [1]。\n- 版本记录：v1.1 2026-09-08，弃用保留期由 3 个月延长为 6 个月 [1]。\nAPI-SPEC-001-接口版本与兼容\n接口版本与兼容 · 修订 ff773194-c4b2-4407-95f5-e96c8b3df962 · 索引 20000000-0000-4000-8000-000000000001 · 5cd2f9b1-1d8b-4a22-aebd-a98b06ce18a3\n接口版本与兼容\n\n概述\n\n对外接口采用 URL 版本号，版本一旦发布不得做破坏性变更。\n\n版本规则\n\n路径形如 /v1/、/v2/。 新增可选字段不算破坏性变更。 删除字段、修改字段类型、收紧取值范围属于破坏性变更，必须升大版本。\n\n弃用流程\n\n发布弃用公告，标注弃用日期。 旧版本至少保留 6 个月。 6 个月后返回 410 Gone，不再返回兼容逻辑。\n\n字段命名\n\n统一蛇形命名（snake_case）。同一含义在不同版本中不得改名。\n\n版本记录\n\nv1.1 2026-09-08：弃用保留期由 3 个月延长为 6 个月。",
+        "summary": "思考过程 · 6 步",
+        "steps": [
+          {
+            "title": "准备运行",
+            "state": "state-done",
+            "ms": "0ms",
+            "open": false
+          },
+          {
+            "title": "查询改写",
+            "state": "state-done",
+            "ms": "0ms",
+            "open": false
+          },
+          {
+            "title": "路由决策",
+            "state": "state-done",
+            "ms": "0ms",
+            "open": false
+          },
+          {
+            "title": "混合检索",
+            "state": "state-done",
+            "ms": "223ms",
+            "open": false
+          },
+          {
+            "title": "检索小结",
+            "state": "state-done",
+            "ms": "0ms",
+            "open": false
+          },
+          {
+            "title": "生成回答",
+            "state": "state-done",
+            "ms": "1227ms",
+            "open": false
+          }
+        ],
+        "refs": 1
+      }
+    }
+  ],
+  "popover": {
+    "open": true,
+    "text": "API-SPEC-001-接口版本与兼容—score 82.87接口版本与兼容\n\n概述\n\n对外接口采用 URL 版本号，版本一旦发布不得做破坏性变更。\n\n版本规则\n\n路径形如 /v1/、/v2/。 新增可选字段不算破坏性变更。 删除字段、修改字段类型、收紧取值范围属于破坏性变更，必须升大版本。\n\n弃用流程\n\n发布弃用公告，标注弃用日期。 旧版本至少保留 6 个月。 6 个月后返回 410 Gone，不再返回兼容逻辑。\n\n字段命名\n\n统一蛇形命名（snake_case）。同一含义在不同版本中不得改名。\n\n版本记录\n\nv1.1 2026-09-08：弃用保留期由 3 个月延长为 6 个月。接口版本与兼容 · 修订 ff773194-c4b2-4407-95f5-e96c8b3df962 · 索引 20000000-0000-4000-8000-000000000001 · 5cd2f9b1-1d8b-4a22-aebd-a98b06ce18a3查看原文"
+  },
+  "kbSnapshot": {
+    "cards": [
+      {
+        "label": "知识库",
+        "value": "1"
+      },
+      {
+        "label": "文档",
+        "value": "30"
+      },
+      {
+        "label": "片段",
+        "value": "30"
+      },
+      {
+        "label": "索引版本",
+        "value": "1"
+      }
+    ],
+    "statusLine": [
+      "已索引 30",
+      "30",
+      "处理中 0",
+      "0",
+      "失败 0",
+      "0"
+    ]
+  },
+  "stream": {
+    "requestId": "4348.89",
+    "lineCount": 192,
+    "head": "{\"v\":1,\"runId\":\"run-queue-6\",\"seq\":1,\"type\":\"run.accepted\",\"occurredAt\":\"2026-11-25T12:58:50.343Z\",\"data\":{\"mode\":\"rag\",\"think\":true,\"web\":false,\"rewrite\":false,\"configVersion\":1,\"indexVersions\":[\"20000000-0000-4000-8000-000000000001\"],\"promptVersion\":\"prompt-v1\",\"narrativeVersion\":\"narrative-v1\"}}\n",
+    "tail": "ame\":\"API-SPEC-001-接口版本与兼容\",\"score\":82.87152862548828}],\"citationErrors\":[]}}\n{\"v\":1,\"runId\":\"run-queue-6\",\"seq\":191,\"type\":\"stream.metrics\",\"occurredAt\":\"2026-11-25T12:58:51.795Z\",\"data\":{\"chunks\":176,\"batches\":null,\"chars\":279,\"ms\":923,\"rate\":302.28,\"peak\":279}}\n{\"v\":1,\"runId\":\"run-queue-6\",\"seq\":192,\"type\":\"run.completed\",\"occurredAt\":\"2026-11-25T12:58:51.795Z\",\"data\":{\"status\":\"ok\",\"stopReason\":null,\"savedTextLength\":279,\"messageId\":null,\"partialMessageId\":null,\"metrics\":{\"retrievalAttempts\":1,\"agentToolCalls\":0,\"selfCheckCount\":0,\"reasoningEventCount\":0,\"reasoningMs\":null},\"error\":null}}\n"
+  },
+  "network": [
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/styles/theme.css?t=1795611498848",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/dev/sample-thread.ts",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/components/chat/ChatPage.vue?t=1795611475514",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/components/layout/AppSidebar.vue",
+      "status": 200
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/composables/use-run-options.ts",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/composables/use-suggestion-pick.ts",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/composables/use-thread.ts?t=1795611433300",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/dev/welcome-fixture.ts",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/components/layout/PageHeader.vue",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/components/chat/Composer.vue",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/components/chat/MessageTimeline.vue?t=1795611475514",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/components/chat/WelcomeView.vue",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/components/ui/AppIcon.vue",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/components/layout/ConversationRow.vue",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/components/layout/SidebarNavItem.vue",
+      "method": "GET"
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/components/layout/WorkspacePage.vue",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/composables/use-sidebar.ts",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/components/layout/EvalConsole.vue",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/composables/use-toast.ts",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/components/ui/AppToast.vue",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/@id/__x00__plugin-vue:export-helper",
+      "status": 200
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/api/kb-stats.ts",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/utils/conversation-time.ts",
+      "method": "GET"
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/composables/use-run-options.ts",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/composables/use-suggestion-pick.ts",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/dev/welcome-fixture.ts",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/composables/use-thread.ts?t=1795611433300",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/components/layout/PageHeader.vue",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/components/chat/Composer.vue",
+      "status": 200
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/api/run-events.ts?t=1795611433300",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/api/chat-transport.ts",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/components/chat/ModeSwitch.vue",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/utils/composer-keys.ts",
+      "method": "GET"
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/components/ui/AppIcon.vue",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/components/chat/MessageTimeline.vue?t=1795611475514",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/components/chat/WelcomeView.vue",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/api/kb-stats.ts",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/components/layout/ConversationRow.vue",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/components/layout/SidebarNavItem.vue",
+      "status": 200
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/composables/use-scroll-follow.ts",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/components/chat/AssistantMessage.vue?t=1795611475514",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/components/chat/UserMessage.vue?t=1795611379938",
+      "method": "GET"
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/utils/conversation-time.ts",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/utils/composer-keys.ts",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/api/chat-transport.ts",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/components/chat/ModeSwitch.vue",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/api/run-events.ts?t=1795611433300",
+      "status": 200
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/process/process-steps.ts?t=1795611378948",
+      "method": "GET"
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/composables/use-scroll-follow.ts",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/components/chat/AssistantMessage.vue?t=1795611475514",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/components/chat/UserMessage.vue?t=1795611379938",
+      "status": 200
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/process/terminal-notice.ts",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/utils/copy-text.ts",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/components/chat/AnswerBody.vue",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/components/chat/CitationList.vue",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/components/chat/CitationPopover.vue?t=1795611379938",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/components/chat/ErrorBar.vue",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/components/chat/MessageActions.vue",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/components/chat/MessageRow.vue",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/components/chat/ProcessPanel.vue?t=1795611475514",
+      "method": "GET"
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/process/terminal-notice.ts",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/utils/copy-text.ts",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/process/process-steps.ts?t=1795611378948",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/components/chat/AnswerBody.vue",
+      "status": 200
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/utils/answer-tokens.ts",
+      "method": "GET"
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/components/chat/CitationList.vue",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/components/chat/CitationPopover.vue?t=1795611379938",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/components/chat/ErrorBar.vue",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/components/chat/MessageActions.vue",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/components/chat/MessageRow.vue",
+      "status": 200
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/utils/citations.ts",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/utils/citation-popover.ts",
+      "method": "GET"
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/components/chat/ProcessPanel.vue?t=1795611475514",
+      "status": 200
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/process/process-view.ts",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/components/chat/ProcessSteps.vue?t=1795611475514",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/components/chat/TemplateThought.vue",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/components/chat/ThoughtPlaceholder.vue",
+      "method": "GET"
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/utils/answer-tokens.ts",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/utils/citations.ts",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/utils/citation-popover.ts",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/process/process-view.ts",
+      "status": 200
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/@fs/C:/Users/123/Desktop/kore-rag/apps/share-type/src/index.ts",
+      "method": "GET"
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/components/chat/ProcessSteps.vue?t=1795611475514",
+      "status": 200
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/components/chat/ProcessSteps.vue?t=1795611475514&vue&type=style&index=0&scoped=7815a9e2&lang.css",
+      "method": "GET"
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/components/chat/TemplateThought.vue",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/components/chat/ThoughtPlaceholder.vue",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/@fs/C:/Users/123/Desktop/kore-rag/apps/share-type/src/index.ts",
+      "status": 200
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/@fs/C:/Users/123/Desktop/kore-rag/apps/share-type/src/run.ts",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/@fs/C:/Users/123/Desktop/kore-rag/apps/share-type/src/process.ts",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/@fs/C:/Users/123/Desktop/kore-rag/apps/share-type/src/trace.ts",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/@fs/C:/Users/123/Desktop/kore-rag/apps/share-type/src/errors.ts",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/@fs/C:/Users/123/Desktop/kore-rag/apps/share-type/src/api.ts",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/@fs/C:/Users/123/Desktop/kore-rag/apps/share-type/src/history.ts",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/@fs/C:/Users/123/Desktop/kore-rag/apps/share-type/src/knowledge.ts",
+      "method": "GET"
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/components/chat/ProcessSteps.vue?t=1795611475514&vue&type=style&index=0&scoped=7815a9e2&lang.css",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/@fs/C:/Users/123/Desktop/kore-rag/apps/share-type/src/trace.ts",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/@fs/C:/Users/123/Desktop/kore-rag/apps/share-type/src/process.ts",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/@fs/C:/Users/123/Desktop/kore-rag/apps/share-type/src/run.ts",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/@fs/C:/Users/123/Desktop/kore-rag/apps/share-type/src/errors.ts",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/@fs/C:/Users/123/Desktop/kore-rag/apps/share-type/src/history.ts",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/@fs/C:/Users/123/Desktop/kore-rag/apps/share-type/src/knowledge.ts",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/@fs/C:/Users/123/Desktop/kore-rag/apps/share-type/src/api.ts",
+      "status": 200
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/icons.svg",
+      "method": "GET"
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/icons.svg",
+      "status": 200
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/favicon.ico",
+      "method": "GET"
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/favicon.ico",
+      "status": 404
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:3101/api/conversations/c-1/messages",
+      "method": "OPTIONS"
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:3101/api/conversations/c-1/messages",
+      "status": 204
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:3101/api/conversations/c-1/messages",
+      "method": "POST",
+      "postData": "{\"clientMessageId\":\"m-1-a\",\"query\":\"接口版本与兼容规则\",\"mode\":\"rag\",\"think\":true,\"web\":false,\"rewrite\":false,\"kbIds\":[],\"documentIds\":[],\"attachments\":[],\"clientConfigVersion\":0}"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/icons.svg",
+      "method": "GET"
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/icons.svg",
+      "status": 304
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:3101/api/conversations/c-1/messages",
+      "status": 201
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:3101/api/chat/stream",
+      "method": "POST",
+      "postData": "{\"runId\":\"run-queue-6\"}"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:3101/api/chat/stream",
+      "method": "OPTIONS"
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:3101/api/chat/stream",
+      "status": 204
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:3101/api/chat/stream",
+      "status": 200
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/icons.svg",
+      "method": "GET"
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/icons.svg",
+      "status": 304
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/icons.svg",
+      "method": "GET"
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/icons.svg",
+      "status": 304
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/icons.svg",
+      "method": "GET"
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/icons.svg",
+      "status": 200
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/icons.svg",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:3101/api/console/stats",
+      "method": "GET"
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/icons.svg",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:3101/api/console/stats",
+      "status": 200
+    }
+  ],
+  "consoleLogs": [
+    {
+      "type": "debug",
+      "args": [
+        "[vite] connecting..."
+      ]
+    },
+    {
+      "type": "debug",
+      "args": [
+        "[vite] connected."
+      ]
+    }
+  ]
+}

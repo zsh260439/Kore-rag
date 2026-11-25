@@ -77,7 +77,8 @@ CREATE TABLE IF NOT EXISTS kore.knowledge_chunks (
   document_role varchar(50),
   tags jsonb NOT NULL DEFAULT '[]'::jsonb,
   bm25_score double precision,
-  embedding vector(8),
+  -- 维度对齐当前真实 embedding 模型（1024）；模型维度漂移时由 reconcileEmbeddingDimension 按配置重建。
+  embedding vector(1024),
   created_at timestamptz NOT NULL DEFAULT now()
 );
 

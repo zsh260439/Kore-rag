@@ -33,10 +33,10 @@
 | 层 | 默认 HTTP 路径（real）实际使用的适配器 | fixture 回退（显式 `?source=fixture`） |
 | --- | --- | --- |
 | 检索端口 `RetrievalPort` | **真实 PG**：`PgRetrievalPort`，schema `kore`，BM25（pg_search `chinese_compatible`）通道打示例 KB；`embed` 恒返回 `null`，向量通道静默空返回 | 内存 `createFixtureRetrievalPort(FIXTURE_CORPUS)`，3 行固定语料（`fixture/fixture-corpus.ts`） |
-| 答案生成 `AnswerGenerator` | **抽取式生成器** `ExtractiveGenerator`（`modules/llm/generator/extractive-generator.ts`，S2 实现），模型标记 `extractive-evidence`，答案只由命中片段抽取，不调用外部 LLM | 内存 `createFixtureGenerator()`，模型标记 `fixture-llm`，usage / ttft / genMs 为脚本值 |
-| run 登记 / 事件 | **进程内内存** `RunTracker`（Map 实现）；无 DB / Redis 持久化，重启后 run 与事件丢失 | 同左（内存登记表在两套执行器间共享） |
-| 会话 / 消息历史 | **进程内派生只读视图**：由 `RunTracker` 已登记 run 分组配对生成（`chat/history-read-model.ts`）；无独立会话/消息表，重启后历史丢失 | 同左 |
-| 附件登记 | **进程内内存** `AttachmentStore`（Map 实现）；只登记元数据，不落盘、不解析内容，重启丢失；`storage` 恒为 `memory-fixture` | 同左 |
+| 答案生成 `AnswerGenerator` | **`llm.defaultGenerator`**（C 分区接线，2026-11-24）：provider 已配置为真实 LLM；未配置时诚实降级抽取式 `ExtractiveGenerator`（`model='extractive-evidence'`，不调外部 LLM）。详见 §9.3 与 `REAL-LLM.md` | 内存 `createFixtureGenerator()`，模型标记 `fixture-llm`，usage / ttft / genMs 为脚本值 |
+| run 登记 / 事件 | **PG 持久化**（C 分区，2026-11-24）：`RunTracker` 存活项留进程 Map（AbortController / settled promise / live 缓冲），run 行 / 事件 / 终态 payload 经 `RuntimeStore` 落 `kore.runs` / `kore.run_events`；重启后历史从存储读回。fixture / 无 DB 回退内存实现 | 内存 `MemoryRuntimeStore`（fixture 路径强制） |
+| 会话 / 消息历史 | **PG runs 派生只读视图**：由 `kore.runs` 行按 `conversationId` 分组配对生成（`history-read-model.ts`，输入投影为 `RunView`）；仍无独立会话/消息表，重启后历史从 runs 读回 | 同左（内存派生） |
+| 附件登记 | **PG 元数据**：`AttachmentStore` 经 `RuntimeStore` 写 `kore.chat_attachments`；只登记元数据，不落盘、不解析内容；real 路径 `storage='pg-meta-only'` | 内存 `MemoryRuntimeStore`，`storage='memory-fixture'` |
 
 fixture 诚实标注：
 
@@ -136,7 +136,7 @@ fixture 诚实标注：
 `POST /api/chat/stream`
 
 - 请求体：`{ runId: string }`。
-- 响应 **200**：`Content-Type: application/x-ndjson`，每行一个 `RunEvent`；流为已持久化事件的一次性回放（当前进程内登记，非长连接推送）。
+- 响应 **200**：`Content-Type: application/x-ndjson`，每行一个 `RunEvent`。存活 run：先 `listEvents` 回放内存缓冲，再 `subscribe` 逐条推送后续 live 事件，终态到达后结束响应、自动解绑；历史 / 未知 run 回退控制器一次性回放已持久化事件。底层订阅契约见 §9.2。
 - **400** `INVALID_INPUT`：缺少 `runId`。
 - **404** `RUN_NOT_FOUND`：`runId` 未登记。
 
@@ -201,7 +201,7 @@ fixture 诚实标注：
 | `startedAt` | string \| null | 首条 run 首事件时间；无事件为 null |
 | `updatedAt` | string \| null | 末条 run 首事件时间；无事件为 null |
 
-- 诚实标注：列表由进程内已登记 run 派生，无独立会话表；重启后不可见。
+- 诚实标注：列表由 `kore.runs` 行分组派生，无独立会话表；重启后从持久化 runs 读回。
 
 ### 4.6 会话消息历史
 
@@ -225,7 +225,7 @@ fixture 诚实标注：
 | `createdAt` | string \| null | run 首事件时间；无事件为 null |
 | `error` | `PublicError \| null` | 终态错误；无错误为 null |
 
-- 诚实标注：历史为内存派生视图，不持久化；assistant 文本取自已落定 payload，未落定 run 不补造答案。
+- 诚实标注：历史为 runs 持久化行的派生视图，无独立消息表；assistant 文本取自已落定 payload，未落定 run 不补造答案。
 
 ### 4.7 run 列表（链路追踪索引）
 
@@ -248,9 +248,9 @@ fixture 诚实标注：
 | `sizeBytes` | 是 | 非有限数 / 负数 → 400 `INVALID_INPUT`；超过 **50MB**（`MAX_ATTACHMENT_BYTES = 50 × 1024 × 1024`，D-13 硬上限，不可调大）→ 400 `INVALID_INPUT` |
 
 - **201**：`{ ok: true, attachment: AttachmentRecord }`。
-  - `AttachmentRecord`：`id, name, sizeBytes, ext, uploadedAt, storage`；`ext` 由文件名扩展名小写提取，无扩展名或尾点为 null；`storage` 恒为 `'memory-fixture'`。
+  - `AttachmentRecord`：`id, name, sizeBytes, ext, uploadedAt, storage`；`ext` 由文件名扩展名小写提取，无扩展名或尾点为 null；real 路径 `storage='pg-meta-only'`，fixture 路径 `storage='memory-fixture'`。
 - **400** `INVALID_INPUT`：名称空白 / 大小不合法 / 超上限；非法 JSON 同样 400。
-- 诚实标注：本期只登记元数据，**不落盘、不解析内容、不进入索引管线**；无真实文件存储与 embedding provider，附件不参与检索。`GET/DELETE /chat/attachments/:id` 契约端点本期未装配。
+- 诚实标注：本期只登记元数据（real 路径落 `kore.chat_attachments`），**文件内容不落盘、不解析、不进入索引管线**；无真实文件存储与 embedding provider，附件不参与检索。`GET/DELETE /chat/attachments/:id` 契约端点本期未装配。
 
 ### 4.9 路由兜底
 
@@ -276,15 +276,11 @@ fixture 诚实标注：
 - **KB-only**：检索只走知识库通道；`web` 字段在快照中保留但无 Web 通道接线；D-25 Web/mixed 路由冻结。
 - **Agentic lane 冻结**：`mode=agentic` 仅校验 `think=true` 的契约；无真实计划修订、工具调用、自检与 reasoning 轨迹；`RunPayload.agentic` 恒 `null`。`modules/agent/` 仅边界占位。
 - **单 attempt**：检索 `attempts` 恒为 1；无 recovery 策略、无二次检索、无动态工具。
-- **无持久化**：run 登记、事件、队列、会话/消息历史、附件登记均在进程内存；刷新/重启后不可恢复（刷新恢复以 DB/event seq 为准的能力未落地）。
-- **无真实 embedding provider**：向量通道在默认 real 路径 `embed=null` 静默空返回；`embedding` 列预留 `vector(8)` 恒 NULL。待真实 embedding 服务接入后再启用向量通道与 HNSW 索引。
-- **抽取式生成 ≠ LLM**：默认 real 路径生成器为 `ExtractiveGenerator`（S2 实现），答案由命中片段抽取拼接，`model='extractive-evidence'`，`usage` 为 `null / unknown`；不代表已接入大模型。
-- **索引 / KB / 文档管理端点仍阻塞**：本期入库脚本只服务 `docs/migration` 示例 KB；KB、文档、索引版本的在线创建/重建/激活端点未装配，原因：
-  1. 无真实 embedding provider，无法为新文档生成向量；
-  2. 无 DOCX/PDF 等复杂格式解析管线（本期仅 markdown 切块）；
-  3. 附件不落盘、不进入索引。
-  在此之前不提供返回“索引成功”的占位端点，避免冒充真实索引结果。
-- **其余管理 API**：02 契约中保留的 queue 编辑、消息重新生成 / 反馈、Provider、Prompt、数据集、评测、成本、Console API 不在本次交付范围；附件 `GET/DELETE`、run `download/replay` 亦未装配。
+- **持久化范围（C 批次更新）**：run 行 / 事件 / 终态 payload / 附件元数据已落 `kore` runtime 表，重启可回读；仍未落库的是：队列等待项（进程内存）、独立会话/消息表、附件文件内容、独立 trace 明细。刷新恢复以 DB 行 + event seq 为准。
+- **真实 embedding（A 批次更新）**：向量通道已接真实 embedding（指纹 `Qwen/Qwen3-Embedding-0.6B`，维度 1024，主机 `api.siliconflow.cn`，密钥脱敏不入库）；示例 KB 30/30 片段向量就绪，`embedding` 列已重建为 `vector(1024)`。无 provider 时 embedding 端口返回 null，向量通道静默空返回。
+- **生成器选择（B/C 批次更新）**：real 路径装配 `llm.defaultGenerator`：provider 已配置 → 真实 LLM 生成；未配置 → 诚实降级抽取式 `ExtractiveGenerator`（`model='extractive-evidence'`，片段拼装，`usage` 为 `null/unknown`，不代表已调大模型）。
+- **索引 / KB / 文档管理端点（C 批次部分装配）**：KB CRUD、文档列表/上传、统计聚合、索引版本触发端点已上线（见 §9.5）；仍阻塞的部分：复杂格式解析管线（DOCX/PDF）、附件落盘进索引、按 `documentIds` 过滤切块、新建 IndexVersion manifest。端口未就绪时返回 501 `INDEX_BUILD_PENDING`，不提供“索引成功”伪占位。
+- **其余管理 API**：02 契约中保留的 queue 编辑、消息重新生成 / 反馈、Provider、Prompt、数据集、评测、成本 API 不在本次交付范围；附件 `GET/DELETE`、run `download/replay` 亦未装配。
 
 ## 7. 验证记录
 
@@ -319,13 +315,76 @@ fixture 诚实标注：
 
 | 环节 | 状态 | 落地方式 / 诚实阻塞说明 |
 | --- | --- | --- |
-| 上传 | **部分可用（fixture / 内存）** | `POST /api/chat/attachments` 只登记元数据（名称 / 大小 / 扩展名 / 时间），`storage='memory-fixture'`；不落盘、不解析内容、不进入检索。50MB 硬上限沿用 D-13，未调大。 |
-| 索引 | **示例 KB 已入库；管理端点仍阻塞** | `scripts/ingest-kb.ts` 把 `docs/migration/*.md` 切块写入 `kore` schema（334 片段）；在线 KB/文档/索引版本创建重建端点未装配（无 embedding provider、无复杂格式解析、附件不落盘）。 |
-| 检索 | **默认可用（真实 PG BM25）** | 默认 real 路径走 `PgRetrievalPort`（schema `kore`）；向量通道 `embed=null` 静默空返回。`?source=fixture` 显式回退内存 fixture 语料。 |
-| 生成 | **抽取式（real）/ fixture（回退）** | real：`ExtractiveGenerator`，`model='extractive-evidence'`，片段抽取不调 LLM；fixture：`createFixtureGenerator`，`model='fixture-llm'`，脚本计量。 |
-| 流 | **可用（内存回放）** | `POST /api/chat/stream` 返回 NDJSON 一次性回放；事件进程内登记，非长连接推送；终态互斥，末事件为终态。 |
+| 上传 | **部分可用（元数据持久化）** | `POST /api/chat/attachments` 登记元数据（名称 / 大小 / 扩展名 / 时间 / 存储标记）写入 `kore.chat_attachments`，real 路径 `storage='pg-meta-only'`；文件内容不落盘、不解析、不进入检索。50MB 硬上限沿用 D-13，未调大。 |
+| 索引 | **示例 KB 已入库；管理端点部分装配** | 示例 KB 30 片段向量就绪（1024 维）；KB CRUD / 文档上传 / 统计 / 索引版本触发端点已上线（§9.5）；复杂格式解析、附件进索引、manifest 新建管线仍阻塞。 |
+| 检索 | **默认可用（真实 PG BM25 + 向量）** | 默认 real 路径走 `PgRetrievalPort`（schema `kore`）；向量通道接真实 embedding（1024 维），无 provider 时静默空返回。`?source=fixture` 显式回退内存 fixture 语料。 |
+| 生成 | **真实 LLM（provider 已配置）/ 抽取式降级 / fixture 回退** | real：`llm.defaultGenerator`，provider 已配置走真实 LLM，未配置诚实降级 `ExtractiveGenerator`（`model='extractive-evidence'`）；fixture：`createFixtureGenerator`，`model='fixture-llm'`，脚本计量。 |
+| 流 | **可用（live 订阅 + 回放）** | `POST /api/chat/stream`：存活 run 先 `listEvents` 回放缓冲，再 `subscribe` 推送 live 事件，终态结束并自动解绑；历史 run 回退持久化事件一次性回放。终态互斥，末事件为终态。 |
 | 引用 | **可用** | `citations` / `citationErrors` 在 `GET /api/runs/:runId` payload 与流事件 `citations.ready` 中；`documentName` / `score` 取真实命中值，无来源为 null；越界 / 悬空编号进 `citationErrors`，不静默丢弃。 |
-| trace | **部分可用（内存）** | `GET /api/runs/:runId` 返回完整 `RunPayload.trace`；`GET /api/runs` 提供追踪面板列表索引。trace 随 run 进程内登记，重启丢失；持久化 span/hit/citation 表未落地。 |
-| 历史 | **部分可用（内存派生）** | `GET /api/conversations`、`GET /api/conversations/:conversationId/messages` 由已登记 run 分组配对派生；无独立会话 / 消息表，重启后历史不可见。 |
+| trace | **部分可用（随终态 payload 持久化）** | `GET /api/runs/:runId` 返回完整 `RunPayload.trace`；`GET /api/runs` 提供追踪面板列表索引。trace 随终态 payload 落 `kore.runs.payload`；独立 span/hit/citation 表未落地。 |
+| 历史 | **部分可用（runs 持久化派生）** | `GET /api/conversations`、`GET /api/conversations/:conversationId/messages` 由 `kore.runs` 行分组配对派生；无独立会话 / 消息表，重启后从持久化 runs 读回。 |
 
 状态口径：**可用** = 链路在默认装配下可走通；**部分可用** = 端点可读 / 可登记，但数据为内存 fixture 或派生视图，无真实持久化 / provider；**阻塞** = 冻结边界内缺前置条件，不装配伪实现。
+
+## 9. C 分区批次落地口径（2026-11-24，供 A / B / D 对接）
+
+> 本节为本批 C 分区（PG 持久化 + Console 端点 + runs 公共订阅）的对外接口契约；与上文旧行冲突时以本节和 `REAL-PERSISTENCE.md` / `REAL-CONSOLE.md` 为准。
+
+### 9.1 持久化表与端口
+
+- DDL：`modules/chat/persistence/runtime-schema.sql`（**kore-runtime v1**，幂等 `IF NOT EXISTS`）；表 `kore.runs`、`kore.run_events`（FK→`runs`，`UNIQUE(run_id, seq)`）、`kore.chat_attachments`。
+- 端口 `RuntimeStore`（`chat/persistence/runtime-store.ts`）：`saveRun / finalizeRun / loadRun / loadAllRuns / appendEvent / listEvents / saveAttachment / listAttachments`；`storage` 标签 `memory-fixture | pg-meta-only`。实现：`PgRuntimeStore`（real）、`MemoryRuntimeStore`（fixture / 无 DB 回退）。
+- 时序保证：`RunTracker.register` 为 async，`await saveRun` 落库后才返回；控制器在 register resolve 后启动后台执行器，闭合「事件 INSERT 先于 run 行提交」的 FK 竞态。
+- 派生口径：会话 / 消息由 runs 行按 `conversationId` 分组配对，无独立表；队列等待项仍内存；附件只落元数据。
+
+### 9.2 runs 公共事件订阅接口（供 D 长连接消费）
+
+| 成员 | 签名 | 说明 |
+| --- | --- | --- |
+| `subscribe` | `subscribe(runId: string, listener: RunEventListener): RunUnsubscribe` | 订阅**后续** live 事件；不补发历史。listener 类型 `(event: unknown) => void`；返回 `RunUnsubscribe = () => void`，重复调用幂等 no-op |
+| `listEvents` | `listEvents(runId: string): RunEvent[]` | 同步回放存活缓冲事件副本（seq 升序）；无存活项返回空数组，历史由存储层 `listEvents(runId)` 补读 |
+| 终态解绑 | — | `run.completed / run.failed / run.cancelled` 广播后自动删除该 run 全部订阅者；listener 收到终态即应结束流 |
+
+- 消费约定：先 `listEvents(runId)` 取 backlog，再 `subscribe(runId, listener)` 接后续 live；不要依赖 subscribe 补发历史。
+- 事件信封 `RunEvent`：`{ v: 1, runId, seq, type, occurredAt: ISO-8601, data }`；`seq` 从 1 单调递增。事件类型在既有集合上新增 `reasoning.delta`（仅当 provider 返回真实 reasoning 时 emit，无真实思考不补造）。
+- 事件在 `writer.emit` 即逐条广播并落库，不在 complete 时批量回灌。
+
+### 9.3 B 真实生成装配与 provider 环境键（脱敏）
+
+- 装配：`chat.module.ts` real 执行器生成器 = `llm.defaultGenerator`；provider 已配置 → 真实 LLM，未配置 → 诚实降级抽取式。
+- 环境键（只记名称，不记值）：`LLM_API_KEY`、`LLM_BASE_URL`、`LLM_MODEL`、`LLM_TIMEOUT_MS`（可选，缺省 10000ms）、`LLM_MAX_TOKENS`（可选，缺省 1024）、`KORE_PROVIDER_ENV_FILE`（只读 env 文件兜底；`process.env` 显式注入优先）。
+- 密钥纪律：不复制原项目 `.env.local` 进仓库；代码 / 日志 / 证据文档不记录密钥值；provider 实录见 `REAL-LLM.md`。
+
+### 9.4 A 检索 / embedding 定稿签名（A 分区公开面）
+
+- 工厂：`createRealRetrievalModule()` 返回 `{ service, port, pool, embedding, indexBuilder }`；独立工厂 `createIndexBuilder({ pool, schema, port })`。
+- `KnowledgeIndexBuilder.buildKnowledgeIndex({ kbId, indexVersionId, force?, batchSize? })` → `{ kbId, indexVersionId, provider, fingerprint, dimensions, total, embedded, skipped, batches, dimensionRecreated }`。
+- `embedCorpus(texts: string[])` → `number[][] | null`；`reconcileSchema()` → `{ dimensions: number | null, recreated: boolean }`。
+- 本批适配：`knowledge/a-index-builder.ts` 复用 KB 当前索引版本调 `buildKnowledgeIndex({ kbId, indexVersionId })`，回读真实片段 / 文档计数；签名与上述定稿兼容。
+- embedding 基线：指纹 `Qwen/Qwen3-Embedding-0.6B`，维度 **1024**，主机 `api.siliconflow.cn`（密钥脱敏）；`knowledge_chunks.embedding` 列已由 8 重建为 `vector(1024)`，示例 KB 30/30 片段向量就绪。
+
+### 9.5 Console 端点清单（C 装配）
+
+| 方法 | 路径 | 错误映射 |
+| --- | --- | --- |
+| GET | `/api/console/stats` | — |
+| GET / POST | `/api/knowledge-bases` | 400 `INVALID_INPUT`（名称空白 / 非法 JSON） |
+| PATCH / DELETE | `/api/knowledge-bases/:kbId` | 404 `NOT_FOUND`（未知 / 已软删 KB） |
+| GET | `/api/knowledge-bases/:kbId/stats` | 404 `NOT_FOUND` |
+| GET / POST | `/api/knowledge-bases/:kbId/documents` | 404 `NOT_FOUND`；400（名称空白 / 大小不合法 / 超 50MB / 非法 JSON） |
+| POST | `/api/knowledge-bases/:kbId/index-versions` | 404 `NOT_FOUND`；501 `INDEX_BUILD_PENDING`（构建端口未接入或无索引版本）；500 `PROVIDER_ERROR` |
+
+- 计数全部真实 `COUNT/GROUP BY`；空库计数字段为 0，仅无来源标量用 `null`。契约类型见 `apps/share-type/src/knowledge.ts`。
+- 缺口：平均分块 / 就绪率 / 最近活动 / 活动事件流未聚合；文档解析切块、`documentIds` 过滤、新建 manifest 待 A 公开 API；附件不落盘进索引。
+
+### 9.6 并行分区边界
+
+- **A（检索 / embedding / 入库）**：`indexBuilder` / `embedding` 经 real 模块公开面暴露；向量维度对齐与批量嵌入由 A 边界负责。
+- **B（LLM 生成）**：生成器工厂 `realGenerator / defaultGenerator`；reasoning 可选字段与 `reasoning.delta` 事件链路在执行器侧并存，C 未覆盖对方改动。
+- **D（bootstrap 流式 / client）**：消费 §9.2 订阅接口做长连接推送；D 浏览器验收走独立端口 3102；Main 3101 最终重启由组织者统一安排，本分区不动 3101 旧实例。
+
+### 9.7 本批测试与基线（2026-11-24，本地 PG 18.4）
+
+- 定向测试：`runtime.subscription.test.ts` 4、`runtime.persistence.integration.test.ts` 1、`knowledge.console.integration.test.ts` 3、`http.chat.controller.test.ts` 8、`http.history.controller.test.ts` 5、`architecture.module-layout.test.ts` 5，共 **6 文件 26 用例通过**；`tests/e2e` 2 文件 **12 用例通过**（显式 fixture）。PG 不可达时真实库集成测试自动跳过。
+- 类型检查：`@kore/share-type`、`@kore/server` `tsc --noEmit` 均退出 0。
+- 基线计数：`knowledge_bases=1`、活跃 `knowledge_documents=30`、`knowledge_chunks=30`（向量 30/30）、`index_versions=1`；runtime 表保留 REAL-QA-SMOKE 两条 `status=ok` 证据 run，集成测试种子行已清理，`chat_attachments=0`；`public.knowledge_chunks=61` 未触碰。

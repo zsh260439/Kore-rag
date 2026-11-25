@@ -77,3 +77,9 @@ export interface RunSnapshot {
 }
 
 export const NARRATIVE_VERSION = 'narrative-v1'
+
+/** live 事件订阅监听器；事件信封由 runs 模块的 RunEvent 定义。 */
+export type RunEventListener = (event: unknown) => void
+
+/** 解绑句柄：普通函数，调用一次即 detach；重复调用幂等 no-op。 */
+export type RunUnsubscribe = () => void

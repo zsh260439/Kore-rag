@@ -196,6 +196,60 @@ describe('RUN-EVENT-003 引用归约', () => {
     expect(message.citationErrors).toEqual([])
   })
 
+  it('stage.started/completed 落工具步：真实 ms/状态/指标行', () => {
+    const message = assistantMessage()
+    applyRunEvent(message, event(1, 'stage.started', { name: 'hybrid_retrieval', service: 'retrieval', span: 'span-1' }))
+    applyRunEvent(
+      message,
+      event(2, 'stage.completed', {
+        span: 'span-1',
+        name: 'hybrid_retrieval',
+        status: 'ok',
+        ms: 42,
+        output: { candidateCount: 12, recalled: 8, kept: 5, gate: 'pass' }
+      })
+    )
+    expect(message.steps).toHaveLength(1)
+    const step = message.steps?.[0]
+    expect(step?.title).toBe('混合检索')
+    expect(step?.state).toBe('done')
+    expect(step?.ms).toBe(42)
+    expect(step?.payload).toEqual([
+      { label: '候选', value: '12' },
+      { label: '召回', value: '8' },
+      { label: '保留', value: '5' },
+      { label: '门禁', value: 'pass' }
+    ])
+  })
+
+  it('retrieval/evidence 事件挂到最新工具步，门禁状态真实落行', () => {
+    const message = assistantMessage()
+    applyRunEvent(message, event(1, 'stage.started', { name: 'hybrid_retrieval', service: 'retrieval', span: 'span-1' }))
+    applyRunEvent(message, event(2, 'retrieval.completed', { attempt: 1, candidateCount: 12, recalled: 8, kept: 5, candidateLimit: 20 }))
+    applyRunEvent(message, event(3, 'evidence.completed', { status: 'degraded' }))
+    const step = message.steps?.[0]
+    expect(step?.payload).toContainEqual({ label: '保留', value: '5' })
+    expect(step?.payload).toContainEqual({ label: '门禁', value: 'degraded' })
+  })
+
+  it('process.narrative 落思考步正文；无文本来源不编造思考正文', () => {
+    const message = assistantMessage()
+    applyRunEvent(message, event(1, 'process.narrative', { spanId: 'span-1', text: '已比对 3 条证据条目。' }))
+    expect(message.steps).toHaveLength(1)
+    expect(message.steps?.[0].text).toBe('已比对 3 条证据条目。')
+
+    const empty = assistantMessage()
+    applyRunEvent(empty, event(1, 'process.narrative', { spanId: 'span-2', text: '   ' }))
+    expect(empty.steps).toBeUndefined()
+  })
+
+  it('终态事件把未完成步骤收口为 done/failed', () => {
+    const message = assistantMessage()
+    applyRunEvent(message, event(1, 'stage.started', { name: 'answer_generation', service: 'generation', span: 'span-2' }))
+    applyRunEvent(message, event(2, 'run.failed', { status: 'err', error: { code: 'EMPTY_MODEL_RESPONSE', message: '空回答' } }))
+    expect(message.steps?.[0].state).toBe('failed')
+  })
+
   it('终态空引用不覆盖 citations.ready 已落的真实引用', () => {
     const message = assistantMessage()
 
@@ -210,5 +264,63 @@ describe('RUN-EVENT-003 引用归约', () => {
 
     expect(message.citations).toHaveLength(1)
     expect(message.citationErrors).toEqual([])
+  })
+})
+
+function eventAt(seq: number, type: string, at: string, data: Record<string, unknown>): RunEventEnvelope {
+  return { v: 1, runId: 'run-1', seq, type, occurredAt: at, data }
+}
+
+describe('RUN-EVENT-006 思考链正名与真实计时（D-23）', () => {
+  it('模板过程叙述落「检索小结」，不冒充深度思考', () => {
+    const message = assistantMessage()
+
+    applyRunEvent(message, event(1, 'process.narrative', { spanId: 'span-1', text: '已检索获得 6 条候选，保留 3 条证据。' }))
+
+    expect(message.steps?.[0].title).toBe('检索小结')
+    expect(message.steps?.[0].sub).toBe('过程叙述')
+  })
+
+  it('只有真实 reasoning.delta 才叫「深度思考」，并按时间戳差累计真实耗时', () => {
+    const message = assistantMessage()
+
+    applyRunEvent(message, eventAt(1, 'reasoning.delta', '2026-11-25T00:00:01.000Z', { text: '先比对' }))
+    applyRunEvent(message, eventAt(2, 'reasoning.delta', '2026-11-25T00:00:01.250Z', { text: '两份口径' }))
+
+    const step = message.steps?.find((item) => item.id === 'reasoning')
+    expect(step?.title).toBe('深度思考')
+    expect(step?.sub).toBe('模型推理')
+    expect(step?.text).toBe('先比对两份口径')
+    expect(step?.ms).toBe(250)
+  })
+
+  it('路由决策按真实事件时间戳差计时，副标题与通道走中文语义', () => {
+    const message = assistantMessage()
+
+    applyRunEvent(message, eventAt(1, 'stage.completed', '2026-11-25T00:00:00.100Z', { span: 'span-1', name: 'rewrite_query', status: 'skipped', ms: 0 }))
+    applyRunEvent(message, eventAt(2, 'route.decided', '2026-11-25T00:00:00.180Z', { route: 'knowledge', channels: ['knowledge'] }))
+
+    const step = message.steps?.find((item) => item.id === 'route-decision')
+    expect(step?.ms).toBe(80)
+    expect(step?.sub).toBe('知识库')
+    expect(step?.payload).toEqual([{ label: '通道', value: '知识库' }])
+  })
+
+  it('stage 副标题不外露英文 service 名；未知 service 落 null', () => {
+    const message = assistantMessage()
+
+    applyRunEvent(message, event(1, 'stage.started', { name: 'hybrid_retrieval', service: 'retrieval', span: 'span-1' }))
+    applyRunEvent(message, event(2, 'stage.started', { name: 'mystery', service: 'unknown-svc', span: 'span-2' }))
+
+    expect(message.steps?.[0].sub).toBe('知识库检索')
+    expect(message.steps?.[1].sub).toBeNull()
+  })
+
+  it('首个事件无前序时间戳时不臆造耗时', () => {
+    const message = assistantMessage()
+
+    applyRunEvent(message, eventAt(1, 'route.decided', '2026-11-25T00:00:00.100Z', { route: 'knowledge', channels: ['knowledge'] }))
+
+    expect(message.steps?.[0].ms).toBeNull()
   })
 })

@@ -27,7 +27,7 @@ export type { CitationMapping, CitationScope, PayloadInput } from './modules/run
 export { buildNarrative, projectProcess } from './modules/runs/internal/process-narrative.js'
 export type { NarrativeFacts, ProcessNarrative, ProcessView } from './modules/runs/internal/process-narrative.js'
 export { RunTracker } from './modules/runs/run-tracker.js'
-export type { TrackedRun } from './modules/runs/run-tracker.js'
+export type { TrackedRun, RunView } from './modules/runs/run-tracker.js'
 
 export { RunQueue } from './modules/chat/run-queue.js'
 export type { EnqueueInput, QueuedRun, QueueStatus, RunQueueDeps } from './modules/chat/run-queue.js'
@@ -42,6 +42,19 @@ export type { HttpResponse } from './modules/chat/chat.controller.js'
 export { AttachmentStore, MAX_ATTACHMENT_BYTES } from './modules/chat/attachment-store.js'
 export type { AttachmentUploadResult } from './modules/chat/attachment-store.js'
 export { summarizeConversations, summarizeRuns, listConversationMessages } from './modules/chat/history-read-model.js'
+
+export type { RuntimeStore, PersistedRun } from './modules/chat/persistence/runtime-store.js'
+export { MemoryRuntimeStore } from './modules/chat/persistence/memory-runtime-store.js'
+export { PgRuntimeStore } from './modules/chat/persistence/pg-runtime-store.js'
+
+export { createKnowledgeModule } from './modules/knowledge/knowledge.module.js'
+export { KnowledgeController } from './modules/knowledge/knowledge.controller.js'
+export {
+  KnowledgeService,
+  KnowledgeNotFoundError,
+  IndexBuilderPendingError
+} from './modules/knowledge/knowledge.service.js'
+export type { IndexBuilderPort, IndexBuildResult } from './modules/knowledge/knowledge.service.js'
 
 export { createAppModule } from './app.module.js'
 export { createHttpServer } from './bootstrap/http.adapter.js'

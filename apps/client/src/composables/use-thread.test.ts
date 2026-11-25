@@ -27,9 +27,10 @@ function createFakeTransport(): FakeTransport {
       createCalls.push({ conversationId, body: body as unknown as Record<string, unknown> })
       return createResponse
     },
-    async openStream(runId) {
+    async openStream(runId, onEvent) {
       void runId
-      return { status: 200, body: { events } }
+      for (const event of events) onEvent(event)
+      return { status: 200, body: { events }, events, close: () => undefined, done: Promise.resolve() }
     },
     async cancel(runId, reason) {
       cancelCalls.push({ runId, reason })
@@ -144,6 +145,42 @@ describe('THREAD-002 事件流消费', () => {
     expect(assistant.status).toBe('ok')
   })
 
+  it('逐 delta 回调：终态到达前正文已逐步累加渲染', async () => {
+    let emit: (event: RunEventEnvelope) => void = () => undefined
+    let resolveDone: () => void = () => undefined
+    const transport: ChatTransport = {
+      async createMessage() {
+        return { status: 201, body: { ok: true, snapshot: { runId: 'run-1' } } }
+      },
+      async openStream(_runId, onEvent) {
+        emit = onEvent
+        return {
+          status: 200,
+          body: null,
+          events: [],
+          close: () => undefined,
+          done: new Promise<void>((resolve) => { resolveDone = resolve })
+        }
+      },
+      async cancel() {
+        return { status: 200, body: { ok: true } }
+      }
+    }
+    let n = 0
+    const thread = useThread({ now: () => '09:20', nextId: () => `t-${(n += 1)}`, transport })
+
+    const pending = thread.send('conv-1', '问题')
+    await Promise.resolve()
+    emit(makeEvent(1, 'answer.delta', { text: '第一段。' }))
+    expect(thread.messages.value[1].text).toBe('第一段。')
+    emit(makeEvent(2, 'answer.delta', { text: '第二段。' }))
+    expect(thread.messages.value[1].text).toBe('第一段。第二段。')
+    emit(makeEvent(3, 'run.completed', { status: 'ok' }))
+    resolveDone()
+    await pending
+    expect(thread.messages.value[1].status).toBe('ok')
+  })
+
   it('process.narrative 只写入过程文案，过程 kind 不从事件反推', async () => {
     const fake = createFakeTransport()
     fake.setEvents([
@@ -228,7 +265,10 @@ describe('THREAD-003 受理与流错误路径', () => {
     const thread = createThread(fake)
     fake.transport.openStream = async () => ({
       status: 404,
-      body: { ok: false, status: 404, code: 'RUN_NOT_FOUND', message: '资源不存在', events: [] }
+      body: { ok: false, status: 404, code: 'RUN_NOT_FOUND', message: '资源不存在' },
+      events: [],
+      close: () => undefined,
+      done: Promise.resolve()
     })
 
     await thread.send('conv-1', '问题')

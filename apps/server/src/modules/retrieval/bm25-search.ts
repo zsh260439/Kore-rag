@@ -1,5 +1,5 @@
 import type { KnowledgeSearchQuery } from './retrieval.types.js'
-import { normalizeQueryText } from '../../common/query-text.js'
+import { buildBm25QueryText } from '../../common/query-text.js'
 
 export interface SqlStatement {
   sql: string
@@ -43,7 +43,7 @@ export function buildBm25Sql(query: KnowledgeSearchQuery): SqlStatement {
   return {
     sql: BM25_SQL.trim(),
     params: [
-      normalizeQueryText(query.query),
+      buildBm25QueryText(query.query),
       query.kbIds,
       query.indexVersions,
       query.documentIds,

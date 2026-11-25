@@ -1,4 +1,5 @@
 import type { ProcessKind, PublicError, RunStatus } from '@kore/share-type'
+import type { ProcessStep } from '../process/process-steps'
 
 export type MessageRole = 'user' | 'assistant'
 
@@ -36,6 +37,10 @@ export interface ThreadMessage {
   /** 后端 run 标识；受理成功后回填，停止/流订阅复用。 */
   runId?: string | null
   process?: MessageProcess
+  /** 由真实 run 事件归约的过程步骤；无步骤时为 undefined。 */
+  steps?: ProcessStep[]
+  /** 上一条真实事件的 occurredAt（ms）；用于按时间戳差计算无 ms 字段步骤的真实耗时。 */
+  lastEventAt?: number
   error?: PublicError
   /** 真实证据引用；无引用时为 undefined，渲染层不产出引用区。 */
   citations?: MessageCitation[]

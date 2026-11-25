@@ -35,6 +35,8 @@ export interface GenerateResult {
   chunks: number
   genMs: number | null
   aborted: boolean
+  /** provider 真实返回的思考内容；无真实 reasoning 时省略，禁止模板补造。 */
+  reasoning?: string
 }
 
 export interface AnswerGenerator {
@@ -51,6 +53,8 @@ export interface RagRunDeps {
   config: RetrievalConfig
   now: () => string
   nowMs: () => number
+  /** 事件挂点：writer.emit 即逐条回调（live 广播 / 持久化），不在终态批量回灌。 */
+  onEvent?: (event: RunEvent) => void
 }
 
 export interface RunExecution {
@@ -103,7 +107,7 @@ export class RagRunExecutor {
     assertRunOptions(snapshot)
     const ctx: RunContext = {
       snapshot,
-      writer: new RunEventWriter(snapshot.runId, this.deps.now),
+      writer: new RunEventWriter(snapshot.runId, this.deps.now, this.deps.onEvent),
       kind: processKindOf(snapshot),
       started: this.deps.now(),
       startedAt: this.deps.nowMs(),
@@ -243,6 +247,11 @@ export class RagRunExecutor {
       onDelta: (text) => this.emitDelta(ctx, state, text)
     })
     const stopped = result.aborted || signal.aborted
+
+    // 仅当 provider 返回真实 reasoning 时透出 reasoning.delta；无真实思考内容不补造事件。
+    if (!stopped && result.reasoning) {
+      ctx.writer.emit('reasoning.delta', { text: result.reasoning })
+    }
 
     if (stopped) {
       this.endStage(ctx, span, 'skipped', { aborted: true })

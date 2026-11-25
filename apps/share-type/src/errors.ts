@@ -9,7 +9,8 @@ export const API_ERROR = {
   emptyModelResponse: 'EMPTY_MODEL_RESPONSE',
   cancelled: 'CANCELLED',
   runNotFound: 'RUN_NOT_FOUND',
-  notFound: 'NOT_FOUND'
+  notFound: 'NOT_FOUND',
+  indexBuildPending: 'INDEX_BUILD_PENDING'
 } as const
 
 export type ApiErrorCode = (typeof API_ERROR)[keyof typeof API_ERROR]

@@ -13,10 +13,11 @@ import {
 } from '@kore/share-type'
 import type { RagRunExecutor } from '../runs/rag-run-executor.js'
 import { toNdjson } from '../runs/run-event-writer.js'
+import type { RunView, TrackedRun, RunTracker } from '../runs/run-tracker.js'
 import type { QueuedRun, RunQueue } from './run-queue.js'
 import type { ChatSource } from './chat.types.js'
-import type { TrackedRun, RunTracker } from '../runs/run-tracker.js'
 import type { AttachmentStore } from './attachment-store.js'
+import type { RuntimeStore } from './persistence/runtime-store.js'
 import { listConversationMessages, summarizeConversations, summarizeRuns } from './history-read-model.js'
 
 export interface HttpResponse {
@@ -32,6 +33,7 @@ interface ChatControllerDeps {
   queue: RunQueue
   tracker: RunTracker
   attachments: AttachmentStore
+  store: RuntimeStore
   now: () => string
   config: {
     configVersion: number
@@ -44,6 +46,7 @@ interface ChatControllerDeps {
 /**
  * 对话 HTTP 控制器：只做输入边界校验、队列派发与后台执行接线，
  * 检索/计划/生成算法全部委托既有领域层，不在此新增规则。
+ * run / 事件 / 历史 / 附件元数据经 RuntimeStore 落 PG；存活项优先取进程内登记。
  */
 export class ChatController {
   constructor(private readonly deps: ChatControllerDeps) {}
@@ -94,7 +97,14 @@ export class ChatController {
     }
 
     const controller = new AbortController()
-    const tracked = this.deps.tracker.register(snapshot, queued.queueId, controller)
+    const tracked = await this.deps.tracker.register({
+      runId: snapshot.runId,
+      queueId: queued.queueId,
+      conversationId,
+      source: resolvedSource,
+      snapshot,
+      controller
+    })
     void this.runInBackground(tracked, resolvedSource)
 
     return { status: 201, body: { ok: true, snapshot }, contentType: 'application/json' }
@@ -105,11 +115,15 @@ export class ChatController {
     if (!runId.trim()) {
       return this.invalidInput('缺少 runId')
     }
-    const run = await this.deps.tracker.waitFor(runId)
-    if (run === undefined) {
-      return this.notFound(API_ERROR.runNotFound)
+    let events = this.deps.tracker.listEvents(runId)
+    if (events.length === 0) {
+      events = await this.deps.store.listEvents(runId)
     }
-    return { status: 200, body: toNdjson(run.events), contentType: 'application/x-ndjson' }
+    if (events.length === 0) {
+      const known = await this.deps.store.loadRun(runId)
+      if (known === undefined) return this.notFound(API_ERROR.runNotFound)
+    }
+    return { status: 200, body: toNdjson(events), contentType: 'application/x-ndjson' }
   }
 
   /** POST /api/runs/:runId/cancel：abort 活跃 run，终态由执行器落定。 */
@@ -123,38 +137,49 @@ export class ChatController {
   }
 
   /** GET /api/runs/:runId：读取已落定 payload；运行中 payload 为 null。 */
-  getRun(runId: string): HttpResponse {
-    const run = this.deps.tracker.attach(runId)
-    if (run === undefined) {
+  async getRun(runId: string): Promise<HttpResponse> {
+    const live = this.deps.tracker.attach(runId)
+    if (live !== undefined) {
+      return {
+        status: 200,
+        body: { ok: true, status: live.status, payload: live.payload },
+        contentType: 'application/json'
+      }
+    }
+    const persisted = await this.deps.store.loadRun(runId)
+    if (persisted === undefined) {
       return this.notFound(API_ERROR.runNotFound)
     }
     return {
       status: 200,
-      body: { ok: true, status: run.status, payload: run.payload },
+      body: { ok: true, status: persisted.status, payload: persisted.payload },
       contentType: 'application/json'
     }
   }
 
-  /** GET /api/conversations：会话摘要列表（内存派生只读视图）。 */
-  listConversations(): HttpResponse {
-    const conversations = summarizeConversations(this.deps.tracker.list())
+  /** GET /api/conversations：会话摘要列表（存活登记 + 持久化行合并派生）。 */
+  async listConversations(): Promise<HttpResponse> {
+    const views = await this.runViews()
+    const conversations = summarizeConversations(views)
     return { status: 200, body: { ok: true, conversations }, contentType: 'application/json' }
   }
 
   /** GET /api/conversations/:conversationId/messages：会话消息配对历史。 */
-  listConversationMessages(conversationId: string): HttpResponse {
-    const messages = listConversationMessages(this.deps.tracker.list(), conversationId)
+  async listConversationMessages(conversationId: string): Promise<HttpResponse> {
+    const views = await this.runViews()
+    const messages = listConversationMessages(views, conversationId)
     if (messages === null) return this.notFound(API_ERROR.notFound)
     return { status: 200, body: { ok: true, messages }, contentType: 'application/json' }
   }
 
   /** GET /api/runs：run 列表摘要，供链路追踪面板索引。 */
-  listRuns(): HttpResponse {
-    const runs = summarizeRuns(this.deps.tracker.list())
+  async listRuns(): Promise<HttpResponse> {
+    const views = await this.runViews()
+    const runs = summarizeRuns(views)
     return { status: 200, body: { ok: true, runs }, contentType: 'application/json' }
   }
 
-  /** POST /api/chat/attachments：登记附件元数据（内存 fixture，不落盘）。 */
+  /** POST /api/chat/attachments：登记附件元数据（落 PG 元数据或内存 fixture，均不落盘内容）。 */
   uploadAttachment(body: AttachmentUploadBody): HttpResponse {
     const result = this.deps.attachments.upload(body)
     if (!result.ok) {
@@ -165,6 +190,26 @@ export class ChatController {
       }
     }
     return { status: 201, body: { ok: true, attachment: result.record }, contentType: 'application/json' }
+  }
+
+  /** 存活登记优先；缺失回退持久化行，投影为历史读模型视图。 */
+  private async runViews(): Promise<RunView[]> {
+    const live = this.deps.tracker.list()
+    const persisted = await this.deps.store.loadAllRuns()
+    const byId = new Map<string, RunView>(live.map((run) => [run.runId, run]))
+    for (const row of persisted) {
+      if (!byId.has(row.runId)) {
+        byId.set(row.runId, {
+          runId: row.runId,
+          conversationId: row.conversationId,
+          snapshot: row.snapshot,
+          status: row.status,
+          events: [],
+          payload: row.payload
+        })
+      }
+    }
+    return [...byId.values()]
   }
 
   private enqueue(conversationId: string, body: SendMessageBody, source: ChatSource): QueuedRun | Error {

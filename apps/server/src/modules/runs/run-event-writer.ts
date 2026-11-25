@@ -8,6 +8,7 @@ export type RunEventType =
   | 'evidence.completed'
   | 'citations.ready'
   | 'answer.delta'
+  | 'reasoning.delta'
   | 'heartbeat'
   | 'stream.metrics'
   | 'run.completed'
@@ -33,13 +34,15 @@ export function toNdjson(events: RunEvent[]): string {
 /**
  * 单次 run 的事件写入器：seq 单调递增，终态互斥且必须最后写入。
  * 终态之后再写事件直接抛错，避免“完成后又冒出 answer.delta”的错序。
+ * onEmit 在事件入缓冲后同步回调（live 广播与持久化挂点），不在 complete 批量回灌。
  */
 export class RunEventWriter {
   private readonly buffer: RunEvent[] = []
 
   constructor(
     private readonly runId: string,
-    private readonly now: () => string
+    private readonly now: () => string,
+    private readonly onEmit?: (event: RunEvent) => void
   ) {}
 
   get events(): RunEvent[] {
@@ -64,6 +67,7 @@ export class RunEventWriter {
       data
     }
     this.buffer.push(event)
+    this.onEmit?.(event)
 
     return event
   }

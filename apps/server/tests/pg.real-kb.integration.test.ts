@@ -119,7 +119,7 @@ beforeAll(async () => {
     [SEED.doc, SEED.revision]
   )
 
-  port = new PgRetrievalPort({ pool, embed: () => null, schema: KORE_SCHEMA })
+  port = new PgRetrievalPort({ pool, embed: async () => null, schema: KORE_SCHEMA })
 })
 
 afterAll(async () => {

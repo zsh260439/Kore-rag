@@ -7,7 +7,7 @@ const srcDir = fileURLToPath(new URL('../src', import.meta.url))
 const modulesDir = join(srcDir, 'modules')
 
 /** D-32 自治业务模块：三件套齐全。llm 由 S2 自建，单独校验 module/service 外壳。 */
-const OWNED_MODULES = ['runs', 'retrieval', 'chat', 'query', 'agent']
+const OWNED_MODULES = ['runs', 'retrieval', 'chat', 'query', 'agent', 'knowledge']
 const LLM_MODULE = 'llm'
 
 function collectTsFiles(directory: string): string[] {

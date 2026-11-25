@@ -14,11 +14,12 @@
     </div>
 
     <ProcessPanel
-      v-if="message.process"
-      :kind="message.process.kind"
+      v-if="message.process || message.steps?.length"
+      :kind="message.process?.kind ?? 'dots'"
       :status="message.status"
-      :has-answer-delta="message.process.hasAnswerDelta"
-      :narrative="message.process.narrative"
+      :has-answer-delta="message.process?.hasAnswerDelta ?? false"
+      :narrative="message.process?.narrative ?? ''"
+      :steps="message.steps"
     />
 
     <p v-if="notice.halt" class="text-[15.5px] text-ink4">{{ notice.halt }}</p>

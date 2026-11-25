@@ -1,5 +1,6 @@
 import { API_ERROR } from '@kore/share-type'
 import type { AttachmentRecord, AttachmentUploadBody } from '@kore/share-type'
+import type { RuntimeStore } from './persistence/runtime-store.js'
 
 /** D-13 上传硬上限 50MB；共享契约语义，本期不得调大。 */
 export const MAX_ATTACHMENT_BYTES = 50 * 1024 * 1024
@@ -9,14 +10,23 @@ export type AttachmentUploadResult =
   | { ok: false; code: string; message: string }
 
 /**
- * 附件登记表：本期仅进程内内存 fixture 登记元数据，不落盘、不解析内容，重启丢失。
- * 文件存储 / 解析 / 索引管线待真实 storage 与 embedding provider 落地后接入。
+ * 附件登记表：校验与元数据快照不变。接入 RuntimeStore 后元数据落 PG
+ * （storage='pg-meta-only'）；文件内容仍不落盘、不解析、不进索引管线。
+ * 未接存储时为进程内存 fixture（storage='memory-fixture'），重启丢失。
  */
 export class AttachmentStore {
-  private readonly records: AttachmentRecord[] = []
   private sequence = 0
+  private readonly memory: AttachmentRecord[] = []
 
-  constructor(private readonly now: () => string) {}
+  constructor(
+    private readonly now: () => string,
+    private readonly store?: RuntimeStore,
+    private readonly idFactory?: () => string
+  ) {}
+
+  private get storageLabel(): AttachmentRecord['storage'] {
+    return this.store?.storage ?? 'memory-fixture'
+  }
 
   upload(input: AttachmentUploadBody): AttachmentUploadResult {
     const name = typeof input.name === 'string' ? input.name.trim() : ''
@@ -32,19 +42,20 @@ export class AttachmentStore {
 
     this.sequence += 1
     const record: AttachmentRecord = {
-      id: `att-${this.sequence}`,
+      id: this.idFactory ? this.idFactory() : `att-${this.sequence}`,
       name,
       sizeBytes: input.sizeBytes,
       ext: extensionOf(name),
       uploadedAt: this.now(),
-      storage: 'memory-fixture'
+      storage: this.storageLabel
     }
-    this.records.push(record)
+    this.memory.push(record)
+    void this.store?.saveAttachment(record)
     return { ok: true, record }
   }
 
-  list(): AttachmentRecord[] {
-    return [...this.records]
+  async list(): Promise<AttachmentRecord[]> {
+    return this.store === undefined ? [...this.memory] : this.store.listAttachments()
   }
 }
 

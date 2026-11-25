@@ -14,6 +14,11 @@ import { createFixtureRetrievalPort } from '../retrieval/fixture/fixture-retriev
 import { createLlmModule } from '../llm/llm.module.js'
 import { ChatService } from './chat.service.js'
 import { ChatController } from './chat.controller.js'
+import { MemoryRuntimeStore } from './persistence/memory-runtime-store.js'
+import { PgRuntimeStore } from './persistence/pg-runtime-store.js'
+import type { RuntimeStore } from './persistence/runtime-store.js'
+import { createKnowledgeModule } from '../knowledge/knowledge.module.js'
+import { createAIndexBuilder } from '../knowledge/a-index-builder.js'
 import {
   DEFAULT_PG_URL,
   KORE_INDEX_VERSION_ID,
@@ -43,6 +48,8 @@ export interface ChatModuleConfig {
   nowMs?: () => number
   /** 真实 PG 装配覆盖；缺省按环境变量 KORE_PG_URL 与 kore 示例库常量构建。 */
   pg?: RealPgConfig
+  /** 显式注入运行时存储；缺省：fixture 回退用内存实现，real 路径用 PG 实现。 */
+  store?: RuntimeStore
 }
 
 /**
@@ -57,6 +64,8 @@ export function createChatModule(config: ChatModuleConfig = {}) {
 
   const harnessFixture = config.port !== undefined || config.generator !== undefined || config.corpus !== undefined
   const defaultSource: ChatSource = config.source ?? (harnessFixture ? 'fixture' : 'real')
+  /** fixture 回退路径：显式 source=fixture 或注入夹具时，存储用内存实现、不挂载 knowledge。 */
+  const fixtureMode = harnessFixture || defaultSource === 'fixture'
 
   const llm = createLlmModule()
   const query = createQueryModule()
@@ -67,13 +76,30 @@ export function createChatModule(config: ChatModuleConfig = {}) {
   const real = createRealRetrievalModule({
     connectionString: process.env.KORE_PG_URL ?? DEFAULT_PG_URL,
     schema: config.pg?.schema ?? KORE_SCHEMA,
-    embed: () => null,
     nowMs
   })
-  const realGenerator = llm.extractiveGenerator
+  // real 路径默认走 llm 工厂的 defaultGenerator：provider 已配置为真实 LLM，未配置诚实降级抽取式。
+  const realGenerator = llm.defaultGenerator
 
   const fixtureRetrieval = createRetrievalModule(fixturePort, { nowMs }).service
   const realRetrieval = real.service
+
+  const runtimeStore: RuntimeStore =
+    config.store ??
+    (fixtureMode
+      ? new MemoryRuntimeStore()
+      : new PgRuntimeStore({ pool: real.pool, schema: config.pg?.schema ?? KORE_SCHEMA }))
+
+  const chatService = new ChatService({ now, store: runtimeStore })
+
+  const knowledgeSchema = config.pg?.schema ?? KORE_SCHEMA
+  const knowledge = fixtureMode
+    ? undefined
+    : createKnowledgeModule({
+        pool: real.pool,
+        schema: knowledgeSchema,
+        builder: createAIndexBuilder({ pool: real.pool, schema: knowledgeSchema, indexBuilder: real.indexBuilder })
+      })
 
   const buildExecutor = (retrieval: RetrievalService, generator: AnswerGenerator) =>
     createRunsModule({
@@ -83,7 +109,8 @@ export function createChatModule(config: ChatModuleConfig = {}) {
       rewrite: (value) => query.service.rewrite(value),
       config: { ...DEFAULT_RETRIEVAL_CONFIG, ...config.retrievalConfig },
       now,
-      nowMs
+      nowMs,
+      onEvent: (event) => chatService.tracker.publish(event)
     }).executor
 
   const executors: Record<ChatSource, ReturnType<typeof buildExecutor>> = {
@@ -94,14 +121,13 @@ export function createChatModule(config: ChatModuleConfig = {}) {
   const realKbId = config.pg?.kbId ?? KORE_KB_ID
   const realIndexVersionId = config.pg?.indexVersionId ?? KORE_INDEX_VERSION_ID
 
-  let sequence = 0
-  const chatService = new ChatService({ now, idFactory: () => `q-${(sequence += 1)}` })
   const controller = new ChatController({
     executors,
     defaultSource,
     queue: chatService.queue,
     tracker: chatService.tracker,
     attachments: chatService.attachments,
+    store: runtimeStore,
     now,
     config: {
       configVersion: config.configVersion ?? 1,
@@ -111,6 +137,10 @@ export function createChatModule(config: ChatModuleConfig = {}) {
     }
   })
 
+  const init = async (): Promise<void> => {
+    if (runtimeStore instanceof PgRuntimeStore) await runtimeStore.ensureSchema()
+  }
+
   return {
     controller,
     tracker: chatService.tracker,
@@ -119,6 +149,9 @@ export function createChatModule(config: ChatModuleConfig = {}) {
     retrieval: defaultSource === 'real' ? realRetrieval : fixtureRetrieval,
     attachments: chatService.attachments,
     pool: real.pool,
-    executors
+    executors,
+    store: runtimeStore,
+    knowledge,
+    init
   }
 }

@@ -108,7 +108,7 @@ beforeAll(async () => {
   const schemaSql = readFileSync(fileURLToPath(new URL('../src/modules/retrieval/pg/test-schema.sql', import.meta.url)), 'utf8')
   await pool.query(schemaSql)
   await seed(pool)
-  port = new PgRetrievalPort({ pool, embed: () => QUERY_VECTOR, schema: SCHEMA })
+  port = new PgRetrievalPort({ pool, embed: async () => QUERY_VECTOR, schema: SCHEMA })
 })
 
 afterAll(async () => {

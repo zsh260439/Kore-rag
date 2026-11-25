@@ -4,7 +4,7 @@ import type {
   ConversationSummary,
   RunSummary
 } from '@kore/share-type'
-import type { TrackedRun } from '../runs/run-tracker.js'
+import type { RunView } from '../runs/run-tracker.js'
 
 const TITLE_MAX_CHARS = 40
 
@@ -15,17 +15,17 @@ function truncateTitle(query: string): string {
 }
 
 /** 首事件时间优先；运行中尚无事件时回退 payload.trace.started，都没有则 null。 */
-function startedAt(run: TrackedRun): string | null {
+function startedAt(run: RunView): string | null {
   const first = run.events[0]
   return first?.occurredAt ?? run.payload?.trace.started ?? null
 }
 
-function sortByTime(runs: TrackedRun[]): TrackedRun[] {
+function sortByTime(runs: RunView[]): RunView[] {
   return [...runs].sort((left, right) => (startedAt(left) ?? '').localeCompare(startedAt(right) ?? ''))
 }
 
 /** run 列表摘要：链路追踪面板索引；明细走 GET /runs/:id。 */
-export function summarizeRuns(runs: TrackedRun[]): RunSummary[] {
+export function summarizeRuns(runs: RunView[]): RunSummary[] {
   return sortByTime(runs).map((run) => ({
     runId: run.runId,
     conversationId: run.conversationId,
@@ -41,8 +41,8 @@ export function summarizeRuns(runs: TrackedRun[]): RunSummary[] {
 }
 
 /** 按 conversationId 分组的会话摘要；updatedAt 取组内最后一条 run 时间。 */
-export function summarizeConversations(runs: TrackedRun[]): ConversationSummary[] {
-  const groups = new Map<string, TrackedRun[]>()
+export function summarizeConversations(runs: RunView[]): ConversationSummary[] {
+  const groups = new Map<string, RunView[]>()
   for (const run of sortByTime(runs)) {
     const group = groups.get(run.conversationId)
     if (group === undefined) groups.set(run.conversationId, [run])
@@ -72,7 +72,7 @@ export function summarizeConversations(runs: TrackedRun[]): ConversationSummary[
 
 /** 会话消息配对：每个 run 派生一条 user + 一条 assistant；无该会话返回 null。 */
 export function listConversationMessages(
-  runs: TrackedRun[],
+  runs: RunView[],
   conversationId: string
 ): ConversationMessage[] | null {
   const group = sortByTime(runs).filter((run) => run.conversationId === conversationId)

@@ -10,7 +10,7 @@ import type {
 export interface PgRetrievalPortDeps {
   pool: Pool
   /** 查询向量提供者；无真实 embedding provider 时返回 null，vector 通道静默空返回。 */
-  embed: (query: string) => number[] | null
+  embed: (query: string) => Promise<number[] | null>
   /** 隔离测试 schema；生产 schema 由部署配置注入。 */
   schema?: string
 }
@@ -30,7 +30,7 @@ export class PgRetrievalPort implements RetrievalPort {
   }
 
   async vector(query: KnowledgeSearchQuery): Promise<ChunkRow[]> {
-    const embedding = this.deps.embed(query.query)
+    const embedding = await this.deps.embed(query.query)
     if (embedding === null) return []
     const statement = buildVectorSql(query, embedding)
     const rows = await this.run(statement.sql, statement.params)

@@ -38,7 +38,7 @@ describe('T-12 会话与历史（controller）', () => {
     await sendConversation(mod, 'conv-a', { clientMessageId: 'msg-a' })
     await sendConversation(mod, 'conv-b', { clientMessageId: 'msg-b', query: '冷藏车预冷要求是什么' })
 
-    const res = mod.controller.listConversations()
+    const res = await mod.controller.listConversations()
 
     expect(res.status).toBe(200)
     const conversations = (res.body as { conversations: Array<Record<string, unknown>> }).conversations
@@ -60,7 +60,7 @@ describe('T-12 会话与历史（controller）', () => {
     const mod = createHarness(createGenerator(['按规范保持 2-8 摄氏度[1]。']))
     const runId = await sendConversation(mod, 'conv-a', { clientMessageId: 'msg-a' })
 
-    const res = mod.controller.listConversationMessages('conv-a')
+    const res = await mod.controller.listConversationMessages('conv-a')
 
     expect(res.status).toBe(200)
     const messages = (res.body as { messages: Array<Record<string, unknown>> }).messages
@@ -74,7 +74,7 @@ describe('T-12 会话与历史（controller）', () => {
       processKind: 'dots'
     })
 
-    const missing = mod.controller.listConversationMessages('conv-missing')
+    const missing = await mod.controller.listConversationMessages('conv-missing')
     expect(missing.status).toBe(404)
     expect((missing.body as { code: string }).code).toBe('NOT_FOUND')
   })
@@ -84,7 +84,7 @@ describe('T-12 会话与历史（controller）', () => {
     await sendConversation(mod, 'conv-a', { clientMessageId: 'msg-a' })
     await sendConversation(mod, 'conv-b', { clientMessageId: 'msg-b', query: '冷藏车预冷要求是什么' })
 
-    const res = mod.controller.listRuns()
+    const res = await mod.controller.listRuns()
 
     expect(res.status).toBe(200)
     const runs = (res.body as { runs: Array<Record<string, unknown>> }).runs

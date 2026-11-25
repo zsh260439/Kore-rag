@@ -52,14 +52,15 @@ export interface RunSummary {
   model: string | null
 }
 
-/** 附件登记记录：本期仅内存 fixture 登记，不落盘、不解析内容，重启丢失。 */
+/** 附件登记记录：元数据持久化到 PG，但文件内容仍不落盘、不解析、不进索引管线。 */
 export interface AttachmentRecord {
   id: string
   name: string
   sizeBytes: number
   ext: string | null
   uploadedAt: string
-  storage: 'memory-fixture'
+  /** memory-fixture：进程内存登记；pg-meta-only：元数据落 kore.chat_attachments，内容仍不落盘。 */
+  storage: 'memory-fixture' | 'pg-meta-only'
 }
 
 /** POST /api/chat/attachments 请求体；当前只登记元数据，不接收文件流。 */

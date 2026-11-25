@@ -1,8 +1,8 @@
-import { computed, ref, type Ref } from 'vue'
+import { computed, reactive, ref, type Ref } from 'vue'
 import type { ExecutionMode, PublicError } from '@kore/share-type'
 import type { ThreadMessage } from '../types/thread'
 import { applyRunEvent } from '../api/run-events'
-import { createHttpTransport, type ChatTransport, type RunEventEnvelope, type TransportResponse } from '../api/chat-transport'
+import { createHttpTransport, type ChatTransport, type StreamHandle, type TransportResponse } from '../api/chat-transport'
 
 export interface ThreadOptions {
   now: () => string
@@ -58,6 +58,7 @@ export function useThread(
   draft: Ref<string> = ref('')
 ) {
   const transport = options.transport ?? createHttpTransport()
+  const activeStreams = new WeakMap<ThreadMessage, StreamHandle>()
 
   const running = computed(() => messages.value.some((message) => message.status === 'run'))
   const canSend = computed(() => draft.value.trim() !== '' && !running.value)
@@ -97,14 +98,21 @@ export function useThread(
       }
       assistant.runId = runId
 
-      const stream = await transport.openStream(runId)
+      const stream = await transport.openStream(runId, (event) => applyRunEvent(assistant, event))
+      activeStreams.set(assistant, stream)
       if (stream.status !== 200) {
+        activeStreams.delete(assistant)
         failMessage(assistant, errorFromResponse(stream.status, stream.body))
         return
       }
 
-      const events = (stream.body as { events: RunEventEnvelope[] } | null)?.events ?? []
-      for (const event of events) applyRunEvent(assistant, event)
+      try {
+        await stream.done
+      } catch {
+        if (assistant.status === 'run') failMessage(assistant, FALLBACK_ERROR)
+      } finally {
+        activeStreams.delete(assistant)
+      }
     } catch {
       if (assistant.status === 'run') failMessage(assistant, FALLBACK_ERROR)
     }
@@ -117,7 +125,9 @@ export function useThread(
     const id = options.nextId()
     const at = options.now()
     messages.value.push({ id: `${id}-u`, role: 'user', at, text: query, status: 'ok' })
-    const assistant: ThreadMessage = {
+    // 用 reactive 包裹：后续 submit 通过本代理写 text/status 才能触发视图更新，
+    // 直接 push 原始对象再改原始引用，Vue 追踪不到，答案不会渲染。
+    const assistant: ThreadMessage = reactive({
       id: `${id}-a`,
       role: 'assistant',
       at,
@@ -125,7 +135,7 @@ export function useThread(
       status: 'run',
       runId: null,
       process: { kind: 'dots', narrative: '', hasAnswerDelta: false }
-    }
+    })
     messages.value.push(assistant)
     draft.value = ''
     return submit(conversationId, assistant, query)
@@ -134,6 +144,7 @@ export function useThread(
   async function stop(): Promise<void> {
     const active = messages.value.find((message) => message.status === 'run')
     if (!active) return
+    activeStreams.get(active)?.close()
     if (active.runId) {
       try {
         await transport.cancel(active.runId, '用户停止')

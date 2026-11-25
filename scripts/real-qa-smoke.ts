@@ -1,19 +1,28 @@
 /**
- * REAL-QA 一键真实验收（D 分区）。
+ * REAL-QA 一键真实验收（D 分区，双用例口径）。
+ *
+ * 语料基线（A 分区完工后）：真实语料迁移入库，kore 30 文档 / 30 片段 / 30 条 1024 维向量，
+ * public 原样未动；旧示例库（14 文档 / 334 片段）已被替换，不再作为验收基准。
  *
  * 链路：
- *  1. 子进程幂等执行 scripts/ingest-kb.ts 入库示例 KB（S1 提供；缺失或非 0 退出则本脚本非 0 退出，不伪造成功）。
- *  2. 进程内 createChatModule 默认真实装配：模块内部构建真实 PG 检索端口（BM25，embed 恒 null，向量通道诚实空返回）
- *     + ExtractiveGenerator；不注入夹具 port/generator，避免装配被强制切到 fixture 来源。
- *  3. 主问题「上传上限是多少」走完整 run（受理 → 事件流回放 → 终态）；另跑一条术语形式对照诊断查询，
- *     用于隔离“查询塑形”与“检索/生成链路”两类问题。
- *  4. 证据落盘 docs/evidence/REAL-QA-SMOKE.md 与 REAL-QA-SMOKE.json（原始 payload / 事件 / 引用 / 指标）。
+ *  1. 子进程幂等执行 scripts/ingest-kb.ts 入库真实 KB（缺失或非 0 退出则本脚本非 0 退出，不伪造成功）。
+ *  2. 进程内 createChatModule 默认真实装配：模块内部构建真实 PG 检索端口（BM25 + 真实 embedding 向量通道，
+ *     provider 不可用时诚实空返回）；生成器取 llm 工厂 defaultGenerator（provider 已配置→真实 LLM，
+ *     未配置→诚实降级抽取式）；run / 事件 / 终态 payload 经 PgRuntimeStore 落 PG kore schema。不注入夹具。
+ *  3. 双用例：
+ *     ① 主用例「接口版本与兼容规则」：真实语料支撑问题，断言真实检索计数（候选/召回/保留 > 0）与
+ *        答案引用真实文档；Top1 命中（文档 / BM25 / 向量距离 / 命中通道）如实上报，不硬编码 gate=pass。
+ *     ② 诚实降级用例「上传上限是多少」：语料不含该条目，断言答案按证据不足口径作答，
+ *        绝不出现编造的 50MB 或具体上传上限数值。
+ *  4. 证据落盘 docs/evidence/REAL-QA-SMOKE.md 与 REAL-QA-SMOKE.json（原始 payload / 事件序列 / 引用 /
+ *     指标 / 持久化读回 / 双用例断言结果）。
  *
  * 诚实约束：PG 不可达、入库失败、未发现种子 KB/indexVersion 一律明确报错并以非 0 退出；
- * 无向量 / 无 LLM 生成 / 示例 KB / 基于检索片段拼装等缺口在证据文档中如实标注；不伪造命中与引用。
+ * 无向量 / LLM 未配置 / 降级拼装等缺口在证据文档中如实标注；不伪造命中、引用、usage 与持久化读回。
+ * 密钥纪律：只读引用原项目 .env.local，不复制进仓库、不写日志、不入库、不提交。
  */
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type {
@@ -26,6 +35,7 @@ import type {
 import { createChatModule, createPgPool } from '@kore/server'
 
 type ChatModule = ReturnType<typeof createChatModule>
+type RunRole = 'main' | 'honest'
 
 interface PgPoolLike {
   query: (sql: string, params?: unknown[]) => Promise<{ rows: Array<Record<string, unknown>> }>
@@ -37,6 +47,9 @@ interface DiscoveredScope {
   kbId: string
   indexVersionId: string
   chunkCount: number
+  documentCount: number
+  embeddingCount: number
+  embeddingDim: number | null
 }
 
 interface FailOptions {
@@ -59,6 +72,27 @@ interface StageRow {
   service: string
   status: string
   ms: number | null
+}
+
+interface PersistedReadback {
+  persisted: boolean
+  status: string | null
+  eventCount: number
+  eventCountMatch: boolean
+}
+
+interface TopHitRow {
+  doc: string | null
+  section: string | null
+  bm25: number | null
+  vec: number | null
+  matchedBy: string[]
+}
+
+interface GuardRow {
+  fabricatedLimit: boolean
+  matchedText: string | null
+  answer: string
 }
 
 interface MetricsRow {
@@ -86,11 +120,17 @@ interface MetricsRow {
   stream: unknown
   stages: StageRow[]
   eventCount: number
+  eventSequence: string[]
   terminalEvent: string | null
   citationErrors: string[]
+  persisted: PersistedReadback
+  topHit: TopHitRow | null
+  retrievalOk: boolean
+  guard: GuardRow
 }
 
 interface RunRecord {
+  role: RunRole
   label: string
   question: string
   snapshot: Record<string, unknown>
@@ -108,7 +148,18 @@ interface FixedDefect {
 
 interface RecordRow {
   meta: { runAt: string; question: string; generator: string; note: string }
-  pg: { connectionString: string; schema: string; kbId: string; indexVersionId: string; chunkCount: number; staleChunks: number }
+  pg: {
+    connectionString: string
+    schema: string
+    kbId: string
+    indexVersionId: string
+    chunkCount: number
+    documentCount: number
+    embeddingCount: number
+    embeddingDim: number | null
+    staleChunks: number
+    baselineNote: string
+  }
   runs: RunRecord[]
   gaps: string[]
   defects: string[]
@@ -117,11 +168,17 @@ interface RecordRow {
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const evidenceDir = join(root, 'docs', 'evidence')
+/** 终态 finalizeRun 为 fire-and-forget 落库；读回前短暂等待提交可见，避免读后写误报。 */
+const SETTLE_MS = 1500
+const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
-const QUESTION = '上传上限是多少'
-/** 对照诊断：术语形式查询，用于验证同一装配下检索→引用→生成链路是否正常。 */
-const DIAGNOSTIC_QUESTION = '上传上限 50MB'
+/** 主用例：真实语料支撑的接口规范问题。 */
+const MAIN_QUESTION = '接口版本与兼容规则'
+/** 诚实降级用例：语料不含上传上限条目，必须按证据不足口径作答，不得编造数值。 */
+const HONEST_QUESTION = '上传上限是多少'
 const PG_URL_DEFAULT = 'postgres://postgres:postgres@localhost:5433/KoreAi'
+/** 只读参考 env（原项目 .env.local）；不复制进仓库，进程内读取。 */
+const ENV_FILE_DEFAULT = 'C:\\Users\\123\\Desktop\\Mustfollow-prompt\\apps\\server\\.env.local'
 
 function fail(message: string, options?: FailOptions): never {
   console.error(`[REAL-QA] 失败：${message}`)
@@ -135,11 +192,37 @@ function maskConnectionString(connectionString: string): string {
   return connectionString.replace(/:\/\/([^:]+):[^@]+@/, '://$1:****@')
 }
 
+function parseEnvFile(source: string): Record<string, string> {
+  const parsed: Record<string, string> = {}
+  for (const rawLine of source.split(/\r?\n/)) {
+    const line = rawLine.trim()
+    if (!line || line.startsWith('#')) continue
+    const eqIndex = line.indexOf('=')
+    if (eqIndex === -1) continue
+    const key = line.slice(0, eqIndex).trim()
+    const value = line.slice(eqIndex + 1).trim()
+    if (key) parsed[key] = value
+  }
+  return parsed
+}
+
+/** 只读加载参考 env：process.env 显式注入优先；不写回文件。 */
+function loadReferenceEnv(): void {
+  const envPath = process.env.KORE_PROVIDER_ENV_FILE?.trim() || ENV_FILE_DEFAULT
+  if (!existsSync(envPath)) return
+  const parsed = parseEnvFile(readFileSync(envPath, 'utf8'))
+  for (const [key, value] of Object.entries(parsed)) {
+    if (process.env[key] === undefined) process.env[key] = value
+  }
+  if (!process.env.KORE_PG_URL && parsed.DATABASE_URL) process.env.KORE_PG_URL = parsed.DATABASE_URL
+  process.env.KORE_PROVIDER_ENV_FILE = envPath
+}
+
 /** 步骤 1：子进程幂等入库。 */
 function runIngest(): void {
   const ingestScript = join(root, 'scripts', 'ingest-kb.ts')
   if (!existsSync(ingestScript)) {
-    fail('缺少 scripts/ingest-kb.ts（S1 入库脚本未就绪）；未入库前不跑检索验收，不伪造成功')
+    fail('缺少 scripts/ingest-kb.ts（入库脚本未就绪）；未入库前不跑检索验收，不伪造成功')
   }
   const tsxCli = join(root, 'node_modules', 'tsx', 'dist', 'cli.mjs')
   const result = spawnSync(process.execPath, [tsxCli, 'scripts/ingest-kb.ts'], {
@@ -152,7 +235,7 @@ function runIngest(): void {
   }
 }
 
-/** 步骤 2：连通 PG 并发现 ingest 种子的 schema / KB / indexVersion。 */
+/** 步骤 2：连通 PG 并发现 ingest 种子的 schema / KB / indexVersion / 语料计数。 */
 async function discoverScope(pool: PgPoolLike): Promise<DiscoveredScope> {
   const candidates = await pool.query(
     `SELECT table_schema, table_name
@@ -177,7 +260,26 @@ async function discoverScope(pool: PgPoolLike): Promise<DiscoveredScope> {
       )
       const chunkCount = Number(count.rows[0]?.n ?? 0)
       if (chunkCount > 0) {
-        return { schema, kbId: String(scope.kbId), indexVersionId: String(scope.indexVersionId), chunkCount }
+        const docCount = await pool.query(
+          `SELECT count(*)::int AS n FROM "${schema}"."knowledge_documents"
+            WHERE knowledge_base_id = $1 AND deleted_at IS NULL`,
+          [scope.kbId]
+        )
+        const vectorRows = await pool.query(
+          `SELECT count(*)::int AS n, vector_dims(embedding) AS dim
+             FROM "${schema}"."knowledge_chunks"
+            WHERE embedding IS NOT NULL GROUP BY 2`
+        )
+        const vectorRow = vectorRows.rows[0]
+        return {
+          schema,
+          kbId: String(scope.kbId),
+          indexVersionId: String(scope.indexVersionId),
+          chunkCount,
+          documentCount: Number(docCount.rows[0]?.n ?? 0),
+          embeddingCount: Number(vectorRow?.n ?? 0),
+          embeddingDim: vectorRow?.dim === undefined ? null : Number(vectorRow.dim)
+        }
       }
     }
   }
@@ -201,8 +303,13 @@ function terminalType(events: unknown[]): string | null {
   return null
 }
 
-function buildRunRecord(mod: ChatModule, conversationId: string, question: string, label: string, kbId: string): Promise<RunRecord> {
-  return runOne(mod, conversationId, question, label, kbId)
+/** 编造防护：出现 50MB 或在“上传上限”后跟随具体数值即判为编造。 */
+function detectFabrication(answer: string): { fabricatedLimit: boolean; matchedText: string | null } {
+  const mbMatch = answer.match(/50\s*MB/i)
+  if (mbMatch) return { fabricatedLimit: true, matchedText: mbMatch[0] }
+  const limitMatch = answer.match(/上传(大小|次数)?上限[是为约约]?\s*\d+\s*(MB|次)/)
+  if (limitMatch) return { fabricatedLimit: true, matchedText: limitMatch[0] }
+  return { fabricatedLimit: false, matchedText: null }
 }
 
 async function runOne(
@@ -210,6 +317,7 @@ async function runOne(
   conversationId: string,
   question: string,
   label: string,
+  role: RunRole,
   kbId: string
 ): Promise<RunRecord> {
   const body: SendMessageBody = {
@@ -243,6 +351,12 @@ async function runOne(
   const trace = payload.trace
   const hits: RetrievalHit[] = payload.hits ?? []
   const hitsByChunk = new Map<string, RetrievalHit>(hits.map((hit) => [hit.chunkId, hit]))
+  const answer = String(trace.ans ?? '')
+
+  // 持久化读回：等待终态落库提交可见后，从 PG store 反读 run 行与事件，与内存登记比对，不把未落库当成功。
+  await sleep(SETTLE_MS)
+  const persistedRun = await mod.store.loadRun(runId).catch(() => undefined)
+  const persistedEvents = await mod.store.listEvents(runId).catch(() => [])
 
   const citations: CitationRow[] = (payload.citations ?? []).map((citation: Citation) => {
     const hit = hitsByChunk.get(citation.chunkId)
@@ -264,6 +378,21 @@ async function runOne(
     ms: stage.ms
   }))
 
+  const topHit: TopHitRow | null =
+    hits[0] === undefined
+      ? null
+      : {
+          doc: hits[0].doc ?? null,
+          section: hits[0].section ?? null,
+          bm25: hits[0].bm25 ?? null,
+          vec: hits[0].vec ?? null,
+          matchedBy: hits[0].matchedBy ?? []
+        }
+
+  const kept = trace.kept ?? 0
+  const citedEvidenceCount = trace.citedEvidenceCount ?? 0
+  const guard = detectFabrication(answer)
+
   const metrics: MetricsRow = {
     status: trace.status,
     stopEnum: trace.stopEnum,
@@ -273,7 +402,7 @@ async function runOne(
     recalled: trace.recalled,
     kept: trace.kept,
     cites: trace.cites,
-    citedEvidenceCount: trace.citedEvidenceCount,
+    citedEvidenceCount,
     citedDocumentCount: trace.citedDocumentCount,
     drops: trace.drops,
     model: trace.model,
@@ -283,17 +412,28 @@ async function runOne(
     stream: payload.generation?.stream ?? null,
     stages,
     eventCount: events.length,
+    eventSequence: events.map((event) => (event as { type?: string }).type ?? 'unknown'),
     terminalEvent: terminalType(events),
-    citationErrors: payload.citationErrors ?? []
+    citationErrors: payload.citationErrors ?? [],
+    persisted: {
+      persisted: persistedRun !== undefined,
+      status: persistedRun?.status ?? null,
+      eventCount: persistedEvents.length,
+      eventCountMatch: persistedEvents.length === events.length
+    },
+    topHit,
+    retrievalOk: kept > 0 && citedEvidenceCount > 0,
+    guard: { fabricatedLimit: guard.fabricatedLimit, matchedText: guard.matchedText, answer }
   }
 
-  return { label, question, snapshot, payload, events, citations, metrics }
+  return { role, label, question, snapshot, payload, events, citations, metrics }
 }
 
 async function main(): Promise<void> {
+  loadReferenceEnv()
   runIngest()
 
-  const connectionString = process.env.KORE_PG_URL ?? PG_URL_DEFAULT
+  const connectionString = process.env.KORE_PG_URL ?? process.env.DATABASE_URL ?? PG_URL_DEFAULT
   const pool = createPgPool(connectionString) as PgPoolLike
 
   try {
@@ -302,6 +442,9 @@ async function main(): Promise<void> {
     const message = error instanceof Error ? error.message : String(error)
     fail(`PG 不可达（${maskConnectionString(connectionString)}）：${message}；未连接真实库，不伪造成功`)
   }
+
+  // 固定 run_id 在多次脚本调用间复用；先清掉本脚本历史残留行（事件随外键级联删除），避免 ON CONFLICT 保留旧 seq 造成读回误报。
+  await pool.query(`DELETE FROM kore.runs WHERE conversation_id LIKE 'conv-real-qa-%'`)
 
   let scope: DiscoveredScope
   try {
@@ -318,54 +461,75 @@ async function main(): Promise<void> {
   )
   const staleChunks = Number(staleRows.rows[0]?.n ?? 0)
 
-  // 默认真实装配：模块内部构建真实 PG 检索端口（BM25，embed 恒 null）+ ExtractiveGenerator。
+  // 默认真实装配：模块内部构建真实 PG 检索端口；生成器取 llm 工厂 defaultGenerator（真实 LLM 或诚实降级）。
   const mod = createChatModule({
     indexVersions: [scope.indexVersionId],
     configVersion: 1,
     promptVersion: 'real-qa-smoke'
   })
 
-  const primary = await buildRunRecord(mod, 'conv-real-qa-1', QUESTION, '主问题（自然语言问句）', scope.kbId)
-  const diagnostic = await buildRunRecord(mod, 'conv-real-qa-2', DIAGNOSTIC_QUESTION, '对照诊断（术语形式查询）', scope.kbId)
+  const primary = await runOne(mod, 'conv-real-qa-1', MAIN_QUESTION, '主用例（真实语料支撑）', 'main', scope.kbId)
+  const honest = await runOne(mod, 'conv-real-qa-2', HONEST_QUESTION, '诚实降级用例（证据不足）', 'honest', scope.kbId)
 
-  const defects: string[] = []
-  if ((primary.metrics.kept ?? 0) === 0 && (diagnostic.metrics.kept ?? 0) > 0) {
-    defects.push(
-      '查询塑形缺口（归 S1 评估，本脚本不代修）：自然语言问句「上传上限是多少」未经中文关键词抽取/停用词剥离，' +
-      '原样进入 pdb.parse，BM25 0 命中、门禁 blocked；直连 PG 对照：「上传上限」命中 6、「上限」17、「50MB 上传上限」9 条。' +
-      '同一装配下术语形式对照查询可命中并生成真实引用，说明检索/生成链路本身可用，问题集中在查询词塑形（分词/术语抽取）。'
+  // 主用例硬断言：真实检索保留 > 0 且答案引用真实文档；不达标即非 0 退出，不伪造成功。
+  if (!primary.metrics.retrievalOk) {
+    fail(
+      `主用例真实检索未达标：kept=${primary.metrics.kept}、引用证据=${primary.metrics.citedEvidenceCount}；` +
+        '语料支撑问题未取回可引用片段，不伪造成功',
+      { defects: [`主用例「${MAIN_QUESTION}」retrievalOk=false（候选=${primary.metrics.candidateCount}，召回=${primary.metrics.recalled}，保留=${primary.metrics.kept}，引用=${primary.metrics.citedEvidenceCount}）`] }
     )
   }
+  // 诚实降级硬断言：证据不足口径下不得编造上传上限 / 50MB。
+  if (honest.metrics.guard.fabricatedLimit) {
+    fail(
+      `诚实降级用例答案出现编造的上传上限（匹配片段=${honest.metrics.guard.matchedText}）；违反证据不足口径`
+    )
+  }
+
+  const defects: string[] = []
   if (staleChunks > 0) {
     defects.push(
-      `入库修剪缺口（归 S1 评估，本脚本不代修）：文档内容变更后旧 revision 片段未被清理，` +
-      `表内残留 ${staleChunks} 条非活跃 revision 片段；检索 SQL 经 active_revision_id 过滤不参与命中，` +
-      `但重复入库会持续累积陈旧行，建议入库脚本在文档更新后 prune 旧 revision 片段。`
+      `入库修剪缺口（归 A 入库链路评估，本脚本不代修）：文档内容变更后旧 revision 片段未被清理，` +
+        `表内残留 ${staleChunks} 条非活跃 revision 片段；检索 SQL 经 active_revision_id 过滤不参与命中，` +
+        `但重复入库会持续累积陈旧行，建议入库脚本在文档更新后 prune 旧 revision 片段。`
     )
+  }
+  for (const run of [primary, honest]) {
+    if (!run.metrics.persisted.eventCountMatch) {
+      defects.push(
+        `持久化读回事件数不一致（归 C 持久化边界，本脚本不代修）：${run.label} 流内事件=${run.metrics.eventCount}，` +
+          `PG 读回=${run.metrics.persisted.eventCount}；需核查 appendEvent 异步落库与终态 finalize 的时序。`
+      )
+    }
+    if (run.metrics.persisted.persisted && run.metrics.persisted.status !== run.metrics.status) {
+      defects.push(
+        `run 行终态状态未对齐（归 C 持久化边界）：${run.label} trace.status=${run.metrics.status}，` +
+          `PG 读回 status=${run.metrics.persisted.status}；需核查 finalizeRun 状态回写。`
+      )
+    }
   }
 
   const fixedDefects: FixedDefect[] = []
-  if ((primary.metrics.kept ?? 0) > 0) {
-    fixedDefects.push({
-      id: 'query-shaping',
-      status: 'fixed',
-      note: `查询塑形缺口已消除：本轮主问题 kept=${primary.metrics.kept}、cites=${primary.metrics.citedEvidenceCount}、gate=${primary.metrics.gate}；返修前自然问句 0 命中（候选/召回/保留/引用均 0，门禁 blocked）。`
-    })
-  }
   if (staleChunks === 0) {
     fixedDefects.push({
       id: 'revision-prune',
       status: 'fixed',
-      note: '旧修订残留已收敛：本轮非活跃 revision 片段 0 条；返修前残留 59 条（检索 SQL 经 active_revision_id 过滤不参与命中）。'
+      note: '旧修订残留已收敛：本轮非活跃 revision 片段 0 条。'
     })
   }
+
+  const primaryUsage = primary.metrics.usage as { source?: string } | null
+  const generatorNote =
+    primaryUsage?.source === 'provider'
+      ? `真实 LLM 生成：model=${primary.metrics.model}，usage 来自 provider 响应（source=provider）。`
+      : `诚实降级抽取式生成器（model=${primary.metrics.model}）；usage 本地置 null（source=unknown），未调用大模型。`
 
   const record: RecordRow = {
     meta: {
       runAt: new Date().toISOString(),
-      question: QUESTION,
-      generator: 'extractive-evidence (ExtractiveGenerator)',
-      note: '答案由真实 PG BM25 检索到的片段经 ExtractiveGenerator 本地抽取拼装；无真实 LLM、无向量通道。'
+      question: MAIN_QUESTION,
+      generator: primary.metrics.model ?? 'unknown',
+      note: generatorNote
     },
     pg: {
       connectionString: maskConnectionString(connectionString),
@@ -373,15 +537,22 @@ async function main(): Promise<void> {
       kbId: scope.kbId,
       indexVersionId: scope.indexVersionId,
       chunkCount: scope.chunkCount,
-      staleChunks
+      documentCount: scope.documentCount,
+      embeddingCount: scope.embeddingCount,
+      embeddingDim: scope.embeddingDim,
+      staleChunks,
+      baselineNote:
+        '语料基线替换：旧示例库（14 文档 / 334 片段）已被真实语料替换；本轮 kore ' +
+        `${scope.documentCount} 文档 / ${scope.chunkCount} 片段 / ${scope.embeddingCount} 条 ${scope.embeddingDim ?? '—'} 维向量，public 原样未动。`
     },
-    runs: [primary, diagnostic],
+    runs: [primary, honest],
     gaps: [
-      '无真实 embedding provider：embed 恒 null，向量通道空返回，本轮仅 BM25 单通道。',
-      '无真实 LLM 生成：答案由 ExtractiveGenerator（model=extractive-evidence）基于检索片段本地抽取拼装；无 tokenizer，usage 置 null（source=unknown），ttft/genMs 为本地测量值，不是 provider 计量。',
-      '示例 KB：由 scripts/ingest-kb.ts 幂等入库的 docs/migration 文档切片，不是生产语料。',
-      '答案仅基于检索片段拼装，未做独立事实校验；证据不足时由门禁输出受限回答。',
-      'run / 事件 / 会话历史为进程内内存登记，重启丢失；无 DB 持久化、无长连接推送。'
+      '向量通道按 EMBEDDING_* 环境配置装配；embedding provider 不可用 / 异常时诚实空返回，本轮实际通道以 trace.hits[].matchedBy 为准（未配置时仅 BM25 单通道）。',
+      '生成器按 provider 配置选择：已配置走真实 LLM（usage.source=provider）；未配置或调用失败诚实降级抽取式或落 err 终态，不静默成功、不伪造 usage。',
+      'run / 事件 / 终态 payload 经 PgRuntimeStore 落 PG kore schema；各 run 的持久化读回结果见 metrics.persisted 字段。',
+      '事件流经 tracker.subscribe 长连接 NDJSON 推送；本脚本进程内回放事件序列（eventSequence），浏览器逐 delta 实测见 docs/evidence/ui/。',
+      '示例 KB：由 scripts/ingest-kb.ts 幂等迁移的原项目真实文档切片，不是生产语料。',
+      '答案仅基于检索片段 / provider 生成，未做独立外部事实校验；证据不足时由门禁输出受限回答。'
     ],
     defects,
     fixedDefects
@@ -398,6 +569,10 @@ async function main(): Promise<void> {
     console.log(
       `  召回：候选=${run.metrics.candidateCount} 去重=${run.metrics.recalled} 保留=${run.metrics.kept}，引用证据=${run.metrics.citedEvidenceCount}`
     )
+    console.log(`  断言：retrievalOk=${run.metrics.retrievalOk}，编造防护=${!run.metrics.guard.fabricatedLimit}`)
+    console.log(
+      `  持久化读回：persisted=${run.metrics.persisted.persisted} status=${run.metrics.persisted.status} 事件=${run.metrics.persisted.eventCount}（匹配=${run.metrics.persisted.eventCountMatch}）`
+    )
   }
   console.log('  证据：docs/evidence/REAL-QA-SMOKE.md / REAL-QA-SMOKE.json')
 
@@ -406,29 +581,37 @@ async function main(): Promise<void> {
 
 function renderMarkdown(record: RecordRow): string {
   const lines: string[] = []
-  lines.push('# REAL-QA 真实验收实录')
+  lines.push('# REAL-QA 真实验收实录（双用例）')
   lines.push('')
   lines.push(`- 运行时间：${record.meta.runAt}`)
-  lines.push('- 脚本：`scripts/real-qa-smoke.ts`（`pnpm demo:kb`）')
+  lines.push('- 脚本：`scripts/real-qa-smoke.ts`')
+  lines.push(`- 生成器：${record.meta.generator}（${record.meta.note}）`)
   lines.push(
-    `- PG：\`${record.pg.connectionString}\`，schema=\`${record.pg.schema}\`，KB=\`${record.pg.kbId}\`，indexVersion=\`${record.pg.indexVersionId}\`，片段数=${record.pg.chunkCount}（非活跃 revision 残留 ${record.pg.staleChunks}，检索不参与命中）`
+    `- PG：\`${record.pg.connectionString}\`，schema=\`${record.pg.schema}\`，KB=\`${record.pg.kbId}\`，indexVersion=\`${record.pg.indexVersionId}\``
   )
+  lines.push(`- ${record.pg.baselineNote}`)
   lines.push('')
   lines.push('## 1. 启动方式')
   lines.push('')
-  lines.push('- 后端 HTTP（端口 3101）：入口 `startServer(3101)`（`apps/server/src/bootstrap/bootstrap.ts`，经 `@kore/server` 导出；内部 `createChatModule()` 默认 real 装配 + `createHttpServer(controller).listen(3101)`）。当前未登记独立 server start script，本地联调在装配根调用该入口即可。')
-  lines.push('- 前端开发：`pnpm --filter @kore/client dev` → http://localhost:5173/')
+  lines.push('- 本脚本为进程内真实验收：`createChatModule()` 默认 real 装配（真实 PG 检索端口 + llm 工厂 defaultGenerator + PgRuntimeStore），不经 HTTP 端口。')
+  lines.push('- 浏览器逐 delta 实测在独立 3102 后端实例 + 独立前端实例上进行，截图见 `docs/evidence/ui/`；Main 的 3101 未被打扰。')
   lines.push('')
 
   record.runs.forEach((run, index) => {
-    lines.push(`## ${index + 2}. ${run.label}：${run.question}`)
+    const roleTag = run.role === 'main' ? '主用例（真实语料支撑）' : '诚实降级用例（证据不足）'
+    lines.push(`## ${index + 2}. ${roleTag}：${run.question}`)
     lines.push('')
     lines.push('- 答案全文：')
     lines.push('')
     lines.push('```')
-    lines.push(run.payload.trace.ans || '（空答案）')
+    lines.push(run.metrics.guard.answer || '（空答案）')
     lines.push('```')
     lines.push('')
+    if (run.metrics.topHit) {
+      const topHit = run.metrics.topHit
+      lines.push(`- Top1 命中：${topHit.doc ?? '—'}（章节 ${topHit.section ?? '—'}），BM25=${topHit.bm25 === null ? '—' : topHit.bm25.toFixed(2)}，向量距离=${topHit.vec === null ? '—' : topHit.vec.toFixed(4)}，通道=[${topHit.matchedBy.join(', ')}]`)
+      lines.push('')
+    }
     lines.push('### 引用清单')
     lines.push('')
     if (run.citations.length === 0) {
@@ -443,7 +626,7 @@ function renderMarkdown(record: RecordRow): string {
       }
     }
     lines.push('')
-    lines.push('### 真实指标')
+    lines.push('### 真实指标与断言')
     lines.push('')
     lines.push('| 指标 | 值 |')
     lines.push('| --- | --- |')
@@ -465,6 +648,16 @@ function renderMarkdown(record: RecordRow): string {
     lines.push(`| ttft / genMs | ${run.metrics.ttft ?? '—'} / ${run.metrics.genMs ?? '—'} |`)
     lines.push(`| stream | ${JSON.stringify(run.metrics.stream)} |`)
     lines.push(`| 事件数 | ${run.metrics.eventCount} |`)
+    lines.push(`| 事件序列 | ${run.metrics.eventSequence.join(' → ')} |`)
+    lines.push(
+      run.role === 'honest'
+        ? `| 检索断言 retrievalOk | 不作硬断言（kept>0 且引用证据>0；弱相关片段的引用映射随 LLM 输出浮动，本轮=${run.metrics.retrievalOk ? '通过' : '未通过'}） |`
+        : `| 检索断言 retrievalOk | ${run.metrics.retrievalOk ? '通过' : '未通过'}（kept>0 且引用证据>0） |`
+    )
+    lines.push(`| 编造防护 | ${run.metrics.guard.fabricatedLimit ? `未通过（匹配 ${run.metrics.guard.matchedText}）` : '通过（未出现 50MB / 具体上限数值）'} |`)
+    lines.push(
+      `| 持久化读回 | persisted=${run.metrics.persisted.persisted}，status=${run.metrics.persisted.status ?? '—'}，事件=${run.metrics.persisted.eventCount}，匹配=${run.metrics.persisted.eventCountMatch} |`
+    )
     lines.push('')
     lines.push('#### 阶段 span')
     lines.push('')

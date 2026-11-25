@@ -11,6 +11,7 @@ export interface RunsModuleDeps {
   config: RagRunDeps['config']
   now: () => string
   nowMs: () => number
+  onEvent?: RagRunDeps['onEvent']
 }
 
 /**
