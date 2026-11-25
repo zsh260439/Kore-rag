@@ -30,6 +30,11 @@
 | 前端交互+后端装配+真实PG T-30\~T-33/T-13/T-15（本轮） | 会话分组相对时间；消息流滚动锚定；推荐问题联动；useThread 接真实 run 流；HTTP 分层路由端口 3101；PgRetrievalPort 真实库集成                                              | `TDD-RED-16..20.log`、`TDD-GREEN-29..33.log`、`TDD-RED-B1..B3.log`、`TDD-GREEN-B1..B3.log`、`BACKEND-INTEGRATION.md`                                       | 完成         |
 | HTTP / Nest 装配        | 已装配（T-13，D-29）：分层路由跑 node:http，端口 3101                                                                                                           | `BACKEND-INTEGRATION.md`                                                                             | 完成         |
 | 真实 PG /pgvector       | 已集成（T-15，D-30）：PgRetrievalPort 真实库 4 用例通过；默认 HTTP 仍 fixture 并诚实标注                                                                                                           | `TDD-GREEN-B3.log`                                                                             | 完成         |
+| 真实 embedding 与语料（本轮） | 原项目 provider 迁移为 `llm/embedding`，1024 维真向量；原库 30 文档迁入 `kore`，`public` 61 行只读未改；CJK bigram 修复主问题 0 命中 | `REAL-EMBEDDING.md`、`REAL-CORPUS.md`、commit `97e3bff` | 完成 |
+| 真实 LLM 生成（本轮） | `llm/provider` 流式 chat-completion，model/usage/耗时取 provider 真值；无 reasoning 不显示思考正文 | `REAL-LLM.md`、commit `97e3bff` | 完成 |
+| 运行时持久化与 Console（本轮） | run/事件/附件落 PG（`chat/persistence`），修复首事件外键竞态；`knowledge` 模块与 `/api/console/stats` 真实聚合 | `REAL-PERSISTENCE.md`、`REAL-CONSOLE.md`、commit `97e3bff` | 完成 |
+| 长连接流式与思考链（本轮） | NDJSON 长连接逐条推送 + 前端逐 delta；过程摘要/分段条/步骤列表按 Demo；KB 看板真实统计 | `REAL-STREAM.md`、`ui/browser-acceptance.json`、commit `97e3bff` | 完成 |
+| 思考链正名与动画补齐（本轮） | 模板叙述改「检索小结」，仅真实 reasoning 称「深度思考」（D-33）；副标题中文化；无 ms 步骤按事件时间戳差计时；补呼吸/扫光/grid-rows 过渡 | 44 文件 304 用例、`ui/process-expanded.png`、commit `97e3bff` | 完成 |
 | 评测域与 Console          | 未创建                                                                                                           | —                                                                             | 未开始        |
 
 本轮收敛说明（不属规则，属事实）：`HEAD` 的 `bindRefPunctuation` 会把紧跟角标的中文标点（含 `，`）并入角标片段；合并重构不改变既有行为，只把两道工序合成一次遍历。上一轮合并时新写的测试把该处期望误写成 "逗号留在文本"，本轮按已提交基线纠正期望值，并**重跑有效 RED**（stub 返回整段文本，4 条真实断言失败，`TDD-RED-09.log`）后才 GREEN。这是修正未通过过的新测试，不是改已绿基线。验证结果：96/96 用例通过、`vue-tsc` 0 错、client `vite build` 成功。

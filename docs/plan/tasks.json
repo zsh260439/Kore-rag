@@ -304,12 +304,14 @@
         "T-17"
       ],
       "verify": [],
-      "status": "pending",
+      "status": "done",
       "evidence": [
-        "docs/ui-expected/modeswitch-expected.png"
+        "docs/ui-expected/modeswitch-expected.png",
+        "apps/client/src/components/chat/ModeSwitch.vue",
+        "docs/evidence/ui/process-expanded.png"
       ],
       "blockedBy": null,
-      "note": "D-31 三问已答：composer 内、锁定发灰（默认深度思考）、选择后瞬态小提示；Agentic 选项冻结期灰置；可写 Vue"
+      "note": "D-31 三问已答并实现：composer 内分段互斥、Agentic 冻结灰置加锁、深度思考文字开关与瞬态提示（顶部居中）"
     },
     {
       "id": "T-11",
@@ -354,9 +356,13 @@
       ],
       "verify": [],
       "status": "blocked",
-      "evidence": [],
-      "blockedBy": "dependsOn: T-11、T-15",
-      "note": "删除/重建后旧 run 仍可复现"
+      "evidence": [
+        "docs/evidence/REAL-STREAM.md",
+        "docs/evidence/REAL-PERSISTENCE.md",
+        "docs/evidence/ui/browser-acceptance.json"
+      ],
+      "blockedBy": "上传解析未实现；T-11 像素 diff 延期",
+      "note": "索引→流→引用→trace→历史已真实跑通并浏览器实测；上传→解析段仍缺，故整链未达成"
     },
     {
       "id": "T-13",

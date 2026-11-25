@@ -83,36 +83,25 @@
 
 * 停机卡 8 条见 `EXEC-LOG.md` §4；触发即停并请求确认，Agent 不取默认值。
 
-## 3. 当前真实状态（2026-11-23 22:10）
+## 3. 当前真实状态（2026-11-25 21:05）
 
-仓库 `C:\Users\123\Desktop\Kore-Rag`，分支 `main`，工作区干净；最近提交（新→旧，均为中文说明）：
-
-
+仓库 `C:\Users\123\Desktop\kore-rag`（Windows 大小写不敏感，`Kore-Rag` 为同一目录），分支 `main`；最近提交（新→旧，均为中文说明）：
 
 ```
-65c2041  修复：收敛过程事件归约，不从 narrative 事件反推过程 kind
-5ebf385  功能：会话分组相对时间、消息流滚动锚定、推荐问题联动并对接真实后端
-9a85899  功能：装配 T-13 HTTP 分层路由并接入 T-15 真实 PG/pgvector 检索端口
-91e0140  规范：登记 D-30 真实 PG 可达并解除 T-15
-7fe9c8f  规范：登记 D-29 批准提前装配并解除 T-13
+97e3bff  功能：迁移真实 embedding 与 LLM、PG 持久化与长连接流式，思考链正名并补齐 Demo 动画
+0e80211  验收：真实知识库问答实录、02 布局章节对齐与视觉基线截图
+137d7fb  前端：引用渲染与弹窗、ModeSwitch 分段互斥及消息布局视觉重做
+84c26d4  重构：D-32 模块自治布局下沉，默认路径切真实 PG BM25 与抽取式生成
 ...
 ```
 
-任务表快照（`tasks.json`，共 33 条）：**done 28 / pending 0 / blocked 5**。
+任务表快照（`tasks.json`，共 33 条）：**done 29 / pending 0 / blocked 4**（T-11 像素 diff、T-12 上传解析段、T-14 D-25、T-16 Agentic）。
 
-
-
-* 本轮 done：**T-30** 会话分组相对时间；**T-31** 消息流滚动锚定；**T-32** 推荐问题联动；**T-33** useThread 接真实 run 流；**T-13** HTTP 装配；**T-15** 真实 PG 集成。
-
-* 剩余 5 项均为 human-decision 阻塞，不要擅自解锁：T-10 ModeSwitch 三问、T-11、T-12、T-14 D-25、T-16 G-AGENTIC-START。
-
-* blocked：T-10 ModeSwitch 形态三问未答、T-11、T-12、T-14 D-25、T-16 G-AGENTIC-START。（T-13/T-15 已由 D-29/D-30 解除并完成）
-
-* `docs\ui-expected\modeswitch-expected.html/png` 三状态**未获用户确认**；确认前不写 ModeSwitch Vue 代码。
-
-* 侧栏收起轨道态与设置入口已由 T-26 接线；设置页为真实空态骨架，不搬假配置。
-
-* 本轮 smoke 重写的时间戳 /payload 噪声已撤回；日志 `TDD-GREEN-33.log` 保留真实运行结果。
+* 本轮已真实落地：真实 embedding（1024 维）+ 原项目语料 30 文档入 `kore`；真实 LLM 流式生成；run/事件/附件 PG 持久化；长连接 NDJSON 流式；KB/Console 真实统计；RAG 思考链（过程摘要 + 分段条 + 真实步骤）。
+* 思考链口径（D-33）：模板过程叙述标题为「检索小结」，只有真实 `reasoning.delta` 才称「深度思考」；无 ms 的步骤按真实事件时间戳差计时，未知仍显示 `—`。
+* 运行方式：Docker Desktop（`D:\DockerDesktop`）引擎与 `KoreAi-paradedb`/`KoreAi-redis` 容器需在跑；后端 `node node_modules/tsx/dist/cli.mjs scripts/start-server.ts`（3101，只读注入原项目 provider env），前端 `node apps/client/node_modules/vite/bin/vite.js apps/client --port 5173`。
+* 实测端到端 0.9–2.1s（首字 0.55–0.9s）；此前用户看到的长时间无响应是后端/数据库未启动所致，非生成耗时。
+* 仍未实现：真实上传解析、Agentic lane（冻结）、Web/mixed（D-25 未批）、T-11 像素级自动 diff。
 
 ## 4. 已完成产物
 
