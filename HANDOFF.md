@@ -88,6 +88,7 @@
 仓库 `C:\Users\123\Desktop\kore-rag`（Windows 大小写不敏感，`Kore-Rag` 为同一目录），分支 `main`；最近提交（新→旧，均为中文说明）：
 
 ```
+de71fa3  工程：新增 components.json 并项目级安装 shadcn-vue 官方 Skill
 5d41da6  重构：思考链与侧栏改用 shadcn-vue 官方 Trace 与 scroll-fade，清除自设计样式
 d265785  修正：scroll-fade 改为内容遮罩实现，撤回自行决定的配色与行样式
 51cc838  重构：思考链改 Chain of Thought 结构，侧栏改 scroll-fade 渐隐列表
