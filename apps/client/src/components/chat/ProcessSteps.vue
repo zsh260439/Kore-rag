@@ -1,61 +1,59 @@
 <template>
   <div class="proc" :class="{ bare: bare, folded: !bare && collapsed }">
-    <button
-      v-if="!bare"
-      type="button"
-      class="proc-sum"
-      :aria-expanded="!collapsed"
-      @click="collapsed = !collapsed"
-    >
-      <AppIcon name="i-chev" class="chev" :class="{ open: !collapsed }" />
-      <AppIcon name="i-spark" class="sic" />
-      <span class="pl">{{ `思考过程 · ${steps.length} 步` }}</span>
-      <span v-if="status === 'run'" class="dots live">
-        <i v-for="d in 3" :key="d" />
-      </span>
-      <span class="pbar">
-        <i
-          v-for="(seg, index) in segments"
-          :key="index"
-          :data-kind="seg.kind"
-          :style="{ width: `${seg.width}px` }"
-          :title="seg.tip"
-        />
-      </span>
-    </button>
+    <Collapsible :open="bare || !collapsed" @update:open="onPanelOpen">
+      <CollapsibleTrigger v-if="!bare" class="proc-sum" :aria-expanded="!collapsed">
+        <AppIcon name="i-chev" class="chev" :class="{ open: !collapsed }" />
+        <AppIcon name="i-spark" class="sic" />
+        <span class="pl">{{ `思考过程 · ${steps.length} 步` }}</span>
+        <span v-if="status === 'run'" class="dots live">
+          <i v-for="d in 3" :key="d" />
+        </span>
+        <span class="pbar">
+          <i
+            v-for="(seg, index) in segments"
+            :key="index"
+            :data-kind="seg.kind"
+            :style="{ width: `${seg.width}px` }"
+            :title="seg.tip"
+          />
+        </span>
+      </CollapsibleTrigger>
 
-    <div class="proc-body-box">
-      <div class="pb-in">
-        <div
-          v-for="step in steps"
-          :key="step.id"
-          class="step"
-          :class="[`state-${step.state}`, `type-${step.type}`, { open: step.open }]"
-        >
-          <button type="button" class="st-h" :aria-expanded="step.open" @click="toggle(step)">
-            <AppIcon name="i-chev" class="chev" :class="{ open: step.open }" />
-            <AppIcon :name="step.icon" class="sic" />
-            <b>{{ step.title }}</b>
-            <span v-if="step.sub" class="st-q">{{ step.sub }}</span>
-            <span class="st-m">
-              <span v-if="step.state === 'run'" class="dots"><i v-for="d in 3" :key="d" /></span>
-              <span v-else>{{ formatMs(step.ms) }}</span>
-            </span>
-          </button>
-          <div class="st-b">
-            <div class="st-b-in">
-              <p v-if="step.text" class="st-in">{{ step.text }}</p>
-              <div v-if="step.payload.length" class="tool-p">
-                <div v-for="row in step.payload" :key="row.label" class="tp-r">
-                  <span>{{ row.label }}</span>
-                  <span>{{ row.value }}</span>
+      <CollapsibleContent class="proc-body-box">
+        <div class="pb-in">
+          <Collapsible
+            v-for="step in steps"
+            :key="step.id"
+            :open="!!step.open"
+            class="step"
+            :class="[`state-${step.state}`, `type-${step.type}`]"
+            @update:open="step.open = $event"
+          >
+            <CollapsibleTrigger class="st-h" :aria-expanded="!!step.open">
+              <AppIcon name="i-chev" class="chev" :class="{ open: !!step.open }" />
+              <AppIcon :name="step.icon" class="sic" />
+              <b>{{ step.title }}</b>
+              <span v-if="step.sub" class="st-q">{{ step.sub }}</span>
+              <span class="st-m">
+                <span v-if="step.state === 'run'" class="dots"><i v-for="d in 3" :key="d" /></span>
+                <span v-else>{{ formatMs(step.ms) }}</span>
+              </span>
+            </CollapsibleTrigger>
+            <CollapsibleContent class="st-b">
+              <div class="st-b-in">
+                <p v-if="step.text" class="st-in">{{ step.text }}</p>
+                <div v-if="step.payload.length" class="tool-p">
+                  <div v-for="row in step.payload" :key="row.label" class="tp-r">
+                    <span>{{ row.label }}</span>
+                    <span>{{ row.value }}</span>
+                  </div>
                 </div>
               </div>
-            </div>
-          </div>
+            </CollapsibleContent>
+          </Collapsible>
         </div>
-      </div>
-    </div>
+      </CollapsibleContent>
+    </Collapsible>
   </div>
 </template>
 
@@ -63,6 +61,9 @@
 import { computed, ref } from 'vue'
 import type { RunStatus } from '@kore/share-type'
 import AppIcon from '../ui/AppIcon.vue'
+import Collapsible from '../ui/collapsible/Collapsible.vue'
+import CollapsibleContent from '../ui/collapsible/CollapsibleContent.vue'
+import CollapsibleTrigger from '../ui/collapsible/CollapsibleTrigger.vue'
 import { formatMs, procSegments, type ProcessStep } from '../../process/process-steps'
 
 const props = defineProps<{ steps: ProcessStep[]; status: RunStatus }>()
@@ -71,8 +72,8 @@ const collapsed = ref(false)
 const segments = computed(() => procSegments(props.steps))
 const bare = computed(() => props.steps.length <= 1)
 
-function toggle(step: ProcessStep): void {
-  step.open = !step.open
+function onPanelOpen(open: boolean): void {
+  if (!bare.value) collapsed.value = !open
 }
 </script>
 
@@ -147,7 +148,7 @@ function toggle(step: ProcessStep): void {
   grid-template-rows: 1fr;
   transition: grid-template-rows 0.3s cubic-bezier(0.25, 1, 0.5, 1);
 }
-.proc.folded:not(.bare) .proc-body-box {
+.proc-body-box[data-state='closed'] {
   grid-template-rows: 0fr;
 }
 .proc-body-box > .pb-in {
@@ -268,7 +269,7 @@ function toggle(step: ProcessStep): void {
   grid-template-rows: 0fr;
   transition: grid-template-rows 0.28s cubic-bezier(0.25, 1, 0.5, 1);
 }
-.step.open .st-b {
+.st-b[data-state='open'] {
   grid-template-rows: 1fr;
 }
 .st-b-in {

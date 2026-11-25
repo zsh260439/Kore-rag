@@ -1,12 +1,14 @@
 <template>
-  <Teleport to="body">
-    <div
-      v-if="position"
-      ref="popEl"
-      class="fixed z-[75] w-[340px] rounded-r3 border border-line2 bg-panel px-3 py-[11px] shadow-sh3"
-      :style="{ left: `${position.left}px`, top: `${position.top}px` }"
-      role="dialog"
-      aria-label="引用详情"
+  <Popover :open="true" :modal="false" @update:open="onOpenChange">
+    <PopoverContent
+      :reference="anchor ?? undefined"
+      side="bottom"
+      align="start"
+      :side-offset="6"
+      :collision-padding="12"
+      content-class="w-[340px] px-3 py-[11px]"
+      @pointer-down-outside="emit('close')"
+      @escape-key-down="emit('close')"
     >
       <div class="mb-1.5 flex items-center gap-[7px] text-[11.5px] text-ink4">
         <b class="min-w-0 truncate font-medium text-ink2">{{ title }}</b>
@@ -30,22 +32,21 @@
           @click="expanded = !expanded"
         >{{ expanded ? '收起' : '查看原文' }}</button>
       </div>
-    </div>
-  </Teleport>
+    </PopoverContent>
+  </Popover>
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import type { MessageCitation } from '../../types/thread'
 import { citationMeta, citationTitle } from '../../utils/citations'
-import { computePopPosition } from '../../utils/citation-popover'
+import Popover from '../ui/popover/Popover.vue'
+import PopoverContent from '../ui/popover/PopoverContent.vue'
 
 const props = defineProps<{ citation: MessageCitation; anchor: HTMLElement | null }>()
 const emit = defineEmits<{ close: [] }>()
 
-const popEl = ref<HTMLElement | null>(null)
 const expanded = ref(false)
-const position = ref<{ left: number; top: number } | null>(null)
 
 const title = computed(() => citationTitle(props.citation))
 const meta = computed(() => citationMeta(props.citation))
@@ -56,44 +57,15 @@ const scoreLabel = computed(() =>
   props.citation.score === null ? 'score —' : `score ${props.citation.score.toFixed(2)}`
 )
 
-function reposition(): void {
-  if (!props.anchor) return
-  const rect = props.anchor.getBoundingClientRect()
-  const next = computePopPosition(
-    { left: rect.left, top: rect.top, bottom: rect.bottom },
-    { width: window.innerWidth, height: window.innerHeight },
-    popEl.value?.offsetHeight
-  )
-  position.value = { left: next.left, top: next.top }
+/** 受控 open 恒为 true；父级 v-if 负责卸载，关闭时只向外抛事件。 */
+function onOpenChange(open: boolean): void {
+  if (!open) emit('close')
 }
-
-function onDocumentDown(event: MouseEvent): void {
-  const target = event.target as Node
-  if (popEl.value?.contains(target)) return
-  if (props.anchor?.contains(target)) return
-  emit('close')
-}
-
-function onKeydown(event: KeyboardEvent): void {
-  if (event.key === 'Escape') emit('close')
-}
-
-onMounted(() => {
-  document.addEventListener('mousedown', onDocumentDown)
-  document.addEventListener('keydown', onKeydown)
-  void nextTick(reposition)
-})
-
-onBeforeUnmount(() => {
-  document.removeEventListener('mousedown', onDocumentDown)
-  document.removeEventListener('keydown', onKeydown)
-})
 
 watch(
   () => props.citation.n,
   () => {
     expanded.value = false
-    void nextTick(reposition)
   }
 )
 </script>

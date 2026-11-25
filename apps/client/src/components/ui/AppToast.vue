@@ -1,18 +1,25 @@
 <template>
-  <div class="pointer-events-none fixed left-1/2 top-[64px] z-[90] flex -translate-x-1/2 flex-col items-center gap-2">
-    <div
-      v-for="item in toasts"
-      :key="item.id"
-      class="flex items-center gap-2 rounded-full bg-[#202a30] px-3.5 py-[9px] text-[12.5px] text-[#f3f3ef] shadow-composer"
-      role="status"
-    >
-      {{ item.text }}
-    </div>
-  </div>
+  <Toaster
+    position="top-center"
+    :duration="TOAST_DURATION_MS"
+    :offset="64"
+    :toast-options="{ classes: { toast: 'kore-toast' } }"
+  />
 </template>
 
 <script setup lang="ts">
-import type { ToastItem } from '../../composables/use-toast'
-
-defineProps<{ toasts: ToastItem[] }>()
+import { Toaster } from 'vue-sonner'
+import { TOAST_DURATION_MS } from '../../composables/use-toast'
 </script>
+
+<style>
+.kore-toast {
+  background: #202a30 !important;
+  color: #f3f3ef !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  padding: 9px 14px !important;
+  font-size: 12.5px !important;
+  box-shadow: var(--shadow-composer) !important;
+}
+</style>

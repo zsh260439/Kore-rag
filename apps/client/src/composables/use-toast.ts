@@ -1,24 +1,13 @@
-import { ref } from 'vue'
+import { toast } from 'vue-sonner'
 
-export interface ToastItem {
-  id: number
-  text: string
-}
+/** 与 Demo 对齐的短提示时长：约 2.2s 自动消失，不抢焦点。 */
+export const TOAST_DURATION_MS = 2200
 
-const AUTO_CLOSE_MS = 2200
-
-/** 轻量 toast 队列：每条独立计时，约 2.2s 自动关闭，不抢焦点。 */
+/** 轻量提示入口：只做参数约定，队列与离场动画交给 vue-sonner。 */
 export function useToast() {
-  const toasts = ref<ToastItem[]>([])
-  let sequence = 0
-
-  function push(text: string) {
-    const id = (sequence += 1)
-    toasts.value.push({ id, text })
-    setTimeout(() => {
-      toasts.value = toasts.value.filter((item) => item.id !== id)
-    }, AUTO_CLOSE_MS)
+  function push(text: string): void {
+    toast(text, { duration: TOAST_DURATION_MS })
   }
 
-  return { toasts, push }
+  return { push }
 }

@@ -26,7 +26,7 @@
     <WorkspacePage v-else-if="view === 'set'" view="set" />
     <EvalConsole v-else @exit="go('chat')" />
 
-    <AppToast :toasts="toasts" />
+    <AppToast />
   </div>
 </template>
 
@@ -52,7 +52,7 @@ const gridClass = computed(() => {
   return collapsed.value ? 'grid-cols-[64px_minmax(0,1fr)]' : 'grid-cols-[236px_minmax(0,1fr)]'
 })
 
-const { toasts, push } = useToast()
+const { push } = useToast()
 provide('toastPush', push)
 
 active.value.messages.push(...inject<ThreadMessage[]>('demoSeed', []))
