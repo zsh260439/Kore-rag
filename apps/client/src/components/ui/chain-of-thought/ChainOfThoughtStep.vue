@@ -1,10 +1,7 @@
 <template>
-  <div class="cot-step relative flex gap-3 pb-3 last:pb-0">
-    <span class="cot-rail absolute top-6 bottom-0 left-[11px] w-px bg-line2" aria-hidden="true" />
-    <span
-      class="relative z-1 mt-[3px] grid size-[23px] shrink-0 place-items-center rounded-full border border-line2 bg-panel"
-      :class="state === 'run' ? 'text-accent' : 'text-ink4'"
-    >
+  <div class="cot-step relative flex gap-2.5 pb-2 last:pb-0">
+    <span class="cot-rail absolute top-[22px] bottom-0 left-[6px] w-px bg-line2" aria-hidden="true" />
+    <span class="relative z-1 mt-[5px] shrink-0 text-ink4">
       <slot name="icon" />
     </span>
 

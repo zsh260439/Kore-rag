@@ -49,10 +49,10 @@
                   <div class="st-b-in">
                     <p v-if="step.text" class="st-in">{{ step.text }}</p>
                     <ChainOfThoughtResults v-if="step.payload.length">
-                      <span v-for="row in step.payload" :key="row.label" class="tp-chip">
-                        <span class="tp-k">{{ row.label }}</span>
-                        <span class="tp-v">{{ row.value }}</span>
-                      </span>
+                      <div v-for="row in step.payload" :key="row.label" class="tp-r">
+                        <span>{{ row.label }}</span>
+                        <span>{{ row.value }}</span>
+                      </div>
                     </ChainOfThoughtResults>
                   </div>
                 </CollapsibleContent>
@@ -202,10 +202,6 @@ function onPanelOpen(open: boolean): void {
   color: var(--color-ink4);
   font-variant-numeric: tabular-nums;
 }
-.state-run :deep(.cot-step) > span:first-of-type {
-  border-color: var(--color-accent);
-}
-
 .st-b {
   display: grid;
   grid-template-rows: 0fr;
@@ -226,29 +222,23 @@ function onPanelOpen(open: boolean): void {
   transition: opacity 0.3s ease 0.08s, transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .st-in {
-  margin: 6px 0 0;
-  padding: 9px 11px;
-  border-radius: 8px;
-  background: var(--color-hover2);
-  font-size: 13px;
-  line-height: 1.75;
+  padding: 6px 0;
+  font-size: 13.5px;
+  line-height: 1.8;
   color: var(--color-ink3);
   white-space: pre-wrap;
 }
-.tp-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 8px;
-  border: 1px solid var(--color-line);
-  border-radius: 999px;
-  background: var(--color-panel);
-  font-size: 11.5px;
+.tp-r {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 0;
+  font-size: 12.5px;
 }
-.tp-k {
+.tp-r span:first-child {
   color: var(--color-ink4);
 }
-.tp-v {
+.tp-r span:last-child {
   color: var(--color-ink2);
   font-variant-numeric: tabular-nums;
 }
