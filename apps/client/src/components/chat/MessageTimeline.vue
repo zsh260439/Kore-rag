@@ -2,7 +2,7 @@
   <div class="relative flex min-h-0 flex-1">
     <div
       ref="box"
-      class="h-full min-w-0 flex-1 overflow-y-auto pt-1.5 pb-1 [mask-image:linear-gradient(180deg,#000_0,#000_calc(100%-26px),rgba(0,0,0,0.06)_100%)]"
+      class="min-h-0 min-w-0 flex-1 overflow-y-auto pt-1.5 pb-1 [mask-image:linear-gradient(180deg,#000_0,#000_calc(100%-26px),rgba(0,0,0,0.06)_100%)]"
       @scroll="onScroll"
       @wheel="onWheel"
       @touchstart="onTouchStart"

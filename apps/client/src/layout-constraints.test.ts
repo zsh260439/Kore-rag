@@ -25,7 +25,9 @@ describe('LAYOUT-001 视口高度约束', () => {
 
   it('消息滚动容器自身可滚动而非撑高父级', () => {
     const template = read('components/chat/MessageTimeline.vue').split('<script')[0]
+    expect(template).not.toMatch(/class="h-full/)
     expect(template).toMatch(/min-h-0/)
+    expect(template).toMatch(/flex-1/)
     expect(template).toMatch(/overflow-y-auto/)
   })
 
