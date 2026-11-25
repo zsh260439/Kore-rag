@@ -142,11 +142,11 @@ function onPanelOpen(open: boolean): void {
   opacity: 1;
 }
 
-/* 折叠/展开走 grid-rows 过渡（Demo：原地切 class，不重建 DOM） */
+/* 折叠/展开走 grid-rows + 透明度 + 轻微位移，避免"硬切" */
 .proc-body-box {
   display: grid;
   grid-template-rows: 1fr;
-  transition: grid-template-rows 0.3s cubic-bezier(0.25, 1, 0.5, 1);
+  transition: grid-template-rows 0.42s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .proc-body-box[data-state='closed'] {
   grid-template-rows: 0fr;
@@ -156,10 +156,18 @@ function onPanelOpen(open: boolean): void {
 }
 .pb-in {
   padding: 3px 0 1px;
+  opacity: 1;
+  transform: none;
+  transition: opacity 0.3s ease 0.06s, transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.proc-body-box[data-state='closed'] > .pb-in {
+  opacity: 0;
+  transform: translateY(-4px);
+  transition-delay: 0s;
 }
 .step {
   margin: 0 0 2px;
-  animation: step-rise 0.5s cubic-bezier(0.25, 1, 0.5, 1) both;
+  animation: step-rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 @keyframes step-rise {
   0% {
@@ -181,12 +189,12 @@ function onPanelOpen(open: boolean): void {
   height: 31px;
   width: 100%;
   padding: 0 9px 0 8px;
-  border-radius: 9px;
+  border-radius: 8px;
   text-align: left;
   transition: background 0.22s, color 0.22s;
 }
 .step.state-run .st-h {
-  background: linear-gradient(90deg, rgb(23 107 117 / 0.075) 0%, rgb(23 107 117 / 0.014) 58%, transparent 100%);
+  background: var(--color-hover2);
 }
 .st-h .sic {
   width: 13.5px;
@@ -267,7 +275,7 @@ function onPanelOpen(open: boolean): void {
 .st-b {
   display: grid;
   grid-template-rows: 0fr;
-  transition: grid-template-rows 0.28s cubic-bezier(0.25, 1, 0.5, 1);
+  transition: grid-template-rows 0.4s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .st-b[data-state='open'] {
   grid-template-rows: 1fr;
@@ -278,16 +286,30 @@ function onPanelOpen(open: boolean): void {
   padding-left: 16px;
   border-left: 1px solid var(--color-line2);
   max-width: min(100%, 615px);
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity 0.22s ease, transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.st-b[data-state='open'] > .st-b-in {
+  opacity: 1;
+  transform: none;
+  transition: opacity 0.3s ease 0.08s, transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .st-in {
-  padding: 6px 0;
-  font-size: 13.5px;
-  line-height: 1.8;
+  margin: 6px 0;
+  padding: 9px 11px;
+  border-radius: 8px;
+  background: var(--color-hover2);
+  font-size: 13px;
+  line-height: 1.75;
   color: var(--color-ink3);
   white-space: pre-wrap;
 }
 .tool-p {
-  padding: 6px 0;
+  margin: 6px 0;
+  padding: 7px 11px;
+  border-radius: 8px;
+  background: var(--color-hover2);
 }
 .tp-r {
   display: flex;
@@ -334,9 +356,16 @@ function onPanelOpen(open: boolean): void {
     color: var(--color-ink2);
   }
   .proc-body-box,
+  .pb-in,
   .st-b,
+  .st-b-in,
   .pbar i {
     transition: none;
+  }
+  .pb-in,
+  .st-b-in {
+    opacity: 1;
+    transform: none;
   }
 }
 </style>

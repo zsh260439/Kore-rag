@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-11-25T14:35:09.044Z",
+  "capturedAt": "2026-11-25T14:58:26.171Z",
   "frontendUrl": "http://localhost:5173",
   "backendUrl": "http://localhost:3102",
   "question": "接口版本与兼容规则",
@@ -28,7 +28,7 @@
       {
         "title": "混合检索",
         "state": "state-done",
-        "ms": "224ms",
+        "ms": "239ms",
         "open": false
       },
       {
@@ -40,7 +40,7 @@
       {
         "title": "生成回答",
         "state": "state-done",
-        "ms": "1303ms",
+        "ms": "1299ms",
         "open": false
       }
     ],
@@ -71,7 +71,7 @@
       {
         "title": "混合检索",
         "state": "state-done",
-        "ms": "224ms",
+        "ms": "239ms",
         "open": false
       },
       {
@@ -83,7 +83,7 @@
       {
         "title": "生成回答",
         "state": "state-done",
-        "ms": "1303ms",
+        "ms": "1299ms",
         "open": false
       }
     ],
@@ -91,7 +91,7 @@
   },
   "observations": [
     {
-      "at": 1795617304338,
+      "at": 1795618701457,
       "snapshot": {
         "answer": "固定流程 · 单次知识库检索（knowledge）\n已检索获得 48 条候选，保留 4 条证据。\n已取得可用证据，本轮未配置证据需求，因此只做证据保留，不做覆盖判定。\n引用文档：API-SPEC-001-接口版本与兼容、API-SPEC-004-认证与密钥管理、CACHE-DESIGN-003-限流与熔断、API-SPEC-003-限流配额说明。",
         "summary": "思考过程 · 6 步",
@@ -117,7 +117,7 @@
           {
             "title": "混合检索",
             "state": "state-done",
-            "ms": "224ms",
+            "ms": "239ms",
             "open": false
           },
           {
@@ -137,9 +137,9 @@
       }
     },
     {
-      "at": 1795617305104,
+      "at": 1795618702226,
       "snapshot": {
-        "answer": "固定流程 · 单次知识库检索（knowledge）\n已检索获得 48 条候选，保留 4 条证据。\n已取得可用证据，本轮未配置证据需求，因此只做证据保留，不做覆盖判定。\n引用文档：API-SPEC-001-接口版本与兼容、API-SPEC-004-认证与密钥管理、CACHE-DESIGN-003-限流与熔断、API-SPEC-003-限流配额说明。\n接口版本与兼容规则如下：\n- 对外接口采用 URL 版本号，版本一旦发布不得做破坏性变更 [1]。\n- 路径形如 /v1/、/v2/ [1]。\n- 新增可选字段不算破坏性变更 [1]。\n- 删除字段、修改字段类型、收紧取值范围属于破坏性变更，必须升大版本 [1]。\n- 弃用流程：发布弃用公告，标注弃用日期；旧版本至少保留 6 个月；6 个月后返回 410 Gone，不再返回兼容逻辑 [1]。\n- 字段命名统一蛇形命名（snake_case）；同一含义在不同版本中不得改名 [1]。\n- 版本记录：v1.1 202",
+        "answer": "固定流程 · 单次知识库检索（knowledge）\n已检索获得 48 条候选，保留 4 条证据。\n已取得可用证据，本轮未配置证据需求，因此只做证据保留，不做覆盖判定。\n引用文档：API-SPEC-001-接口版本与兼容、API-SPEC-004-认证与密钥管理、CACHE-DESIGN-003-限流与熔断、API-SPEC-003-限流配额说明。\n接口版本与兼容规则如下：\n- 对外接口采用 URL 版本号，版本一旦发布不得做破坏性变更 [1]。\n- 路径形如 /v1/、/v2/ [1]。\n- 新增可选字段不算破坏性变更 [1]。\n- 删除字段、修改字段类型、收紧取值范围属于破坏性变更，必须升大版本 [1]。\n- 弃用流程：发布弃用公告，标注弃用日期；旧版本至少保留 6 个月；6 个月后返回 410 Gone，不再返回兼容逻辑 [1]。\n- 字段命名统一蛇形命名（snake_case）；同一含义在不同版本中不得改名 [1]。\n- 版本记录：v1.1 2026-09-08，",
         "summary": "思考过程 · 6 步",
         "steps": [
           {
@@ -163,7 +163,7 @@
           {
             "title": "混合检索",
             "state": "state-done",
-            "ms": "224ms",
+            "ms": "239ms",
             "open": false
           },
           {
@@ -183,7 +183,7 @@
       }
     },
     {
-      "at": 1795617305805,
+      "at": 1795618702930,
       "snapshot": {
         "answer": "固定流程 · 单次知识库检索（knowledge）\n已检索获得 48 条候选，保留 4 条证据。\n已取得可用证据，本轮未配置证据需求，因此只做证据保留，不做覆盖判定。\n引用文档：API-SPEC-001-接口版本与兼容、API-SPEC-004-认证与密钥管理、CACHE-DESIGN-003-限流与熔断、API-SPEC-003-限流配额说明。\n接口版本与兼容规则如下：\n- 对外接口采用 URL 版本号，版本一旦发布不得做破坏性变更 [1]。\n- 路径形如 /v1/、/v2/ [1]。\n- 新增可选字段不算破坏性变更 [1]。\n- 删除字段、修改字段类型、收紧取值范围属于破坏性变更，必须升大版本 [1]。\n- 弃用流程：发布弃用公告，标注弃用日期；旧版本至少保留 6 个月；6 个月后返回 410 Gone，不再返回兼容逻辑 [1]。\n- 字段命名统一蛇形命名（snake_case）；同一含义在不同版本中不得改名 [1]。\n- 版本记录：v1.1 2026-09-08，弃用保留期由 3 个月延长为 6 个月 [1]。\nAPI-SPEC-001-接口版本与兼容\n接口版本与兼容 · 修订 ff773194-c4b2-4407-95f5-e96c8b3df962 · 索引 20000000-0000-4000-8000-000000000001 · 5cd2f9b1-1d8b-4a22-aebd-a98b06ce18a3\n接口版本与兼容\n\n概述\n\n对外接口采用 URL 版本号，版本一旦发布不得做破坏性变更。\n\n版本规则\n\n路径形如 /v1/、/v2/。 新增可选字段不算破坏性变更。 删除字段、修改字段类型、收紧取值范围属于破坏性变更，必须升大版本。\n\n弃用流程\n\n发布弃用公告，标注弃用日期。 旧版本至少保留 6 个月。 6 个月后返回 410 Gone，不再返回兼容逻辑。\n\n字段命名\n\n统一蛇形命名（snake_case）。同一含义在不同版本中不得改名。\n\n版本记录\n\nv1.1 2026-09-08：弃用保留期由 3 个月延长为 6 个月。",
         "summary": "思考过程 · 6 步",
@@ -209,7 +209,7 @@
           {
             "title": "混合检索",
             "state": "state-done",
-            "ms": "224ms",
+            "ms": "239ms",
             "open": false
           },
           {
@@ -221,7 +221,7 @@
           {
             "title": "生成回答",
             "state": "state-done",
-            "ms": "1303ms",
+            "ms": "1299ms",
             "open": false
           }
         ],
@@ -229,7 +229,7 @@
       }
     },
     {
-      "at": 1795617306507,
+      "at": 1795618703631,
       "snapshot": {
         "answer": "固定流程 · 单次知识库检索（knowledge）\n已检索获得 48 条候选，保留 4 条证据。\n已取得可用证据，本轮未配置证据需求，因此只做证据保留，不做覆盖判定。\n引用文档：API-SPEC-001-接口版本与兼容、API-SPEC-004-认证与密钥管理、CACHE-DESIGN-003-限流与熔断、API-SPEC-003-限流配额说明。\n接口版本与兼容规则如下：\n- 对外接口采用 URL 版本号，版本一旦发布不得做破坏性变更 [1]。\n- 路径形如 /v1/、/v2/ [1]。\n- 新增可选字段不算破坏性变更 [1]。\n- 删除字段、修改字段类型、收紧取值范围属于破坏性变更，必须升大版本 [1]。\n- 弃用流程：发布弃用公告，标注弃用日期；旧版本至少保留 6 个月；6 个月后返回 410 Gone，不再返回兼容逻辑 [1]。\n- 字段命名统一蛇形命名（snake_case）；同一含义在不同版本中不得改名 [1]。\n- 版本记录：v1.1 2026-09-08，弃用保留期由 3 个月延长为 6 个月 [1]。\nAPI-SPEC-001-接口版本与兼容\n接口版本与兼容 · 修订 ff773194-c4b2-4407-95f5-e96c8b3df962 · 索引 20000000-0000-4000-8000-000000000001 · 5cd2f9b1-1d8b-4a22-aebd-a98b06ce18a3\n接口版本与兼容\n\n概述\n\n对外接口采用 URL 版本号，版本一旦发布不得做破坏性变更。\n\n版本规则\n\n路径形如 /v1/、/v2/。 新增可选字段不算破坏性变更。 删除字段、修改字段类型、收紧取值范围属于破坏性变更，必须升大版本。\n\n弃用流程\n\n发布弃用公告，标注弃用日期。 旧版本至少保留 6 个月。 6 个月后返回 410 Gone，不再返回兼容逻辑。\n\n字段命名\n\n统一蛇形命名（snake_case）。同一含义在不同版本中不得改名。\n\n版本记录\n\nv1.1 2026-09-08：弃用保留期由 3 个月延长为 6 个月。",
         "summary": "思考过程 · 6 步",
@@ -255,7 +255,7 @@
           {
             "title": "混合检索",
             "state": "state-done",
-            "ms": "224ms",
+            "ms": "239ms",
             "open": false
           },
           {
@@ -267,7 +267,7 @@
           {
             "title": "生成回答",
             "state": "state-done",
-            "ms": "1303ms",
+            "ms": "1299ms",
             "open": false
           }
         ],
@@ -275,7 +275,7 @@
       }
     },
     {
-      "at": 1795617307208,
+      "at": 1795618704334,
       "snapshot": {
         "answer": "固定流程 · 单次知识库检索（knowledge）\n已检索获得 48 条候选，保留 4 条证据。\n已取得可用证据，本轮未配置证据需求，因此只做证据保留，不做覆盖判定。\n引用文档：API-SPEC-001-接口版本与兼容、API-SPEC-004-认证与密钥管理、CACHE-DESIGN-003-限流与熔断、API-SPEC-003-限流配额说明。\n接口版本与兼容规则如下：\n- 对外接口采用 URL 版本号，版本一旦发布不得做破坏性变更 [1]。\n- 路径形如 /v1/、/v2/ [1]。\n- 新增可选字段不算破坏性变更 [1]。\n- 删除字段、修改字段类型、收紧取值范围属于破坏性变更，必须升大版本 [1]。\n- 弃用流程：发布弃用公告，标注弃用日期；旧版本至少保留 6 个月；6 个月后返回 410 Gone，不再返回兼容逻辑 [1]。\n- 字段命名统一蛇形命名（snake_case）；同一含义在不同版本中不得改名 [1]。\n- 版本记录：v1.1 2026-09-08，弃用保留期由 3 个月延长为 6 个月 [1]。\nAPI-SPEC-001-接口版本与兼容\n接口版本与兼容 · 修订 ff773194-c4b2-4407-95f5-e96c8b3df962 · 索引 20000000-0000-4000-8000-000000000001 · 5cd2f9b1-1d8b-4a22-aebd-a98b06ce18a3\n接口版本与兼容\n\n概述\n\n对外接口采用 URL 版本号，版本一旦发布不得做破坏性变更。\n\n版本规则\n\n路径形如 /v1/、/v2/。 新增可选字段不算破坏性变更。 删除字段、修改字段类型、收紧取值范围属于破坏性变更，必须升大版本。\n\n弃用流程\n\n发布弃用公告，标注弃用日期。 旧版本至少保留 6 个月。 6 个月后返回 410 Gone，不再返回兼容逻辑。\n\n字段命名\n\n统一蛇形命名（snake_case）。同一含义在不同版本中不得改名。\n\n版本记录\n\nv1.1 2026-09-08：弃用保留期由 3 个月延长为 6 个月。",
         "summary": "思考过程 · 6 步",
@@ -301,7 +301,7 @@
           {
             "title": "混合检索",
             "state": "state-done",
-            "ms": "224ms",
+            "ms": "239ms",
             "open": false
           },
           {
@@ -313,7 +313,7 @@
           {
             "title": "生成回答",
             "state": "state-done",
-            "ms": "1303ms",
+            "ms": "1299ms",
             "open": false
           }
         ],
@@ -354,10 +354,10 @@
     ]
   },
   "stream": {
-    "requestId": "20892.101",
+    "requestId": "8792.103",
     "lineCount": 201,
-    "head": "{\"v\":1,\"runId\":\"run-queue-48\",\"seq\":1,\"type\":\"run.accepted\",\"occurredAt\":\"2026-11-25T14:35:03.643Z\",\"data\":{\"mode\":\"rag\",\"think\":true,\"web\":false,\"rewrite\":false,\"configVersion\":1,\"indexVersions\":[\"20000000-0000-4000-8000-000000000001\"],\"promptVersion\":\"prompt-v1\",\"narrativeVersion\":\"narrative-v1\"}}",
-    "tail": "e\":\"API-SPEC-001-接口版本与兼容\",\"score\":82.51356506347656}],\"citationErrors\":[]}}\n{\"v\":1,\"runId\":\"run-queue-48\",\"seq\":200,\"type\":\"stream.metrics\",\"occurredAt\":\"2026-11-25T14:35:05.170Z\",\"data\":{\"chunks\":185,\"batches\":null,\"chars\":291,\"ms\":676,\"rate\":430.47,\"peak\":291}}\n{\"v\":1,\"runId\":\"run-queue-48\",\"seq\":201,\"type\":\"run.completed\",\"occurredAt\":\"2026-11-25T14:35:05.170Z\",\"data\":{\"status\":\"ok\",\"stopReason\":null,\"savedTextLength\":291,\"messageId\":null,\"partialMessageId\":null,\"metrics\":{\"retrievalAttempts\":1,\"agentToolCalls\":0,\"selfCheckCount\":0,\"reasoningEventCount\":0,\"reasoningMs\":null},\"error\":null}}\n"
+    "head": "{\"v\":1,\"runId\":\"run-queue-54\",\"seq\":1,\"type\":\"run.accepted\",\"occurredAt\":\"2026-11-25T14:58:20.759Z\",\"data\":{\"mode\":\"rag\",\"think\":true,\"web\":false,\"rewrite\":false,\"configVersion\":1,\"indexVersions\":[\"20000000-0000-4000-8000-000000000001\"],\"promptVersion\":\"prompt-v1\",\"narrativeVersion\":\"narrative-v1\"}}",
+    "tail": "e\":\"API-SPEC-001-接口版本与兼容\",\"score\":82.51356506347656}],\"citationErrors\":[]}}\n{\"v\":1,\"runId\":\"run-queue-54\",\"seq\":200,\"type\":\"stream.metrics\",\"occurredAt\":\"2026-11-25T14:58:22.299Z\",\"data\":{\"chunks\":185,\"batches\":null,\"chars\":291,\"ms\":557,\"rate\":522.44,\"peak\":291}}\n{\"v\":1,\"runId\":\"run-queue-54\",\"seq\":201,\"type\":\"run.completed\",\"occurredAt\":\"2026-11-25T14:58:22.299Z\",\"data\":{\"status\":\"ok\",\"stopReason\":null,\"savedTextLength\":291,\"messageId\":null,\"partialMessageId\":null,\"metrics\":{\"retrievalAttempts\":1,\"agentToolCalls\":0,\"selfCheckCount\":0,\"reasoningEventCount\":0,\"reasoningMs\":null},\"error\":null}}\n"
   },
   "network": [
     {
@@ -367,32 +367,17 @@
     },
     {
       "phase": "response",
-      "url": "http://localhost:5173/src/components/ui/AppIcon.vue",
-      "status": 200
-    },
-    {
-      "phase": "response",
-      "url": "http://localhost:5173/src/components/layout/SidebarNavItem.vue",
-      "status": 200
-    },
-    {
-      "phase": "response",
       "url": "http://localhost:5173/src/composables/use-suggestion-pick.ts",
       "status": 200
     },
     {
       "phase": "response",
-      "url": "http://localhost:5173/src/dev/welcome-fixture.ts",
-      "status": 200
-    },
-    {
-      "phase": "response",
-      "url": "http://localhost:5173/src/components/layout/ConversationRow.vue",
-      "status": 200
-    },
-    {
-      "phase": "response",
       "url": "http://localhost:5173/src/composables/use-thread.ts?t=1795611433300",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/dev/welcome-fixture.ts",
       "status": 200
     },
     {
@@ -406,28 +391,23 @@
       "status": 200
     },
     {
-      "phase": "request",
-      "url": "http://localhost:5173/src/api/run-events.ts?t=1795611433300",
-      "method": "GET"
-    },
-    {
-      "phase": "request",
-      "url": "http://localhost:5173/src/api/chat-transport.ts",
-      "method": "GET"
-    },
-    {
-      "phase": "request",
-      "url": "http://localhost:5173/src/components/chat/ModeSwitch.vue",
-      "method": "GET"
-    },
-    {
-      "phase": "request",
-      "url": "http://localhost:5173/src/utils/composer-keys.ts",
-      "method": "GET"
+      "phase": "response",
+      "url": "http://localhost:5173/src/components/ui/AppIcon.vue",
+      "status": 200
     },
     {
       "phase": "response",
-      "url": "http://localhost:5173/node_modules/.vite/deps/vue-sonner.js?v=b16d744d",
+      "url": "http://localhost:5173/src/components/ui/scroll-area/ScrollArea.vue",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/components/chat/MessageTimeline.vue?t=1795618684272",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/components/ui/scroll-area/ScrollAreaViewport.vue",
       "status": 200
     },
     {
@@ -437,12 +417,12 @@
     },
     {
       "phase": "response",
-      "url": "http://localhost:5173/src/components/ui/AppToast.vue?vue&type=style&index=0&lang.css",
+      "url": "http://localhost:5173/src/components/layout/SidebarNavItem.vue",
       "status": 200
     },
     {
       "phase": "response",
-      "url": "http://localhost:5173/src/components/chat/MessageTimeline.vue?t=1795617298831",
+      "url": "http://localhost:5173/src/components/layout/ConversationRow.vue",
       "status": 200
     },
     {
@@ -456,238 +436,28 @@
       "status": 200
     },
     {
-      "phase": "request",
-      "url": "http://localhost:5173/src/composables/use-scroll-follow.ts",
-      "method": "GET"
-    },
-    {
-      "phase": "request",
-      "url": "http://localhost:5173/src/components/chat/AssistantMessage.vue?t=1795617298831",
-      "method": "GET"
+      "phase": "response",
+      "url": "http://localhost:5173/node_modules/.vite/deps/vue-sonner.js?v=b16d744d",
+      "status": 200
     },
     {
       "phase": "request",
-      "url": "http://localhost:5173/src/components/chat/UserMessage.vue?t=1795611379938",
-      "method": "GET"
-    },
-    {
-      "phase": "response",
-      "url": "http://localhost:5173/src/utils/composer-keys.ts",
-      "status": 200
-    },
-    {
-      "phase": "response",
-      "url": "http://localhost:5173/src/api/chat-transport.ts",
-      "status": 200
-    },
-    {
-      "phase": "response",
-      "url": "http://localhost:5173/src/composables/use-scroll-follow.ts",
-      "status": 200
-    },
-    {
-      "phase": "response",
-      "url": "http://localhost:5173/src/components/chat/ModeSwitch.vue",
-      "status": 200
-    },
-    {
-      "phase": "response",
       "url": "http://localhost:5173/src/api/run-events.ts?t=1795611433300",
-      "status": 200
-    },
-    {
-      "phase": "response",
-      "url": "http://localhost:5173/src/components/chat/AssistantMessage.vue?t=1795617298831",
-      "status": 200
-    },
-    {
-      "phase": "response",
-      "url": "http://localhost:5173/src/components/chat/UserMessage.vue?t=1795611379938",
-      "status": 200
-    },
-    {
-      "phase": "request",
-      "url": "http://localhost:5173/src/process/process-steps.ts?t=1795611378948",
       "method": "GET"
     },
     {
       "phase": "request",
-      "url": "http://localhost:5173/src/process/terminal-notice.ts",
+      "url": "http://localhost:5173/src/api/chat-transport.ts",
       "method": "GET"
     },
     {
       "phase": "request",
-      "url": "http://localhost:5173/src/utils/copy-text.ts",
+      "url": "http://localhost:5173/src/components/chat/ModeSwitch.vue",
       "method": "GET"
     },
     {
       "phase": "request",
-      "url": "http://localhost:5173/src/components/chat/AnswerBody.vue",
-      "method": "GET"
-    },
-    {
-      "phase": "request",
-      "url": "http://localhost:5173/src/components/chat/CitationList.vue",
-      "method": "GET"
-    },
-    {
-      "phase": "request",
-      "url": "http://localhost:5173/src/components/chat/CitationPopover.vue?t=1795617281460",
-      "method": "GET"
-    },
-    {
-      "phase": "request",
-      "url": "http://localhost:5173/src/components/chat/ErrorBar.vue",
-      "method": "GET"
-    },
-    {
-      "phase": "request",
-      "url": "http://localhost:5173/src/components/chat/MessageActions.vue",
-      "method": "GET"
-    },
-    {
-      "phase": "request",
-      "url": "http://localhost:5173/src/components/chat/MessageRow.vue",
-      "method": "GET"
-    },
-    {
-      "phase": "request",
-      "url": "http://localhost:5173/src/components/chat/ProcessPanel.vue?t=1795617298831",
-      "method": "GET"
-    },
-    {
-      "phase": "response",
-      "url": "http://localhost:5173/src/process/terminal-notice.ts",
-      "status": 200
-    },
-    {
-      "phase": "response",
-      "url": "http://localhost:5173/src/process/process-steps.ts?t=1795611378948",
-      "status": 200
-    },
-    {
-      "phase": "response",
-      "url": "http://localhost:5173/src/utils/copy-text.ts",
-      "status": 200
-    },
-    {
-      "phase": "response",
-      "url": "http://localhost:5173/src/components/chat/AnswerBody.vue",
-      "status": 200
-    },
-    {
-      "phase": "response",
-      "url": "http://localhost:5173/src/components/chat/ErrorBar.vue",
-      "status": 200
-    },
-    {
-      "phase": "response",
-      "url": "http://localhost:5173/src/components/chat/CitationList.vue",
-      "status": 200
-    },
-    {
-      "phase": "response",
-      "url": "http://localhost:5173/src/components/chat/MessageRow.vue",
-      "status": 200
-    },
-    {
-      "phase": "response",
-      "url": "http://localhost:5173/src/components/chat/MessageActions.vue",
-      "status": 200
-    },
-    {
-      "phase": "response",
-      "url": "http://localhost:5173/src/components/chat/CitationPopover.vue?t=1795617281460",
-      "status": 200
-    },
-    {
-      "phase": "response",
-      "url": "http://localhost:5173/src/components/chat/ProcessPanel.vue?t=1795617298831",
-      "status": 200
-    },
-    {
-      "phase": "request",
-      "url": "http://localhost:5173/src/utils/answer-tokens.ts",
-      "method": "GET"
-    },
-    {
-      "phase": "request",
-      "url": "http://localhost:5173/src/utils/citations.ts",
-      "method": "GET"
-    },
-    {
-      "phase": "request",
-      "url": "http://localhost:5173/src/components/ui/popover/Popover.vue",
-      "method": "GET"
-    },
-    {
-      "phase": "request",
-      "url": "http://localhost:5173/src/components/ui/popover/PopoverContent.vue?t=1795617281460",
-      "method": "GET"
-    },
-    {
-      "phase": "request",
-      "url": "http://localhost:5173/src/process/process-view.ts",
-      "method": "GET"
-    },
-    {
-      "phase": "request",
-      "url": "http://localhost:5173/src/components/chat/ProcessSteps.vue?t=1795617298831",
-      "method": "GET"
-    },
-    {
-      "phase": "request",
-      "url": "http://localhost:5173/src/components/chat/TemplateThought.vue",
-      "method": "GET"
-    },
-    {
-      "phase": "request",
-      "url": "http://localhost:5173/src/components/chat/ThoughtPlaceholder.vue",
-      "method": "GET"
-    },
-    {
-      "phase": "response",
-      "url": "http://localhost:5173/src/utils/answer-tokens.ts",
-      "status": 200
-    },
-    {
-      "phase": "response",
-      "url": "http://localhost:5173/src/process/process-view.ts",
-      "status": 200
-    },
-    {
-      "phase": "response",
-      "url": "http://localhost:5173/src/components/ui/popover/PopoverContent.vue?t=1795617281460",
-      "status": 200
-    },
-    {
-      "phase": "response",
-      "url": "http://localhost:5173/src/components/ui/popover/Popover.vue",
-      "status": 200
-    },
-    {
-      "phase": "response",
-      "url": "http://localhost:5173/src/utils/citations.ts",
-      "status": 200
-    },
-    {
-      "phase": "response",
-      "url": "http://localhost:5173/src/components/chat/TemplateThought.vue",
-      "status": 200
-    },
-    {
-      "phase": "response",
-      "url": "http://localhost:5173/src/components/chat/ThoughtPlaceholder.vue",
-      "status": 200
-    },
-    {
-      "phase": "response",
-      "url": "http://localhost:5173/src/components/chat/ProcessSteps.vue?t=1795617298831",
-      "status": 200
-    },
-    {
-      "phase": "request",
-      "url": "http://localhost:5173/@fs/C:/Users/123/Desktop/kore-rag/apps/share-type/src/index.ts",
+      "url": "http://localhost:5173/src/utils/composer-keys.ts",
       "method": "GET"
     },
     {
@@ -697,8 +467,278 @@
     },
     {
       "phase": "request",
+      "url": "http://localhost:5173/src/components/ui/scroll-area/ScrollBar.vue",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/composables/use-scroll-follow.ts",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/components/chat/AssistantMessage.vue?t=1795618684272",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/components/chat/UserMessage.vue?t=1795611379938",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
       "url": "http://localhost:5173/src/lib/utils.ts",
       "method": "GET"
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/utils/composer-keys.ts",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/components/chat/ModeSwitch.vue",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/components/ui/scroll-area/ScrollBar.vue",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/composables/use-scroll-follow.ts",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/api/run-events.ts?t=1795611433300",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/api/chat-transport.ts",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/components/chat/AssistantMessage.vue?t=1795618684272",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/lib/utils.ts",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/components/chat/UserMessage.vue?t=1795611379938",
+      "status": 200
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/process/process-steps.ts?t=1795611378948",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/process/terminal-notice.ts",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/utils/copy-text.ts",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/components/chat/AnswerBody.vue",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/components/chat/CitationList.vue",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/components/chat/CitationPopover.vue?t=1795617281460",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/components/chat/ErrorBar.vue",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/components/chat/MessageActions.vue",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/components/chat/MessageRow.vue",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/components/chat/ProcessPanel.vue?t=1795618684272",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/node_modules/.vite/deps/clsx.js?v=b16d744d",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/node_modules/.vite/deps/tailwind-merge.js?v=b16d744d",
+      "method": "GET"
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/process/terminal-notice.ts",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/utils/copy-text.ts",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/process/process-steps.ts?t=1795611378948",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/components/chat/AnswerBody.vue",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/components/chat/CitationList.vue",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/node_modules/.vite/deps/clsx.js?v=b16d744d",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/components/chat/ErrorBar.vue",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/components/chat/MessageActions.vue",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/components/chat/CitationPopover.vue?t=1795617281460",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/components/chat/MessageRow.vue",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/components/chat/ProcessPanel.vue?t=1795618684272",
+      "status": 200
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/utils/answer-tokens.ts",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/utils/citations.ts",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/components/ui/popover/Popover.vue",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/components/ui/popover/PopoverContent.vue?t=1795617281460",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/process/process-view.ts",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/components/chat/ProcessSteps.vue?t=1795618684272",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/components/chat/TemplateThought.vue",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/src/components/chat/ThoughtPlaceholder.vue",
+      "method": "GET"
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/node_modules/.vite/deps/tailwind-merge.js?v=b16d744d",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/utils/answer-tokens.ts",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/utils/citations.ts",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/process/process-view.ts",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/components/ui/popover/Popover.vue",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/components/ui/popover/PopoverContent.vue?t=1795617281460",
+      "status": 200
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/@fs/C:/Users/123/Desktop/kore-rag/apps/share-type/src/index.ts",
+      "method": "GET"
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/components/chat/ThoughtPlaceholder.vue",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/components/chat/TemplateThought.vue",
+      "status": 200
+    },
+    {
+      "phase": "response",
+      "url": "http://localhost:5173/src/components/chat/ProcessSteps.vue?t=1795618684272",
+      "status": 200
     },
     {
       "phase": "request",
@@ -717,13 +757,8 @@
     },
     {
       "phase": "request",
-      "url": "http://localhost:5173/src/components/chat/ProcessSteps.vue?t=1795617256122&vue&type=style&index=0&scoped=7815a9e2&lang.css",
+      "url": "http://localhost:5173/src/components/chat/ProcessSteps.vue?t=1795618684272&vue&type=style&index=0&scoped=7815a9e2&lang.css",
       "method": "GET"
-    },
-    {
-      "phase": "response",
-      "url": "http://localhost:5173/src/lib/utils.ts",
-      "status": 200
     },
     {
       "phase": "response",
@@ -731,6 +766,41 @@
       "status": 200
     },
     {
+      "phase": "request",
+      "url": "http://localhost:5173/@fs/C:/Users/123/Desktop/kore-rag/apps/share-type/src/run.ts",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/@fs/C:/Users/123/Desktop/kore-rag/apps/share-type/src/process.ts",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/@fs/C:/Users/123/Desktop/kore-rag/apps/share-type/src/trace.ts",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/@fs/C:/Users/123/Desktop/kore-rag/apps/share-type/src/errors.ts",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/@fs/C:/Users/123/Desktop/kore-rag/apps/share-type/src/api.ts",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/@fs/C:/Users/123/Desktop/kore-rag/apps/share-type/src/history.ts",
+      "method": "GET"
+    },
+    {
+      "phase": "request",
+      "url": "http://localhost:5173/@fs/C:/Users/123/Desktop/kore-rag/apps/share-type/src/knowledge.ts",
+      "method": "GET"
+    },
+    {
       "phase": "response",
       "url": "http://localhost:5173/src/components/ui/collapsible/Collapsible.vue",
       "status": 200
@@ -742,67 +812,27 @@
     },
     {
       "phase": "response",
+      "url": "http://localhost:5173/@fs/C:/Users/123/Desktop/kore-rag/apps/share-type/src/trace.ts",
+      "status": 200
+    },
+    {
+      "phase": "response",
       "url": "http://localhost:5173/src/components/ui/collapsible/CollapsibleTrigger.vue?t=1795617298831",
       "status": 200
     },
     {
       "phase": "response",
-      "url": "http://localhost:5173/src/components/chat/ProcessSteps.vue?t=1795617256122&vue&type=style&index=0&scoped=7815a9e2&lang.css",
+      "url": "http://localhost:5173/src/components/chat/ProcessSteps.vue?t=1795618684272&vue&type=style&index=0&scoped=7815a9e2&lang.css",
       "status": 200
     },
     {
-      "phase": "request",
-      "url": "http://localhost:5173/node_modules/.vite/deps/clsx.js?v=b16d744d",
-      "method": "GET"
-    },
-    {
-      "phase": "request",
-      "url": "http://localhost:5173/node_modules/.vite/deps/tailwind-merge.js?v=b16d744d",
-      "method": "GET"
-    },
-    {
-      "phase": "request",
-      "url": "http://localhost:5173/@fs/C:/Users/123/Desktop/kore-rag/apps/share-type/src/run.ts",
-      "method": "GET"
-    },
-    {
-      "phase": "request",
+      "phase": "response",
       "url": "http://localhost:5173/@fs/C:/Users/123/Desktop/kore-rag/apps/share-type/src/process.ts",
-      "method": "GET"
-    },
-    {
-      "phase": "request",
-      "url": "http://localhost:5173/@fs/C:/Users/123/Desktop/kore-rag/apps/share-type/src/trace.ts",
-      "method": "GET"
-    },
-    {
-      "phase": "request",
-      "url": "http://localhost:5173/@fs/C:/Users/123/Desktop/kore-rag/apps/share-type/src/errors.ts",
-      "method": "GET"
-    },
-    {
-      "phase": "request",
-      "url": "http://localhost:5173/@fs/C:/Users/123/Desktop/kore-rag/apps/share-type/src/api.ts",
-      "method": "GET"
-    },
-    {
-      "phase": "request",
-      "url": "http://localhost:5173/@fs/C:/Users/123/Desktop/kore-rag/apps/share-type/src/history.ts",
-      "method": "GET"
-    },
-    {
-      "phase": "request",
-      "url": "http://localhost:5173/@fs/C:/Users/123/Desktop/kore-rag/apps/share-type/src/knowledge.ts",
-      "method": "GET"
-    },
-    {
-      "phase": "response",
-      "url": "http://localhost:5173/@fs/C:/Users/123/Desktop/kore-rag/apps/share-type/src/trace.ts",
       "status": 200
     },
     {
       "phase": "response",
-      "url": "http://localhost:5173/node_modules/.vite/deps/clsx.js?v=b16d744d",
+      "url": "http://localhost:5173/@fs/C:/Users/123/Desktop/kore-rag/apps/share-type/src/run.ts",
       "status": 200
     },
     {
@@ -817,27 +847,12 @@
     },
     {
       "phase": "response",
-      "url": "http://localhost:5173/@fs/C:/Users/123/Desktop/kore-rag/apps/share-type/src/process.ts",
-      "status": 200
-    },
-    {
-      "phase": "response",
       "url": "http://localhost:5173/@fs/C:/Users/123/Desktop/kore-rag/apps/share-type/src/errors.ts",
       "status": 200
     },
     {
       "phase": "response",
       "url": "http://localhost:5173/@fs/C:/Users/123/Desktop/kore-rag/apps/share-type/src/api.ts",
-      "status": 200
-    },
-    {
-      "phase": "response",
-      "url": "http://localhost:5173/@fs/C:/Users/123/Desktop/kore-rag/apps/share-type/src/run.ts",
-      "status": 200
-    },
-    {
-      "phase": "response",
-      "url": "http://localhost:5173/node_modules/.vite/deps/tailwind-merge.js?v=b16d744d",
       "status": 200
     },
     {
@@ -890,7 +905,7 @@
       "phase": "request",
       "url": "http://localhost:3101/api/chat/stream",
       "method": "POST",
-      "postData": "{\"runId\":\"run-queue-48\"}"
+      "postData": "{\"runId\":\"run-queue-54\"}"
     },
     {
       "phase": "request",
