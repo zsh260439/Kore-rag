@@ -143,6 +143,8 @@ d265785  修正：scroll-fade 改为内容遮罩实现，撤回自行决定的�
 
 * UI 切片「官方结构」（5d41da6，待用户验收）：思考链 = 官方 Chain of Thought（`Trace > TraceCollapsible > TraceCollapsibleTrigger(TraceLine) > TraceCollapsibleContent > Trace`），步骤标题进 `TraceTitle`，副标题与真实耗时进 `TraceDescription`，指标进 `Badge variant="secondary"`；运行中自动展开、结束后收起、读者点击优先（官方 `open ?? running`）。侧栏会话列表 = 官方 scroll-fade 三层结构（外层 `overflow-hidden rounded-2xl border` / 滚动层 `scroll-fade scrollbar-none overflow-y-auto` / 列表 `flex flex-col gap-1.5 p-1.5`），会话行用官方 item 类。官方组件源码取自 `https://shadcn-vue.com/r/styles/new-york-v4/{trace,badge,collapsible}.json`，样式类未改。
 
+* 官方 shadcn-vue Skill 已项目级安装：`apps/client/components.json`（style `new-york-v4`、Tailwind v4、lucide、`@/` 别名），通用 skill 实体在 `.agents/skills/shadcn-vue/`（SKILL.md + cli/customization/mcp + rules），`skills-lock.json` 锁定来源；`shadcn-vue info --json` 实测可正常解析框架与全部路径。后续 shadcn 相关改动先按 skill 工作流（info/docs/search/diff），不再凭名字猜或手动抓 GitHub 源文件。
+
 ## 5. 未完成 / 阻塞要点
 
 
@@ -259,6 +261,12 @@ node node_modules/tsx/dist/cli.mjs tools/tasks.ts render           # 刷新 TASK
 * 不要并行拉多个子 Agent + 连续重读全量文档，易触发 429。
 
 * `.workbuddy/` 是项目数据，不是临时缓存，不要删。
+
+* Git 不在系统 PATH，完整路径 `C:\Users\123\AppData\Local\Programs\Git\cmd\git.exe`；调用 spawn git 的工具（如 skills CLI）前先把该目录加进当前会话 PATH。
+
+* 直连 github.com 克隆会被重置（Connection was reset），本机无代理；实测可用镜像前缀 `https://ghfast.top/`（拼在完整 GitHub URL 前），kkgithub、gh-proxy、gitclone 当前均不可用。
+
+* shadcn-vue CLI 的交互式 `init`/`add` 在本机会无输出卡死（`--yes` 也无效），`info --json` 正常；需要生成配置时按官方 schema 手写 `components.json`，不要反复重试交互命令。各 agent 专属链接目录（如 `.claude/`，junction）已在 `.gitignore` 忽略，只提交 `.agents/` 通用实体。
 
 ## 11. 下一步建议（不擅自开工，先确认）
 
