@@ -83,11 +83,15 @@
 
 * 停机卡 8 条见 `EXEC-LOG.md` §4；触发即停并请求确认，Agent 不取默认值。
 
-## 3. 当前真实状态（2026-11-25 21:05）
+## 3. 当前真实状态（2026-11-26 00:10）
 
 仓库 `C:\Users\123\Desktop\kore-rag`（Windows 大小写不敏感，`Kore-Rag` 为同一目录），分支 `main`；最近提交（新→旧，均为中文说明）：
 
 ```
+5d41da6  重构：思考链与侧栏改用 shadcn-vue 官方 Trace 与 scroll-fade，清除自设计样式
+d265785  修正：scroll-fade 改为内容遮罩实现，撤回自行决定的配色与行样式
+51cc838  重构：思考链改 Chain of Thought 结构，侧栏改 scroll-fade 渐隐列表
+5527c5d  重构：接入 shadcn-vue 原语，替换引用弹窗、思考链折叠与提示
 97e3bff  功能：迁移真实 embedding 与 LLM、PG 持久化与长连接流式，思考链正名并补齐 Demo 动画
 0e80211  验收：真实知识库问答实录、02 布局章节对齐与视觉基线截图
 137d7fb  前端：引用渲染与弹窗、ModeSwitch 分段互斥及消息布局视觉重做
@@ -97,7 +101,7 @@
 
 任务表快照（`tasks.json`，共 33 条）：**done 29 / pending 0 / blocked 4**（T-11 像素 diff、T-12 上传解析段、T-14 D-25、T-16 Agentic）。
 
-* 本轮已真实落地：真实 embedding（1024 维）+ 原项目语料 30 文档入 `kore`；真实 LLM 流式生成；run/事件/附件 PG 持久化；长连接 NDJSON 流式；KB/Console 真实统计；RAG 思考链（过程摘要 + 分段条 + 真实步骤）。
+* 本轮已真实落地：真实 embedding（1024 维）+ 原项目语料 30 文档入 `kore`；真实 LLM 流式生成；run/事件/附件 PG 持久化；长连接 NDJSON 流式；KB/Console 真实统计；RAG 思考链（官方 Trace 结构摘要 + 真实步骤）。
 * 思考链口径（D-33）：模板过程叙述标题为「检索小结」，只有真实 `reasoning.delta` 才称「深度思考」；无 ms 的步骤按真实事件时间戳差计时，未知仍显示 `—`。
 * 运行方式：Docker Desktop（`D:\DockerDesktop`）引擎与 `KoreAi-paradedb`/`KoreAi-redis` 容器需在跑；后端 `node node_modules/tsx/dist/cli.mjs scripts/start-server.ts`（3101，只读注入原项目 provider env），前端 `node apps/client/node_modules/vite/bin/vite.js apps/client --port 5173`。
 * 实测端到端 0.9–2.1s（首字 0.55–0.9s）；此前用户看到的长时间无响应是后端/数据库未启动所致，非生成耗时。
@@ -117,7 +121,7 @@
 
 * 纵向闭环 smoke：`scripts/rag-smoke.ts`，dots /template/stopped 三次 run + 回放一致
 
-* 前端 `apps/client/src/`：仅 Tailwind v4 `@theme` 单一组件库；外壳、消息流（引用角标）、过程区三态、欢迎屏、输入区本地发送 / 停止；`?thread=demo` 版式样例
+* 前端 `apps/client/src/`：Tailwind v4 `@theme` 项目色 + shadcn-vue 官方组件（`ui/trace`、`ui/collapsible`、`ui/badge`，`@/` 别名指向 `src`）；外壳、消息流（引用角标）、过程区三态、欢迎屏、输入区本地发送 / 停止；`?thread=demo` 版式样例（无 steps，不能用于看思考链）
 
 * 过程投影纯函数 `resolveProcessView`：dots/template/hidden 三态，`reasoning` 在 Agentic 前恒 hidden，stop/error/ok 不显示永久三点
 
@@ -136,6 +140,8 @@
 * 会话分组相对时间（T-30）、消息流滚动锚定 useScrollFollow（T-31）、推荐问题联动 useSuggestionPick（T-32）、useThread 接真实 run 流 chat-transport + run-events 归约（T-33）
 
 * 后端 HTTP 分层路由（T-13，端口 3101，node:http 未引 Nest 运行时）与真实 PG 检索端口 PgRetrievalPort（T-15，localhost:5433/KoreAi，vector+pg_search）；端点与 payload 见 `docs/evidence/BACKEND-INTEGRATION.md`。诚实标注：默认 HTTP 仍 fixture 检索/生成/内存 RunTracker；PgRetrievalPort 未注入默认模块；流为终态一次性回放；run 内存登记重启丢失
+
+* UI 切片「官方结构」（5d41da6，待用户验收）：思考链 = 官方 Chain of Thought（`Trace > TraceCollapsible > TraceCollapsibleTrigger(TraceLine) > TraceCollapsibleContent > Trace`），步骤标题进 `TraceTitle`，副标题与真实耗时进 `TraceDescription`，指标进 `Badge variant="secondary"`；运行中自动展开、结束后收起、读者点击优先（官方 `open ?? running`）。侧栏会话列表 = 官方 scroll-fade 三层结构（外层 `overflow-hidden rounded-2xl border` / 滚动层 `scroll-fade scrollbar-none overflow-y-auto` / 列表 `flex flex-col gap-1.5 p-1.5`），会话行用官方 item 类。官方组件源码取自 `https://shadcn-vue.com/r/styles/new-york-v4/{trace,badge,collapsible}.json`，样式类未改。
 
 ## 5. 未完成 / 阻塞要点
 
@@ -173,6 +179,8 @@
 
 11. **T-30\~T-33/T-13/T-15 已完成**：复核发现项 F1 已修（65c2041，不从 narrative 反推过程 kind）；F2（stop 空 catch 有「终态以事件流为准」降级理由）/F3（集成文档用例计数时点差）为非阻塞披露。待裁决：M3 推荐问题 Demo 点击即发送 vs 当前只填入（Main 按 PRD 1:1 恢复）；M2 回底按钮视觉归 T-11。
 
+12. **UI 切片待用户验收**（5d41da6）：①官方语义 token（`muted`/`muted-foreground`/`foreground`/`destructive`/`border`/`ring`/`primary`/`secondary`/`accent`）全部指向项目既有颜色，未新增色值，因此与官网的 cool-gray 中性色存在细微色差；若用户要求逐像素对齐官网，需改为引入官方 neutral 主题取值。②`ProcessStep.icon`（`i-spark`/`i-db`/`i-doc`）仍由 `stageMetaOf` 产出且有测试，但官方思考链每行只显示状态图标，该字段当前不被渲染。③会话行取消了 hover 变色（官方 item 无 hover 态），active 沿用原 teal 7%。④用户提到的「黄色」定位为 `AssistantMessage.vue` 中止/失败提示标签（`4fc37bdb` 引入），不在侧栏，未改动；侧栏无 backdrop / 黄色。
+
 ## 7. 本会话已确认的失误（**接手时按 §8 复核，勿直接继承结论**）
 
 
@@ -192,6 +200,12 @@
 7. `theme.css` 曾写「05 §3.1 是旧值，不要改回」—— 由代码注释裁决文档，已改为中性表述。
 
 8. 接管后补 “真实空召回” 测试时漏写一个闭合括号，造成一次 transform/typecheck 语法失败；已补齐并重跑至 100/100。该语法失败未被包装成有效 RED，真实 RED-11 仍是此前的 3 个行为断言失败。
+
+9. 思考链与侧栏连续两次「对不上」：未取官方源码，凭组件名推断实现并自设计样式（51cc838、d265785）。纠正方式：从官方 registry JSON 取 `trace`/`badge`/`collapsible` 源码原样接入，只改导入路径。
+
+10. 5d41da6 首版把 `<DefineStepLine>` 放在 `<StepLine>` 之后，`createReusableTemplate` 抛 `Failed to find the definition of reusable template`，整条助手消息渲染崩溃；`vue-tsc`、`vite build`、vitest 全绿，直到真实提问才暴露。另：漏掉官方主题的 `@layer base { * { @apply border-border } }`，`.border` 无颜色会按 currentColor 渲染。教训：涉及运行时的 UI 改动，交付前必须在真实页面抓 `Runtime.exceptionThrown` 并读计算样式。
+
+11. 第一片（5527c5d）换 Popover 原语时弄丢了引用弹窗的 `aria-label="引用详情"`，验收脚本自此一直读 `popover.open: false` 却无人察觉；5d41da6 已补回。
 
 ## 8. 给接手 AI 的独立复核清单
 
