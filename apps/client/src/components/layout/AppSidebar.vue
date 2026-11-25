@@ -52,8 +52,8 @@
           <input v-model="query" class="w-full text-[13px] placeholder:text-ink4 focus:outline-none" placeholder="搜索会话" aria-label="搜索会话" />
         </label>
 
-        <ScrollArea class="min-h-0 flex-1 px-[3px]" role="list">
-          <ScrollAreaViewport viewport-class="pb-2.5">
+        <ScrollFade root-class="flex-1 px-[3px]" role="list">
+          <div class="pb-2.5">
             <div v-if="entries.length === 0" class="px-2 pt-[14px] pb-[6px] text-[10px] leading-[10px] font-medium text-ink4">
               没有匹配的会话
             </div>
@@ -72,8 +72,8 @@
                 @remove="emit('remove', entry.conversation.id)"
               />
             </template>
-          </ScrollAreaViewport>
-        </ScrollArea>
+          </div>
+        </ScrollFade>
       </section>
     </template>
 
@@ -99,8 +99,7 @@
 <script setup lang="ts">
 import type { SidebarEntry, SidebarView } from '../../composables/use-sidebar'
 import AppIcon from '../ui/AppIcon.vue'
-import ScrollArea from '../ui/scroll-area/ScrollArea.vue'
-import ScrollAreaViewport from '../ui/scroll-area/ScrollAreaViewport.vue'
+import ScrollFade from '../ui/scroll-fade/ScrollFade.vue'
 import ConversationRow from './ConversationRow.vue'
 import SidebarNavItem from './SidebarNavItem.vue'
 
