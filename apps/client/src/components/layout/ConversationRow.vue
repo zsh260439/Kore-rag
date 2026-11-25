@@ -1,7 +1,7 @@
 <template>
   <div
-    class="group flex h-8 w-full items-center gap-[7px] rounded-r2 px-2 text-[13px] font-[550] transition-colors"
-    :class="active ? 'bg-[rgb(23_107_117_/_0.07)] text-ink' : 'text-ink2 hover:bg-tint'"
+    class="group flex w-full items-center gap-2 rounded-lg bg-muted px-3 py-2.5 text-sm transition-colors"
+    :class="active ? 'bg-[rgb(23_107_117_/_0.07)] text-ink' : ''"
     role="listitem"
     tabindex="0"
     :title="title"

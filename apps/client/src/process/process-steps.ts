@@ -19,7 +19,6 @@ export interface ProcessStep {
   text: string | null
   ms: number | null
   state: ProcessStepState
-  open: boolean
   icon: string
   payload: ProcessStepPayloadRow[]
 }
@@ -101,44 +100,4 @@ export function payloadRowsOf(output: Record<string, unknown>): ProcessStepPaylo
 
 export function formatMs(ms: number | null): string {
   return ms === null ? '—' : `${Math.round(ms)}ms`
-}
-
-export const PROC_BAR_WIDTH = 72
-export const PROC_BAR_GAP = 2
-const MIN_SEG_WIDTH = 3
-
-export type ProcSegKind = 'think' | 'retrieve' | 'read' | 'wait'
-
-export interface ProcSeg {
-  kind: ProcSegKind
-  width: number
-  tip: string
-}
-
-function segKindOf(step: ProcessStep): ProcSegKind {
-  if (step.type === 'think') return 'think'
-  return step.icon === 'i-doc' ? 'read' : 'retrieve'
-}
-
-/**
- * 摘要分段条：段 = 一步，宽度按该步 ms 占步骤总时长比例切 PROC_BAR_WIDTH（含段间间隙）；
- * 总时长为 0 时均分；取整误差补到最长段，保证宽之和 + 间隙 = 条宽。
- */
-export function procSegments(steps: ProcessStep[]): ProcSeg[] {
-  const list = steps
-  if (list.length === 0) return []
-  const avail = PROC_BAR_WIDTH - PROC_BAR_GAP * (list.length - 1)
-  const total = list.reduce((sum, step) => sum + (step.ms ?? 0), 0)
-  const shares = list.map((step) => (total > 0 ? (step.ms ?? 0) / total : 1 / list.length))
-  const widths = shares.map((share) => Math.max(MIN_SEG_WIDTH, Math.round(share * avail)))
-  const diff = avail - widths.reduce((a, b) => a + b, 0)
-  if (diff !== 0) {
-    const iMax = widths.indexOf(Math.max(...widths))
-    widths[iMax] = Math.max(MIN_SEG_WIDTH, widths[iMax] + diff)
-  }
-  return list.map((step, index) => ({
-    kind: segKindOf(step),
-    width: widths[index],
-    tip: `${step.title} · ${formatMs(step.ms)}${total > 0 ? ` · 占步骤 ${Math.round(shares[index] * 100)}%` : ''}`
-  }))
 }

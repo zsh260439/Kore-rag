@@ -52,28 +52,30 @@
           <input v-model="query" class="w-full text-[13px] placeholder:text-ink4 focus:outline-none" placeholder="搜索会话" aria-label="搜索会话" />
         </label>
 
-        <ScrollFade root-class="flex-1 px-[3px]" role="list">
-          <div class="pb-2.5">
-            <div v-if="entries.length === 0" class="px-2 pt-[14px] pb-[6px] text-[10px] leading-[10px] font-medium text-ink4">
-              没有匹配的会话
-            </div>
-            <template v-for="(entry, index) in entries" :key="entry.conversation.id">
-              <div
-                v-if="!query.trim() && entry.group && (index === 0 || entries[index - 1].group !== entry.group)"
-                class="px-2 pt-[14px] pb-[6px] text-[10px] leading-[10px] font-medium text-ink4"
-              >
-                {{ entry.group }}
+        <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border">
+          <div class="scroll-fade scrollbar-none min-h-0 flex-1 overflow-y-auto" role="list">
+            <div class="flex flex-col gap-1.5 p-1.5">
+              <div v-if="entries.length === 0" class="px-3 py-2.5 text-[10px] leading-[10px] font-medium text-ink4">
+                没有匹配的会话
               </div>
-              <ConversationRow
-                :title="entry.conversation.title"
-                :time="entry.time"
-                :active="entry.conversation.id === activeId"
-                @select="emit('select', entry.conversation.id)"
-                @remove="emit('remove', entry.conversation.id)"
-              />
-            </template>
+              <template v-for="(entry, index) in entries" :key="entry.conversation.id">
+                <div
+                  v-if="!query.trim() && entry.group && (index === 0 || entries[index - 1].group !== entry.group)"
+                  class="px-3 pt-2 pb-0.5 text-[10px] leading-[10px] font-medium text-ink4"
+                >
+                  {{ entry.group }}
+                </div>
+                <ConversationRow
+                  :title="entry.conversation.title"
+                  :time="entry.time"
+                  :active="entry.conversation.id === activeId"
+                  @select="emit('select', entry.conversation.id)"
+                  @remove="emit('remove', entry.conversation.id)"
+                />
+              </template>
+            </div>
           </div>
-        </ScrollFade>
+        </div>
       </section>
     </template>
 
@@ -99,7 +101,6 @@
 <script setup lang="ts">
 import type { SidebarEntry, SidebarView } from '../../composables/use-sidebar'
 import AppIcon from '../ui/AppIcon.vue'
-import ScrollFade from '../ui/scroll-fade/ScrollFade.vue'
 import ConversationRow from './ConversationRow.vue'
 import SidebarNavItem from './SidebarNavItem.vue'
 

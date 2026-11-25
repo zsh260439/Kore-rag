@@ -1,290 +1,102 @@
 <template>
-  <div class="proc">
-    <Collapsible :open="bare || !collapsed" @update:open="onPanelOpen">
-      <CollapsibleTrigger v-if="!bare" class="proc-sum" :aria-expanded="!collapsed">
-        <AppIcon name="i-chev" class="chev" :class="{ open: !collapsed }" />
-        <AppIcon name="i-spark" class="sic" />
-        <span class="pl">{{ `思考过程 · ${steps.length} 步` }}</span>
-        <span v-if="status === 'run'" class="dots live">
-          <i v-for="d in 3" :key="d" />
-        </span>
-        <span class="pbar">
-          <i
-            v-for="(seg, index) in segments"
-            :key="index"
-            :data-kind="seg.kind"
-            :style="{ width: `${seg.width}px` }"
-            :title="seg.tip"
-          />
-        </span>
-      </CollapsibleTrigger>
+  <!-- 官方 createReusableTemplate 约定：Define 必须先于 Reuse 渲染（provide/inject）。 -->
+  <DefineStepLine v-slot="{ step }">
+    <TraceLine :status="statusOf(step)">
+      <TraceIcon>
+        <LoaderCircleIcon v-if="step.state === 'run'" class="animate-spin" />
+        <CircleAlertIcon v-else-if="step.state === 'failed'" />
+        <CircleCheckIcon v-else />
+      </TraceIcon>
+      <TraceTitle>{{ titleOf(step) }}</TraceTitle>
+      <TraceDescription v-if="step.sub">{{ step.sub }}</TraceDescription>
+      <TraceDescription v-if="step.state !== 'run'">{{ formatMs(step.ms) }}</TraceDescription>
+    </TraceLine>
+  </DefineStepLine>
 
-      <CollapsibleContent class="proc-body-box">
-        <div class="pb-in">
-          <ChainOfThought>
-            <Collapsible
-              v-for="step in steps"
-              :key="step.id"
-              :open="!!step.open"
-              @update:open="step.open = $event"
+  <Trace>
+    <TraceCollapsible
+      :open="opened.summary ?? running"
+      :unmount-on-hide="false"
+      @update:open="opened.summary = $event"
+    >
+      <TraceCollapsibleTrigger>
+        <TraceLine :status="summaryStatus">
+          <TraceIcon>
+            <LoaderCircleIcon v-if="running" class="animate-spin" />
+            <CircleAlertIcon v-else-if="summaryStatus === 'error'" />
+            <CircleCheckIcon v-else />
+          </TraceIcon>
+          <TraceTitle>{{ summaryTitle }}</TraceTitle>
+        </TraceLine>
+      </TraceCollapsibleTrigger>
+
+      <TraceCollapsibleContent>
+        <Trace>
+          <template v-for="step in steps" :key="step.id">
+            <StepLine v-if="!hasDetail(step)" :step="step" />
+            <TraceCollapsible
+              v-else
+              :open="opened.steps[step.id] ?? step.state === 'run'"
+              @update:open="opened.steps[step.id] = $event"
             >
-              <ChainOfThoughtStep :state="step.state" :class="[`state-${step.state}`, `type-${step.type}`]">
-                <template #icon>
-                  <AppIcon :name="step.icon" class="size-[13px]" />
-                </template>
-
-                <template #header>
-                  <CollapsibleTrigger class="st-h" :aria-expanded="!!step.open">
-                    <b>{{ step.title }}</b>
-                    <span v-if="step.sub" class="st-q">{{ step.sub }}</span>
-                    <span class="st-m">
-                      <span v-if="step.state === 'run'" class="dots"><i v-for="d in 3" :key="d" /></span>
-                      <span v-else>{{ formatMs(step.ms) }}</span>
-                    </span>
-                    <AppIcon name="i-chev" class="chev" :class="{ open: !!step.open }" />
-                  </CollapsibleTrigger>
-                </template>
-
-                <CollapsibleContent class="st-b">
-                  <div class="st-b-in">
-                    <p v-if="step.text" class="st-in">{{ step.text }}</p>
-                    <ChainOfThoughtResults v-if="step.payload.length">
-                      <div v-for="row in step.payload" :key="row.label" class="tp-r">
-                        <span>{{ row.label }}</span>
-                        <span>{{ row.value }}</span>
-                      </div>
-                    </ChainOfThoughtResults>
-                  </div>
-                </CollapsibleContent>
-              </ChainOfThoughtStep>
-            </Collapsible>
-          </ChainOfThought>
-        </div>
-      </CollapsibleContent>
-    </Collapsible>
-  </div>
+              <TraceCollapsibleTrigger>
+                <StepLine :step="step" />
+              </TraceCollapsibleTrigger>
+              <TraceCollapsibleContent :class="{ 'whitespace-pre-wrap': !!step.text }">
+                <p v-if="step.text">{{ step.text }}</p>
+                <div v-if="step.payload.length" class="flex flex-wrap gap-1.5">
+                  <Badge v-for="row in step.payload" :key="row.label" variant="secondary">
+                    {{ row.label }} {{ row.value }}
+                  </Badge>
+                </div>
+              </TraceCollapsibleContent>
+            </TraceCollapsible>
+          </template>
+        </Trace>
+      </TraceCollapsibleContent>
+    </TraceCollapsible>
+  </Trace>
 </template>
 
 <script setup lang="ts">
+import { createReusableTemplate } from '@vueuse/core'
 import { computed, ref } from 'vue'
 import type { RunStatus } from '@kore/share-type'
-import AppIcon from '../ui/AppIcon.vue'
-import ChainOfThought from '../ui/chain-of-thought/ChainOfThought.vue'
-import ChainOfThoughtResults from '../ui/chain-of-thought/ChainOfThoughtResults.vue'
-import ChainOfThoughtStep from '../ui/chain-of-thought/ChainOfThoughtStep.vue'
-import Collapsible from '../ui/collapsible/Collapsible.vue'
-import CollapsibleContent from '../ui/collapsible/CollapsibleContent.vue'
-import CollapsibleTrigger from '../ui/collapsible/CollapsibleTrigger.vue'
-import { formatMs, procSegments, type ProcessStep } from '../../process/process-steps'
+import { Badge } from '@/components/ui/badge'
+import {
+  Trace,
+  TraceCollapsible,
+  TraceCollapsibleContent,
+  TraceCollapsibleTrigger,
+  TraceDescription,
+  TraceIcon,
+  TraceLine,
+  TraceTitle
+} from '@/components/ui/trace'
+import { CircleAlertIcon, CircleCheckIcon, LoaderCircleIcon } from 'lucide-vue-next'
+import { formatMs, type ProcessStep } from '../../process/process-steps'
 
 const props = defineProps<{ steps: ProcessStep[]; status: RunStatus }>()
 
-const collapsed = ref(false)
-const segments = computed(() => procSegments(props.steps))
-const bare = computed(() => props.steps.length <= 1)
+const [DefineStepLine, StepLine] = createReusableTemplate<{ step: ProcessStep }>()
 
-function onPanelOpen(open: boolean): void {
-  if (!bare.value) collapsed.value = !open
+const running = computed(() => props.status === 'run')
+const failedCount = computed(() => props.steps.filter((step) => step.state === 'failed').length)
+const summaryStatus = computed(() => (running.value ? 'running' : failedCount.value > 0 ? 'error' : undefined))
+const summaryTitle = computed(() => `思考过程 · ${props.steps.length} 步${failedCount.value > 0 ? `，${failedCount.value} 步失败` : ''}`)
+
+/** 读者点过的开合状态；未点过时运行中展开、结束后收起（官方 Trace 的 open ?? running 约定）。 */
+const opened = ref<{ summary: boolean | undefined; steps: Record<string, boolean | undefined> }>({ summary: undefined, steps: {} })
+
+function statusOf(step: ProcessStep): 'running' | 'error' | undefined {
+  return step.state === 'run' ? 'running' : step.state === 'failed' ? 'error' : undefined
+}
+
+function titleOf(step: ProcessStep): string {
+  return step.state === 'failed' ? `失败：${step.title}` : step.title
+}
+
+function hasDetail(step: ProcessStep): boolean {
+  return !!step.text || step.payload.length > 0
 }
 </script>
-
-<style scoped>
-.proc {
-  margin: 2px 0 10px;
-}
-.proc-sum {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  height: 27px;
-  padding: 0 9px 0 7px;
-  margin-left: -7px;
-  border-radius: 8px;
-  color: var(--color-ink3);
-  font-size: 12.5px;
-  font-variant-numeric: tabular-nums;
-  transition: background 0.18s, color 0.18s;
-}
-.proc-sum:hover {
-  background: var(--color-tint);
-  color: var(--color-ink2);
-}
-.chev {
-  width: 11px;
-  height: 11px;
-  color: var(--color-ink4);
-  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
-}
-.chev.open {
-  transform: rotate(90deg);
-}
-.proc-sum .sic {
-  width: 13px;
-  height: 13px;
-  color: var(--color-accent);
-  opacity: 0.62;
-}
-.pbar {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-}
-.pbar i {
-  height: 4px;
-  border-radius: 1px;
-  background: var(--color-ink4);
-  opacity: 0.42;
-  transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s;
-}
-.pbar i[data-kind='retrieve'] {
-  background: var(--color-accent);
-  opacity: 0.55;
-}
-.pbar i[data-kind='read'] {
-  background: var(--color-accent);
-  opacity: 0.3;
-}
-.pbar i[data-kind='wait'] {
-  background: var(--color-line2);
-  opacity: 1;
-}
-
-.proc-body-box {
-  display: grid;
-  grid-template-rows: 1fr;
-  transition: grid-template-rows 0.42s cubic-bezier(0.22, 1, 0.36, 1);
-}
-.proc-body-box[data-state='closed'] {
-  grid-template-rows: 0fr;
-}
-.proc-body-box > .pb-in {
-  overflow: hidden;
-}
-.pb-in {
-  padding: 6px 0 1px;
-  opacity: 1;
-  transition: opacity 0.3s ease 0.06s;
-}
-.proc-body-box[data-state='closed'] > .pb-in {
-  opacity: 0;
-  transition-delay: 0s;
-}
-
-.st-h {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  min-height: 26px;
-  text-align: left;
-  border-radius: 6px;
-  transition: color 0.2s;
-}
-.st-h b {
-  font-weight: 500;
-  font-size: 13px;
-  color: var(--color-ink2);
-}
-.state-done .st-h b {
-  color: var(--color-ink3);
-  font-weight: 450;
-}
-.state-failed .st-h b {
-  color: var(--color-err);
-}
-.st-q {
-  color: var(--color-ink4);
-  font-size: 12px;
-}
-.st-m {
-  margin-left: auto;
-  font-size: 12px;
-  color: var(--color-ink4);
-  font-variant-numeric: tabular-nums;
-}
-.st-b {
-  display: grid;
-  grid-template-rows: 0fr;
-  transition: grid-template-rows 0.4s cubic-bezier(0.22, 1, 0.36, 1);
-}
-.st-b[data-state='open'] {
-  grid-template-rows: 1fr;
-}
-.st-b-in {
-  overflow: hidden;
-  opacity: 0;
-  transform: translateY(-4px);
-  transition: opacity 0.22s ease, transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
-}
-.st-b[data-state='open'] > .st-b-in {
-  opacity: 1;
-  transform: none;
-  transition: opacity 0.3s ease 0.08s, transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
-}
-.st-in {
-  padding: 6px 0;
-  font-size: 13.5px;
-  line-height: 1.8;
-  color: var(--color-ink3);
-  white-space: pre-wrap;
-}
-.tp-r {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 2px 0;
-  font-size: 12.5px;
-}
-.tp-r span:first-child {
-  color: var(--color-ink4);
-}
-.tp-r span:last-child {
-  color: var(--color-ink2);
-  font-variant-numeric: tabular-nums;
-}
-
-.dots {
-  display: inline-flex;
-  gap: 3px;
-}
-.dots i {
-  width: 3px;
-  height: 3px;
-  border-radius: 9999px;
-  background: var(--color-ink4);
-  animation: dotp 1.5s ease-in-out infinite;
-}
-.dots i:nth-child(2) {
-  animation-delay: 200ms;
-}
-.dots i:nth-child(3) {
-  animation-delay: 400ms;
-}
-@keyframes dotp {
-  0%,
-  100% {
-    opacity: 0.25;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .dots i {
-    animation: none;
-  }
-  .proc-body-box,
-  .pb-in,
-  .st-b,
-  .st-b-in,
-  .chev,
-  .pbar i {
-    transition: none;
-  }
-  .pb-in,
-  .st-b-in {
-    opacity: 1;
-    transform: none;
-  }
-}
-</style>

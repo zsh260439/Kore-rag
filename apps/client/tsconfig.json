@@ -6,6 +6,7 @@
     "types": ["vite/client"],
     "baseUrl": ".",
     "paths": {
+      "@/*": ["./src/*"],
       "@kore/share-type": ["../share-type/src/index.ts"]
     }
   },

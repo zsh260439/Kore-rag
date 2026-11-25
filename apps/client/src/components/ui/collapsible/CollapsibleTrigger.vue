@@ -1,11 +1,12 @@
 <template>
-  <CollapsibleTrigger v-bind="$attrs">
+  <CollapsibleTrigger data-slot="collapsible-trigger" v-bind="props">
     <slot />
   </CollapsibleTrigger>
 </template>
 
 <script setup lang="ts">
+import type { CollapsibleTriggerProps } from 'reka-ui'
 import { CollapsibleTrigger } from 'reka-ui'
 
-defineOptions({ inheritAttrs: false })
+const props = defineProps<CollapsibleTriggerProps>()
 </script>

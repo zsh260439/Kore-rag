@@ -131,16 +131,17 @@ function connect(wsUrl) {
   return { ws, send, evaluate, screenshot, getStreamBody, network, consoleLogs, close: () => ws.close() }
 }
 
-/** DOM 观测快照：正文、过程步骤标题/状态/时长、摘要条、引用标记数。 */
+/** DOM 观测快照：正文、过程步骤标题/状态/时长、摘要行标题、引用标记数。选择器对齐官方 Trace 的 data-slot。 */
 const DOM_PROBE = `(() => {
   const main = document.querySelector('main') || document.body
-  const steps = [...main.querySelectorAll('.step')].map((el) => ({
-    title: el.querySelector('b')?.textContent?.trim() ?? '',
-    state: [...el.classList].find((c) => c.startsWith('state-')) ?? '',
-    ms: el.querySelector('.st-m')?.textContent?.trim() ?? '',
-    open: el.classList.contains('open')
+  const text = (el, slot) => el?.querySelector('[data-slot=' + slot + ']')?.textContent?.trim() ?? ''
+  const steps = [...main.querySelectorAll('[data-slot=trace-line]')].slice(1).map((el) => ({
+    title: text(el, 'trace-title'),
+    state: el.getAttribute('data-status') ?? 'done',
+    ms: [...el.querySelectorAll('[data-slot=trace-description]')].map((d) => d.textContent?.trim()).find((t) => /(ms|—)$/.test(t ?? '')) ?? '',
+    open: el.closest('[data-slot=trace-collapsible-trigger]')?.getAttribute('aria-expanded') === 'true'
   }))
-  const summary = main.querySelector('.proc-sum')?.textContent?.trim() ?? ''
+  const summary = main.querySelector('[data-slot=trace-collapsible-trigger] [data-slot=trace-title]')?.textContent?.trim() ?? ''
   const refs = [...main.querySelectorAll('section[aria-label="引用来源"] button')].length
   const answer = [...main.querySelectorAll('p')].map((p) => p.textContent).filter(Boolean).join('\\n')
   return { answer, summary, steps, refs }
@@ -216,14 +217,15 @@ async function main() {
   await client.screenshot('stream-live.png')
   const finalSnapshot = await client.evaluate(DOM_PROBE)
 
-  // 终态展开首个有正文/指标的步骤（检索/生成/思考优先）：截过程展开回看图。
+  // 终态：先展开摘要行，再展开首个有详情的步骤（检索/生成/思考优先），截过程展开回看图。
   await client.evaluate(`(() => {
-    const heads = [...document.querySelectorAll('.step .st-h')]
-    const target = heads.find((h) => /检索|生成|思考/.test(h.textContent ?? '')) ?? heads[0]
+    const triggers = [...document.querySelectorAll('[data-slot=trace-collapsible-trigger]')]
+    triggers[0]?.click()
+    const target = triggers.slice(1).find((t) => /检索|生成|思考|小结/.test(t.textContent ?? '')) ?? triggers[1]
     target?.click()
-    return Boolean(target)
+    return triggers.length
   })()`)
-  await sleep(400)
+  await sleep(900)
   const expandedSnapshot = await client.evaluate(DOM_PROBE)
   await client.screenshot('process-expanded.png')
 

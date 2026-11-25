@@ -84,11 +84,11 @@ function applyCitationPayload(message: ThreadMessage, source: unknown): void {
   }
 }
 
-function upsertStep(message: ThreadMessage, id: string, init: Omit<ProcessStep, 'id' | 'open'>): ProcessStep {
+function upsertStep(message: ThreadMessage, id: string, init: Omit<ProcessStep, 'id'>): ProcessStep {
   if (!message.steps) message.steps = []
   const existing = message.steps.find((step) => step.id === id)
   if (existing) return existing
-  const step: ProcessStep = { id, ...init, open: false }
+  const step: ProcessStep = { id, ...init }
   message.steps.push(step)
   return step
 }

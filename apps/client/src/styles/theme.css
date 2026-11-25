@@ -1,4 +1,6 @@
 @import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn-vue/tailwind.css';
 
 /* 取值来源：tools/probe-demo.mjs 在 1440x900 下实测 Demo 的最终变量（docs/evidence/demo-computed.json）。
    与 05 §3.1 明文锚点存在差异（bg / side / line / accent2 / r2）：处置以 00 §3 优先级 2 与 PRD 第 200 行为准，
@@ -46,7 +48,28 @@
   --font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
 }
 
+/* shadcn-vue 官方组件（trace / badge / scroll-fade 示例）约定的语义 token。
+   取值全部指向上面项目既有颜色，不新增任何色值；结构、尺寸、状态样式均来自官方组件源码。 */
+@theme inline {
+  --color-foreground: var(--color-ink);
+  --color-muted: var(--color-sunk);
+  --color-muted-foreground: var(--color-ink3);
+  --color-destructive: var(--color-err);
+  --color-border: var(--color-line);
+  --color-ring: var(--color-accent);
+  --color-primary: var(--color-accent);
+  --color-primary-foreground: var(--color-panel);
+  --color-secondary: var(--color-chip);
+  --color-secondary-foreground: var(--color-ink2);
+  --color-accent-foreground: var(--color-ink);
+}
+
 @layer base {
+  /* 官方主题脚手架原样：默认边框色与焦点环接语义 token（Tailwind v4.1 起默认边框色为 currentColor）。 */
+  * {
+    @apply border-border outline-ring/50;
+  }
+
   html,
   body,
   #root {

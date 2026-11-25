@@ -7,6 +7,7 @@
       :side-offset="6"
       :collision-padding="12"
       content-class="w-[340px] px-3 py-[11px]"
+      aria-label="引用详情"
       @pointer-down-outside="emit('close')"
       @escape-key-down="emit('close')"
     >

@@ -1,11 +1,12 @@
 <template>
-  <CollapsibleContent v-bind="$attrs" force-mount>
+  <CollapsibleContent data-slot="collapsible-content" v-bind="props">
     <slot />
   </CollapsibleContent>
 </template>
 
 <script setup lang="ts">
+import type { CollapsibleContentProps } from 'reka-ui'
 import { CollapsibleContent } from 'reka-ui'
 
-defineOptions({ inheritAttrs: false })
+const props = defineProps<CollapsibleContentProps>()
 </script>

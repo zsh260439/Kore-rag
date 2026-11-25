@@ -7,6 +7,7 @@ export default defineConfig({
   plugins: [vue(), tailwindcss()],
   resolve: {
     alias: {
+      '@': fileURLToPath(new URL('./src', import.meta.url)),
       '@kore/share-type': fileURLToPath(new URL('../share-type/src/index.ts', import.meta.url))
     }
   },
