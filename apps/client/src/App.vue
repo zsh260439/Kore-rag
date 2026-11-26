@@ -21,9 +21,9 @@
       @rename="renameActive"
       @touch="touchActive"
     />
-    <WorkspacePage v-else-if="view === 'kb'" view="kb" />
-    <WorkspacePage v-else-if="view === 'trace'" view="trace" />
-    <WorkspacePage v-else-if="view === 'set'" view="set" />
+    <KnowledgeConsole v-else-if="view === 'kb'" />
+    <TraceConsole v-else-if="view === 'trace'" />
+    <SettingsConsole v-else-if="view === 'set'" />
     <EvalConsole v-else @exit="go('chat')" />
 
     <AppToast />
@@ -34,8 +34,10 @@
 import { computed, inject, provide } from 'vue'
 import ChatPage from './components/chat/ChatPage.vue'
 import AppSidebar from './components/layout/AppSidebar.vue'
-import EvalConsole from './components/layout/EvalConsole.vue'
-import WorkspacePage from './components/layout/WorkspacePage.vue'
+import EvalConsole from './components/console/eval/EvalConsole.vue'
+import KnowledgeConsole from './components/console/knowledge/KnowledgeConsole.vue'
+import SettingsConsole from './components/console/settings/SettingsConsole.vue'
+import TraceConsole from './components/console/trace/TraceConsole.vue'
 import AppToast from './components/ui/AppToast.vue'
 import { useSidebar } from './composables/use-sidebar'
 import { useToast } from './composables/use-toast'

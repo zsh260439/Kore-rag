@@ -31,8 +31,8 @@ describe('LAYOUT-001 视口高度约束', () => {
     expect(template).toMatch(/overflow-y-auto/)
   })
 
-  it('知识库与评测视图同样允许收缩', () => {
-    expect(read('components/layout/WorkspacePage.vue').split('<script')[0]).toMatch(/<main class="[^"]*min-h-0/)
-    expect(read('components/layout/EvalConsole.vue').split('<script')[0]).toMatch(/<main class="[^"]*min-h-0/)
+  it('知识库、链路、设置与评测视图同样允许收缩', () => {
+    expect(read('components/console/ModuleShell.vue').split('<script')[0]).toMatch(/<main class="[^"]*min-h-0/)
+    expect(read('components/console/eval/EvalConsole.vue').split('<script')[0]).toMatch(/<main class="[^"]*min-h-0/)
   })
 })
