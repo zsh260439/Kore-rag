@@ -83,30 +83,25 @@
 
 * 停机卡 8 条见 `EXEC-LOG.md` §4；触发即停并请求确认，Agent 不取默认值。
 
-## 3. 当前真实状态（2026-11-26 00:10）
+## 3. 当前真实状态（2026-11-26 15:00）
 
 仓库 `C:\Users\123\Desktop\kore-rag`（Windows 大小写不敏感，`Kore-Rag` 为同一目录），分支 `main`；最近提交（新→旧，均为中文说明）：
 
 ```
+1cae2d0  功能：知识库、链路追踪、评测台、设置四模块基础框架并行落地并完成接线
+5157dbf  工程：新增模块导航状态机、Console API 客户端与官方 shadcn 组件，搭建模块共享外壳
 de71fa3  工程：新增 components.json 并项目级安装 shadcn-vue 官方 Skill
 5d41da6  重构：思考链与侧栏改用 shadcn-vue 官方 Trace 与 scroll-fade，清除自设计样式
-d265785  修正：scroll-fade 改为内容遮罩实现，撤回自行决定的配色与行样式
-51cc838  重构：思考链改 Chain of Thought 结构，侧栏改 scroll-fade 渐隐列表
-5527c5d  重构：接入 shadcn-vue 原语，替换引用弹窗、思考链折叠与提示
-97e3bff  功能：迁移真实 embedding 与 LLM、PG 持久化与长连接流式，思考链正名并补齐 Demo 动画
-0e80211  验收：真实知识库问答实录、02 布局章节对齐与视觉基线截图
-137d7fb  前端：引用渲染与弹窗、ModeSwitch 分段互斥及消息布局视觉重做
-84c26d4  重构：D-32 模块自治布局下沉，默认路径切真实 PG BM25 与抽取式生成
 ...
 ```
 
 任务表快照（`tasks.json`，共 33 条）：**done 29 / pending 0 / blocked 4**（T-11 像素 diff、T-12 上传解析段、T-14 D-25、T-16 Agentic）。
 
-* 本轮已真实落地：真实 embedding（1024 维）+ 原项目语料 30 文档入 `kore`；真实 LLM 流式生成；run/事件/附件 PG 持久化；长连接 NDJSON 流式；KB/Console 真实统计；RAG 思考链（官方 Trace 结构摘要 + 真实步骤）。
-* 思考链口径（D-33）：模板过程叙述标题为「检索小结」，只有真实 `reasoning.delta` 才称「深度思考」；无 ms 的步骤按真实事件时间戳差计时，未知仍显示 `—`。
+* 本轮已真实落地：四个 Console 模块基础框架由四个子 Agent 并行构建（各自只拥有 `components/console/{knowledge,trace,eval,settings}/` 独立目录），再由单线程集成进 `App.vue`。共享外壳 `ModuleShell.vue`（min-h-0、max-w-[1240px] 滚动区、标题/副标题 header）承载知识库/链路/设置；评测台保持全屏独立壳（含「返回对话」emit exit）。模块内跳转一律走 `useModuleNav` 状态机，未引入 vue-router。
+* 真实数据口径：知识库概览走 `fetchConsoleStats`（实测 知识库1/文档30/片段30/索引版本1），KB 列表与钻取走 `fetchKnowledgeBases`/`fetchKbDetail`（真实统计 + 30 文档列表）；链路追踪走 `fetchRuns`（实测约 84 条真实 run）与 `fetchRunDetail`（status + payload JSON 视图）；评测台四 section 与设置页无后端端点，全部官方 Empty 诚实空态，无伪造。
+* 本轮专项自检结论（用户硬性准则：大功能完成后先查冗余/无用/可优化代码再交付）：① vue-tsc 开启 noUnusedLocals/Parameters，全仓无未使用导入/变量；② console 下 14 个文件全部可达（导入链已核对），无孤儿文件；③ 被替换的旧文件 `components/layout/WorkspacePage.vue`、`components/layout/EvalConsole.vue` 已 git rm，无残留引用（仅历史证据文档 REAL-STREAM.md 保留过时路径文字，属历史快照不改）；④ 无 console.log/debugger/TODO/注释代码，dist 已 gitignore；⑤ `kb-mappers` 与 `trace-view` 存在近似的日期兜底与状态文案函数，已复核：二者输入契约与状态字典不同，且模块所有权禁止跨目录新增共享抽象，按用户「不要因此引入新抽象」的要求**有意保持模块内各自一份，不做合并**。
 * 运行方式：Docker Desktop（`D:\DockerDesktop`）引擎与 `KoreAi-paradedb`/`KoreAi-redis` 容器需在跑；后端 `node node_modules/tsx/dist/cli.mjs scripts/start-server.ts`（3101，只读注入原项目 provider env），前端 `node apps/client/node_modules/vite/bin/vite.js apps/client --port 5173`。
-* 实测端到端 0.9–2.1s（首字 0.55–0.9s）；此前用户看到的长时间无响应是后端/数据库未启动所致，非生成耗时。
-* 仍未实现：真实上传解析、Agentic lane（冻结）、Web/mixed（D-25 未批）、T-11 像素级自动 diff。
+* 仍未实现：真实上传解析、Agentic lane（冻结）、Web/mixed（D-25 未批）、T-11 像素级自动 diff、评测台与设置的真实端点。
 
 ## 4. 已完成产物
 
