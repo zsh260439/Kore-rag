@@ -51,9 +51,15 @@
 /* shadcn-vue 官方组件（trace / badge / scroll-fade 示例）约定的语义 token。
    取值全部指向上面项目既有颜色，不新增任何色值；结构、尺寸、状态样式均来自官方组件源码。 */
 @theme inline {
+  --color-background: var(--color-bg);
   --color-foreground: var(--color-ink);
+  --color-card: var(--color-panel);
+  --color-card-foreground: var(--color-ink);
+  --color-popover: var(--color-panel);
+  --color-popover-foreground: var(--color-ink);
   --color-muted: var(--color-sunk);
   --color-muted-foreground: var(--color-ink3);
+  --color-input: var(--color-line);
   --color-destructive: var(--color-err);
   --color-border: var(--color-line);
   --color-ring: var(--color-accent);
