@@ -88,7 +88,7 @@
 仓库 `C:\Users\123\Desktop\kore-rag`（Windows 大小写不敏感，`Kore-Rag` 为同一目录），分支 `main`；最近提交（新→旧，均为中文说明）：
 
 ```
-（本轮）  样式：四模块内部样式按 koreai-app.html 实测基线重做（含本 HANDOFF 更新）
+40be5dd  样式：四模块内部样式按 koreai-app.html 实测基线重做，纯壳契约与基准 token 补齐，集成验收通过
 0a957ac  文档：交接记录刷新四模块状态与专项冗余自检结论
 1cae2d0  功能：知识库、链路追踪、评测台、设置四模块基础框架并行落地并完成接线
 5157dbf  工程：新增模块导航状态机、Console API 客户端与官方 shadcn 组件，搭建模块共享外壳
