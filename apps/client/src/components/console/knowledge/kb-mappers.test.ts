@@ -9,11 +9,14 @@ import {
   formatCount,
   formatDateTime,
   formatGeneratedAt,
+  matchesTab,
   statusLabel,
-  toDetailCards,
+  statusTone,
   toDocRows,
+  toDocTabs,
   toKbRows,
   toOverviewCards,
+  type DocTabKey,
 } from './kb-mappers'
 
 const overviewStats: ConsoleStats = {
@@ -37,38 +40,35 @@ const detailStats: KnowledgeBaseStats = {
 describe('KBCONSOLE-001 概览统计卡映射', () => {
   it('stats 为 null 时四张卡数值全部为 null（UI 显示「—」，不伪造数据）', () => {
     expect(toOverviewCards(null)).toEqual([
-      { key: 'kb', label: '知识库', value: null },
-      { key: 'doc', label: '文档', value: null },
-      { key: 'chunk', label: '片段', value: null },
-      { key: 'index', label: '索引版本', value: null },
+      { key: 'kb', label: '知识库', unit: '个', value: null },
+      { key: 'doc', label: '文档', unit: '个', value: null },
+      { key: 'chunk', label: '片段', unit: '块', value: null },
+      { key: 'index', label: '索引版本', unit: '个', value: null },
     ])
   })
 
-  it('stats 存在时按真实计数映射四张卡', () => {
+  it('stats 存在时按真实计数映射四张卡并带单位', () => {
     expect(toOverviewCards(overviewStats)).toEqual([
-      { key: 'kb', label: '知识库', value: 1 },
-      { key: 'doc', label: '文档', value: 30 },
-      { key: 'chunk', label: '片段', value: 30 },
-      { key: 'index', label: '索引版本', value: 1 },
+      { key: 'kb', label: '知识库', unit: '个', value: 1 },
+      { key: 'doc', label: '文档', unit: '个', value: 30 },
+      { key: 'chunk', label: '片段', unit: '块', value: 30 },
+      { key: 'index', label: '索引版本', unit: '个', value: 1 },
     ])
   })
 })
 
-describe('KBCONSOLE-002 单 KB 详情统计卡映射', () => {
-  it('stats 为 null 时三张卡数值全部为 null', () => {
-    expect(toDetailCards(null)).toEqual([
-      { key: 'doc', label: '文档', value: null },
-      { key: 'chunk', label: '片段', value: null },
-      { key: 'index', label: '索引版本', value: null },
-    ])
-  })
-
-  it('stats 存在时按真实计数映射', () => {
-    expect(toDetailCards(detailStats)).toEqual([
-      { key: 'doc', label: '文档', value: 12 },
-      { key: 'chunk', label: '片段', value: 88 },
-      { key: 'index', label: '索引版本', value: 2 },
-    ])
+describe('KBCONSOLE-002 状态色调派生', () => {
+  it('就绪 / 处理中 / 失败分别映射 ok / prog / err，其余落 idle', () => {
+    expect(statusTone('indexed')).toBe('ok')
+    expect(statusTone('ready')).toBe('ok')
+    expect(statusTone('active')).toBe('ok')
+    expect(statusTone('processing')).toBe('prog')
+    expect(statusTone('failed')).toBe('err')
+    expect(statusTone('dirty')).toBe('idle')
+    expect(statusTone('inactive')).toBe('idle')
+    expect(statusTone('deleted')).toBe('idle')
+    expect(statusTone('')).toBe('idle')
+    expect(statusTone('weird')).toBe('idle')
   })
 })
 
@@ -160,5 +160,45 @@ describe('KBCONSOLE-006 文档列表行映射', () => {
   it('文档无扩展名时 ext 显示「—」，不编造后缀', () => {
     const [row] = toDocRows([{ ...docSummary, ext: null }])
     expect(row.ext).toBe('—')
+  })
+})
+
+describe('KBCONSOLE-007 文档状态页签计数', () => {
+  it('stats 为 null 时四个页签计数全部为 0', () => {
+    expect(toDocTabs(null)).toEqual([
+      { key: 'all', label: '全部', count: 0 },
+      { key: 'ready', label: '就绪', count: 0 },
+      { key: 'processing', label: '处理中', count: 0 },
+      { key: 'failed', label: '失败', count: 0 },
+    ])
+  })
+
+  it('按真实状态分桶计数：全部取文档总数，其余取对应桶', () => {
+    expect(toDocTabs(detailStats)).toEqual([
+      { key: 'all', label: '全部', count: 12 },
+      { key: 'ready', label: '就绪', count: 12 },
+      { key: 'processing', label: '处理中', count: 0 },
+      { key: 'failed', label: '失败', count: 0 },
+    ])
+  })
+})
+
+describe('KBCONSOLE-008 页签过滤判定', () => {
+  const cases: Array<[string, DocTabKey, boolean]> = [
+    ['indexed', 'ready', true],
+    ['ready', 'ready', true],
+    ['processing', 'processing', true],
+    ['failed', 'failed', true],
+    ['dirty', 'all', true],
+    ['indexed', 'processing', false],
+    ['failed', 'ready', false],
+  ]
+
+  it.each(cases)('状态 %s 在页签 %s 下匹配=%s', (status, tab, expected) => {
+    expect(matchesTab({ ...docSummary, status }, tab)).toBe(expected)
+  })
+
+  it('全部页签不过滤任何状态', () => {
+    expect(matchesTab({ ...docSummary, status: 'dirty' }, 'all')).toBe(true)
   })
 })

@@ -1,0 +1,9 @@
+{
+  "responses": [
+    {
+      "status": 404,
+      "url": "http://localhost:5173/favicon.ico"
+    }
+  ],
+  "failed": []
+}

@@ -9,6 +9,7 @@ import type {
 export interface StatCardModel {
   key: string
   label: string
+  unit: string
   value: number | null
 }
 
@@ -17,27 +18,13 @@ type OverviewStats = Pick<
   'knowledgeBaseCount' | 'documentCount' | 'chunkCount' | 'indexVersionCount'
 >
 
-type DetailStats = Pick<
-  KnowledgeBaseStats,
-  'documentCount' | 'chunkCount' | 'indexVersionCount'
->
-
 /** 概览看板四张统计卡：知识库 / 文档 / 片段 / 索引版本。 */
 export function toOverviewCards(stats: OverviewStats | null): StatCardModel[] {
   return [
-    { key: 'kb', label: '知识库', value: stats?.knowledgeBaseCount ?? null },
-    { key: 'doc', label: '文档', value: stats?.documentCount ?? null },
-    { key: 'chunk', label: '片段', value: stats?.chunkCount ?? null },
-    { key: 'index', label: '索引版本', value: stats?.indexVersionCount ?? null },
-  ]
-}
-
-/** 单 KB 详情三张统计卡：文档 / 片段 / 索引版本。 */
-export function toDetailCards(stats: DetailStats | null): StatCardModel[] {
-  return [
-    { key: 'doc', label: '文档', value: stats?.documentCount ?? null },
-    { key: 'chunk', label: '片段', value: stats?.chunkCount ?? null },
-    { key: 'index', label: '索引版本', value: stats?.indexVersionCount ?? null },
+    { key: 'kb', label: '知识库', unit: '个', value: stats?.knowledgeBaseCount ?? null },
+    { key: 'doc', label: '文档', unit: '个', value: stats?.documentCount ?? null },
+    { key: 'chunk', label: '片段', unit: '块', value: stats?.chunkCount ?? null },
+    { key: 'index', label: '索引版本', unit: '个', value: stats?.indexVersionCount ?? null },
   ]
 }
 
@@ -61,6 +48,24 @@ const STATUS_LABELS: Record<string, string> = {
 export function statusLabel(status: string): string {
   if (!status) return '—'
   return STATUS_LABELS[status] ?? status
+}
+
+/** 状态色调：对应基准 badge 的 ok / prog / err / idle 四档。 */
+export type StatusTone = 'ok' | 'prog' | 'err' | 'idle'
+
+const TONE_BY_STATUS: Record<string, StatusTone> = {
+  active: 'ok',
+  ready: 'ok',
+  indexed: 'ok',
+  processing: 'prog',
+  failed: 'err',
+  dirty: 'idle',
+  inactive: 'idle',
+  deleted: 'idle',
+}
+
+export function statusTone(status: string): StatusTone {
+  return TONE_BY_STATUS[status] ?? 'idle'
 }
 
 /** 时间展示：空值 / 非法时间兜底「—」。 */
@@ -122,4 +127,31 @@ export function toDocRows(documents: KnowledgeDocumentSummary[]): DocRowModel[] 
     chunkCount: doc.chunkCount,
     updatedLabel: formatDateTime(doc.updatedAt),
   }))
+}
+
+/** 文档状态页签键：全部 / 就绪 / 处理中 / 失败。 */
+export type DocTabKey = 'all' | 'ready' | 'processing' | 'failed'
+
+export interface DocTabModel {
+  key: DocTabKey
+  label: string
+  count: number
+}
+
+/** 文档页签计数：全部取文档总数，其余按真实状态分桶。 */
+export function toDocTabs(stats: KnowledgeBaseStats | null): DocTabModel[] {
+  const buckets = stats?.documents
+  return [
+    { key: 'all', label: '全部', count: stats?.documentCount ?? 0 },
+    { key: 'ready', label: '就绪', count: buckets?.indexed ?? 0 },
+    { key: 'processing', label: '处理中', count: buckets?.processing ?? 0 },
+    { key: 'failed', label: '失败', count: buckets?.failed ?? 0 },
+  ]
+}
+
+/** 页签过滤：就绪桶覆盖 indexed / ready，其余按状态精确匹配；全部不过滤。 */
+export function matchesTab(doc: Pick<DocRowModel, 'status'>, tab: DocTabKey): boolean {
+  if (tab === 'all') return true
+  if (tab === 'ready') return doc.status === 'indexed' || doc.status === 'ready'
+  return doc.status === tab
 }

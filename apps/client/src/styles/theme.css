@@ -32,14 +32,38 @@
   --color-warn: #8a6c28;
   --color-err: #b3402a;
 
+  /* 2026-11-26 四模块样式返工补充：取值全部来自同一基准 koreai-app.html 的 CDP 实测
+     （docs/evidence/console-baseline.json 与 docs/evidence/baseline/*.md），不引入外来色系。 */
+  --color-trhead: #fbfbfc; /* trace .tr-head sticky 头底 */
+  --color-subhead: #fcfcfd; /* trace insp-h / insp-foot / hits-h / tl-sub / ans-f 底 */
+  --color-codebg: #f7f8fa; /* trace 载荷 pre 底 */
+  --color-tag: #f1f3f6; /* trace .svc 阶段标签底 */
+  --color-tag2: #f4f5f7; /* trace .tl-sub .svc 底 */
+  --color-ink5: #b6bbc4; /* 基准 --t5，kbd-hint 提示 */
+  --color-idle: #d5d8de; /* trace .sdot.idle 灰点 */
+  --color-code-key: #8d3f6d; /* JSON 语法着色 key */
+  --color-code-str: #38764a; /* JSON 语法着色 string */
+  --color-code-lit: #9a6400; /* JSON 语法着色 literal */
+  --color-okbg: rgb(43 122 106 / 0.1); /* 基准 --ok-bg */
+  --color-warnbg: rgb(184 135 58 / 0.12); /* 基准 --warn-bg，eval .notice 底 */
+  --color-errbg: rgb(179 64 42 / 0.08); /* 基准 --err-bg */
+  --color-warn-ink: #7a4f00; /* eval .notice 文字 */
+  --color-warn-line: rgb(154 100 0 / 0.25); /* eval .notice 边框 */
+
   --radius-r1: 5px;
   --radius-r2: 8px;
   --radius-r3: 10px;
   --radius-r4: 12px;
+  --radius-r5: 14px; /* eval #kc-root .vcard 圆角 */
+  --radius-r7: 7px; /* trace .ans-f 脚注条圆角（基准实测，介于 r1/r2 之间） */
+  --radius-r6: 6px; /* trace .erbar 错误条 / 检查器 pre 载荷块圆角（基准实测） */
 
   --shadow-sh1: 0 1px 2px rgb(32 42 48 / 0.03);
   --shadow-sh2: 0 3px 12px rgb(32 42 48 / 0.055);
   --shadow-sh3: 0 12px 32px rgb(28 39 51 / 0.12);
+  --shadow-sticky: 0 8px 14px -12px rgb(16 24 40 / 0.22); /* trace .mx.sticky 下投影 */
+  --shadow-head: 0 6px 14px -12px rgb(16 24 40 / 0.3); /* trace .tr-head 滚动后下投影 */
+  --shadow-card: 0 1px 2px rgb(16 24 40 / 0.035); /* settings .scard 字段卡片阴影（基准实测） */
   --shadow-composer: 0 1px 2px rgb(32 42 48 / 0.04), 0 12px 28px -24px rgb(32 42 48 / 0.35);
 
   --font-sans:

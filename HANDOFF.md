@@ -12,7 +12,7 @@
 
 * `C:\Users\123\Desktop\Kore-Rag\HANDOFF.md` — 权威版，已入 git，随仓库走
 
-* `C:\Users\123\Desktop\Mustfollow-prompt\HANDOFF.md` — 工作区根目录副本，其他 AI 打开该工作区即可看到
+* `C:\Users\123\Desktop\Mustfollow-prompt\docs\Kore-Rag\HANDOFF.md` — 项目文档包副本（哈希与权威版一致）
 
 两者内容一致；若不一致，以 Kore-Rag 内已提交版本为准。
 
@@ -83,24 +83,29 @@
 
 * 停机卡 8 条见 `EXEC-LOG.md` §4；触发即停并请求确认，Agent 不取默认值。
 
-## 3. 当前真实状态（2026-11-26 15:00）
+## 3. 当前真实状态（2026-11-26 16:20）
 
 仓库 `C:\Users\123\Desktop\kore-rag`（Windows 大小写不敏感，`Kore-Rag` 为同一目录），分支 `main`；最近提交（新→旧，均为中文说明）：
 
 ```
+（本轮）  样式：四模块内部样式按 koreai-app.html 实测基线重做（含本 HANDOFF 更新）
+0a957ac  文档：交接记录刷新四模块状态与专项冗余自检结论
 1cae2d0  功能：知识库、链路追踪、评测台、设置四模块基础框架并行落地并完成接线
 5157dbf  工程：新增模块导航状态机、Console API 客户端与官方 shadcn 组件，搭建模块共享外壳
-de71fa3  工程：新增 components.json 并项目级安装 shadcn-vue 官方 Skill
-5d41da6  重构：思考链与侧栏改用 shadcn-vue 官方 Trace 与 scroll-fade，清除自设计样式
 ...
 ```
 
 任务表快照（`tasks.json`，共 33 条）：**done 29 / pending 0 / blocked 4**（T-11 像素 diff、T-12 上传解析段、T-14 D-25、T-16 Agentic）。
 
-* 本轮已真实落地：四个 Console 模块基础框架由四个子 Agent 并行构建（各自只拥有 `components/console/{knowledge,trace,eval,settings}/` 独立目录），再由单线程集成进 `App.vue`。共享外壳 `ModuleShell.vue`（min-h-0、max-w-[1240px] 滚动区、标题/副标题 header）承载知识库/链路/设置；评测台保持全屏独立壳（含「返回对话」emit exit）。模块内跳转一律走 `useModuleNav` 状态机，未引入 vue-router。
-* 真实数据口径：知识库概览走 `fetchConsoleStats`（实测 知识库1/文档30/片段30/索引版本1），KB 列表与钻取走 `fetchKnowledgeBases`/`fetchKbDetail`（真实统计 + 30 文档列表）；链路追踪走 `fetchRuns`（实测约 84 条真实 run）与 `fetchRunDetail`（status + payload JSON 视图）；评测台四 section 与设置页无后端端点，全部官方 Empty 诚实空态，无伪造。
-* 本轮专项自检结论（用户硬性准则：大功能完成后先查冗余/无用/可优化代码再交付）：① vue-tsc 开启 noUnusedLocals/Parameters，全仓无未使用导入/变量；② console 下 14 个文件全部可达（导入链已核对），无孤儿文件；③ 被替换的旧文件 `components/layout/WorkspacePage.vue`、`components/layout/EvalConsole.vue` 已 git rm，无残留引用（仅历史证据文档 REAL-STREAM.md 保留过时路径文字，属历史快照不改）；④ 无 console.log/debugger/TODO/注释代码，dist 已 gitignore；⑤ `kb-mappers` 与 `trace-view` 存在近似的日期兜底与状态文案函数，已复核：二者输入契约与状态字典不同，且模块所有权禁止跨目录新增共享抽象，按用户「不要因此引入新抽象」的要求**有意保持模块内各自一份，不做合并**。
+* **本轮（2026-11-26 下午）四模块样式返工已交付，待用户切片验收**。唯一视觉基准为用户明确指定的 `C:\Users\123\WorkBuddy\2026-11-13-00-32-07\koreai-app.html`（**不是** Mustfollow-prompt 里的 Kimi-koreaidemo.html，后者禁止作基准；已写入全局记忆）。上一轮基础框架样式因偏离该基准被否定，本轮逻辑与真实数据接线保留、内部样式全部重做。
+* 基线实测资产：`tools/probe-console.mjs`（headless Edge 1440×900 探针）→ `docs/evidence/console-baseline.json`（10 个 capture 全量 computed style）→ `docs/evidence/baseline/{knowledge,trace,settings,eval}.md`（分模块结构大纲+去重实测值）。色值 token 仍出自同一基准，未引入外来色系。
+* 共享契约变更（组织者统一持有）：`ModuleShell.vue` 改为**纯壳**（`main flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden`，无全局页头/版心/内边距）——基准中 kb/trace/set/eval 视图均隐藏全局 pagehead，页头、版心与滚动容器由各模块自持（kb 限版心居中、trace 全幅 nopad、set max-1320、eval 全屏独立壳）。`theme.css` 补充基准实测 token：颜色 trhead/subhead/codebg/tag/tag2/ink5/idle/code-key/code-str/code-lit/okbg/warnbg/errbg/warn-ink/warn-line，圆角 r5=14/r6=6/r7=7，阴影 shadow-sticky/shadow-head/shadow-card；头注释已标来源。
+* 四模块由四个子 Agent 并行重做（各自只拥有 `components/console/{knowledge,trace,eval,settings}/`），TDD 先行，文件所有权与共享文件申报制执行，无越界改动。知识库：列表页（ph 页头+funnel 四统计+kbgrid 卡片+subs 索引活动空态）→ 文档页（返回+搜索+状态 tabs+tbl 表+dgrid 面板空态），旧 OverviewPanel 删除（基准无概览页签，统计并入列表 funnel）。链路追踪：tw 252px+1fr 全幅，runs 筛选 pills+runlist，rd 1fr+340px，tr-head/mx sticky+sharebar+时间线/检索/回答三 sec+insp 检查器，JSON 分色按基准（key/str/num/lit）。评测台：全屏壳 226px 侧栏+返回对话，四子页 总览/评测/配置/数据集（以基准实际页面为准），#kc-root scoped 字体栈留模块内。设置：sethead+seg 作用域切换（官方 reka Tabs）+setwrap 804+280+setaside 预览，字段区诚实空态。
+* 真实数据口径：知识库 1 库/30 文档/30 分块/1 索引版本（fetchConsoleStats/fetchKnowledgeBases/fetchKbDetail）；链路追踪本轮实测 78 条真实 run（fetchRuns/fetchRunDetail），命中 26 条；评测台四子页与设置页无后端端点，全部诚实空态、动作按钮禁用，无伪造。无数据字段按 06 §1.3 显示 —。
+* 验证（组织者统一复跑，非子 Agent 快照）：vitest **52 文件 / 378 通过 / 1 跳过**（`--pool=threads`）；`pnpm --filter @kore/client typecheck` 退出码 0；`vite build` ✓（5.38s）；`scripts/console-acceptance.mjs` 集成 CDP 验收通过——四模块可达、kb 钻取/页签/返回、trace 列表→详情+检查器、eval 四子页+返回对话、设置作用域联动，全程 `Runtime.exceptionThrown` 0。证据：`docs/evidence/ui/browser-acceptance.json`、集成截图 `console-accept-*.png`（9 张）、各模块 `console-{kb,trace,eval,set}-anchors.md` + 探针 JSON + 模块截图。
+* **本轮专项自检结论**：① 四模块无未使用导入/变量（noUnusedLocals/Parameters 全绿）、无 console.log/TODO/死引用；② 知识库旧 OverviewPanel.vue 与未跟踪旧截图 console-kb-overview.png 已删（被基准列表页取代，新证据 console-kb-list/docs.png）；③ eval 数据行装饰色与 settings 字段控件实测值（r7 输入框/步进器/开关等）本轮空态不渲染，**有意不补无用 token**，实测记录保留在 eval anchors §7 与 set anchors §5.3，接端点时再补；④ kb-mappers 与 trace-view 的日期/状态函数仍各模块一份（延续上轮裁决，不引入跨模块抽象）；⑤ trace .erbar 当前样例无失败 run 未挂载，与 pre 共用 rounded-r6，pre 实测 6px 已证该类生效（anchors §7 说明 6）；⑥ 临时诊断脚本 scripts/diag-{page,pointer,tab}.mjs 已删除不入库；⑦ 圆角偏差全部收口（r6/r7 已补档对齐，无就近映射残留）。
 * 运行方式：Docker Desktop（`D:\DockerDesktop`）引擎与 `KoreAi-paradedb`/`KoreAi-redis` 容器需在跑；后端 `node node_modules/tsx/dist/cli.mjs scripts/start-server.ts`（3101，只读注入原项目 provider env），前端 `node apps/client/node_modules/vite/bin/vite.js apps/client --port 5173`。
+* 本轮环境坑（新增）：本机内存紧张，vue-tsc/vitest 需 `NODE_OPTIONS=--max-old-space-size=6144`，vitest 用 `--pool=threads` 稳定（默认 forks 池曾 OOM）；Agent 后台任务管道会被 `AGENT_INFRA_CONNECTION_LOST` 杀掉，长驻服务/浏览器要用分离进程（PowerShell `Start-Process` 或 node `spawn(detached, stdio ignore)`）；headless Edge 随父进程退出，必须 detached 常驻；本会话 Read 图片工具持续超时，视觉核对一律走 CDP computed style。
 * 仍未实现：真实上传解析、Agentic lane（冻结）、Web/mixed（D-25 未批）、T-11 像素级自动 diff、评测台与设置的真实端点。
 
 ## 4. 已完成产物
@@ -179,6 +184,8 @@ de71fa3  工程：新增 components.json 并项目级安装 shadcn-vue 官方 Sk
 
 12. **UI 切片待用户验收**（5d41da6）：①官方语义 token（`muted`/`muted-foreground`/`foreground`/`destructive`/`border`/`ring`/`primary`/`secondary`/`accent`）全部指向项目既有颜色，未新增色值，因此与官网的 cool-gray 中性色存在细微色差；若用户要求逐像素对齐官网，需改为引入官方 neutral 主题取值。②`ProcessStep.icon`（`i-spark`/`i-db`/`i-doc`）仍由 `stageMetaOf` 产出且有测试，但官方思考链每行只显示状态图标，该字段当前不被渲染。③会话行取消了 hover 变色（官方 item 无 hover 态），active 沿用原 teal 7%。④用户提到的「黄色」定位为 `AssistantMessage.vue` 中止/失败提示标签（`4fc37bdb` 引入），不在侧栏，未改动；侧栏无 backdrop / 黄色。
 
+13. **四模块样式返工待用户切片验收**（本轮）：锚点逐项比对见各模块 anchors.md，圆角/阴影/色值偏差已全部收口；`favicon.ico` 404 为脚手架既有资源缺失（`console-trace-net.json` 记录），非运行时异常、不在本轮范围。eval 数据行装饰色与 settings 字段控件样式待接端点时按 anchors 记录补齐。
+
 ## 7. 本会话已确认的失误（**接手时按 §8 复核，勿直接继承结论**）
 
 
@@ -204,6 +211,8 @@ de71fa3  工程：新增 components.json 并项目级安装 shadcn-vue 官方 Sk
 10. 5d41da6 首版把 `<DefineStepLine>` 放在 `<StepLine>` 之后，`createReusableTemplate` 抛 `Failed to find the definition of reusable template`，整条助手消息渲染崩溃；`vue-tsc`、`vite build`、vitest 全绿，直到真实提问才暴露。另：漏掉官方主题的 `@layer base { * { @apply border-border } }`，`.border` 无颜色会按 currentColor 渲染。教训：涉及运行时的 UI 改动，交付前必须在真实页面抓 `Runtime.exceptionThrown` 并读计算样式。
 
 11. 第一片（5527c5d）换 Popover 原语时弄丢了引用弹窗的 `aria-label="引用详情"`，验收脚本自此一直读 `popover.open: false` 却无人察觉；5d41da6 已补回。
+
+12. 本轮集成验收脚本两处自身缺陷，均当轮修复：①`clickButton` exact 分支模板多拼一个右括号致页面内 SyntaxError；②知识库卡片打开控件是 `article role="button"` 而非 `button`，选择器按标签名假设落空。教训：验收脚本的选择器要从模块返工后的真实 DOM 核对，不能沿用旧结构假设。另：上一轮把 Kimi-koreaidemo.html 当视觉基准被用户否定，本轮已明确唯一基准为 WorkBuddy 的 koreai-app.html 并写入全局记忆。
 
 ## 8. 给接手 AI 的独立复核清单
 

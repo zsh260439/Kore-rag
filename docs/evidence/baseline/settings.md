@@ -1,0 +1,93 @@
+# settings 模块样式基线（koreai-app.html 1440x900 实测）
+
+来源：C:/Users/123/WorkBuddy/2026-11-13-00-32-07/koreai-app.html；完整数据 docs/evidence/console-baseline.json；色值 token 见 apps/client/src/styles/theme.css。
+
+## settings 结构
+```
+section#view-set.view.on.viewin
+  div.page.setpage
+    div.sethead
+      div
+        h1
+        div#setSub.sub
+      div.sethead-r
+        div.scope
+          div.seg
+        button#btnResetCfg.btn
+        button#btnSaveCfg.btn.primary
+    div.setwrap
+      div#setBody.setbody
+        div.stabs
+          button.stab.on
+          button.stab
+          button.stab
+          button.stab
+        section.scard
+          div.sc-h
+          div.flds
+        div#setFoot.sfoot
+      aside#setAside.setaside
+        div.sa
+          div.sa-h
+          div.sa-r
+          div.sa-r
+          div.sa-r
+          div.sa-r
+        div.sa
+          div.sa-h
+          div.sa-empty
+        div.sa
+          div.sa-h
+          div.sa-r
+          div.sa-r
+          div.sa-r
+```
+
+## settings computed style（按 tag+class 去重）
+```
+section#view-set.view.on.viewin [1180x808] display=flex flexDirection=column fontSize=14px fontWeight=400 lineHeight=21px color=rgb(32, 42, 48) border=0px none rgb(32, 42, 48) borderBottom=0px none rgb(32, 42, 48) width=1180px height=808px fontFamily=system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif
+div.page.setpage [1180x808] display=block fontSize=14px fontWeight=400 lineHeight=21px color=rgb(32, 42, 48) border=0px none rgb(32, 42, 48) borderBottom=0px none rgb(32, 42, 48) width=1180px height=808px maxWidth=1320px fontFamily=system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif
+div.sethead [1180x90] display=flex gap=20px padding=22px 32px 14px fontSize=14px fontWeight=400 lineHeight=21px color=rgb(32, 42, 48) backgroundColor=rgb(250, 249, 246) borderBottom=1px solid rgb(229, 233, 228) width=1180px height=89.5469px alignItems=flow-end justifyContent=space-between fontFamily=system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif
+div [185x53] display=block fontSize=14px fontWeight=400 lineHeight=21px color=rgb(32, 42, 48) border=0px none rgb(32, 42, 48) borderBottom=0px none rgb(32, 42, 48) width=184.875px height=52.5469px fontFamily=system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif
+h1 [185x29] display=block fontSize=24px fontWeight=650 lineHeight=28.8px color=rgb(32, 42, 48) border=0px none rgb(32, 42, 48) borderBottom=0px none rgb(32, 42, 48) width=184.875px height=28.7969px fontFamily=system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif
+div#setSub.sub [185x19] display=block margin=5px 0px 0px fontSize=12.5px fontWeight=400 lineHeight=18.75px color=rgb(120, 132, 138) border=0px none rgb(120, 132, 138) borderBottom=0px none rgb(120, 132, 138) width=184.875px height=18.75px fontFamily=system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif
+div.sethead-r [291x31] display=flex gap=8px fontSize=14px fontWeight=400 lineHeight=21px color=rgb(32, 42, 48) border=0px none rgb(32, 42, 48) borderBottom=0px none rgb(32, 42, 48) width=291px height=31px alignItems=center justifyContent=flow-end fontFamily=system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif
+div.scope [148x31] display=flex gap=8px fontSize=14px fontWeight=400 lineHeight=21px color=rgb(32, 42, 48) border=0px none rgb(32, 42, 48) borderBottom=0px none rgb(32, 42, 48) width=148px height=31px alignItems=center fontFamily=system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif
+div.seg [148x31] display=flex gap=2px padding=3px fontSize=14px fontWeight=400 lineHeight=21px color=rgb(32, 42, 48) backgroundColor=rgb(243, 243, 239) borderRadius=999px border=0px none rgb(32, 42, 48) borderBottom=0px none rgb(32, 42, 48) boxShadow=rgb(229, 233, 228) 0px 0px 0px 1px inset width=148px height=31px alignItems=center fontFamily=system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif
+button.sg.on [70x25] display=block padding=0px 11px fontSize=12px fontWeight=500 lineHeight=18px color=rgb(32, 42, 48) backgroundColor=rgb(255, 255, 255) borderRadius=999px border=0px none rgb(32, 42, 48) borderBottom=0px none rgb(32, 42, 48) boxShadow=rgba(32, 42, 48, 0.03) 0px 1px 2px 0px, rgb(229, 233, 228) 0px 0px 0px 1px inset width=70px height=25px fontFamily=system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif
+button.sg [70x25] display=block padding=0px 11px fontSize=12px fontWeight=500 lineHeight=18px color=rgb(120, 132, 138) borderRadius=999px border=0px none rgb(120, 132, 138) borderBottom=0px none rgb(120, 132, 138) width=70px height=25px fontFamily=system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif
+button#btnResetCfg.btn [76x31] display=flex gap=6px padding=0px 12px fontSize=12.5px fontWeight=500 lineHeight=18.75px color=rgb(48, 60, 66) backgroundColor=rgb(255, 255, 255) borderRadius=8px border=1px solid rgb(217, 223, 218) borderBottom=1px solid rgb(217, 223, 218) width=76px height=31px alignItems=center fontFamily=system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif whiteSpace=nowrap
+button#btnSaveCfg.btn.primary [51x31] display=flex gap=6px padding=0px 12px fontSize=12.5px fontWeight=500 lineHeight=18.75px color=rgb(255, 255, 255) backgroundColor=rgb(23, 107, 117) borderRadius=8px border=1px solid rgb(23, 107, 117) borderBottom=1px solid rgb(23, 107, 117) width=51px height=31px alignItems=center fontFamily=system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif whiteSpace=nowrap
+div.setwrap [1180x618] display=grid gridTemplateColumns=804px 280px gap=32px padding=18px 32px 64px fontSize=14px fontWeight=400 lineHeight=21px color=rgb(32, 42, 48) border=0px none rgb(32, 42, 48) borderBottom=0px none rgb(32, 42, 48) width=1180px height=618.438px maxWidth=1320px fontFamily=system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif
+div#setBody.setbody [804x536] display=block fontSize=14px fontWeight=400 lineHeight=21px color=rgb(32, 42, 48) border=0px none rgb(32, 42, 48) borderBottom=0px none rgb(32, 42, 48) width=804px height=536.438px fontFamily=system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif
+div.stabs [804x45] display=flex gap=2px padding=6px 0px 10px fontSize=14px fontWeight=400 lineHeight=21px color=rgb(32, 42, 48) borderBottom=1px solid rgb(229, 233, 228) width=804px height=45px fontFamily=system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif
+button.stab.on [94x28] display=flex gap=6px padding=0px 10px fontSize=12px fontWeight=500 lineHeight=18px color=rgb(32, 42, 48) backgroundColor=rgb(255, 255, 255) borderRadius=999px border=1px solid rgb(217, 223, 218) borderBottom=1px solid rgb(217, 223, 218) boxShadow=rgb(229, 233, 228) 0px 0px 0px 1px inset width=93.5px height=28px alignItems=center fontFamily=system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif
+span [6x10] display=block fontSize=10px fontWeight=500 lineHeight=10px color=rgb(89, 101, 107) border=0px none rgb(89, 101, 107) borderBottom=0px none rgb(89, 101, 107) width=5.5px height=10px fontFamily=ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace
+button.stab [94x28] display=flex gap=6px padding=0px 10px fontSize=12px fontWeight=500 lineHeight=18px color=rgb(120, 132, 138) borderRadius=999px border=1px solid rgba(0, 0, 0, 0) borderBottom=1px solid rgba(0, 0, 0, 0) width=93.5px height=28px alignItems=center fontFamily=system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif
+section.scard [804x434] display=block padding=18px 20px 6px margin=14px 0px 16px fontSize=14px fontWeight=400 lineHeight=21px color=rgb(32, 42, 48) backgroundColor=rgb(255, 255, 255) borderRadius=12px border=1px solid rgb(229, 233, 228) borderBottom=1px solid rgb(229, 233, 228) boxShadow=rgba(16, 24, 40, 0.035) 0px 1px 2px 0px width=804px height=433.938px fontFamily=system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif
+div.sc-h [762x51] display=block padding=16px 20px 14px fontSize=14px fontWeight=400 lineHeight=21px color=rgb(32, 42, 48) backgroundColor=rgb(252, 252, 253) border=0px none rgb(32, 42, 48) borderBottom=0px none rgb(32, 42, 48) width=762px height=51px fontFamily=system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif
+h2 [722x21] display=flex gap=8px fontSize=14px fontWeight=650 lineHeight=21px color=rgb(32, 42, 48) border=0px none rgb(32, 42, 48) borderBottom=0px none rgb(32, 42, 48) width=722px height=21px alignItems=center fontFamily=system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif
+code [61x16] display=block padding=3px 5px fontSize=10px fontWeight=400 lineHeight=10px color=rgb(120, 132, 138) backgroundColor=rgb(243, 243, 239) borderRadius=3px border=0px none rgb(120, 132, 138) borderBottom=0px none rgb(120, 132, 138) width=61.2969px height=16px fontFamily=ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace
+div.flds [762x349] display=grid gridTemplateColumns=381px 381px margin=8px 0px 0px fontSize=14px fontWeight=400 lineHeight=21px color=rgb(32, 42, 48) border=0px none rgb(32, 42, 48) borderBottom=0px none rgb(32, 42, 48) width=762px height=348.938px fontFamily=system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif
+div.fld [381x116] display=flex flexDirection=column gap=8px padding=14px 20px 15px fontSize=14px fontWeight=400 lineHeight=21px color=rgb(32, 42, 48) borderBottom=0px none rgb(32, 42, 48) width=381px height=116.312px fontFamily=system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif
+div.fld-h [340x20] display=flex gap=8px fontSize=14px fontWeight=400 lineHeight=21px color=rgb(32, 42, 48) border=0px none rgb(32, 42, 48) borderBottom=0px none rgb(32, 42, 48) width=340px height=19.5px alignItems=center fontFamily=system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif
+span.l [65x20] display=block fontSize=13px fontWeight=500 lineHeight=19.5px color=rgb(32, 42, 48) border=0px none rgb(32, 42, 48) borderBottom=0px none rgb(32, 42, 48) width=65px height=19.5px fontFamily=system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif whiteSpace=nowrap
+div.fld-c [340x33] display=flex gap=6px fontSize=14px fontWeight=400 lineHeight=21px color=rgb(32, 42, 48) border=0px none rgb(32, 42, 48) borderBottom=0px none rgb(32, 42, 48) width=340px height=33px alignItems=center fontFamily=system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif
+input [312x33] display=block padding=0px 10px fontSize=13.5px fontWeight=400 lineHeight=20.25px color=rgb(32, 42, 48) backgroundColor=rgb(255, 255, 255) borderRadius=7px border=1px solid rgb(217, 223, 218) borderBottom=1px solid rgb(217, 223, 218) width=312px height=33px fontFamily=system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif
+span.stp [22x33] display=flex flexDirection=column gap=2px fontSize=14px fontWeight=400 lineHeight=21px color=rgb(32, 42, 48) border=0px none rgb(32, 42, 48) borderBottom=0px none rgb(32, 42, 48) width=22px height=33px justifyContent=center fontFamily=system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif
+button [22x15] display=grid gridTemplateColumns=20px fontSize=14px fontWeight=400 lineHeight=21px color=rgb(120, 132, 138) backgroundColor=rgb(255, 255, 255) borderRadius=4px border=1px solid rgb(217, 223, 218) borderBottom=1px solid rgb(217, 223, 218) width=22px height=15px alignItems=center fontFamily=system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif
+p.fld-d [340x18] display=flex fontSize=11.5px fontWeight=400 lineHeight=17.825px color=rgb(120, 132, 138) border=0px none rgb(120, 132, 138) borderBottom=0px none rgb(120, 132, 138) width=340px height=17.8125px alignItems=baseline fontFamily=system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif
+i.fdg [26x18] display=block fontSize=11.5px fontWeight=400 lineHeight=17.825px color=rgb(182, 187, 196) border=0px none rgb(182, 187, 196) borderBottom=0px none rgb(182, 187, 196) width=26.4531px height=17.8125px fontFamily=system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif whiteSpace=nowrap
+i.fdf [46x18] display=block fontSize=11.5px fontWeight=400 lineHeight=17.825px color=rgb(182, 187, 196) border=0px none rgb(182, 187, 196) borderBottom=0px none rgb(182, 187, 196) width=45.9375px height=17.8125px fontFamily=system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif whiteSpace=nowrap
+button.sw.sp-sw.on [38x22] display=block margin=0px 0px 0px 124.031px fontSize=14px fontWeight=400 lineHeight=21px color=rgb(32, 42, 48) backgroundColor=rgb(23, 107, 117) borderRadius=11px border=0px none rgb(32, 42, 48) borderBottom=0px none rgb(32, 42, 48) width=38px height=22px fontFamily=system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif
+div.fld.wide [762x116] display=flex flexDirection=column gap=8px padding=14px 20px 15px fontSize=14px fontWeight=400 lineHeight=21px color=rgb(32, 42, 48) borderBottom=0px none rgb(32, 42, 48) width=762px height=116.312px fontFamily=system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif
+div#setFoot.sfoot [804x28] display=block padding=8px 0px 2px fontSize=11px fontWeight=400 lineHeight=16.5px color=rgb(120, 132, 138) borderBottom=0px none rgb(120, 132, 138) width=804px height=27.5px fontFamily=system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif
+aside#setAside.setaside [280x420] display=flex flexDirection=column gap=12px fontSize=14px fontWeight=400 lineHeight=21px color=rgb(32, 42, 48) border=0px none rgb(32, 42, 48) borderBottom=0px none rgb(32, 42, 48) width=280px height=419.5px fontFamily=system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif
+div.sa [280x174] display=block padding=14px 15px fontSize=14px fontWeight=400 lineHeight=21px color=rgb(32, 42, 48) backgroundColor=rgb(255, 255, 255) borderRadius=12px border=1px solid rgb(229, 233, 228) borderBottom=1px solid rgb(229, 233, 228) width=280px height=173.75px fontFamily=system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif
+div.sa-h [248x19] display=flex gap=6px margin=0px 0px 8px fontSize=12.5px fontWeight=600 lineHeight=18.75px color=rgb(32, 42, 48) border=0px none rgb(32, 42, 48) borderBottom=0px none rgb(32, 42, 48) width=248px height=18.75px alignItems=baseline fontFamily=system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif
+span.r [50x10] display=block margin=0px 0px 0px 142px fontSize=10px fontWeight=400 lineHeight=10px color=rgb(120, 132, 138) border=0px none rgb(120, 132, 138) borderBottom=0px none rgb(120, 132, 138) width=50px height=10px fontFamily=ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace
+div.sa-r [248x29] display=flex gap=10px padding=5px 0px fontSize=11.5px fontWeight=400 lineHeight=17.25px color=rgb(120, 132, 138) borderBottom=1px dotted rgb(229, 233, 228) width=248px height=29.25px alignItems=baseline justifyContent=space-between fontFamily=system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif
+b [30x17] display=block fontSize=11.5px fontWeight=500 lineHeight=17.25px color=rgb(32, 42, 48) border=0px none rgb(32, 42, 48) borderBottom=0px none rgb(32, 42, 48) width=30.4688px height=17.25px fontFamily=ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace whiteSpace=nowrap
+div.sa-empty [248x21] display=block padding=2px 0px fontSize=11px fontWeight=400 lineHeight=16.5px color=rgb(120, 132, 138) border=0px none rgb(120, 132, 138) borderBottom=0px none rgb(120, 132, 138) width=248px height=20.5px fontFamily=system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif
+```
+

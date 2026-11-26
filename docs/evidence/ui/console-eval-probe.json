@@ -1,0 +1,2000 @@
+{
+  "sections": {
+    "dash": {
+      "navBtns": [
+        {
+          "text": "总览",
+          "on": true
+        },
+        {
+          "text": "评测",
+          "on": false
+        },
+        {
+          "text": "配置",
+          "on": false
+        },
+        {
+          "text": "数据集",
+          "on": false
+        }
+      ],
+      "subBtns": [
+        {
+          "text": "总览",
+          "on": true
+        },
+        {
+          "text": "评测",
+          "on": false
+        },
+        {
+          "text": "配置",
+          "on": false
+        },
+        {
+          "text": "数据集",
+          "on": false
+        }
+      ],
+      "navOn": {
+        "width": "205px",
+        "height": "34px",
+        "padding": "0px 9px",
+        "margin": "0px",
+        "gap": "normal",
+        "gridTemplateColumns": "none",
+        "fontSize": "13px",
+        "fontWeight": "550",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "19.5px",
+        "color": "rgb(23, 107, 117)",
+        "backgroundColor": "rgba(23, 107, 117, 0.08)",
+        "borderRadius": "8px",
+        "borderTop": "0px none rgb(23, 107, 117)",
+        "borderRight": "0px none rgb(23, 107, 117)",
+        "borderBottom": "0px none rgb(23, 107, 117)",
+        "borderLeft": "0px none rgb(23, 107, 117)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 205,
+          "h": 34
+        }
+      },
+      "subOn": {
+        "width": "47px",
+        "height": "32px",
+        "padding": "0px 11px",
+        "margin": "0px",
+        "gap": "normal",
+        "gridTemplateColumns": "none",
+        "fontSize": "12.5px",
+        "fontWeight": "600",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "18.75px",
+        "color": "rgb(32, 42, 48)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "borderRadius": "8px",
+        "borderTop": "0px none rgb(32, 42, 48)",
+        "borderRight": "0px none rgb(32, 42, 48)",
+        "borderBottom": "0px none rgb(32, 42, 48)",
+        "borderLeft": "0px none rgb(32, 42, 48)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 47,
+          "h": 32
+        }
+      },
+      "shell": {
+        "width": "1416px",
+        "height": "774px",
+        "padding": "0px",
+        "margin": "0px",
+        "gap": "normal",
+        "gridTemplateColumns": "none",
+        "fontSize": "14px",
+        "fontWeight": "400",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "21px",
+        "color": "rgb(32, 42, 48)",
+        "backgroundColor": "rgb(250, 249, 246)",
+        "borderRadius": "0px",
+        "borderTop": "0px solid rgb(229, 233, 228)",
+        "borderRight": "0px solid rgb(229, 233, 228)",
+        "borderBottom": "0px solid rgb(229, 233, 228)",
+        "borderLeft": "0px solid rgb(229, 233, 228)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 1416,
+          "h": 774
+        }
+      },
+      "sidenav": {
+        "width": "226px",
+        "height": "774px",
+        "padding": "0px 10px 12px",
+        "margin": "0px",
+        "gap": "normal",
+        "gridTemplateColumns": "none",
+        "fontSize": "14px",
+        "fontWeight": "400",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "21px",
+        "color": "rgb(32, 42, 48)",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "borderRadius": "0px",
+        "borderTop": "0px solid rgb(229, 233, 228)",
+        "borderRight": "1px solid rgb(229, 233, 228)",
+        "borderBottom": "0px solid rgb(229, 233, 228)",
+        "borderLeft": "0px solid rgb(229, 233, 228)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 226,
+          "h": 774
+        }
+      },
+      "back": {
+        "width": "205px",
+        "height": "32px",
+        "padding": "0px 9px",
+        "margin": "0px",
+        "gap": "7px",
+        "gridTemplateColumns": "none",
+        "fontSize": "12.5px",
+        "fontWeight": "400",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "18.75px",
+        "color": "rgb(89, 101, 107)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "borderRadius": "8px",
+        "borderTop": "1px solid rgba(0, 0, 0, 0)",
+        "borderRight": "1px solid rgba(0, 0, 0, 0)",
+        "borderBottom": "1px solid rgba(0, 0, 0, 0)",
+        "borderLeft": "1px solid rgba(0, 0, 0, 0)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 205,
+          "h": 32
+        }
+      },
+      "wmark": {
+        "width": "54.8906px",
+        "height": "18px",
+        "padding": "0px",
+        "margin": "0px",
+        "gap": "normal",
+        "gridTemplateColumns": "none",
+        "fontSize": "18px",
+        "fontWeight": "600",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "18px",
+        "color": "rgb(45, 58, 61)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "borderRadius": "0px",
+        "borderTop": "0px solid rgb(229, 233, 228)",
+        "borderRight": "0px solid rgb(229, 233, 228)",
+        "borderBottom": "0px solid rgb(229, 233, 228)",
+        "borderLeft": "0px solid rgb(229, 233, 228)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 55,
+          "h": 18
+        }
+      },
+      "bsub": {
+        "width": "34.5px",
+        "height": "11.5px",
+        "padding": "0px",
+        "margin": "0px",
+        "gap": "normal",
+        "gridTemplateColumns": "none",
+        "fontSize": "11.5px",
+        "fontWeight": "400",
+        "fontFamily": "\"Cascadia Mono\", SFMono-Regular, Consolas, \"Liberation Mono\", monospace",
+        "lineHeight": "11.5px",
+        "color": "rgb(120, 132, 138)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "borderRadius": "0px",
+        "borderTop": "0px solid rgb(229, 233, 228)",
+        "borderRight": "0px solid rgb(229, 233, 228)",
+        "borderBottom": "0px solid rgb(229, 233, 228)",
+        "borderLeft": "0px solid rgb(229, 233, 228)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 35,
+          "h": 12
+        }
+      },
+      "subtabs": {
+        "width": "1080px",
+        "height": "46px",
+        "padding": "14px 32px 0px",
+        "margin": "0px 55px",
+        "gap": "2px",
+        "gridTemplateColumns": "none",
+        "fontSize": "14px",
+        "fontWeight": "400",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "21px",
+        "color": "rgb(32, 42, 48)",
+        "backgroundColor": "rgb(250, 249, 246)",
+        "borderRadius": "0px",
+        "borderTop": "0px solid rgb(229, 233, 228)",
+        "borderRight": "0px solid rgb(229, 233, 228)",
+        "borderBottom": "0px solid rgb(229, 233, 228)",
+        "borderLeft": "0px solid rgb(229, 233, 228)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 1080,
+          "h": 46
+        }
+      },
+      "wrap": {
+        "width": "1080px",
+        "height": "681.25px",
+        "padding": "26px 32px 56px",
+        "margin": "0px 55px",
+        "gap": "normal",
+        "gridTemplateColumns": "none",
+        "fontSize": "14px",
+        "fontWeight": "400",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "21px",
+        "color": "rgb(32, 42, 48)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "borderRadius": "0px",
+        "borderTop": "0px solid rgb(229, 233, 228)",
+        "borderRight": "0px solid rgb(229, 233, 228)",
+        "borderBottom": "0px solid rgb(229, 233, 228)",
+        "borderLeft": "0px solid rgb(229, 233, 228)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 1080,
+          "h": 681
+        }
+      },
+      "phead": {
+        "width": "1016px",
+        "height": "36px",
+        "padding": "0px",
+        "margin": "0px 0px 22px",
+        "gap": "20px",
+        "gridTemplateColumns": "none",
+        "fontSize": "14px",
+        "fontWeight": "400",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "21px",
+        "color": "rgb(32, 42, 48)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "borderRadius": "0px",
+        "borderTop": "0px solid rgb(229, 233, 228)",
+        "borderRight": "0px solid rgb(229, 233, 228)",
+        "borderBottom": "0px solid rgb(229, 233, 228)",
+        "borderLeft": "0px solid rgb(229, 233, 228)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 1016,
+          "h": 36
+        }
+      },
+      "h1": {
+        "width": "47.1406px",
+        "height": "30px",
+        "padding": "0px",
+        "margin": "6px 0px 0px",
+        "gap": "normal",
+        "gridTemplateColumns": "none",
+        "fontSize": "24px",
+        "fontWeight": "650",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "30px",
+        "color": "rgb(32, 42, 48)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "borderRadius": "0px",
+        "borderTop": "0px solid rgb(229, 233, 228)",
+        "borderRight": "0px solid rgb(229, 233, 228)",
+        "borderBottom": "0px solid rgb(229, 233, 228)",
+        "borderLeft": "0px solid rgb(229, 233, 228)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 47,
+          "h": 30
+        }
+      },
+      "h1Text": "总览",
+      "actions": [
+        {
+          "text": "新建 run",
+          "disabled": true,
+          "primary": true
+        }
+      ],
+      "dashCard": {
+        "width": "1016px",
+        "height": "373px",
+        "padding": "18px 20px 12px",
+        "margin": "0px",
+        "gap": "normal",
+        "gridTemplateColumns": "none",
+        "fontSize": "14px",
+        "fontWeight": "400",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "21px",
+        "color": "rgb(32, 42, 48)",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "borderRadius": "14px",
+        "borderTop": "1px solid rgb(229, 233, 228)",
+        "borderRight": "1px solid rgb(229, 233, 228)",
+        "borderBottom": "1px solid rgb(229, 233, 228)",
+        "borderLeft": "1px solid rgb(229, 233, 228)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 1016,
+          "h": 373
+        }
+      },
+      "vhead": {
+        "width": "60px",
+        "height": "20px",
+        "padding": "0px",
+        "margin": "0px",
+        "gap": "normal",
+        "gridTemplateColumns": "none",
+        "fontSize": "15px",
+        "fontWeight": "600",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "20px",
+        "color": "rgb(32, 42, 48)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "borderRadius": "0px",
+        "borderTop": "0px solid rgb(229, 233, 228)",
+        "borderRight": "0px solid rgb(229, 233, 228)",
+        "borderBottom": "0px solid rgb(229, 233, 228)",
+        "borderLeft": "0px solid rgb(229, 233, 228)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 60,
+          "h": 20
+        }
+      },
+      "vplot": {
+        "width": "918px",
+        "height": "232px",
+        "padding": "0px",
+        "margin": "22px 28px 30px",
+        "gap": "normal",
+        "gridTemplateColumns": "918px",
+        "fontSize": "14px",
+        "fontWeight": "400",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "21px",
+        "color": "rgb(32, 42, 48)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "borderRadius": "0px",
+        "borderTop": "0px solid rgb(229, 233, 228)",
+        "borderRight": "0px solid rgb(229, 233, 228)",
+        "borderBottom": "0px solid rgb(229, 233, 228)",
+        "borderLeft": "0px solid rgb(229, 233, 228)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 918,
+          "h": 232
+        }
+      },
+      "vfoot": {
+        "width": "974px",
+        "height": "30px",
+        "padding": "11px 0px 0px",
+        "margin": "0px",
+        "gap": "14px",
+        "gridTemplateColumns": "none",
+        "fontSize": "11px",
+        "fontWeight": "400",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "16.5px",
+        "color": "rgb(120, 132, 138)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "borderRadius": "0px",
+        "borderTop": "1px solid rgb(229, 233, 228)",
+        "borderRight": "0px solid rgb(229, 233, 228)",
+        "borderBottom": "0px solid rgb(229, 233, 228)",
+        "borderLeft": "0px solid rgb(229, 233, 228)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 974,
+          "h": 30
+        }
+      },
+      "dashCols": {
+        "width": "1016px",
+        "height": "154.25px",
+        "padding": "0px",
+        "margin": "14px 0px 0px",
+        "gap": "14px",
+        "gridTemplateColumns": "570.094px 431.891px",
+        "fontSize": "14px",
+        "fontWeight": "400",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "21px",
+        "color": "rgb(32, 42, 48)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "borderRadius": "0px",
+        "borderTop": "0px solid rgb(229, 233, 228)",
+        "borderRight": "0px solid rgb(229, 233, 228)",
+        "borderBottom": "0px solid rgb(229, 233, 228)",
+        "borderLeft": "0px solid rgb(229, 233, 228)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 1016,
+          "h": 154
+        }
+      },
+      "dashLeft": {
+        "width": "570.094px",
+        "height": "154.25px",
+        "padding": "13px 14px 9px",
+        "margin": "0px",
+        "gap": "normal",
+        "gridTemplateColumns": "none",
+        "fontSize": "14px",
+        "fontWeight": "400",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "21px",
+        "color": "rgb(32, 42, 48)",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "borderRadius": "12px",
+        "borderTop": "1px solid rgb(229, 233, 228)",
+        "borderRight": "1px solid rgb(229, 233, 228)",
+        "borderBottom": "1px solid rgb(229, 233, 228)",
+        "borderLeft": "1px solid rgb(229, 233, 228)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 570,
+          "h": 154
+        }
+      },
+      "dashRight": {
+        "width": "431.891px",
+        "height": "154.25px",
+        "padding": "13px 14px 9px",
+        "margin": "0px",
+        "gap": "normal",
+        "gridTemplateColumns": "none",
+        "fontSize": "14px",
+        "fontWeight": "400",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "21px",
+        "color": "rgb(32, 42, 48)",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "borderRadius": "12px",
+        "borderTop": "1px solid rgb(229, 233, 228)",
+        "borderRight": "1px solid rgb(229, 233, 228)",
+        "borderBottom": "1px solid rgb(229, 233, 228)",
+        "borderLeft": "1px solid rgb(229, 233, 228)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 432,
+          "h": 154
+        }
+      },
+      "chips": null,
+      "chipOn": null,
+      "tblwrap": {
+        "width": "570.094px",
+        "height": "154.25px",
+        "padding": "13px 14px 9px",
+        "margin": "0px",
+        "gap": "normal",
+        "gridTemplateColumns": "none",
+        "fontSize": "14px",
+        "fontWeight": "400",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "21px",
+        "color": "rgb(32, 42, 48)",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "borderRadius": "12px",
+        "borderTop": "1px solid rgb(229, 233, 228)",
+        "borderRight": "1px solid rgb(229, 233, 228)",
+        "borderBottom": "1px solid rgb(229, 233, 228)",
+        "borderLeft": "1px solid rgb(229, 233, 228)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 570,
+          "h": 154
+        }
+      },
+      "th": null,
+      "footrow": null,
+      "slots": null,
+      "slot": null,
+      "notice": null,
+      "presets": null,
+      "presetCard": null,
+      "cfgcols": null,
+      "configAside": null,
+      "cgroup": null,
+      "datasetCols": null,
+      "datasetTable": null,
+      "datasetAside": null,
+      "kv": null
+    },
+    "tasks": {
+      "navBtns": [
+        {
+          "text": "总览",
+          "on": false
+        },
+        {
+          "text": "评测",
+          "on": true
+        },
+        {
+          "text": "配置",
+          "on": false
+        },
+        {
+          "text": "数据集",
+          "on": false
+        }
+      ],
+      "subBtns": [
+        {
+          "text": "总览",
+          "on": false
+        },
+        {
+          "text": "评测",
+          "on": true
+        },
+        {
+          "text": "配置",
+          "on": false
+        },
+        {
+          "text": "数据集",
+          "on": false
+        }
+      ],
+      "navOn": {
+        "width": "205px",
+        "height": "34px",
+        "padding": "0px 9px",
+        "margin": "0px",
+        "gap": "normal",
+        "gridTemplateColumns": "none",
+        "fontSize": "13px",
+        "fontWeight": "500",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "19.5px",
+        "color": "rgb(48, 60, 66)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "borderRadius": "8px",
+        "borderTop": "0px none rgb(48, 60, 66)",
+        "borderRight": "0px none rgb(48, 60, 66)",
+        "borderBottom": "0px none rgb(48, 60, 66)",
+        "borderLeft": "0px none rgb(48, 60, 66)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 205,
+          "h": 34
+        }
+      },
+      "subOn": {
+        "width": "47px",
+        "height": "32px",
+        "padding": "0px 11px",
+        "margin": "0px",
+        "gap": "normal",
+        "gridTemplateColumns": "none",
+        "fontSize": "12.5px",
+        "fontWeight": "400",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "18.75px",
+        "color": "rgb(89, 101, 107)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "borderRadius": "8px",
+        "borderTop": "0px none rgb(89, 101, 107)",
+        "borderRight": "0px none rgb(89, 101, 107)",
+        "borderBottom": "0px none rgb(89, 101, 107)",
+        "borderLeft": "0px none rgb(89, 101, 107)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 47,
+          "h": 32
+        }
+      },
+      "shell": {
+        "width": "1416px",
+        "height": "774px",
+        "padding": "0px",
+        "margin": "0px",
+        "gap": "normal",
+        "gridTemplateColumns": "none",
+        "fontSize": "14px",
+        "fontWeight": "400",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "21px",
+        "color": "rgb(32, 42, 48)",
+        "backgroundColor": "rgb(250, 249, 246)",
+        "borderRadius": "0px",
+        "borderTop": "0px solid rgb(229, 233, 228)",
+        "borderRight": "0px solid rgb(229, 233, 228)",
+        "borderBottom": "0px solid rgb(229, 233, 228)",
+        "borderLeft": "0px solid rgb(229, 233, 228)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 1416,
+          "h": 774
+        }
+      },
+      "sidenav": {
+        "width": "226px",
+        "height": "774px",
+        "padding": "0px 10px 12px",
+        "margin": "0px",
+        "gap": "normal",
+        "gridTemplateColumns": "none",
+        "fontSize": "14px",
+        "fontWeight": "400",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "21px",
+        "color": "rgb(32, 42, 48)",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "borderRadius": "0px",
+        "borderTop": "0px solid rgb(229, 233, 228)",
+        "borderRight": "1px solid rgb(229, 233, 228)",
+        "borderBottom": "0px solid rgb(229, 233, 228)",
+        "borderLeft": "0px solid rgb(229, 233, 228)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 226,
+          "h": 774
+        }
+      },
+      "back": {
+        "width": "205px",
+        "height": "32px",
+        "padding": "0px 9px",
+        "margin": "0px",
+        "gap": "7px",
+        "gridTemplateColumns": "none",
+        "fontSize": "12.5px",
+        "fontWeight": "400",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "18.75px",
+        "color": "rgb(89, 101, 107)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "borderRadius": "8px",
+        "borderTop": "1px solid rgba(0, 0, 0, 0)",
+        "borderRight": "1px solid rgba(0, 0, 0, 0)",
+        "borderBottom": "1px solid rgba(0, 0, 0, 0)",
+        "borderLeft": "1px solid rgba(0, 0, 0, 0)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 205,
+          "h": 32
+        }
+      },
+      "wmark": {
+        "width": "54.8906px",
+        "height": "18px",
+        "padding": "0px",
+        "margin": "0px",
+        "gap": "normal",
+        "gridTemplateColumns": "none",
+        "fontSize": "18px",
+        "fontWeight": "600",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "18px",
+        "color": "rgb(45, 58, 61)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "borderRadius": "0px",
+        "borderTop": "0px solid rgb(229, 233, 228)",
+        "borderRight": "0px solid rgb(229, 233, 228)",
+        "borderBottom": "0px solid rgb(229, 233, 228)",
+        "borderLeft": "0px solid rgb(229, 233, 228)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 55,
+          "h": 18
+        }
+      },
+      "bsub": {
+        "width": "34.5px",
+        "height": "11.5px",
+        "padding": "0px",
+        "margin": "0px",
+        "gap": "normal",
+        "gridTemplateColumns": "none",
+        "fontSize": "11.5px",
+        "fontWeight": "400",
+        "fontFamily": "\"Cascadia Mono\", SFMono-Regular, Consolas, \"Liberation Mono\", monospace",
+        "lineHeight": "11.5px",
+        "color": "rgb(120, 132, 138)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "borderRadius": "0px",
+        "borderTop": "0px solid rgb(229, 233, 228)",
+        "borderRight": "0px solid rgb(229, 233, 228)",
+        "borderBottom": "0px solid rgb(229, 233, 228)",
+        "borderLeft": "0px solid rgb(229, 233, 228)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 35,
+          "h": 12
+        }
+      },
+      "subtabs": {
+        "width": "1080px",
+        "height": "46px",
+        "padding": "14px 32px 0px",
+        "margin": "0px 55px",
+        "gap": "2px",
+        "gridTemplateColumns": "none",
+        "fontSize": "14px",
+        "fontWeight": "400",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "21px",
+        "color": "rgb(32, 42, 48)",
+        "backgroundColor": "rgb(250, 249, 246)",
+        "borderRadius": "0px",
+        "borderTop": "0px solid rgb(229, 233, 228)",
+        "borderRight": "0px solid rgb(229, 233, 228)",
+        "borderBottom": "0px solid rgb(229, 233, 228)",
+        "borderLeft": "0px solid rgb(229, 233, 228)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 1080,
+          "h": 46
+        }
+      },
+      "wrap": {
+        "width": "1080px",
+        "height": "565.5px",
+        "padding": "26px 32px 56px",
+        "margin": "0px 55px",
+        "gap": "normal",
+        "gridTemplateColumns": "none",
+        "fontSize": "14px",
+        "fontWeight": "400",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "21px",
+        "color": "rgb(32, 42, 48)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "borderRadius": "0px",
+        "borderTop": "0px solid rgb(229, 233, 228)",
+        "borderRight": "0px solid rgb(229, 233, 228)",
+        "borderBottom": "0px solid rgb(229, 233, 228)",
+        "borderLeft": "0px solid rgb(229, 233, 228)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 1080,
+          "h": 566
+        }
+      },
+      "phead": {
+        "width": "1016px",
+        "height": "60.75px",
+        "padding": "0px",
+        "margin": "0px 0px 22px",
+        "gap": "20px",
+        "gridTemplateColumns": "none",
+        "fontSize": "14px",
+        "fontWeight": "400",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "21px",
+        "color": "rgb(32, 42, 48)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "borderRadius": "0px",
+        "borderTop": "0px solid rgb(229, 233, 228)",
+        "borderRight": "0px solid rgb(229, 233, 228)",
+        "borderBottom": "0px solid rgb(229, 233, 228)",
+        "borderLeft": "0px solid rgb(229, 233, 228)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 1016,
+          "h": 61
+        }
+      },
+      "h1": {
+        "width": "137.5px",
+        "height": "30px",
+        "padding": "0px",
+        "margin": "6px 0px 0px",
+        "gap": "normal",
+        "gridTemplateColumns": "none",
+        "fontSize": "24px",
+        "fontWeight": "650",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "30px",
+        "color": "rgb(32, 42, 48)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "borderRadius": "0px",
+        "borderTop": "0px solid rgb(229, 233, 228)",
+        "borderRight": "0px solid rgb(229, 233, 228)",
+        "borderBottom": "0px solid rgb(229, 233, 228)",
+        "borderLeft": "0px solid rgb(229, 233, 228)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 138,
+          "h": 30
+        }
+      },
+      "h1Text": "评测",
+      "actions": [
+        {
+          "text": "查看报告",
+          "disabled": true,
+          "primary": false
+        },
+        {
+          "text": "新建 run",
+          "disabled": true,
+          "primary": true
+        }
+      ],
+      "dashCard": null,
+      "vhead": null,
+      "vplot": null,
+      "vfoot": null,
+      "dashCols": null,
+      "dashLeft": null,
+      "dashRight": null,
+      "chips": {
+        "width": "1016px",
+        "height": "28px",
+        "padding": "0px",
+        "margin": "0px 0px 10px",
+        "gap": "6px",
+        "gridTemplateColumns": "none",
+        "fontSize": "14px",
+        "fontWeight": "400",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "21px",
+        "color": "rgb(32, 42, 48)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "borderRadius": "0px",
+        "borderTop": "0px solid rgb(229, 233, 228)",
+        "borderRight": "0px solid rgb(229, 233, 228)",
+        "borderBottom": "0px solid rgb(229, 233, 228)",
+        "borderLeft": "0px solid rgb(229, 233, 228)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 1016,
+          "h": 28
+        }
+      },
+      "chipOn": {
+        "width": "48px",
+        "height": "28px",
+        "padding": "0px 10px",
+        "margin": "0px",
+        "gap": "normal",
+        "gridTemplateColumns": "none",
+        "fontSize": "13px",
+        "fontWeight": "600",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "19.5px",
+        "color": "rgb(32, 42, 48)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "borderRadius": "5px",
+        "borderTop": "1px solid rgb(32, 42, 48)",
+        "borderRight": "1px solid rgb(32, 42, 48)",
+        "borderBottom": "1px solid rgb(32, 42, 48)",
+        "borderLeft": "1px solid rgb(32, 42, 48)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 48,
+          "h": 28
+        }
+      },
+      "tblwrap": {
+        "width": "1016px",
+        "height": "188.5px",
+        "padding": "0px",
+        "margin": "0px",
+        "gap": "normal",
+        "gridTemplateColumns": "none",
+        "fontSize": "14px",
+        "fontWeight": "400",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "21px",
+        "color": "rgb(32, 42, 48)",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "borderRadius": "12px",
+        "borderTop": "1px solid rgb(229, 233, 228)",
+        "borderRight": "1px solid rgb(229, 233, 228)",
+        "borderBottom": "1px solid rgb(229, 233, 228)",
+        "borderLeft": "1px solid rgb(229, 233, 228)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 1016,
+          "h": 189
+        }
+      },
+      "th": {
+        "width": "92.625px",
+        "height": "34px",
+        "padding": "0px 12px",
+        "margin": "0px",
+        "gap": "normal",
+        "gridTemplateColumns": "none",
+        "fontSize": "10px",
+        "fontWeight": "500",
+        "fontFamily": "\"Cascadia Mono\", SFMono-Regular, Consolas, \"Liberation Mono\", monospace",
+        "lineHeight": "16px",
+        "color": "rgb(120, 132, 138)",
+        "backgroundColor": "rgb(243, 243, 239)",
+        "borderRadius": "0px",
+        "borderTop": "0px solid rgb(229, 233, 228)",
+        "borderRight": "0px solid rgb(229, 233, 228)",
+        "borderBottom": "1px solid rgb(229, 233, 228)",
+        "borderLeft": "0px solid rgb(229, 233, 228)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 93,
+          "h": 34
+        }
+      },
+      "footrow": {
+        "width": "1014px",
+        "height": "27.75px",
+        "padding": "9px 12px 0px",
+        "margin": "0px",
+        "gap": "normal",
+        "gridTemplateColumns": "none",
+        "fontSize": "12.5px",
+        "fontWeight": "400",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "18.75px",
+        "color": "rgb(120, 132, 138)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "borderRadius": "0px",
+        "borderTop": "0px solid rgb(229, 233, 228)",
+        "borderRight": "0px solid rgb(229, 233, 228)",
+        "borderBottom": "0px solid rgb(229, 233, 228)",
+        "borderLeft": "0px solid rgb(229, 233, 228)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 1014,
+          "h": 28
+        }
+      },
+      "slots": {
+        "width": "1016px",
+        "height": "118.25px",
+        "padding": "16px 0px 0px",
+        "margin": "30px 0px 26px",
+        "gap": "normal",
+        "gridTemplateColumns": "none",
+        "fontSize": "14px",
+        "fontWeight": "400",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "21px",
+        "color": "rgb(32, 42, 48)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "borderRadius": "0px",
+        "borderTop": "0px solid rgb(229, 233, 228)",
+        "borderRight": "0px solid rgb(229, 233, 228)",
+        "borderBottom": "0px solid rgb(229, 233, 228)",
+        "borderLeft": "0px solid rgb(229, 233, 228)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 1016,
+          "h": 118
+        }
+      },
+      "slot": {
+        "width": "502px",
+        "height": "70.75px",
+        "padding": "12px 14px",
+        "margin": "0px",
+        "gap": "normal",
+        "gridTemplateColumns": "none",
+        "fontSize": "14px",
+        "fontWeight": "400",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "21px",
+        "color": "rgb(32, 42, 48)",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "borderRadius": "8px",
+        "borderTop": "1px dashed rgb(229, 233, 228)",
+        "borderRight": "1px dashed rgb(229, 233, 228)",
+        "borderBottom": "1px dashed rgb(229, 233, 228)",
+        "borderLeft": "1px dashed rgb(229, 233, 228)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 502,
+          "h": 71
+        }
+      },
+      "notice": null,
+      "presets": null,
+      "presetCard": null,
+      "cfgcols": null,
+      "configAside": null,
+      "cgroup": null,
+      "datasetCols": null,
+      "datasetTable": null,
+      "datasetAside": null,
+      "kv": null
+    },
+    "config": {
+      "navBtns": [
+        {
+          "text": "总览",
+          "on": false
+        },
+        {
+          "text": "评测",
+          "on": false
+        },
+        {
+          "text": "配置",
+          "on": true
+        },
+        {
+          "text": "数据集",
+          "on": false
+        }
+      ],
+      "subBtns": [
+        {
+          "text": "总览",
+          "on": false
+        },
+        {
+          "text": "评测",
+          "on": false
+        },
+        {
+          "text": "配置",
+          "on": true
+        },
+        {
+          "text": "数据集",
+          "on": false
+        }
+      ],
+      "navOn": {
+        "width": "205px",
+        "height": "34px",
+        "padding": "0px 9px",
+        "margin": "0px",
+        "gap": "normal",
+        "gridTemplateColumns": "none",
+        "fontSize": "13px",
+        "fontWeight": "500",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "19.5px",
+        "color": "rgb(48, 60, 66)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "borderRadius": "8px",
+        "borderTop": "0px none rgb(48, 60, 66)",
+        "borderRight": "0px none rgb(48, 60, 66)",
+        "borderBottom": "0px none rgb(48, 60, 66)",
+        "borderLeft": "0px none rgb(48, 60, 66)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 205,
+          "h": 34
+        }
+      },
+      "subOn": {
+        "width": "47px",
+        "height": "32px",
+        "padding": "0px 11px",
+        "margin": "0px",
+        "gap": "normal",
+        "gridTemplateColumns": "none",
+        "fontSize": "12.5px",
+        "fontWeight": "400",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "18.75px",
+        "color": "rgb(89, 101, 107)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "borderRadius": "8px",
+        "borderTop": "0px none rgb(89, 101, 107)",
+        "borderRight": "0px none rgb(89, 101, 107)",
+        "borderBottom": "0px none rgb(89, 101, 107)",
+        "borderLeft": "0px none rgb(89, 101, 107)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 47,
+          "h": 32
+        }
+      },
+      "shell": {
+        "width": "1416px",
+        "height": "774px",
+        "padding": "0px",
+        "margin": "0px",
+        "gap": "normal",
+        "gridTemplateColumns": "none",
+        "fontSize": "14px",
+        "fontWeight": "400",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "21px",
+        "color": "rgb(32, 42, 48)",
+        "backgroundColor": "rgb(250, 249, 246)",
+        "borderRadius": "0px",
+        "borderTop": "0px solid rgb(229, 233, 228)",
+        "borderRight": "0px solid rgb(229, 233, 228)",
+        "borderBottom": "0px solid rgb(229, 233, 228)",
+        "borderLeft": "0px solid rgb(229, 233, 228)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 1416,
+          "h": 774
+        }
+      },
+      "sidenav": {
+        "width": "226px",
+        "height": "774px",
+        "padding": "0px 10px 12px",
+        "margin": "0px",
+        "gap": "normal",
+        "gridTemplateColumns": "none",
+        "fontSize": "14px",
+        "fontWeight": "400",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "21px",
+        "color": "rgb(32, 42, 48)",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "borderRadius": "0px",
+        "borderTop": "0px solid rgb(229, 233, 228)",
+        "borderRight": "1px solid rgb(229, 233, 228)",
+        "borderBottom": "0px solid rgb(229, 233, 228)",
+        "borderLeft": "0px solid rgb(229, 233, 228)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 226,
+          "h": 774
+        }
+      },
+      "back": {
+        "width": "205px",
+        "height": "32px",
+        "padding": "0px 9px",
+        "margin": "0px",
+        "gap": "7px",
+        "gridTemplateColumns": "none",
+        "fontSize": "12.5px",
+        "fontWeight": "400",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "18.75px",
+        "color": "rgb(89, 101, 107)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "borderRadius": "8px",
+        "borderTop": "1px solid rgba(0, 0, 0, 0)",
+        "borderRight": "1px solid rgba(0, 0, 0, 0)",
+        "borderBottom": "1px solid rgba(0, 0, 0, 0)",
+        "borderLeft": "1px solid rgba(0, 0, 0, 0)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 205,
+          "h": 32
+        }
+      },
+      "wmark": {
+        "width": "54.8906px",
+        "height": "18px",
+        "padding": "0px",
+        "margin": "0px",
+        "gap": "normal",
+        "gridTemplateColumns": "none",
+        "fontSize": "18px",
+        "fontWeight": "600",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "18px",
+        "color": "rgb(45, 58, 61)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "borderRadius": "0px",
+        "borderTop": "0px solid rgb(229, 233, 228)",
+        "borderRight": "0px solid rgb(229, 233, 228)",
+        "borderBottom": "0px solid rgb(229, 233, 228)",
+        "borderLeft": "0px solid rgb(229, 233, 228)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 55,
+          "h": 18
+        }
+      },
+      "bsub": {
+        "width": "34.5px",
+        "height": "11.5px",
+        "padding": "0px",
+        "margin": "0px",
+        "gap": "normal",
+        "gridTemplateColumns": "none",
+        "fontSize": "11.5px",
+        "fontWeight": "400",
+        "fontFamily": "\"Cascadia Mono\", SFMono-Regular, Consolas, \"Liberation Mono\", monospace",
+        "lineHeight": "11.5px",
+        "color": "rgb(120, 132, 138)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "borderRadius": "0px",
+        "borderTop": "0px solid rgb(229, 233, 228)",
+        "borderRight": "0px solid rgb(229, 233, 228)",
+        "borderBottom": "0px solid rgb(229, 233, 228)",
+        "borderLeft": "0px solid rgb(229, 233, 228)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 35,
+          "h": 12
+        }
+      },
+      "subtabs": {
+        "width": "1080px",
+        "height": "46px",
+        "padding": "14px 32px 0px",
+        "margin": "0px 55px",
+        "gap": "2px",
+        "gridTemplateColumns": "none",
+        "fontSize": "14px",
+        "fontWeight": "400",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "21px",
+        "color": "rgb(32, 42, 48)",
+        "backgroundColor": "rgb(250, 249, 246)",
+        "borderRadius": "0px",
+        "borderTop": "0px solid rgb(229, 233, 228)",
+        "borderRight": "0px solid rgb(229, 233, 228)",
+        "borderBottom": "0px solid rgb(229, 233, 228)",
+        "borderLeft": "0px solid rgb(229, 233, 228)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 1080,
+          "h": 46
+        }
+      },
+      "wrap": {
+        "width": "1080px",
+        "height": "521.5px",
+        "padding": "26px 32px 56px",
+        "margin": "0px 55px",
+        "gap": "normal",
+        "gridTemplateColumns": "none",
+        "fontSize": "14px",
+        "fontWeight": "400",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "21px",
+        "color": "rgb(32, 42, 48)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "borderRadius": "0px",
+        "borderTop": "0px solid rgb(229, 233, 228)",
+        "borderRight": "0px solid rgb(229, 233, 228)",
+        "borderBottom": "0px solid rgb(229, 233, 228)",
+        "borderLeft": "0px solid rgb(229, 233, 228)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 1080,
+          "h": 522
+        }
+      },
+      "phead": {
+        "width": "1016px",
+        "height": "60.75px",
+        "padding": "0px",
+        "margin": "0px 0px 22px",
+        "gap": "20px",
+        "gridTemplateColumns": "none",
+        "fontSize": "14px",
+        "fontWeight": "400",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "21px",
+        "color": "rgb(32, 42, 48)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "borderRadius": "0px",
+        "borderTop": "0px solid rgb(229, 233, 228)",
+        "borderRight": "0px solid rgb(229, 233, 228)",
+        "borderBottom": "0px solid rgb(229, 233, 228)",
+        "borderLeft": "0px solid rgb(229, 233, 228)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 1016,
+          "h": 61
+        }
+      },
+      "h1": {
+        "width": "283.234px",
+        "height": "30px",
+        "padding": "0px",
+        "margin": "6px 0px 0px",
+        "gap": "normal",
+        "gridTemplateColumns": "none",
+        "fontSize": "24px",
+        "fontWeight": "650",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "30px",
+        "color": "rgb(32, 42, 48)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "borderRadius": "0px",
+        "borderTop": "0px solid rgb(229, 233, 228)",
+        "borderRight": "0px solid rgb(229, 233, 228)",
+        "borderBottom": "0px solid rgb(229, 233, 228)",
+        "borderLeft": "0px solid rgb(229, 233, 228)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 283,
+          "h": 30
+        }
+      },
+      "h1Text": "配置",
+      "actions": [
+        {
+          "text": "保存为版本",
+          "disabled": true,
+          "primary": false
+        },
+        {
+          "text": "新建 run",
+          "disabled": true,
+          "primary": true
+        }
+      ],
+      "dashCard": null,
+      "vhead": null,
+      "vplot": null,
+      "vfoot": null,
+      "dashCols": null,
+      "dashLeft": null,
+      "dashRight": null,
+      "chips": null,
+      "chipOn": null,
+      "tblwrap": null,
+      "th": null,
+      "footrow": null,
+      "slots": null,
+      "slot": null,
+      "notice": {
+        "width": "1016px",
+        "height": "39.5px",
+        "padding": "9px 12px",
+        "margin": "0px 0px 16px",
+        "gap": "10px",
+        "gridTemplateColumns": "none",
+        "fontSize": "13px",
+        "fontWeight": "400",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "19.5px",
+        "color": "rgb(122, 79, 0)",
+        "backgroundColor": "rgba(184, 135, 58, 0.12)",
+        "borderRadius": "5px",
+        "borderTop": "1px solid rgba(154, 100, 0, 0.25)",
+        "borderRight": "1px solid rgba(154, 100, 0, 0.25)",
+        "borderBottom": "1px solid rgba(154, 100, 0, 0.25)",
+        "borderLeft": "1px solid rgba(154, 100, 0, 0.25)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 1016,
+          "h": 40
+        }
+      },
+      "presets": {
+        "width": "1016px",
+        "height": "97.5px",
+        "padding": "0px",
+        "margin": "0px 0px 24px",
+        "gap": "10px",
+        "gridTemplateColumns": "332px 332px 332px",
+        "fontSize": "14px",
+        "fontWeight": "400",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "21px",
+        "color": "rgb(32, 42, 48)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "borderRadius": "0px",
+        "borderTop": "0px solid rgb(229, 233, 228)",
+        "borderRight": "0px solid rgb(229, 233, 228)",
+        "borderBottom": "0px solid rgb(229, 233, 228)",
+        "borderLeft": "0px solid rgb(229, 233, 228)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 1016,
+          "h": 98
+        }
+      },
+      "presetCard": {
+        "width": "332px",
+        "height": "97.5px",
+        "padding": "12px 13px",
+        "margin": "0px",
+        "gap": "normal",
+        "gridTemplateColumns": "none",
+        "fontSize": "14px",
+        "fontWeight": "400",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "21px",
+        "color": "rgb(32, 42, 48)",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "borderRadius": "8px",
+        "borderTop": "1px solid rgb(229, 233, 228)",
+        "borderRight": "1px solid rgb(229, 233, 228)",
+        "borderBottom": "1px solid rgb(229, 233, 228)",
+        "borderLeft": "1px solid rgb(229, 233, 228)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 332,
+          "h": 98
+        }
+      },
+      "cfgcols": {
+        "width": "1016px",
+        "height": "179.75px",
+        "padding": "0px",
+        "margin": "0px",
+        "gap": "30px",
+        "gridTemplateColumns": "698px 288px",
+        "fontSize": "14px",
+        "fontWeight": "400",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "21px",
+        "color": "rgb(32, 42, 48)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "borderRadius": "0px",
+        "borderTop": "0px solid rgb(229, 233, 228)",
+        "borderRight": "0px solid rgb(229, 233, 228)",
+        "borderBottom": "0px solid rgb(229, 233, 228)",
+        "borderLeft": "0px solid rgb(229, 233, 228)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 1016,
+          "h": 180
+        }
+      },
+      "configAside": {
+        "width": "288px",
+        "height": "179.75px",
+        "padding": "13px 14px 9px",
+        "margin": "0px",
+        "gap": "normal",
+        "gridTemplateColumns": "none",
+        "fontSize": "14px",
+        "fontWeight": "400",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "21px",
+        "color": "rgb(32, 42, 48)",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "borderRadius": "12px",
+        "borderTop": "1px solid rgb(229, 233, 228)",
+        "borderRight": "1px solid rgb(229, 233, 228)",
+        "borderBottom": "1px solid rgb(229, 233, 228)",
+        "borderLeft": "1px solid rgb(229, 233, 228)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 288,
+          "h": 180
+        }
+      },
+      "cgroup": {
+        "width": "698px",
+        "height": "68px",
+        "padding": "12px 0px 0px",
+        "margin": "0px 0px 16px",
+        "gap": "normal",
+        "gridTemplateColumns": "none",
+        "fontSize": "14px",
+        "fontWeight": "400",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "21px",
+        "color": "rgb(32, 42, 48)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "borderRadius": "0px",
+        "borderTop": "1px solid rgb(229, 233, 228)",
+        "borderRight": "0px solid rgb(229, 233, 228)",
+        "borderBottom": "0px solid rgb(229, 233, 228)",
+        "borderLeft": "0px solid rgb(229, 233, 228)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 698,
+          "h": 68
+        }
+      },
+      "datasetCols": null,
+      "datasetTable": null,
+      "datasetAside": null,
+      "kv": null
+    },
+    "dataset": {
+      "navBtns": [
+        {
+          "text": "总览",
+          "on": false
+        },
+        {
+          "text": "评测",
+          "on": false
+        },
+        {
+          "text": "配置",
+          "on": false
+        },
+        {
+          "text": "数据集",
+          "on": true
+        }
+      ],
+      "subBtns": [
+        {
+          "text": "总览",
+          "on": false
+        },
+        {
+          "text": "评测",
+          "on": false
+        },
+        {
+          "text": "配置",
+          "on": false
+        },
+        {
+          "text": "数据集",
+          "on": true
+        }
+      ],
+      "navOn": {
+        "width": "205px",
+        "height": "34px",
+        "padding": "0px 9px",
+        "margin": "0px",
+        "gap": "normal",
+        "gridTemplateColumns": "none",
+        "fontSize": "13px",
+        "fontWeight": "500",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "19.5px",
+        "color": "rgb(48, 60, 66)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "borderRadius": "8px",
+        "borderTop": "0px none rgb(48, 60, 66)",
+        "borderRight": "0px none rgb(48, 60, 66)",
+        "borderBottom": "0px none rgb(48, 60, 66)",
+        "borderLeft": "0px none rgb(48, 60, 66)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 205,
+          "h": 34
+        }
+      },
+      "subOn": {
+        "width": "47px",
+        "height": "32px",
+        "padding": "0px 11px",
+        "margin": "0px",
+        "gap": "normal",
+        "gridTemplateColumns": "none",
+        "fontSize": "12.5px",
+        "fontWeight": "400",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "18.75px",
+        "color": "rgb(89, 101, 107)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "borderRadius": "8px",
+        "borderTop": "0px none rgb(89, 101, 107)",
+        "borderRight": "0px none rgb(89, 101, 107)",
+        "borderBottom": "0px none rgb(89, 101, 107)",
+        "borderLeft": "0px none rgb(89, 101, 107)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 47,
+          "h": 32
+        }
+      },
+      "shell": {
+        "width": "1416px",
+        "height": "774px",
+        "padding": "0px",
+        "margin": "0px",
+        "gap": "normal",
+        "gridTemplateColumns": "none",
+        "fontSize": "14px",
+        "fontWeight": "400",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "21px",
+        "color": "rgb(32, 42, 48)",
+        "backgroundColor": "rgb(250, 249, 246)",
+        "borderRadius": "0px",
+        "borderTop": "0px solid rgb(229, 233, 228)",
+        "borderRight": "0px solid rgb(229, 233, 228)",
+        "borderBottom": "0px solid rgb(229, 233, 228)",
+        "borderLeft": "0px solid rgb(229, 233, 228)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 1416,
+          "h": 774
+        }
+      },
+      "sidenav": {
+        "width": "226px",
+        "height": "774px",
+        "padding": "0px 10px 12px",
+        "margin": "0px",
+        "gap": "normal",
+        "gridTemplateColumns": "none",
+        "fontSize": "14px",
+        "fontWeight": "400",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "21px",
+        "color": "rgb(32, 42, 48)",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "borderRadius": "0px",
+        "borderTop": "0px solid rgb(229, 233, 228)",
+        "borderRight": "1px solid rgb(229, 233, 228)",
+        "borderBottom": "0px solid rgb(229, 233, 228)",
+        "borderLeft": "0px solid rgb(229, 233, 228)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 226,
+          "h": 774
+        }
+      },
+      "back": {
+        "width": "205px",
+        "height": "32px",
+        "padding": "0px 9px",
+        "margin": "0px",
+        "gap": "7px",
+        "gridTemplateColumns": "none",
+        "fontSize": "12.5px",
+        "fontWeight": "400",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "18.75px",
+        "color": "rgb(89, 101, 107)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "borderRadius": "8px",
+        "borderTop": "1px solid rgba(0, 0, 0, 0)",
+        "borderRight": "1px solid rgba(0, 0, 0, 0)",
+        "borderBottom": "1px solid rgba(0, 0, 0, 0)",
+        "borderLeft": "1px solid rgba(0, 0, 0, 0)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 205,
+          "h": 32
+        }
+      },
+      "wmark": {
+        "width": "54.8906px",
+        "height": "18px",
+        "padding": "0px",
+        "margin": "0px",
+        "gap": "normal",
+        "gridTemplateColumns": "none",
+        "fontSize": "18px",
+        "fontWeight": "600",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "18px",
+        "color": "rgb(45, 58, 61)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "borderRadius": "0px",
+        "borderTop": "0px solid rgb(229, 233, 228)",
+        "borderRight": "0px solid rgb(229, 233, 228)",
+        "borderBottom": "0px solid rgb(229, 233, 228)",
+        "borderLeft": "0px solid rgb(229, 233, 228)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 55,
+          "h": 18
+        }
+      },
+      "bsub": {
+        "width": "34.5px",
+        "height": "11.5px",
+        "padding": "0px",
+        "margin": "0px",
+        "gap": "normal",
+        "gridTemplateColumns": "none",
+        "fontSize": "11.5px",
+        "fontWeight": "400",
+        "fontFamily": "\"Cascadia Mono\", SFMono-Regular, Consolas, \"Liberation Mono\", monospace",
+        "lineHeight": "11.5px",
+        "color": "rgb(120, 132, 138)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "borderRadius": "0px",
+        "borderTop": "0px solid rgb(229, 233, 228)",
+        "borderRight": "0px solid rgb(229, 233, 228)",
+        "borderBottom": "0px solid rgb(229, 233, 228)",
+        "borderLeft": "0px solid rgb(229, 233, 228)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 35,
+          "h": 12
+        }
+      },
+      "subtabs": {
+        "width": "1080px",
+        "height": "46px",
+        "padding": "14px 32px 0px",
+        "margin": "0px 55px",
+        "gap": "2px",
+        "gridTemplateColumns": "none",
+        "fontSize": "14px",
+        "fontWeight": "400",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "21px",
+        "color": "rgb(32, 42, 48)",
+        "backgroundColor": "rgb(250, 249, 246)",
+        "borderRadius": "0px",
+        "borderTop": "0px solid rgb(229, 233, 228)",
+        "borderRight": "0px solid rgb(229, 233, 228)",
+        "borderBottom": "0px solid rgb(229, 233, 228)",
+        "borderLeft": "0px solid rgb(229, 233, 228)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 1080,
+          "h": 46
+        }
+      },
+      "wrap": {
+        "width": "1080px",
+        "height": "352.5px",
+        "padding": "26px 32px 56px",
+        "margin": "0px 55px",
+        "gap": "normal",
+        "gridTemplateColumns": "none",
+        "fontSize": "14px",
+        "fontWeight": "400",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "21px",
+        "color": "rgb(32, 42, 48)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "borderRadius": "0px",
+        "borderTop": "0px solid rgb(229, 233, 228)",
+        "borderRight": "0px solid rgb(229, 233, 228)",
+        "borderBottom": "0px solid rgb(229, 233, 228)",
+        "borderLeft": "0px solid rgb(229, 233, 228)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 1080,
+          "h": 353
+        }
+      },
+      "phead": {
+        "width": "1016px",
+        "height": "36px",
+        "padding": "0px",
+        "margin": "0px 0px 22px",
+        "gap": "20px",
+        "gridTemplateColumns": "none",
+        "fontSize": "14px",
+        "fontWeight": "400",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "21px",
+        "color": "rgb(32, 42, 48)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "borderRadius": "0px",
+        "borderTop": "0px solid rgb(229, 233, 228)",
+        "borderRight": "0px solid rgb(229, 233, 228)",
+        "borderBottom": "0px solid rgb(229, 233, 228)",
+        "borderLeft": "0px solid rgb(229, 233, 228)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 1016,
+          "h": 36
+        }
+      },
+      "h1": {
+        "width": "70.7188px",
+        "height": "30px",
+        "padding": "0px",
+        "margin": "6px 0px 0px",
+        "gap": "normal",
+        "gridTemplateColumns": "none",
+        "fontSize": "24px",
+        "fontWeight": "650",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "30px",
+        "color": "rgb(32, 42, 48)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "borderRadius": "0px",
+        "borderTop": "0px solid rgb(229, 233, 228)",
+        "borderRight": "0px solid rgb(229, 233, 228)",
+        "borderBottom": "0px solid rgb(229, 233, 228)",
+        "borderLeft": "0px solid rgb(229, 233, 228)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 71,
+          "h": 30
+        }
+      },
+      "h1Text": "数据集",
+      "actions": [
+        {
+          "text": "导入用例",
+          "disabled": true,
+          "primary": false
+        }
+      ],
+      "dashCard": null,
+      "vhead": null,
+      "vplot": null,
+      "vfoot": null,
+      "dashCols": null,
+      "dashLeft": null,
+      "dashRight": null,
+      "chips": null,
+      "chipOn": null,
+      "tblwrap": {
+        "width": "633.844px",
+        "height": "210.5px",
+        "padding": "13px 14px 9px",
+        "margin": "0px",
+        "gap": "normal",
+        "gridTemplateColumns": "none",
+        "fontSize": "14px",
+        "fontWeight": "400",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "21px",
+        "color": "rgb(32, 42, 48)",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "borderRadius": "12px",
+        "borderTop": "1px solid rgb(229, 233, 228)",
+        "borderRight": "1px solid rgb(229, 233, 228)",
+        "borderBottom": "1px solid rgb(229, 233, 228)",
+        "borderLeft": "1px solid rgb(229, 233, 228)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 634,
+          "h": 211
+        }
+      },
+      "th": {
+        "width": "102.188px",
+        "height": "34px",
+        "padding": "0px 12px",
+        "margin": "0px",
+        "gap": "normal",
+        "gridTemplateColumns": "none",
+        "fontSize": "10px",
+        "fontWeight": "500",
+        "fontFamily": "\"Cascadia Mono\", SFMono-Regular, Consolas, \"Liberation Mono\", monospace",
+        "lineHeight": "16px",
+        "color": "rgb(120, 132, 138)",
+        "backgroundColor": "rgb(243, 243, 239)",
+        "borderRadius": "0px",
+        "borderTop": "0px solid rgb(229, 233, 228)",
+        "borderRight": "0px solid rgb(229, 233, 228)",
+        "borderBottom": "1px solid rgb(229, 233, 228)",
+        "borderLeft": "0px solid rgb(229, 233, 228)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 102,
+          "h": 34
+        }
+      },
+      "footrow": {
+        "width": "603.844px",
+        "height": "27.75px",
+        "padding": "9px 12px 0px",
+        "margin": "0px",
+        "gap": "normal",
+        "gridTemplateColumns": "none",
+        "fontSize": "12.5px",
+        "fontWeight": "400",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "18.75px",
+        "color": "rgb(120, 132, 138)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "borderRadius": "0px",
+        "borderTop": "0px solid rgb(229, 233, 228)",
+        "borderRight": "0px solid rgb(229, 233, 228)",
+        "borderBottom": "0px solid rgb(229, 233, 228)",
+        "borderLeft": "0px solid rgb(229, 233, 228)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 604,
+          "h": 28
+        }
+      },
+      "slots": null,
+      "slot": null,
+      "notice": null,
+      "presets": null,
+      "presetCard": null,
+      "cfgcols": null,
+      "configAside": null,
+      "cgroup": null,
+      "datasetCols": {
+        "width": "1016px",
+        "height": "210.5px",
+        "padding": "0px",
+        "margin": "24px 0px 0px",
+        "gap": "30px",
+        "gridTemplateColumns": "633.844px 352.141px",
+        "fontSize": "14px",
+        "fontWeight": "400",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "21px",
+        "color": "rgb(32, 42, 48)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "borderRadius": "0px",
+        "borderTop": "0px solid rgb(229, 233, 228)",
+        "borderRight": "0px solid rgb(229, 233, 228)",
+        "borderBottom": "0px solid rgb(229, 233, 228)",
+        "borderLeft": "0px solid rgb(229, 233, 228)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 1016,
+          "h": 211
+        }
+      },
+      "datasetTable": {
+        "width": "633.844px",
+        "height": "210.5px",
+        "padding": "13px 14px 9px",
+        "margin": "0px",
+        "gap": "normal",
+        "gridTemplateColumns": "none",
+        "fontSize": "14px",
+        "fontWeight": "400",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "21px",
+        "color": "rgb(32, 42, 48)",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "borderRadius": "12px",
+        "borderTop": "1px solid rgb(229, 233, 228)",
+        "borderRight": "1px solid rgb(229, 233, 228)",
+        "borderBottom": "1px solid rgb(229, 233, 228)",
+        "borderLeft": "1px solid rgb(229, 233, 228)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 634,
+          "h": 211
+        }
+      },
+      "datasetAside": {
+        "width": "352.141px",
+        "height": "158px",
+        "padding": "13px 14px 9px",
+        "margin": "0px",
+        "gap": "normal",
+        "gridTemplateColumns": "none",
+        "fontSize": "14px",
+        "fontWeight": "400",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "21px",
+        "color": "rgb(32, 42, 48)",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "borderRadius": "12px",
+        "borderTop": "1px solid rgb(229, 233, 228)",
+        "borderRight": "1px solid rgb(229, 233, 228)",
+        "borderBottom": "1px solid rgb(229, 233, 228)",
+        "borderLeft": "1px solid rgb(229, 233, 228)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 352,
+          "h": 158
+        }
+      },
+      "kv": {
+        "width": "322.141px",
+        "height": "102.5px",
+        "padding": "0px",
+        "margin": "0px",
+        "gap": "normal",
+        "gridTemplateColumns": "128px 194.141px",
+        "fontSize": "14px",
+        "fontWeight": "400",
+        "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI Variable Text\", \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif",
+        "lineHeight": "21px",
+        "color": "rgb(32, 42, 48)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "borderRadius": "0px",
+        "borderTop": "0px solid rgb(229, 233, 228)",
+        "borderRight": "0px solid rgb(229, 233, 228)",
+        "borderBottom": "0px solid rgb(229, 233, 228)",
+        "borderLeft": "0px solid rgb(229, 233, 228)",
+        "boxShadow": "none",
+        "rect": {
+          "w": 322,
+          "h": 103
+        }
+      }
+    }
+  },
+  "exceptions": [],
+  "consoleErrors": [],
+  "backToChat": {
+    "inChat": true,
+    "evalGone": true
+  }
+}
