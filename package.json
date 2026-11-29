@@ -12,7 +12,10 @@
     "typecheck": "pnpm --filter @kore/share-type typecheck && pnpm --filter @kore/server typecheck && pnpm --filter @kore/client typecheck",
     "smoke": "tsx scripts/rag-smoke.ts",
     "demo:kb": "tsx scripts/real-qa-smoke.ts",
-    "verify": "pnpm typecheck && pnpm test"
+    "verify": "pnpm typecheck && pnpm test",
+    "lane:check": "node scripts/lane-merge.mjs --dry-run",
+    "lane:merge": "node scripts/lane-merge.mjs",
+    "lane:promote": "node scripts/lane-merge.mjs --promote"
   },
   "devDependencies": {
     "@kore/server": "workspace:*",
