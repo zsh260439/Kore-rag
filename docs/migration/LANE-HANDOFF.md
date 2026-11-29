@@ -72,3 +72,23 @@
 - `wip/snapshot-1129`（f112be8）：拆分前完整快照
 - `archive/*`：各 lane 迁移时的原始提交
 - `baseline/lanes-1129`：当前统一基线
+## 8. 总集成：自动检查与合并
+
+主工作区提供一条命令，自动完成「冲突预检 → 合并 → 全量验证 → 失败回滚」：
+
+```powershell
+cd C:\Users\123\Desktop\Kore-Rag
+pnpm lane:check     # 只预演：哪些 lane 有新提交、会不会冲突，不改任何分支
+pnpm lane:merge     # 真合并：每个 lane 合并后立刻跑 pnpm verify，失败自动回退
+pnpm lane:promote   # 合并全部通过后，把 integration-lane 快进到 main
+```
+
+行为说明：
+
+- 只处理 `feat/knowledge-console`、`feat/settings-console`、`feat/trace-console`、`feat/eval-console` 四个功能分支。
+- 有未提交改动的 lane 会被跳过，不会替你提交。
+- 合并用 `--no-ff`，保留每个 lane 的边界，便于整批回滚。
+- 合并后 `pnpm verify` 失败时，`integration-lane` 会 `reset --hard` 回到合并前的 HEAD。
+- 脚本不会 push，也不会改任何功能 lane 的工作区。
+
+推荐节奏：某个 lane 说「已完成，可以迁移」后跑一次 `pnpm lane:check`，确认只有它一个有待合并提交，再跑 `pnpm lane:merge`。
