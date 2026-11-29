@@ -42,7 +42,7 @@
       </div>
       <div class="flex items-center justify-between border-t border-line px-2.5 pb-0 pt-2 text-[12.5px] text-ink4">
         <span>显示 {{ visible.length }} / {{ cases.length }}</span>
-        <span>按分数排序</span>
+        <span>按题目顺序</span>
       </div>
     </aside>
 
@@ -63,6 +63,7 @@
           </div>
         </div>
 
+        <div class="mb-1 text-[10.5px] uppercase tracking-[0.06em] text-ink4">{{ detail.answerKind === 'ground_truth' ? '参考答案' : '模型回答' }}</div>
         <div class="mb-4 border-l-2 border-accent py-0.5 pl-3 text-[13.5px] leading-[1.75] text-ink2">
           <template v-for="(segment, index) in answerSegments" :key="index">
             <b v-if="segment.bold" class="font-semibold text-ink">{{ segment.text }}</b>
@@ -80,7 +81,7 @@
         </div>
 
         <div class="mb-2 mt-4 flex items-center gap-2 text-[12px] uppercase tracking-[0.05em] text-ink4">
-          <span>Trace · {{ detail.spans.length }} spans · {{ (totalMs / 1000).toFixed(2) }}s</span>
+          <span>Trace · {{ detail.spans.length }} spans · {{ detail.spans.length === 0 ? '—' : `${(totalMs / 1000).toFixed(2)}s` }}</span>
           <button
             v-if="detail.runId"
             type="button"
@@ -127,7 +128,7 @@
             <span class="eval-mono pt-px text-[11.5px] text-ink4">—</span>
             <div>
               <b class="mb-0.5 block font-medium text-ink2">无检索证据</b>
-              <p class="leading-[1.5] text-ink3">拒答类用例按策略直接拒答，不进入生成链路。</p>
+              <p class="leading-[1.5] text-ink3">{{ detail.kind === 'refusal' ? '拒答类用例按策略直接拒答，不进入生成链路。' : '当前 Case 没有返回检索证据，可能尚未执行或检索为空。' }}</p>
             </div>
             <span class="eval-mono text-right text-[12px] text-ink3">—</span>
           </div>

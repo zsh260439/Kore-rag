@@ -67,8 +67,10 @@ export class EvalController {
   }
 
   async deleteTask(id: string): Promise<HttpResponse> {
-    await this.service.deleteTask(id)
-    return ok({ id, deleted: true })
+    return this.guard(async () => {
+      await this.service.deleteTask(id)
+      return ok({ id, deleted: true })
+    })
   }
 
   async report(taskId?: string): Promise<HttpResponse> {

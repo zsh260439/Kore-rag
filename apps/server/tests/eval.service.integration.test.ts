@@ -90,6 +90,65 @@ describe('EVAL-SERVICE-001 评测台读模型', () => {
     expect(failed.map((row) => row.id)).toEqual(['E-1039'])
   })
 
+  it('任务通过率/成本/p95 由逐题结果、usage 与 span 计算，不读 eval_tasks 的 seed 列', async () => {
+    const before = (await service.listTasks()).find((row) => row.id === 'E-1041')!
+    expect(before.passRate).toBeCloseTo((28 / 30) * 100, 1)
+    const costSource = await pool.query(
+      `SELECT coalesce(sum(cost_micros), 0)::numeric / 1_000_000 AS cost
+         FROM ${EVAL_TEST_SCHEMA}.eval_usage_records WHERE task_id = 'E-1041'`
+    )
+    const p95Source = await pool.query(
+      `SELECT percentile_cont(0.95) WITHIN GROUP (ORDER BY spans.ms_total) / 1000.0 AS p95
+         FROM (
+           SELECT sum(ms)::double precision AS ms_total
+             FROM ${EVAL_TEST_SCHEMA}.eval_trace_spans
+            WHERE task_id = 'E-1041' GROUP BY case_key
+         ) spans`
+    )
+    expect(before.costCny).toBeCloseTo(Number((costSource.rows[0] as { cost: string }).cost), 6)
+    expect(before.p95Seconds).toBeCloseTo(Number((p95Source.rows[0] as { p95: string }).p95), 6)
+    const raw = await pool.query(
+      `SELECT pass_rate, p95_seconds, cost_cny FROM ${EVAL_TEST_SCHEMA}.eval_tasks WHERE id = 'E-1041'`
+    )
+    try {
+      await pool.query(
+        `UPDATE ${EVAL_TEST_SCHEMA}.eval_tasks
+            SET pass_rate = 1, p95_seconds = 1, cost_cny = 999
+          WHERE id = 'E-1041'`
+      )
+      const after = (await service.listTasks()).find((row) => row.id === 'E-1041')!
+      expect(after.passRate).toBeCloseTo(before.passRate!, 6)
+      expect(after.p95Seconds).toBeCloseTo(before.p95Seconds!, 6)
+      expect(after.costCny).toBeCloseTo(before.costCny, 6)
+    } finally {
+      const row = raw.rows[0] as { pass_rate: string; p95_seconds: string | null; cost_cny: string }
+      await pool.query(
+        `UPDATE ${EVAL_TEST_SCHEMA}.eval_tasks
+            SET pass_rate = $1, p95_seconds = $2, cost_cny = $3
+          WHERE id = 'E-1041'`,
+        [row.pass_rate, row.p95_seconds, row.cost_cny]
+      )
+    }
+  })
+
+  it('无逐题结果的运行显示 null/0，不沿用 seed 的通过率与成本', async () => {
+    const running = (await service.listTasks()).find((row) => row.id === 'E-1042')!
+    expect(running.passRate).toBeNull()
+    expect(running.p95Seconds).toBeNull()
+    const costSource = await pool.query(
+      `SELECT coalesce(sum(cost_micros), 0)::numeric / 1_000_000 AS cost
+         FROM ${EVAL_TEST_SCHEMA}.eval_usage_records WHERE task_id = 'E-1042'`
+    )
+    expect(running.costCny).toBeCloseTo(Number((costSource.rows[0] as { cost: string }).cost), 6)
+    expect(running.progress).toBe(0)
+    const report = await service.report('E-1042')
+    expect(report.caseCount).toBe(0)
+    expect(report.averageScore).toBeNull()
+    expect(report.buckets.every((bucket) => bucket.count === 0)).toBe(true)
+    expect(report.types.every((type) => type.count === 0)).toBe(true)
+    expect(report.failures).toEqual([])
+  })
+
   it('报告：分布/分层/失败归因来自真实 case', async () => {
     const report = await service.report('E-1041')
     expect(report.taskId).toBe('E-1041')
@@ -100,6 +159,29 @@ describe('EVAL-SERVICE-001 评测台读模型', () => {
     expect(report.failures.map((row) => row.caseId)).toEqual(['Q06', 'Q08'])
   })
 
+  it('报告分桶与题型均分取该 run 的 case_runs，不读数据集 case.score', async () => {
+    const before = await service.report('E-1041')
+    try {
+      await pool.query(
+        `UPDATE ${EVAL_TEST_SCHEMA}.eval_cases
+            SET score = 0, passed = false
+          WHERE case_key = 'Q01'`
+      )
+      const after = await service.report('E-1041')
+      expect(after.averageScore).toBeCloseTo(before.averageScore!, 6)
+      expect(after.failureCount).toBe(before.failureCount)
+      expect(after.buckets).toEqual(before.buckets)
+      expect(after.types).toEqual(before.types)
+      expect(after.failures).toEqual(before.failures)
+    } finally {
+      await pool.query(
+        `UPDATE ${EVAL_TEST_SCHEMA}.eval_cases
+            SET score = 1, passed = true
+          WHERE case_key = 'Q01'`
+      )
+    }
+  })
+
   it('Case 详情含答案、spans 与证据', async () => {
     const detail = await service.caseDetail('Q06')
     expect(detail.kind).toBe('multi')
@@ -108,6 +190,7 @@ describe('EVAL-SERVICE-001 评测台读模型', () => {
     expect(detail.evidence).toHaveLength(2)
     expect(detail.taskId).toBe('E-1041')
     expect(detail.runId).toBe('tr-1041-q06')
+    expect(detail.answerKind).toBe('answer')
   })
 
   it('配置状态：当前版本参数 + 3 个版本 + 3 个预设', async () => {
@@ -150,15 +233,24 @@ describe('EVAL-SERVICE-001 评测台读模型', () => {
 
   it('成本：月度口径与最近 run 归集各取真实来源', async () => {
     const summary = await service.costSummary()
-    expect(summary.days).toHaveLength(14)
-    // 页头「评测 run / 单题均价」是整月口径（Demo 14 次、0.014），
-    // 与「按 run 归集」的最近 6 条不是同一数据源。
-    expect(summary.runCount).toBe(14)
-    expect(summary.costPerQuestionCny).toBeCloseTo(0.014, 4)
+    expect(summary.days.length).toBeGreaterThan(0)
+    expect(summary.days.reduce((sum, row) => sum + row.costCny, 0)).toBeCloseTo(summary.monthCostCny, 4)
+    expect(summary.runCount).toBe(6)
+    expect(summary.costPerQuestionCny).toBeCloseTo(1.79 / 30, 4)
     expect(summary.runs).toHaveLength(6)
-    expect(summary.monthOverMonthCny).toBe(-22.1)
-    expect(summary.forecastCny).toBe(182)
-    expect(summary.runs.every((row) => row.caseCount === 30)).toBe(true)
+    expect(summary.monthOverMonthCny).toBeNull()
+    expect(summary.forecastCny).toBeNull()
+    const breakdownSource = await pool.query(
+      `SELECT operation, sum(cost_micros)::numeric / 1_000_000 AS cost
+         FROM ${EVAL_TEST_SCHEMA}.eval_usage_records
+        WHERE occurred_at >= date_trunc('month', now())
+        GROUP BY operation`
+    )
+    for (const row of breakdownSource.rows as Array<{ operation: string; cost: string }>) {
+      const actual = summary.breakdown.find((item) => item.operation === row.operation)
+      expect(actual?.costCny).toBeCloseTo(Number(row.cost), 6)
+    }
+    expect(summary.breakdown.reduce((sum, row) => sum + row.share, 0)).toBeCloseTo(1, 6)
     for (const row of summary.runs) {
       expect(row.generationCny + row.judgeCny + row.retrievalCny).toBeCloseTo(row.totalCny, 4)
     }
@@ -196,7 +288,7 @@ describe('EVAL-SERVICE-001 评测台读模型', () => {
 
       const summary = await service.costSummary()
       expect(summary.runs.find((row) => row.taskId === taskId)).toMatchObject({
-        caseCount: 30,
+        caseCount: 0,
         generationCny: 0.3,
         judgeCny: 0.12,
         retrievalCny: 0.08,
@@ -211,6 +303,22 @@ describe('EVAL-SERVICE-001 评测台读模型', () => {
     }
   })
 
+  it('无 usage 记录时月度成本为空，不显示伪造支出', async () => {
+    await pool.query(`DELETE FROM ${EVAL_TEST_SCHEMA}.eval_usage_records`)
+    try {
+      const summary = await service.costSummary()
+      expect(summary.monthCostCny).toBe(0)
+      expect(summary.costPerQuestionCny).toBeNull()
+      expect(summary.monthOverMonthCny).toBeNull()
+      expect(summary.forecastCny).toBeNull()
+      expect(summary.days).toEqual([])
+      expect(summary.breakdown).toEqual([])
+      expect(summary.runs.every((row) => row.totalCny === 0)).toBe(true)
+    } finally {
+      await service.seedDemo()
+    }
+  })
+
   it('题型均分只统计已判分 case，未判分不按 0 分参与', async () => {
     const before = await service.report('E-1041')
     const refusalBefore = before.types.find((row) => row.kind === 'refusal')!
@@ -219,17 +327,25 @@ describe('EVAL-SERVICE-001 评测台读模型', () => {
     )
     const datasetId = (dataset.rows[0] as { id: string }).id
     try {
-      await pool.query(
+      const inserted = await pool.query(
         `INSERT INTO ${EVAL_TEST_SCHEMA}.eval_cases
            (id, dataset_version_id, case_key, question, kind, answer, score, passed, why, evidence, sort_order)
-         VALUES (gen_random_uuid(), $1, 'Q99', '未判分用例', 'refusal', '', NULL, NULL, '', '[]'::jsonb, 99)`,
+         VALUES (gen_random_uuid(), $1, 'Q99', '未判分用例', 'refusal', '', NULL, NULL, '', '[]'::jsonb, 99)
+         RETURNING id`,
         [datasetId]
+      )
+      await pool.query(
+        `INSERT INTO ${EVAL_TEST_SCHEMA}.eval_case_runs
+           (id, task_id, case_id, run_id, status, score, passed, why)
+         VALUES (gen_random_uuid(), 'E-1041', $1, NULL, 'ok', NULL, NULL, '')`,
+        [(inserted.rows[0] as { id: string }).id]
       )
 
       const after = await service.report('E-1041')
       const refusalAfter = after.types.find((row) => row.kind === 'refusal')!
       expect(refusalAfter.count).toBe(refusalBefore.count + 1)
-      expect(refusalAfter.averageScore).toBeCloseTo(refusalBefore.averageScore as number, 6)
+      expect(refusalBefore.averageScore).not.toBeNull()
+      expect(refusalAfter.averageScore).toBeCloseTo(refusalBefore.averageScore!, 6)
     } finally {
       await pool.query(
         `DELETE FROM ${EVAL_TEST_SCHEMA}.eval_cases WHERE dataset_version_id = $1 AND case_key = 'Q99'`,
@@ -333,6 +449,8 @@ describe('EVAL-SERVICE-002 评测台写操作', () => {
     expect(created.id).toMatch(/^E-\d+$/)
     const list = await service.listTasks()
     expect(list[0].id).toBe(created.id)
+    const detail = await service.taskDetail(created.id)
+    expect(detail.bindings.preset).toBe('冒烟 30 题')
     await service.deleteTask(created.id)
   })
 

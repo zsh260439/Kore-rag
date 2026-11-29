@@ -228,7 +228,7 @@ describe('EVAL-FROZEN-001 冻结集导入', () => {
     expect(rows.rows[2]).toMatchObject({ kind: 'refusal', expected_behavior: 'refuse' })
 
     const detail = await service.caseDetail('SMK-001')
-    expect(detail).toMatchObject({ id: 'SMK-001', taskId: '', runId: null })
+    expect(detail).toMatchObject({ id: 'SMK-001', taskId: '', runId: null, answerKind: 'ground_truth' })
 
     const split = await pool.query(
       `SELECT split, meta FROM ${EVAL_TEST_SCHEMA}.eval_dataset_versions

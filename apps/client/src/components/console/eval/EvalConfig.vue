@@ -16,7 +16,7 @@
       role="note"
     >
       <Pencil :size="14" class="flex-none" />
-      <span>配置有未保存改动，保存后生成 {{ nextLabel }}。</span>
+      <span>配置有未保存改动，保存后生成新版本。</span>
       <span class="flex-1" />
       <button type="button" class="flex h-7 flex-none items-center rounded-r1 border border-line2 bg-panel px-2.5 text-[13px] text-ink2 hover:bg-sunk" @click="save">保存</button>
     </div>
@@ -32,7 +32,7 @@
       >
         <div class="flex items-center justify-between gap-2">
           <b class="text-[13.5px] font-semibold text-ink">{{ preset.name }}</b>
-          <span v-if="presetId === preset.id" class="inline-flex h-5 items-center rounded-[3px] border border-[rgba(23,107,117,.28)] bg-soft px-[7px] text-[12px] text-accent">当前</span>
+          <span v-if="presetId === preset.id" class="inline-flex h-5 items-center rounded-[3px] border border-[rgba(23,107,117,.28)] bg-soft px-[7px] text-[12px] text-accent">默认</span>
           <span v-else class="inline-flex h-5 items-center rounded-[3px] border border-line bg-panel px-[7px] text-[12px] text-ink2">{{ preset.note }}</span>
         </div>
         <div class="eval-mono mt-1.5 truncate text-[12px] text-ink3">{{ preset.model }} · {{ preset.temperature }} · {{ preset.maxTokens }}</div>
@@ -102,7 +102,7 @@
       <aside class="h-fit">
         <div class="mb-2 flex items-baseline justify-between gap-3">
           <h2 class="text-[13.5px] font-semibold text-ink">版本</h2>
-          <span class="eval-mono text-[10px] text-ink4">上限 10</span>
+          <span class="eval-mono text-[10px] text-ink4">{{ versions.length }} 个</span>
         </div>
         <div class="flex flex-col">
           <div
@@ -179,11 +179,6 @@ const presets = computed(() => props.config?.presets ?? [])
 const currentIndex = computed(() => props.index?.label ?? '—')
 const baseChunk = computed(() => props.index?.chunkSize ?? '—')
 const baseOverlap = computed(() => props.index?.overlap ?? '—')
-const nextLabel = computed(() => {
-  const label = props.config?.current?.label ?? 'v0'
-  return `v${Number(label.slice(1)) + 1}`
-})
-
 /** dirty 判定：草稿与当前版本参数逐键比较。 */
 const dirtyConfig = computed(() => {
   const base = props.config?.params ?? {}
@@ -223,8 +218,15 @@ function startEdit(group: string, key: string) {
 
 function commitEdit(_group: string, key: string) {
   const before = draft[key]
-  draft[key] = typeof before === 'number' ? Number(editingValue.value) || 0 : editingValue.value.trim()
   editing.value = ''
+  const value = editingValue.value.trim()
+  if (typeof before === 'number') {
+    const parsed = Number(value)
+    if (value === '' || !Number.isFinite(parsed)) return
+    draft[key] = parsed
+    return
+  }
+  draft[key] = value
 }
 
 function toggleField(_group: string, key: string) {

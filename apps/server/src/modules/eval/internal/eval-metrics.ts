@@ -36,13 +36,10 @@ export class EvalMetrics extends EvalRepo {
   }
 
   async overview(): Promise<EvalOverview> {
-    const [versions, runs, breakdown, scope] = await Promise.all([
+    const [versions, runs, breakdown] = await Promise.all([
       this.metricVersions(),
       this.runs.listTasks(),
-      this.costs.costBreakdown(),
-      this.pool.query(
-        `SELECT sum(month_cost_cny) AS cost FROM ${this.table('eval_price_versions')} WHERE is_current`
-      )
+      this.costs.costBreakdown()
     ])
     const current = versions.at(-1) ?? null
     return {
@@ -50,7 +47,7 @@ export class EvalMetrics extends EvalRepo {
       currentVersion: current?.id ?? null,
       layers: current === null ? layerScores(EMPTY_METRICS) : layerScores(current.metrics),
       recentRuns: runs.slice(0, 4),
-      monthCostCny: Number((scope.rows[0] as Row).cost ?? 0),
+      monthCostCny: breakdown.reduce((sum, row) => sum + row.costCny, 0),
       costBreakdown: breakdown,
       currentScope: {
         caseCount: current?.caseCount ?? null,

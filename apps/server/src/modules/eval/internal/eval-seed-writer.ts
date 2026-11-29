@@ -186,7 +186,9 @@ export async function seedDemoData(pool: Pool, schema: string, today = new Date(
       )
     }
 
-    await pool.query(`DELETE FROM ${t('eval_trace_spans')} WHERE case_key <> ''`)
+    await pool.query(
+      `DELETE FROM ${t('eval_trace_spans')} WHERE task_id = 'E-1041' AND case_key <> ''`
+    )
     for (const row of SEED_CASES) {
       const trace = SEED_TRACES.find((item) => item.caseKey === row.key)
       const spans = trace === undefined ? SEED_SPANS : trace.spans

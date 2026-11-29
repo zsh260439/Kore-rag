@@ -95,7 +95,7 @@ const stats = computed(() => {
     { label: '本月支出', value: row === null ? '—' : row.monthCostCny.toFixed(1), unit: 'CNY', spark: sparkPath(spark) },
     { label: '评测 run', value: row?.runCount === null || row === null ? '—' : `${row.runCount}`, unit: '次', spark: '' },
     { label: '单题均价', value: row?.costPerQuestionCny === null || row === null ? '—' : row.costPerQuestionCny.toFixed(3), unit: 'CNY', spark: '' },
-    { label: '较上月', value: row?.monthOverMonthCny === null || row === null ? '—' : `${row.monthOverMonthCny}`, unit: 'CNY', spark: '' }
+    { label: '较上月', value: row?.monthOverMonthCny === null || row === null ? '—' : `${row.monthOverMonthCny > 0 ? '+' : ''}${row.monthOverMonthCny.toFixed(2)}`, unit: 'CNY', spark: '' }
   ]
 })
 

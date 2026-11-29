@@ -43,6 +43,10 @@ describe('EVAL-HEADER-001 页签徽标与待办副标题', () => {
     expect(todoSubtitle([todo(true), todo(true), todo(true), todo(false)])).toBe('3 项需要处理，1 项提示')
   })
 
+  it('待办为空时显示暂无待办，不显示 0/0', () => {
+    expect(todoSubtitle([])).toBe('暂无待办')
+  })
+
   it('待办徽标只数需要处理项', () => {
     expect(navCount('todo', [], [], [todo(true), todo(false)])).toBe(1)
   })

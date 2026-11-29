@@ -19,10 +19,11 @@ CREATE TABLE IF NOT EXISTS kore.eval_config_versions (
   label varchar(20) NOT NULL,
   note text NOT NULL DEFAULT '',
   params jsonb NOT NULL DEFAULT '{}'::jsonb,
-  created_by varchar(50) NOT NULL DEFAULT 'RT',
+  created_by varchar(50) NOT NULL DEFAULT 'api',
   is_current boolean NOT NULL DEFAULT false,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+ALTER TABLE kore.eval_config_versions ALTER COLUMN created_by SET DEFAULT 'api';
 CREATE UNIQUE INDEX IF NOT EXISTS eval_config_versions_label_idx ON kore.eval_config_versions (label);
 CREATE UNIQUE INDEX IF NOT EXISTS eval_config_versions_current_idx
   ON kore.eval_config_versions (is_current) WHERE is_current;
@@ -150,6 +151,7 @@ CREATE TABLE IF NOT EXISTS kore.eval_tasks (
   config_label varchar(20) NOT NULL,
   index_label varchar(20) NOT NULL,
   dataset_label varchar(20) NOT NULL,
+  preset_id varchar(40) NOT NULL DEFAULT '',
   pass_rate numeric(5, 2),
   p95_seconds numeric(6, 2),
   cost_cny numeric(10, 4) NOT NULL DEFAULT 0,
@@ -157,6 +159,7 @@ CREATE TABLE IF NOT EXISTS kore.eval_tasks (
   stage varchar(50) NOT NULL DEFAULT '',
   finished_at timestamptz
 );
+ALTER TABLE kore.eval_tasks ADD COLUMN IF NOT EXISTS preset_id varchar(40) NOT NULL DEFAULT '';
 CREATE INDEX IF NOT EXISTS eval_tasks_started_idx ON kore.eval_tasks (started_at DESC);
 
 -- 3.8 指标版本

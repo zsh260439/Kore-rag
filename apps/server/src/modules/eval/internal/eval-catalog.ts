@@ -48,7 +48,12 @@ export class EvalCatalog extends EvalRepo {
           GROUP BY regexp_replace(d.name, '\\.[a-z0-9]+$', '')
           ORDER BY base_name`
       ),
-      this.pool.query(`SELECT count(*)::int AS c FROM ${this.table('knowledge_chunks')}`),
+      this.pool.query(
+        `SELECT count(c.id)::int AS c
+           FROM ${this.table('knowledge_chunks')} c
+           JOIN ${this.table('knowledge_documents')} d ON d.id = c.document_id
+          WHERE d.deleted_at IS NULL`
+      ),
       this.pool.query(
         `SELECT label FROM ${this.table('eval_index_versions')} WHERE is_current LIMIT 1`
       )
@@ -88,7 +93,7 @@ export class EvalCatalog extends EvalRepo {
         `INSERT INTO ${this.table('eval_dataset_versions')}
            (id, label, name, case_count, fact_count, multi_count, refusal_count,
             source, gold_fact_count, judge_method, is_current)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,'manual import',0,'judge + fact 覆盖',true)`,
+         VALUES ($1,$2,$3,$4,$5,$6,$7,'manual import',0,'manual',true)`,
         [id, label, body.name, body.cases.length, counts.fact, counts.multi, counts.refusal]
       )
       for (const [index, item] of body.cases.entries()) {

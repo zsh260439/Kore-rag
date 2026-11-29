@@ -118,9 +118,11 @@ const toast = useToast()
 const rebuildOpen = ref(false)
 
 const current = computed(() => props.versions.find((row) => row.current) ?? null)
-/** 基准页脚「存储 1.8 GB」是当前索引版本的占用，不是历史版本累加；无当前版本时为 —。 */
+/** 当前索引版本的存储占用；未构建或无当前版本时为 —。 */
 const storageGb = computed(() =>
-  current.value === null ? null : (current.value.storageBytes / 1024 ** 3).toFixed(1)
+  current.value === null || current.value.status !== 'ok'
+    ? null
+    : (current.value.storageBytes / 1024 ** 3).toFixed(1)
 )
 
 const form = reactive({
@@ -137,10 +139,10 @@ const form = reactive({
 const estimateRows = computed(() => {
   const row = current.value
   return [
-    { label: '影响文档', value: row === null ? '—' : `${row.documentCount} 篇` },
-    { label: '预计 chunk', value: row === null ? '—' : `${row.chunkCount}` },
-    { label: '预计耗时', value: '—' },
-    { label: '预计费用', value: '—' }
+    { label: '影响文档', value: row === null || row.status !== 'ok' ? '—' : `${row.documentCount} 篇` },
+    { label: '当前 chunk', value: row === null || row.status !== 'ok' ? '—' : `${row.chunkCount}` },
+    { label: '耗时', value: '—' },
+    { label: '费用', value: '—' }
   ]
 })
 
@@ -159,7 +161,7 @@ const STATUS_TONE = { ok: 'bg-okbg text-ok', dirty: 'bg-warnbg text-warn', err: 
 
 function openRebuild() {
   const row = current.value
-  // 无当前索引时不预填任何模型或参数，避免把种子 v7 的值当成产品默认值。
+  // 无当前索引时不预填任何模型或参数，避免把历史版本值当成产品默认值。
   form.embedding = row?.embedding ?? ''
   form.dimensions = row?.dimensions ?? null
   form.chunkSize = row?.chunkSize ?? null
