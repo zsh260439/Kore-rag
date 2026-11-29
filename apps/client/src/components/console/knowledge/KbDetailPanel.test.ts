@@ -172,6 +172,68 @@ describe('KBDETAIL-002 统计缺失', () => {
     const tabs = wrapper.findAll('.tab').map((item) => item.text().replace(/\s+/g, ''))
     expect(tabs).toEqual(['全部—', '就绪—', '处理中—', '失败—'])
   })
+
+  it('详情请求未返回时显示加载态', async () => {
+    let resolveDetail: (value: unknown) => void = () => undefined
+    api.fetchKbDetail.mockReturnValue(
+      new Promise((resolve) => {
+        resolveDetail = resolve
+      }),
+    )
+    const wrapper = mountPanel()
+    await Promise.resolve()
+
+    expect(wrapper.text()).toContain('正在加载文档')
+
+    resolveDetail({ ok: true, stats, documents: [document] })
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('正在加载文档')
+  })
+
+  it('详情失败时显示失败提示，不误报没有匹配文档', async () => {
+    api.fetchKbDetail.mockResolvedValue({ ok: false, stats: null, documents: [] })
+    const wrapper = mountPanel()
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('部分数据加载失败')
+    expect(wrapper.text()).not.toContain('没有匹配的文档')
+  })
+
+  it('文档列表为空时显示无匹配空态，不显示加载失败', async () => {
+    api.fetchKbDetail.mockResolvedValue({ ok: true, stats, documents: [] })
+    const wrapper = mountPanel()
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('没有匹配的文档')
+    expect(wrapper.text()).not.toContain('部分数据加载失败')
+  })
+
+  it('详情失败后点击重试会重新请求并恢复', async () => {
+    api.fetchKbDetail
+      .mockResolvedValueOnce({ ok: false, stats: null, documents: [] })
+      .mockResolvedValueOnce({ ok: true, stats, documents: [document] })
+    const wrapper = mountPanel()
+    await flushPromises()
+
+    await buttonByText(wrapper, '重试').trigger('click')
+    await flushPromises()
+
+    expect(api.fetchKbDetail).toHaveBeenCalledTimes(2)
+    expect(wrapper.text()).toContain('手册.pdf')
+  })
+
+  it('平均分块不由前端计算', async () => {
+    api.fetchKbDetail.mockResolvedValue({
+      ok: true,
+      stats: { ...stats, documentCount: 3, chunkCount: 10, documents: { ...stats.documents, indexed: 2 } },
+      documents: [document],
+    })
+    const wrapper = mountPanel()
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('平均 — 块/文档')
+    expect(wrapper.text()).not.toContain('平均 3 块/文档')
+  })
 })
 
 describe('KBDETAIL-003 文档删除与回收站', () => {
@@ -271,6 +333,66 @@ describe('KBDETAIL-003 文档删除与回收站', () => {
     expect(api.push).toHaveBeenCalledWith('操作失败：回收站中不存在该文档')
     expect(api.fetchKbDetail).toHaveBeenCalledTimes(1)
   })
+
+  it('回收站请求未返回时显示加载态，不提前显示空态', async () => {
+    let resolveTrash: (value: unknown) => void = () => undefined
+    api.fetchKbTrash.mockReturnValue(
+      new Promise((resolve) => {
+        resolveTrash = resolve
+      }),
+    )
+    const wrapper = mountPanel()
+    await flushPromises()
+
+    await buttonByText(wrapper, '回收站').trigger('click')
+    await Promise.resolve()
+    expect(wrapper.text()).toContain('正在加载回收站')
+    expect(wrapper.text()).not.toContain('回收站为空')
+
+    resolveTrash({ ok: true, documents: [] })
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('正在加载回收站')
+  })
+
+  it('回收站加载失败时显示失败与重试，不误报空态', async () => {
+    api.fetchKbTrash.mockResolvedValue({ ok: false, documents: [] })
+    const wrapper = mountPanel()
+    await flushPromises()
+
+    await buttonByText(wrapper, '回收站').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('回收站加载失败')
+    expect(wrapper.text()).not.toContain('回收站为空')
+  })
+
+  it('回收站为空时显示空态，不显示失败', async () => {
+    const wrapper = mountPanel()
+    await flushPromises()
+
+    await buttonByText(wrapper, '回收站').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('回收站为空')
+    expect(wrapper.text()).not.toContain('回收站加载失败')
+  })
+
+  it('回收站失败后点击重试会重新请求并恢复', async () => {
+    api.fetchKbTrash
+      .mockResolvedValueOnce({ ok: false, documents: [] })
+      .mockResolvedValueOnce({ ok: true, documents: [] })
+    const wrapper = mountPanel()
+    await flushPromises()
+
+    await buttonByText(wrapper, '回收站').trigger('click')
+    await flushPromises()
+    await buttonByText(wrapper, '重试').trigger('click')
+    await flushPromises()
+
+    expect(api.fetchKbTrash).toHaveBeenCalledTimes(2)
+    expect(wrapper.text()).toContain('回收站为空')
+    expect(wrapper.text()).not.toContain('回收站加载失败')
+  })
 })
 
 describe('KBDETAIL-004 命中测试与单文档重建', () => {
@@ -318,7 +440,7 @@ describe('KBDETAIL-004 命中测试与单文档重建', () => {
     await buttonByText(wrapper, '检索').trigger('click')
     await flushPromises()
 
-    expect(wrapper.text()).toContain('索引构建未开放：检索端口未接入')
+    expect(wrapper.text()).toContain('检索未开放：检索端口未接入')
   })
 
   it('单文档重建只提交该文档 ID', async () => {
@@ -338,5 +460,25 @@ describe('KBDETAIL-004 命中测试与单文档重建', () => {
 
     expect(api.buildKbIndex).toHaveBeenCalledWith('kb-1', { documentIds: ['doc-1'] })
     expect(api.push).toHaveBeenCalledWith('索引 kore-v1 已构建：1 个文档 / 2 个分块')
+    expect(api.fetchKbDetail).toHaveBeenCalledTimes(2)
+  })
+
+  it('单文档重建未完成时不刷新详情，避免误报已索引', async () => {
+    api.buildKbIndex.mockResolvedValue({
+      ok: true,
+      indexVersionId: 'iv-1',
+      label: 'kore-v1',
+      documentCount: 1,
+      chunkCount: 2,
+      status: 'failed',
+    })
+    const wrapper = mountPanel()
+    await flushPromises()
+
+    await wrapper.find('[aria-label="重建 手册.pdf 索引"]').trigger('click')
+    await flushPromises()
+
+    expect(api.push).toHaveBeenCalledWith('索引 kore-v1 构建未完成：1 个文档 / 2 个分块')
+    expect(api.fetchKbDetail).toHaveBeenCalledTimes(1)
   })
 })

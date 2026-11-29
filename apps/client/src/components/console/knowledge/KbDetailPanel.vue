@@ -75,7 +75,13 @@
       <button type="button" @click="load">重试</button>
     </div>
 
-    <div class="tblwrap">
+    <div v-if="detailLoading" class="empty">
+      <div class="ei"><AppIcon name="i-clock" /></div>
+      <b>正在加载文档</b>
+      <p>正在读取真实统计与文档列表</p>
+    </div>
+
+    <div v-else class="tblwrap">
       <div class="doc-table" role="table" aria-label="文档列表">
         <div class="doc-head" role="row">
           <div class="cb" role="columnheader">
@@ -161,7 +167,7 @@
           </div>
         </div>
       </div>
-      <div v-if="loaded && filtered.length === 0" class="empty">
+      <div v-if="loaded && !detailFailed && filtered.length === 0" class="empty">
         <div class="ei"><AppIcon name="i-search" /></div>
         <b>没有匹配的文档</b>
         <p>换个关键词，或清除状态筛选</p>
@@ -173,7 +179,7 @@
         <div class="dc-h">
           <h4>分块大小分布</h4>
           <span class="n">{{ formatCount(stats?.chunkCount) }} 块</span>
-          <span class="r">平均 {{ formatCount(avgChunks) }} 块/文档</span>
+          <span class="r">平均 — 块/文档</span>
         </div>
         <div class="empty panel-empty">
           <div class="ei"><AppIcon name="i-chart" /></div>
@@ -276,7 +282,14 @@
             删除为软删除，恢复后文档与其分块重新参与检索
           </DialogDescription>
         </DialogHeader>
-        <div v-if="trashDocuments.length > 0" class="max-h-[320px] overflow-y-auto border-t border-line">
+        <div v-if="trashLoading" class="border-t border-line px-[18px] py-6 text-center text-[12.5px] text-ink4">
+          正在加载回收站…
+        </div>
+        <div v-else-if="trashFailed" class="border-t border-line px-[18px] py-6 text-center text-[12.5px] text-ink4">
+          回收站加载失败
+          <button type="button" class="ml-2 text-accent" @click="openTrash">重试</button>
+        </div>
+        <div v-else-if="trashDocuments.length > 0" class="max-h-[320px] overflow-y-auto border-t border-line">
           <div
             v-for="doc in trashDocuments"
             :key="doc.id"
@@ -351,7 +364,6 @@ import {
 import { Input } from '@/components/ui/input'
 import { useToast } from '@/composables/use-toast'
 import {
-  averageChunks,
   formatCount,
   formatDateTime,
   indexBuildNotice,
@@ -371,12 +383,15 @@ const stats = ref<KnowledgeBaseStats | null>(null)
 const documents = ref<KnowledgeDocumentSummary[]>([])
 const kbName = ref(props.kbId)
 const loaded = ref(false)
+const detailLoading = ref(true)
 const detailFailed = ref(false)
 const busy = ref(false)
 const uploading = ref(false)
 const uploadFile = ref<File | null>(null)
 const removingDoc = ref<{ id: string; name: string } | null>(null)
 const trashOpen = ref(false)
+const trashLoading = ref(false)
+const trashFailed = ref(false)
 const trashDocuments = ref<KnowledgeTrashDocument[]>([])
 const searching = ref(false)
 const searchQuery = ref('')
@@ -389,6 +404,7 @@ const query = ref('')
 const activeTab = ref<DocTabKey>('all')
 
 async function load() {
+  detailLoading.value = true
   const [detail, listResult] = await Promise.all([fetchKbDetail(props.kbId), fetchKnowledgeBases()])
   detailFailed.value = !detail.ok
   stats.value = detail.stats
@@ -396,6 +412,7 @@ async function load() {
   const matched = listResult.knowledgeBases.find((kb) => kb.id === props.kbId)
   kbName.value = matched?.name ?? props.kbId
   loaded.value = true
+  detailLoading.value = false
 }
 
 function openUpload() {
@@ -447,9 +464,12 @@ async function confirmDeleteDocument() {
 
 async function openTrash() {
   trashOpen.value = true
+  trashLoading.value = true
+  trashFailed.value = false
   const result = await fetchKbTrash(props.kbId)
   trashDocuments.value = result.documents
-  if (!result.ok) push('回收站加载失败，请重试')
+  trashFailed.value = !result.ok
+  trashLoading.value = false
 }
 
 async function restore(documentId: string) {
@@ -473,7 +493,7 @@ async function rebuildDocument(documentId: string) {
     return
   }
   push(indexBuildNotice(result))
-  await load()
+  if (result.status === 'ready') await load()
 }
 
 function openSearch() {
@@ -489,7 +509,10 @@ async function runSearch() {
   const result = await searchKb(props.kbId, { query, topK: 10 })
   searchBusy.value = false
   if (!result.ok) {
-    searchNotice.value = writeFailureNotice(result)
+    searchNotice.value =
+      result.code === 'INDEX_BUILD_PENDING'
+        ? `检索未开放：${result.message}`
+        : writeFailureNotice(result)
     searchHits.value = []
     return
   }
@@ -528,7 +551,6 @@ watch(filtered, () => {
 
 const indexVer = computed(() => formatCount(stats.value?.indexVersionCount))
 const trashCount = computed(() => stats.value?.documents.deleted ?? null)
-const avgChunks = computed(() => averageChunks(stats.value))
 
 function extClass(ext: string): string {
   if (ext === 'md') return 'md'

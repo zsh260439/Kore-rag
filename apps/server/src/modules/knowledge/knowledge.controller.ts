@@ -40,6 +40,9 @@ export class KnowledgeController {
     const name = typeof body.name === 'string' ? body.name.trim() : ''
     if (!name) return this.invalidInput('知识库名称不能为空')
     if (name.length > 100) return this.invalidInput('知识库名称不能超过 100 个字符')
+    if (body.description !== undefined && body.description !== null && typeof body.description !== 'string') {
+      return this.invalidInput('知识库描述必须是字符串')
+    }
     const description = normalizeDescription(body.description)
     if (description === false) return this.invalidInput('知识库描述不能超过 500 个字符')
     try {
@@ -60,6 +63,9 @@ export class KnowledgeController {
       patch.name = name
     }
     if ('description' in body) {
+      if (body.description !== null && typeof body.description !== 'string') {
+        return this.invalidInput('知识库描述必须是字符串')
+      }
       const description = normalizeDescription(body.description)
       if (description === false) return this.invalidInput('知识库描述不能超过 500 个字符')
       patch.description = description

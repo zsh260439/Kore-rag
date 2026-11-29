@@ -63,6 +63,15 @@ const overview = {
   generatedAt: '2026-11-29T06:30:46.373Z',
 }
 
+const kbStats = {
+  kbId: 'kb-1',
+  documentCount: 3,
+  chunkCount: 6,
+  indexVersionCount: 1,
+  documents: { indexed: 3, processing: 0, failed: 0, deleted: 0 },
+  indexVersions: [],
+}
+
 function mountPanel() {
   return mount(KbListPanel, {
     global: {
@@ -89,7 +98,7 @@ beforeEach(() => {
 })
 
 describe('KBLIST-001 全部重建', () => {
-  it('逐库调用构建，成功与失败分别提示，成功后刷新', async () => {
+  it('逐库调用构建，成功与失败分别提示；存在失败时不刷新', async () => {
     api.buildKbIndex
       .mockResolvedValueOnce({
         ok: true,
@@ -114,7 +123,44 @@ describe('KBLIST-001 全部重建', () => {
     expect(api.buildKbIndex.mock.calls.map((call) => call[0])).toEqual(['kb-1', 'kb-2'])
     expect(api.push).toHaveBeenCalledWith('索引 kore-v1 已构建：2 个文档 / 2 个分块')
     expect(api.push).toHaveBeenCalledWith('索引构建未开放：管线未接入')
+    expect(api.fetchKnowledgeBases).toHaveBeenCalledTimes(1)
+  })
+
+  it('全部构建 ready 时才刷新列表', async () => {
+    api.buildKbIndex.mockResolvedValue({
+      ok: true,
+      indexVersionId: 'iv-1',
+      label: 'kore-v1',
+      documentCount: 1,
+      chunkCount: 2,
+      status: 'ready',
+    })
+    const wrapper = mountPanel()
+    await flushPromises()
+
+    await buttonByText(wrapper, '全部重建').trigger('click')
+    await flushPromises()
+
     expect(api.fetchKnowledgeBases).toHaveBeenCalledTimes(2)
+  })
+
+  it('全部 ok 但状态为 failed 时不刷新列表', async () => {
+    api.buildKbIndex.mockResolvedValue({
+      ok: true,
+      indexVersionId: 'iv-1',
+      label: 'kore-v1',
+      documentCount: 1,
+      chunkCount: 2,
+      status: 'failed',
+    })
+    const wrapper = mountPanel()
+    await flushPromises()
+
+    await buttonByText(wrapper, '全部重建').trigger('click')
+    await flushPromises()
+
+    expect(api.push).toHaveBeenCalledWith('索引 kore-v1 构建未完成：1 个文档 / 2 个分块')
+    expect(api.fetchKnowledgeBases).toHaveBeenCalledTimes(1)
   })
 
   it('全部失败时不刷新列表', async () => {
@@ -163,6 +209,85 @@ describe('KBLIST-003 加载失败态', () => {
 
     await vi.waitFor(() => expect(wrapper.text()).toContain('知识库加载失败'))
     expect(wrapper.text()).not.toContain('暂无知识库')
+    expect(wrapper.text()).not.toContain('暂无索引活动')
+  })
+
+  it('列表请求未返回时显示加载态，不提前显示空库', async () => {
+    let resolveList: (value: unknown) => void = () => undefined
+    api.fetchKnowledgeBases.mockReturnValue(
+      new Promise((resolve) => {
+        resolveList = resolve
+      }),
+    )
+    const wrapper = mountPanel()
+    await Promise.resolve()
+
+    expect(wrapper.text()).toContain('正在加载知识库')
+    expect(wrapper.text()).not.toContain('暂无知识库')
+
+    resolveList({ ok: true, knowledgeBases: [] })
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('正在加载知识库')
+  })
+
+  it('列表为空时显示空态，不显示加载失败', async () => {
+    api.fetchKnowledgeBases.mockResolvedValue({ ok: true, knowledgeBases: [] })
+    const wrapper = mountPanel()
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('暂无知识库')
+    expect(wrapper.text()).not.toContain('知识库加载失败')
+  })
+
+  it('失败后点击重试会重新请求并恢复列表', async () => {
+    api.fetchKnowledgeBases
+      .mockResolvedValueOnce({ ok: false, knowledgeBases: [] })
+      .mockResolvedValueOnce({ ok: true, knowledgeBases: [kb('kb-1', '库一')] })
+    const wrapper = mountPanel()
+    await flushPromises()
+
+    await vi.waitFor(() => expect(wrapper.text()).toContain('知识库加载失败'))
+    await buttonByText(wrapper, '重试').trigger('click')
+    await flushPromises()
+
+    expect(api.fetchKnowledgeBases).toHaveBeenCalledTimes(2)
+    expect(wrapper.text()).toContain('库一')
+  })
+
+  it('统计失败时显示失败提示，不伪装成暂无活动', async () => {
+    api.fetchConsoleStats.mockResolvedValue({ ok: false, stats: null })
+    const wrapper = mountPanel()
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('统计加载失败')
+    expect(wrapper.text()).not.toContain('暂无索引活动')
+  })
+
+  it('仅总览统计失败时显示警告', async () => {
+    api.fetchConsoleStats.mockResolvedValue({ ok: false, stats: null })
+    api.fetchKbStats.mockResolvedValue(kbStats)
+    const wrapper = mountPanel()
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('统计加载失败')
+  })
+
+  it('仅单个知识库统计失败时显示警告', async () => {
+    api.fetchKbStats.mockImplementation(async (id: string) =>
+      id === 'kb-1' ? kbStats : null,
+    )
+    const wrapper = mountPanel()
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('统计加载失败')
+  })
+
+  it('全部统计正常时不显示警告', async () => {
+    api.fetchKbStats.mockResolvedValue(kbStats)
+    const wrapper = mountPanel()
+    await flushPromises()
+
+    expect(wrapper.text()).not.toContain('统计加载失败')
   })
 })
 
@@ -212,5 +337,26 @@ describe('KBLIST-004 描述字段', () => {
 
     expect(wrapper.text()).toContain('暂无描述')
     expect(wrapper.text()).toContain('真实描述')
+  })
+})
+
+describe('KBLIST-005 指标口径', () => {
+  it('平均分块与就绪率不由前端计算', async () => {
+    api.fetchKnowledgeBases.mockResolvedValue({ ok: true, knowledgeBases: [kb('kb-1', '库一')] })
+    api.fetchKbStats.mockResolvedValue({
+      kbId: 'kb-1',
+      documentCount: 3,
+      chunkCount: 10,
+      indexVersionCount: 1,
+      documents: { indexed: 2, processing: 1, failed: 0, deleted: 0 },
+      indexVersions: [],
+    })
+    const wrapper = mountPanel()
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('平均 — 块/文档')
+    expect(wrapper.text()).toContain('— 就绪')
+    expect(wrapper.text()).not.toContain('平均 3 块/文档')
+    expect(wrapper.text()).not.toContain('67% 就绪')
   })
 })

@@ -6,7 +6,6 @@ import type {
   KnowledgeDocumentSummary,
 } from '@kore/share-type'
 import {
-  averageChunks,
   formatCount,
   formatDocDate,
   formatDateTime,
@@ -137,24 +136,17 @@ describe('KBCONSOLE-005 KB 列表行映射', () => {
     expect(row.status).toBe('active')
     expect(row.updatedLabel).not.toBe('—')
     expect(row.documentCount).toBeNull()
-    expect(row.readyPercent).toBeNull()
+    expect(row).not.toHaveProperty('avgChunks')
+    expect(row).not.toHaveProperty('readyPercent')
   })
 
-  it('注入单库统计后补真实文档 / 分块 / 就绪率', () => {
+  it('注入单库统计后只补真实文档 / 分块，不生成前端指标', () => {
     const [row] = toKbRows([kbSummary], { 'kb-1': detailStats })
     expect(row.documentCount).toBe(12)
     expect(row.chunkCount).toBe(88)
-    expect(row.avgChunks).toBe(7)
     expect(row.readyCount).toBe(12)
-    expect(row.readyPercent).toBe(100)
-  })
-
-  it('文档数为 0 时平均分块与就绪率为 null，不补 0', () => {
-    const [row] = toKbRows([kbSummary], {
-      'kb-1': { ...detailStats, documentCount: 0, chunkCount: 0, documents: { indexed: 0, processing: 0, failed: 0, deleted: 0 } },
-    })
-    expect(row.avgChunks).toBeNull()
-    expect(row.readyPercent).toBeNull()
+    expect(row).not.toHaveProperty('avgChunks')
+    expect(row).not.toHaveProperty('readyPercent')
   })
 })
 
@@ -196,17 +188,6 @@ describe('KBCONSOLE-006 文档列表行映射', () => {
   })
 })
 
-describe('KBCONSOLE-011 平均分块', () => {
-  it('统计缺失或 0 文档时返回 null', () => {
-    expect(averageChunks(null)).toBeNull()
-    expect(averageChunks({ ...detailStats, documentCount: 0, chunkCount: 0 })).toBeNull()
-  })
-
-  it('有文档时四舍五入到整数', () => {
-    expect(averageChunks({ ...detailStats, documentCount: 3, chunkCount: 10 })).toBe(3)
-  })
-})
-
 describe('KBCONSOLE-007 文档状态页签计数', () => {
   it('stats 为 null 时四个页签计数为 null（UI 显示「—」，不补 0）', () => {
     expect(toDocTabs(null)).toEqual([
@@ -230,7 +211,7 @@ describe('KBCONSOLE-007 文档状态页签计数', () => {
 describe('KBCONSOLE-008 页签过滤判定', () => {
   const cases: Array<[string, DocTabKey, boolean]> = [
     ['indexed', 'ready', true],
-    ['ready', 'ready', true],
+    ['ready', 'ready', false],
     ['processing', 'processing', true],
     ['failed', 'failed', true],
     ['dirty', 'all', true],

@@ -45,16 +45,54 @@ function createStubRetrievalPort(): RetrievalPort {
   }
 }
 
-async function rawCounts(): Promise<{ kb: number; docs: number; chunks: number; ivs: number }> {
-  const result = await pool.query(
-    `SELECT
-       (SELECT count(*)::int FROM ${KORE_SCHEMA}.knowledge_bases WHERE status <> 'deleted') AS kb,
-       (SELECT count(*)::int FROM ${KORE_SCHEMA}.knowledge_documents WHERE deleted_at IS NULL) AS docs,
-       (SELECT count(*)::int FROM ${KORE_SCHEMA}.knowledge_chunks) AS chunks,
-       (SELECT count(*)::int FROM ${KORE_SCHEMA}.index_versions) AS ivs`
-  )
-  const row = result.rows[0] as Record<string, unknown>
-  return { kb: Number(row.kb), docs: Number(row.docs), chunks: Number(row.chunks), ivs: Number(row.ivs) }
+async function createIsolatedSchema(): Promise<string> {
+  const schema = `kore_knowledge_stats_${randomUUID().replace(/-/g, '')}`
+  await pool.query(`CREATE SCHEMA ${schema}`)
+  await pool.query(`
+    CREATE TABLE ${schema}.knowledge_bases (
+      id uuid PRIMARY KEY,
+      name varchar(100) NOT NULL,
+      status varchar(20) NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      updated_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE TABLE ${schema}.knowledge_documents (
+      id uuid PRIMARY KEY,
+      knowledge_base_id uuid NOT NULL,
+      name varchar(255) NOT NULL,
+      ext varchar(50),
+      status varchar(20) NOT NULL,
+      deleted_at timestamptz,
+      active_revision_id uuid,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      updated_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE TABLE ${schema}.knowledge_document_revisions (
+      id uuid PRIMARY KEY,
+      document_id uuid NOT NULL,
+      chunk_count integer NOT NULL DEFAULT 0,
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE TABLE ${schema}.index_versions (
+      id uuid PRIMARY KEY,
+      knowledge_base_id uuid NOT NULL,
+      label varchar(100) NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE TABLE ${schema}.knowledge_chunks (
+      id uuid PRIMARY KEY,
+      document_id uuid NOT NULL,
+      revision_id uuid NOT NULL,
+      index_version_id uuid NOT NULL,
+      knowledge_base_id uuid NOT NULL,
+      content text NOT NULL
+    )
+  `)
+  return schema
+}
+
+async function dropIsolatedSchema(schema: string): Promise<void> {
+  await pool.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`)
 }
 
 describe('Console 知识库端点（真实 kore 表计数）', () => {
@@ -83,27 +121,6 @@ describe('Console 知识库端点（真实 kore 表计数）', () => {
     await pool.query(`DELETE FROM ${KORE_SCHEMA}.knowledge_documents WHERE knowledge_base_id = $1`, [SEED_KB])
     await pool.query(`DELETE FROM ${KORE_SCHEMA}.knowledge_bases WHERE id = $1`, [SEED_KB])
     await pool.end()
-  })
-
-  it('GET /api/console/stats：聚合计数与直连 SQL 一致，空桶为 0', async () => {
-    if (!dbAvailable) return
-    const httpRes = await controller.consoleStats()
-    expect(httpRes.status).toBe(200)
-    const stats = httpRes.body as {
-      knowledgeBaseCount: number
-      documentCount: number
-      chunkCount: number
-      indexVersionCount: number
-      documents: { indexed: number; processing: number; failed: number }
-    }
-    const raw = await rawCounts()
-    expect(stats.knowledgeBaseCount).toBe(raw.kb)
-    expect(stats.documentCount).toBe(raw.docs)
-    expect(stats.chunkCount).toBe(raw.chunks)
-    expect(stats.indexVersionCount).toBe(raw.ivs)
-    expect(Number.isInteger(stats.documents.indexed)).toBe(true)
-    expect(Number.isInteger(stats.documents.processing)).toBe(true)
-    expect(Number.isInteger(stats.documents.failed)).toBe(true)
   })
 
   it('KB CRUD + 文档列表 / 上传：种子 KB 往返真实落库，空库计数为 0', async () => {
@@ -254,6 +271,112 @@ describe('Console 知识库端点（真实 kore 表计数）', () => {
       )
       await pool.query(`DELETE FROM ${KORE_SCHEMA}.knowledge_documents WHERE knowledge_base_id = $1`, [kbId])
       await pool.query(`DELETE FROM ${KORE_SCHEMA}.knowledge_bases WHERE id = $1`, [kbId])
+    }
+  })
+
+  it('统计只取当前 IndexVersion 的 active revision，不累计历史版本或软删文档', async () => {
+    if (!dbAvailable) return
+    const isolatedSchema = await createIsolatedSchema()
+    const kbId = randomUUID()
+    const docA = randomUUID()
+    const docB = randomUUID()
+    const docDeleted = randomUUID()
+    const revA = randomUUID()
+    const revAStale = randomUUID()
+    const revB = randomUUID()
+    const revDeleted = randomUUID()
+    const ivOld = randomUUID()
+    const ivNew = randomUUID()
+
+    try {
+      const isolatedService = new KnowledgeService({ pool, schema: isolatedSchema })
+      const isolatedController = new KnowledgeController(isolatedService)
+      const empty = await isolatedController.consoleStats()
+      expect(empty.status).toBe(200)
+      expect(empty.body).toMatchObject({
+        knowledgeBaseCount: 0,
+        documentCount: 0,
+        chunkCount: 0,
+        indexVersionCount: 0,
+        documents: { indexed: 0, processing: 0, failed: 0 }
+      })
+
+      await pool.query(
+        `INSERT INTO ${isolatedSchema}.knowledge_bases (id, name, status) VALUES ($1, '统计口径测试库', 'active')`,
+        [kbId]
+      )
+      await pool.query(
+        `INSERT INTO ${isolatedSchema}.knowledge_documents (id, knowledge_base_id, name, ext, status, deleted_at)
+         VALUES ($1, $2, 'a.md', 'md', 'indexed', NULL),
+                ($3, $2, 'b.md', 'md', 'indexed', NULL),
+                ($4, $2, 'deleted.md', 'md', 'indexed', now())`,
+        [docA, kbId, docB, docDeleted]
+      )
+      await pool.query(
+        `INSERT INTO ${isolatedSchema}.knowledge_document_revisions (id, document_id, chunk_count)
+         VALUES ($1, $2, 3), ($3, $2, 1), ($4, $5, 1), ($6, $7, 1)`,
+        [revA, docA, revAStale, revB, docB, revDeleted, docDeleted]
+      )
+      await pool.query(
+        `UPDATE ${isolatedSchema}.knowledge_documents SET active_revision_id = $2 WHERE id = $1`,
+        [docA, revA]
+      )
+      await pool.query(
+        `UPDATE ${isolatedSchema}.knowledge_documents SET active_revision_id = $2 WHERE id = $1`,
+        [docB, revB]
+      )
+      await pool.query(
+        `UPDATE ${isolatedSchema}.knowledge_documents SET active_revision_id = $2 WHERE id = $1`,
+        [docDeleted, revDeleted]
+      )
+      await pool.query(
+        `INSERT INTO ${isolatedSchema}.index_versions (id, knowledge_base_id, label, created_at)
+         VALUES ($1, $2, 'old', now() - interval '1 hour'), ($3, $2, 'new', now())`,
+        [ivOld, kbId, ivNew]
+      )
+
+      const chunks = [
+        [randomUUID(), docA, revA, ivOld, 'old version'],
+        [randomUUID(), docA, revA, ivNew, 'current active'],
+        [randomUUID(), docA, revAStale, ivNew, 'stale revision'],
+        [randomUUID(), docB, revB, ivNew, 'doc b'],
+        [randomUUID(), docDeleted, revDeleted, ivNew, 'deleted doc']
+      ] as const
+      for (const [id, documentId, revisionId, indexVersionId, content] of chunks) {
+        await pool.query(
+          `INSERT INTO ${isolatedSchema}.knowledge_chunks
+             (id, document_id, revision_id, index_version_id, knowledge_base_id, content)
+           VALUES ($1, $2, $3, $4, $5, $6)`,
+          [id, documentId, revisionId, indexVersionId, kbId, content]
+        )
+      }
+
+      const overview = await isolatedController.consoleStats()
+      expect(overview.status).toBe(200)
+      expect(overview.body).toMatchObject({
+        knowledgeBaseCount: 1,
+        documentCount: 2,
+        chunkCount: 2,
+        indexVersionCount: 2,
+        documents: { indexed: 2, processing: 0, failed: 0 }
+      })
+
+      const stats = await isolatedService.knowledgeBaseStats(kbId)
+      expect(stats.documentCount).toBe(2)
+      expect(stats.chunkCount).toBe(2)
+      expect(stats.indexVersionCount).toBe(2)
+      expect(stats.documents).toMatchObject({ indexed: 2, deleted: 1 })
+
+      const docs = await isolatedService.listDocuments(kbId)
+      expect(docs.map((doc) => doc.name)).toEqual(['a.md', 'b.md'])
+      expect(docs.find((doc) => doc.name === 'a.md')?.chunkCount).toBe(1)
+      expect(docs.find((doc) => doc.name === 'b.md')?.chunkCount).toBe(1)
+
+      const trash = await isolatedService.listTrash(kbId)
+      expect(trash.map((doc) => doc.name)).toEqual(['deleted.md'])
+      expect(trash.find((doc) => doc.name === 'deleted.md')?.chunkCount).toBe(1)
+    } finally {
+      await dropIsolatedSchema(isolatedSchema)
     }
   })
 
