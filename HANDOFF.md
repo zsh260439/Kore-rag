@@ -95,6 +95,14 @@
 - `integration-lane` 是集成分支，`main` 是它的提升目标（`--ff-only`）。核对：`git rev-parse integration-lane main` —— 两行相同表示已提升，不同表示有待提升的提交。本节不写死具体哈希，避免文档提交自身让哈希立刻过期。
 - `trace` 与 `eval` 仍有未提交改动（分支停在基线 `c83163d`），未合并；`main` 工作区另有一批与本轮提升文件不重叠的未提交改动，位于 `scripts/eval/` 与 `docs/evidence/`（评测文档工程，属其他会话）。
 
+### 3.0.1 第二轮合并（2026-11-29 21:55）
+
+- `feat/knowledge-console` `bd7bed2`（知识库列表排序主键兜底）；`feat/settings-console` `8e96fe6`（设置与契约/Demo 对齐）；`feat/trace-console` `75089b0`（评测 Case 来源条与真实 run 定位）。三者各自合完立刻 `pnpm verify`，均为绿；改动全部落在各自独占目录。
+- 共享文件修复：`readBody` 现在拒绝 `null`/数组等非对象 JSON 请求体（此前会落 500），并补了对应行为用例；`lane:merge` 在合并或验证失败并回滚后立即退出，符合「验证绿了再合下一个」。
+- `docs/plan/tasks.json` 新增 `T-44`（`KNOWLEDGE-ORDER-001/002`），`TASKS.md` 由 `tools/tasks.ts render` 刷新；`docs/evidence/TDD-GREEN-44.log` 只记录合并后真实 GREEN，RED 由 knowledge lane 补交。
+- `apps/server/src/modules/retrieval/pg/test-schema.sql` 补 `knowledge_bases.description`，与生产 schema 对齐。
+- `eval` lane 仍未合并（分支有未提交改动）。
+
 仓库 `C:\Users\123\Desktop\kore-rag`（Windows 大小写不敏感，`Kore-Rag` 为同一目录），分支 `main`；最近提交（新→旧，均为中文说明）：
 
 ```
