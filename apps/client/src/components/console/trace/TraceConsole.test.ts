@@ -84,6 +84,7 @@ const evalCase = (overrides: Record<string, unknown> = {}) => ({
   why: '',
   datasetLabel: 'ops-v3',
   taskId: 'E-1041',
+  runId: null,
   spans: [],
   evidence: [],
   ...overrides,

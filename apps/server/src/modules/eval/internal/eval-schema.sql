@@ -72,9 +72,13 @@ CREATE TABLE IF NOT EXISTS kore.eval_dataset_versions (
   source varchar(200) NOT NULL DEFAULT '',
   gold_fact_count integer NOT NULL DEFAULT 0,
   judge_method varchar(100) NOT NULL DEFAULT '',
+  split varchar(20) NOT NULL DEFAULT 'demo',
+  meta jsonb NOT NULL DEFAULT '{}'::jsonb,
   is_current boolean NOT NULL DEFAULT false,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+ALTER TABLE kore.eval_dataset_versions ADD COLUMN IF NOT EXISTS split varchar(20) NOT NULL DEFAULT 'demo';
+ALTER TABLE kore.eval_dataset_versions ADD COLUMN IF NOT EXISTS meta jsonb NOT NULL DEFAULT '{}'::jsonb;
 CREATE UNIQUE INDEX IF NOT EXISTS eval_dataset_versions_label_idx ON kore.eval_dataset_versions (label);
 CREATE UNIQUE INDEX IF NOT EXISTS eval_dataset_versions_current_idx
   ON kore.eval_dataset_versions (is_current) WHERE is_current;
@@ -92,12 +96,29 @@ CREATE TABLE IF NOT EXISTS kore.eval_cases (
   why text NOT NULL DEFAULT '',
   spans jsonb NOT NULL DEFAULT '[]'::jsonb,
   evidence jsonb NOT NULL DEFAULT '[]'::jsonb,
+  query_type varchar(30) NOT NULL DEFAULT '',
+  difficulty varchar(10) NOT NULL DEFAULT '',
+  source_format varchar(30) NOT NULL DEFAULT '',
+  source_doc_id varchar(20) NOT NULL DEFAULT '',
+  source_file varchar(255) NOT NULL DEFAULT '',
+  reference_contexts jsonb NOT NULL DEFAULT '[]'::jsonb,
+  expected_behavior varchar(20) NOT NULL DEFAULT 'answer',
   sort_order integer NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS eval_cases_dataset_idx ON kore.eval_cases (dataset_version_id, sort_order);
 
 -- 升级路径：已存在的旧表不因 CREATE TABLE IF NOT EXISTS 获得新列，逐列补齐后再建唯一索引。
 ALTER TABLE kore.eval_cases ADD COLUMN IF NOT EXISTS case_key varchar(20) NOT NULL DEFAULT '';
+ALTER TABLE kore.eval_cases ADD COLUMN IF NOT EXISTS query_type varchar(30) NOT NULL DEFAULT '';
+ALTER TABLE kore.eval_cases ADD COLUMN IF NOT EXISTS difficulty varchar(10) NOT NULL DEFAULT '';
+ALTER TABLE kore.eval_cases ADD COLUMN IF NOT EXISTS source_format varchar(30) NOT NULL DEFAULT '';
+ALTER TABLE kore.eval_cases ADD COLUMN IF NOT EXISTS source_doc_id varchar(20) NOT NULL DEFAULT '';
+ALTER TABLE kore.eval_cases ADD COLUMN IF NOT EXISTS source_file varchar(255) NOT NULL DEFAULT '';
+ALTER TABLE kore.eval_cases ADD COLUMN IF NOT EXISTS reference_contexts jsonb NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE kore.eval_cases ADD COLUMN IF NOT EXISTS expected_behavior varchar(20) NOT NULL DEFAULT 'answer';
+UPDATE kore.eval_cases SET expected_behavior = 'refuse'
+ WHERE kind = 'refusal' AND expected_behavior = 'answer';
+CREATE INDEX IF NOT EXISTS eval_cases_query_type_idx ON kore.eval_cases (query_type);
 CREATE UNIQUE INDEX IF NOT EXISTS eval_cases_key_idx ON kore.eval_cases (dataset_version_id, case_key);
 
 -- 3.6 Prompt 模板与版本

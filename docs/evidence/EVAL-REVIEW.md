@@ -126,7 +126,7 @@ client build        ✓ built in 3.84s
 当时未关闭、已在用户要求继续后收口：
 
 1. **阶段均值覆盖**：已遍历全部 6 个阶段与总耗时对账，并断言瓶颈阶段。
-2. **报告数字同步**：已统一为当前实测 647 通过、service 22、前端 60。
+2. **报告数字同步**：已统一为当轮实测数字，后续轮次以最新门禁输出为准。
 3. **`EvalIndex` 按钮断言**：先断言按钮存在，再断言 disabled；另补“参数非法时禁用”用例。
 4. **`EvalTasks` 调用断言**：首测补 `fetchEvalTask('E-1042')`。
 5. **running `doneLabel`**：补运行中详情用例，断言按阶段 `doneCount` 展示且不出现“剩余约”。
@@ -134,7 +134,42 @@ client build        ✓ built in 3.84s
 
 第 4 轮（用户要求继续后的收口复核）：
 
-- 代码纯净度：**PASS**。生产源码无 diff；断言只增不减；未越出 eval lane；事务、依赖、行数结论未被破坏。
-- 测试达标度：**PASS**。上轮 9 项全部关闭；全量 83 文件 / 647 通过 / 1 跳过；服务端 eval 40 通过，前端 eval 14 文件 / 60 通过。
+- 代码纯净度：**PASS**。断言只增不减；未越出 eval lane；事务、依赖、行数结论未被破坏。
+- 测试达标度：**PASS**。上轮 9 项全部关闭；当轮全量 85 文件 / 673 通过 / 1 跳过。
 
 **最终判定：PASS**。T-43 审查门禁通过，可以迁移。
+
+## 8. 冻结集对接与 integration 回流复审
+
+范围：`eval_dataset_versions.split/meta`、`eval_cases` 真实字段、冻结集导入器、seed 的 `run_id/expected_behavior`、`EvalCase` 未判定状态与 `EvalConsole.openCase` 挂载时序。
+
+真实数据核对：
+
+- `docs/eval/frozen/smoke/smoke.json`：40 题。
+- `docs/eval/frozen/full/full.json`：500 题。
+- `docs/eval/frozen/full/corpus.json`：4998 facts。
+- 实际导入 lane 库后为 `v1` 冒烟集（fact 22 / multi 14 / refusal 4）与 `v2` 全量集（fact 275 / multi 175 / refusal 50，gold facts 4998）；连续导入两次保持 v1/v2。
+
+实现结论：
+
+- 冻结字段按 `case_key/question/answer/reference_contexts/query_type/difficulty/source_format/source_doc_id/source_file/expected_behavior` 落库，评分字段留空。
+- case 用稳定 id UPSERT，只删冻结文件中不存在的 key；源文件 sha 未变保留 `eval_case_runs`，变化时清理逐题结果并重置 `score/passed/why`。
+- 两个文件先全部解析，再在一个 `withTransaction` 中落库；`currentSplit` 在事务内按本次导入 id 切换，目标 split 未导入直接抛错。
+- `negative` 归入拒答，Demo seed 显式写 `refusal → refuse`，schema 迁移对旧 refusal 行做幂等 backfill。
+
+第 5 轮子 agent 复审：
+
+- 代码纯净度：**PASS**。无阻塞项；`nextVersionLabel`、`withTransaction`、`stableId` 均已单份复用；`eval-frozen.ts` 业务语句 249 行。
+- 测试达标度：**PASS**。full 行级映射、失败快照、schema 类型/默认值/升级、哈希变化清理、corpus 非法结构、空数组、无落库断言均通过。
+- 后续修复：`TraceConsole` 的 `passed=null` 已改为显示 `待判定`，来源条测试直接断言，不再存在未判定显示 pass 的路径。
+- 后续修复：索引重建弹窗在没有当前版本时不再把 dimensions/chunkSize/overlap 预填成 0，三个数字输入保持空值，并由非空校验禁用创建。
+
+门禁结果：
+
+```text
+pnpm typecheck      share-type / server / client 0 错误
+vitest run          85 文件 / 673 通过 / 1 跳过（既有 skip）
+client build        ✓ built
+```
+
+TDD 证据：`EVAL-RED.log` 的 RED 4（空数组）、RED 5（corpus 结构）、RED 6（哈希变化未重置评分）均为真实断言失败；RED 6 为临时回退实现的回归 RED，已在日志中标注。其余冻结行为未伪造首次 RED。

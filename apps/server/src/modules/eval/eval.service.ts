@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import type { Pool } from 'pg'
 import type {
   CreateEvalIndexBody,
@@ -30,6 +31,7 @@ import { EvalMetrics } from './internal/eval-metrics.js'
 import { EvalReports } from './internal/eval-reports.js'
 import { EvalRuns } from './internal/eval-runs.js'
 import { EvalVersions } from './internal/eval-versions.js'
+import { seedFrozenData, type FrozenSeedResult, type FrozenSplit } from './internal/eval-frozen.js'
 import { seedDemoData } from './internal/eval-seed-writer.js'
 
 export { EvalTaskNotFoundError } from './internal/eval-runs.js'
@@ -63,6 +65,13 @@ export class EvalService {
 
   async seedDemo(today = new Date()): Promise<void> {
     await seedDemoData(this.deps.pool, this.deps.schema, today)
+  }
+
+  async seedFrozen(
+    dir = fileURLToPath(new URL('../../../../../docs/eval/frozen', import.meta.url)),
+    currentSplit: FrozenSplit = 'smoke'
+  ): Promise<FrozenSeedResult[]> {
+    return seedFrozenData(this.deps.pool, this.deps.schema, dir, { currentSplit })
   }
 
   overview(): Promise<EvalOverview> {

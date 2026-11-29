@@ -14,3 +14,4 @@
 - 2026-11-29T08:54:50.155Z T-40 done 分组字段/dirty 提示/版本列表/三栏 Prompt；Prompt 预览改为 token 渲染，移除 v-html · apps/client/src/components/console/eval/EvalConfig.vue, apps/client/src/components/console/eval/EvalIndex.vue, apps/client/src/components/console/eval/EvalPrompt.vue
 - 2026-11-29T08:54:50.279Z T-41 done 四页 1:1；成本页 runCount/单题均价改为月度口径由后端下发 · apps/client/src/components/console/eval/EvalDataset.vue, apps/client/src/components/console/eval/EvalDocs.vue, apps/client/src/components/console/eval/EvalCost.vue, apps/client/src/components/console/eval/EvalPrice.vue
 - 2026-11-29T08:54:56.860Z T-42 done 13 页 1080/226/24px-30px-650/#faf9f6 锚点全过；Case→链路追踪跳转 CDP 实测通过 · scripts/console-acceptance.mjs, scripts/eval-case-trace-check.mjs, docs/evidence/ui/browser-acceptance.json
+- 2026-11-29T14:34:29.827Z T-43 done 冻结集接入、integration 回流与两项子 Agent 审查均 PASS · docs/evidence/EVAL-REVIEW.md

@@ -31,10 +31,10 @@
             <span class="inline-flex h-[18px] items-center rounded-full border border-line bg-panel px-2 text-[11px]">{{ kindShort(row.kind) }}</span>
             <span
               class="inline-flex h-[22px] items-center gap-[6px] rounded-[3px] px-2 text-[12.5px]"
-              :class="row.passed === false ? 'bg-errbg text-err' : 'bg-okbg text-ok'"
+              :class="passTone(row.passed)"
             >
               <i class="size-[5px] rounded-full bg-current" />
-              {{ row.passed === false ? '失败' : '成功' }}
+              {{ passLabel(row.passed) }}
             </span>
             <span class="eval-mono ml-auto text-[11.5px]">{{ row.score === null ? '—' : row.score.toFixed(1) }}</span>
           </div>
@@ -58,7 +58,7 @@
             </div>
           </div>
           <div class="ml-auto flex-none text-right">
-            <b class="eval-mono text-[22px] font-semibold" :class="detail.passed === false ? 'text-err' : 'text-ok'">{{ detail.score === null ? '—' : detail.score.toFixed(1) }}</b>
+            <b class="eval-mono text-[22px] font-semibold" :class="detail.passed === null ? 'text-ink' : detail.passed ? 'text-ok' : 'text-err'">{{ detail.score === null ? '—' : detail.score.toFixed(1) }}</b>
             <span class="block text-[11.5px] text-ink4">judge score</span>
           </div>
         </div>
@@ -82,6 +82,7 @@
         <div class="mb-2 mt-4 flex items-center gap-2 text-[12px] uppercase tracking-[0.05em] text-ink4">
           <span>Trace · {{ detail.spans.length }} spans · {{ (totalMs / 1000).toFixed(2) }}s</span>
           <button
+            v-if="detail.runId"
             type="button"
             class="ml-auto flex h-6 items-center gap-1 rounded-full border border-line bg-panel px-2.5 text-[11.5px] normal-case tracking-normal text-ink2 hover:bg-sunk"
             @click="openTrace"
@@ -194,7 +195,7 @@ async function select(id: string) {
   detail.value = await fetchEvalCase(id)
 }
 
-/** Demo 跳转携带 case 上下文；真实 runId 由父级按 taskId 解析后再进入链路追踪。 */
+/** 只有存在真实 runId 才渲染入口；详情原样携带 runId 给链路页。 */
 function openTrace() {
   if (detail.value !== null) emit('openTrace', detail.value)
 }
@@ -205,6 +206,14 @@ function kindShort(kind: EvalCaseRow['kind']): string {
 
 function kindLabel(kind: EvalCaseRow['kind']): string {
   return kind === 'fact' ? '事实查找' : kind === 'multi' ? '多跳 / 对比' : '拒答'
+}
+
+function passLabel(passed: boolean | null): string {
+  return passed === null ? '待判定' : passed ? '成功' : '失败'
+}
+
+function passTone(passed: boolean | null): string {
+  return passed === null ? 'bg-sunk text-ink3' : passed ? 'bg-okbg text-ok' : 'bg-errbg text-err'
 }
 
 /** cases 由父级异步加载，首项到达后再取详情；组件挂载时 props 还是空数组。 */

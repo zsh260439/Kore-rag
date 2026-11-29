@@ -106,7 +106,13 @@ const current = computed(() => props.datasets.find((row) => row.current) ?? null
 
 const currentRows = computed(() => [
   { label: '来源', value: current.value?.source ?? '—' },
-  { label: 'gold facts', value: current.value === null ? '—' : `${current.value.goldFactCount} 条` },
+  {
+    label: 'gold facts',
+    value:
+      current.value === null || current.value.goldFactCount === 0
+        ? '—'
+        : `${current.value.goldFactCount} 条`
+  },
   { label: '判分方式', value: current.value?.judgeMethod ?? '—' }
 ])
 

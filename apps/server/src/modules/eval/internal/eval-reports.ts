@@ -82,16 +82,18 @@ export class EvalReports extends EvalRepo {
       [caseKey]
     )
     const task = await this.pool.query(
-      `SELECT task_id FROM ${this.table('eval_case_runs')}
+      `SELECT task_id, run_id FROM ${this.table('eval_case_runs')}
         WHERE case_id = $1 ORDER BY task_id DESC LIMIT 1`,
       [String(row.id)]
     )
+    const run = task.rows[0] as Row | undefined
     return {
       ...toCaseRow(row),
       answer: String(row.answer),
       why: String(row.why),
       datasetLabel: String(row.dataset_label),
-      taskId: task.rows.length === 0 ? '' : String((task.rows[0] as Row).task_id),
+      taskId: run === undefined ? '' : String(run.task_id),
+      runId: run === undefined || run.run_id === null || run.run_id === '' ? null : String(run.run_id),
       spans: (spans.rows as Row[]).map((item) => ({
         name: String(item.name),
         ms: num(item.ms),

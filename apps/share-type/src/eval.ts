@@ -326,6 +326,8 @@ export interface EvalCaseDetail extends EvalCaseRow {
   why: string
   datasetLabel: string
   taskId: string
+  /** 评测执行时对应的链路 run；未执行或历史种子无关联时为 null。 */
+  runId: string | null
   spans: EvalCaseSpan[]
   evidence: EvalCaseEvidence[]
 }
