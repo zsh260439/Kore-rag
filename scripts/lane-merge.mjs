@@ -8,7 +8,6 @@
 // 设计约束：只动 integration-lane 与 main，不动任何功能 lane 的工作区。
 
 import { spawnSync } from 'node:child_process'
-import path from 'node:path'
 
 const LANES = [
   { name: 'knowledge', branch: 'feat/knowledge-console' },
