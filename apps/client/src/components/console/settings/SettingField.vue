@@ -63,6 +63,7 @@
         class="h-[33px] w-full min-w-0 rounded-[7px] border border-line2 bg-panel px-2.5 text-[13.5px] tabular-nums text-ink outline-none [appearance:textfield] focus:border-[rgba(23,107,117,0.6)] focus:shadow-[0_0_0_3px_rgba(23,107,117,0.1)] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
         @input="emit('update', field, ($event.target as HTMLInputElement).value)"
         @blur="emit('commit', field, ($event.target as HTMLInputElement).value)"
+        @focus="field.type !== 'text' && ($event.target as HTMLInputElement).select()"
       />
       <span v-if="field.unit" class="flex-none text-[11px] text-ink4">{{ field.unit }}</span>
       <span

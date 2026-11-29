@@ -1,7 +1,11 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
-import { DEFAULT_RUNTIME_SETTINGS } from '@kore/share-type'
+import {
+  DEFAULT_RUNTIME_SETTINGS,
+  RUNTIME_SETTING_FIELDS,
+  RUNTIME_SETTING_FIELD_MAP,
+} from '@kore/share-type'
 import SettingsConsole from './SettingsConsole.vue'
 
 const api = vi.hoisted(() => ({
@@ -112,6 +116,20 @@ describe('SETTINGS-PAGE-001 字段渲染', () => {
 })
 
 describe('SETTINGS-PAGE-002 编辑与保存', () => {
+  it('CFG-04/CFG-05：联动预览用真实候选数与上下文预算，token 标为估算', async () => {
+    const wrapper = await mountLoaded()
+
+    expect(wrapper.text()).toContain('单次召回候选')
+    expect(wrapper.text()).toContain('24 条')
+    expect(wrapper.text()).toContain('5.6k 字')
+    expect(wrapper.text()).toContain('3.7k tok')
+    expect(wrapper.text()).toContain('估算')
+
+    await wrapper.find('[data-setting-input="retrieval.workspaceTopK"]').setValue('12')
+    expect(wrapper.text()).toContain('72 条')
+    expect(wrapper.text()).toContain('12 / 72')
+  })
+
   it('改动后分组标签亮蓝点、右侧列出前后值，保存提交全量 values', async () => {
     api.saveSettings.mockResolvedValue(
       state({ version: 2, values: { ...DEFAULT_RUNTIME_SETTINGS, 'retrieval.workspaceTopK': 6 } }),
@@ -179,6 +197,26 @@ describe('SETTINGS-PAGE-002 编辑与保存', () => {
     expect((input.element as HTMLInputElement).value).toBe('qwen3')
   })
 
+  it('数字框聚焦即全选，改一位不用三击（ISSUE-31）', async () => {
+    const wrapper = await mountLoaded()
+    const input = wrapper.find('[data-setting-input="retrieval.workspaceTopK"]')
+    const select = vi.spyOn(input.element as HTMLInputElement, 'select')
+
+    await input.trigger('focus')
+
+    expect(select).toHaveBeenCalledTimes(1)
+  })
+
+  it('文本框聚焦不触发全选', async () => {
+    const wrapper = await mountLoaded()
+    const input = wrapper.find('[data-setting-input="llm.model"]')
+    const select = vi.spyOn(input.element as HTMLInputElement, 'select')
+
+    await input.trigger('focus')
+
+    expect(select).not.toHaveBeenCalled()
+  })
+
   it('布尔开关切换后计入 dirty，保存提交反转后的布尔值', async () => {
     api.saveSettings.mockResolvedValue(
       state({ version: 2, values: { ...DEFAULT_RUNTIME_SETTINGS, 'ocr.enabled': true } }),
@@ -234,6 +272,29 @@ describe('SETTINGS-PAGE-002 编辑与保存', () => {
 
     expect(wrapper.text()).toContain('未改动')
     expect(wrapper.text()).not.toContain('已改 · 需重建')
+  })
+
+  it('CFG-06：chunking 组每个字段单独改动都触发重建提示（与 Demo chunkDirty 清单一致）', async () => {
+    const chunkingKeys = RUNTIME_SETTING_FIELDS.filter(
+      (field) => field.group === 'chunking',
+    ).map((field) => field.key)
+    expect(chunkingKeys).toHaveLength(6)
+
+    for (const key of chunkingKeys) {
+      const wrapper = await mountLoaded()
+      await wrapper.find('[data-setting-tab="chunking"]').trigger('click')
+      const field = RUNTIME_SETTING_FIELD_MAP[key]
+
+      if (field.type === 'bool') {
+        await wrapper.find(`[data-setting-field="${key}"] [role="switch"]`).trigger('click')
+      } else {
+        const input = wrapper.find(`[data-setting-input="${key}"]`)
+        if (field.type === 'select') await input.setValue(field.options![1])
+        else await input.setValue(String(Number(field.defaultValue) + 1))
+      }
+
+      expect(wrapper.text(), `改 ${key} 应提示重建`).toContain('已改 · 需重建')
+    }
   })
 
   it('CFG-06：只改 LLM 模型不触发索引重建提示', async () => {
@@ -345,6 +406,16 @@ describe('SETTINGS-PAGE-003 作用域', () => {
     expect(api.fetchSettings).toHaveBeenCalledTimes(1)
     expect(wrapper.text()).toContain('还没有知识库')
     expect(buttonByText(wrapper, '保存').attributes('disabled')).toBeDefined()
+  })
+
+  it('CFG-09：隐藏默认项另列，标明不开放编辑', async () => {
+    const wrapper = await mountLoaded()
+
+    expect(wrapper.text()).toContain('另有 6 项不开放编辑')
+    expect(wrapper.text()).toContain('候选倍数与上下限由服务端常量固定（6 / 20 / 120）')
+    expect(wrapper.text()).toContain('Agent 候选/证据上限随 Agentic 冻结，尚未实现')
+    expect(wrapper.text()).toContain('索引类')
+    expect(wrapper.text()).toContain('6 项 · 改动后需重建')
   })
 
   it('知识库列表读取失败显示失败态，不把失败说成没有知识库', async () => {
