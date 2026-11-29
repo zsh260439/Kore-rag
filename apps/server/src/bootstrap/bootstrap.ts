@@ -9,7 +9,13 @@ export const DEFAULT_PORT = Number(process.env.KORE_PORT ?? 3101)
 export async function startServer(port: number = DEFAULT_PORT): Promise<Server> {
   const app = createAppModule()
   await app.init()
-  const server = createHttpServer(app.controller, app.knowledge?.controller, app.tracker)
+  const server = createHttpServer(
+    app.controller,
+    app.knowledge?.controller,
+    app.tracker,
+    app.eval?.controller,
+    app.settings?.controller
+  )
   server.listen(port)
   return server
 }
