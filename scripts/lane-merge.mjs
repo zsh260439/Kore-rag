@@ -23,6 +23,11 @@ const argv = process.argv.slice(2)
 const DRY = argv.includes('--dry-run')
 const PROMOTE = argv.includes('--promote')
 
+if (DRY && PROMOTE) {
+  console.error('--dry-run 与 --promote 不能同时使用')
+  process.exit(2)
+}
+
 function git(args, cwd) {
   const r = spawnSync('git', args, { cwd, encoding: 'utf8' })
   return {
@@ -193,25 +198,11 @@ if (PROMOTE) {
     bad(`找不到 ${MAIN} 的 worktree`)
     process.exit(1)
   }
-  const dirtyFiles = git(['status', '--porcelain'], mainDir)
-    .out.split(/\r?\n/)
-    .filter(Boolean)
-    .map((line) => line.slice(3).trim().replace(/^"|"$/g, ''))
-  const toApply = git(['diff', '--name-only', `${MAIN}..${TARGET}`], mainDir)
-    .out.split(/\r?\n/)
-    .filter(Boolean)
-  const blocked = dirtyFiles.filter((file) => toApply.includes(file))
-  if (blocked.length > 0) {
-    bad('主工作区有与本次提升重叠的未提交改动，未提升到 main：')
-    console.log(blocked.map((file) => `    ${file}`).join('\n'))
-    process.exit(1)
-  }
-  if (dirtyFiles.length > 0) info(`主工作区有 ${dirtyFiles.length} 个无关未提交改动，保持原样`)
   console.log('')
   console.log(`把 ${TARGET} 快进到 ${MAIN}`)
   const ff = spawnSync('git', ['merge', '--ff-only', TARGET], { cwd: mainDir, encoding: 'utf8' })
   if (ff.status !== 0) {
-    bad('快进失败')
+    bad('快进失败（主工作区可能有与本次提升重叠的未提交改动，git 已拒绝并保持原样）')
     console.log(tail(`${ff.stdout ?? ''}${ff.stderr ?? ''}`, 15))
     process.exit(1)
   }
