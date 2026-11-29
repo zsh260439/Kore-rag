@@ -59,7 +59,7 @@ export class EvalVersions extends EvalRepo {
         [id, label, note, JSON.stringify(params)]
       )
     })
-    return { id, label, note, params, createdAt: new Date().toISOString(), createdBy: 'RT', current: true }
+    return { id, label, note, params, createdAt: new Date().toISOString(), createdBy: 'api', current: true }
   }
 
   async rollbackConfig(label: string): Promise<EvalConfigVersionRow> {

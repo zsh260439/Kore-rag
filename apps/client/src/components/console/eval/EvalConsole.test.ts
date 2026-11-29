@@ -24,7 +24,7 @@ const state = reactive({
     currentVersion: 'v12',
     layers: [],
     recentRuns: [],
-    monthCostCny: 128.4,
+    monthCostCny: 1.79,
     costBreakdown: [],
     currentScope: { caseCount: 30, tokensLabel: '1.2M', costCny: 0.42, durationMs: 193000 }
   },
@@ -54,7 +54,7 @@ const state = reactive({
       note: '',
       params: {},
       createdAt: '2026-11-19T16:02:00+08:00',
-      createdBy: 'RT',
+      createdBy: 'api',
       current: true
     },
     params: {},
@@ -97,11 +97,11 @@ const state = reactive({
   ],
   docs: null,
   cost: {
-    monthCostCny: 128.4,
-    runCount: 14,
-    costPerQuestionCny: 0.0187,
-    monthOverMonthCny: -22.1,
-    forecastCny: 182,
+    monthCostCny: 1.79,
+    runCount: 6,
+    costPerQuestionCny: 0.0597,
+    monthOverMonthCny: null,
+    forecastCny: null,
     days: [],
     runs: [],
     breakdown: []
@@ -196,14 +196,18 @@ beforeEach(() => {
 })
 
 describe('EVAL-CONSOLE-001 页头动作与估算', () => {
-  it('新建 run 的估算由真实 p95 与单题均价推导，不是写死值', async () => {
+  it('新建 run 只展示真实历史 p95 与单题均价，不在前端推算总量', async () => {
     const wrapper = mountConsole()
     await flushPromises()
     await buttonByText(wrapper, '新建 run').trigger('click')
 
     const text = wrapper.text()
-    expect(text).toContain('3 分 27 秒（按历史 p95 均值）')
-    expect(text).toContain('¥0.56（按本月单题均价）')
+    expect(text).toContain('历史 p95 均值')
+    expect(text).toContain('6.9s')
+    expect(text).toContain('本月单题均价')
+    expect(text).toContain('¥0.060')
+    expect(text).not.toContain('3 分 27 秒')
+    expect(text).not.toContain('¥0.56')
     expect(text).not.toContain('6 分 20 秒')
     expect(text).not.toContain('¥0.42（按本月单题均价）')
   })

@@ -101,7 +101,7 @@ describe('EVAL-API-001 只读端点', () => {
       'embedding',
       'rerank'
     ])
-    expect(body.prices[0].monthUsageLabel).toBe('18.4M tok')
+    expect(body.prices[0].monthUsageLabel).toBe('—')
   })
 })
 

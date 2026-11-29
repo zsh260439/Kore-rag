@@ -56,7 +56,7 @@ describe('EVAL-DASH-001 概览空值', () => {
           currentVersion: 'v12',
           layers: [],
           recentRuns: [],
-          monthCostCny: 128.4,
+          monthCostCny: 1.79,
           costBreakdown: [],
           currentScope: { caseCount: 30, tokensLabel: '1.2M', costCny: 1.37, durationMs: 193000 }
         },

@@ -64,6 +64,9 @@ export class EvalService {
   }
 
   async seedDemo(today = new Date()): Promise<void> {
+    if (process.env.NODE_ENV !== 'test' && process.env.KORE_EVAL_SEED_DEMO !== '1') {
+      throw new Error('seedDemo 只用于测试或显式开启 KORE_EVAL_SEED_DEMO=1 的演示库')
+    }
     await seedDemoData(this.deps.pool, this.deps.schema, today)
   }
 

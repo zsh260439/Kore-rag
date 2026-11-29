@@ -18,9 +18,9 @@
             <td :class="TD_RIGHT">{{ row.pageCount }}</td>
             <td :class="TD_RIGHT">{{ row.chunkCount }}</td>
             <td :class="TD">
-              <span class="inline-flex h-[22px] items-center gap-1.5 rounded-[3px] px-2 text-[12.5px]" :class="row.status === 'indexed' ? 'bg-okbg text-ok' : 'bg-warnbg text-warn'">
+              <span class="inline-flex h-[22px] items-center gap-1.5 rounded-[3px] px-2 text-[12.5px]" :class="statusTone(row.status)">
                 <i class="size-[5px] rounded-full bg-current" />
-                {{ row.status === 'indexed' ? '成功' : '待同步' }}
+                {{ statusLabel(row.status) }}
               </span>
             </td>
             <td :class="`${TD_RIGHT} eval-mono text-[12.5px] text-ink4`">{{ formatEvalTime(row.updatedAt, new Date()) }}</td>
@@ -35,7 +35,7 @@
       </table>
     </div>
     <div :class="FOOT_ROW">
-      <span>共 {{ rows.length }} 篇 · 未索引 {{ pending }} 篇</span>
+      <span>{{ docs === null ? '—' : `共 ${rows.length} 篇 · 未索引 ${pending} 篇` }}</span>
       <span>缺失源文件 {{ docs === null ? '—' : docs.missingSourceCount }}</span>
     </div>
   </div>
@@ -50,7 +50,7 @@ import EvalEmpty from './shared/EvalEmpty.vue'
 import { FOOT_ROW, TABLE, TABLE_WRAP, TD, TD_RIGHT, TH, TH_RIGHT, THEAD_ROW } from './shared/eval-table'
 import { formatEvalTime } from './shared/eval-time'
 import type { EvalPageMeta } from './eval-pages'
-import { loadEvalState } from './eval-store'
+import { evalState, loadEvalState } from './eval-store'
 
 const props = defineProps<{ meta: EvalPageMeta; docs: EvalDocsResponse | null }>()
 
@@ -60,12 +60,21 @@ const pending = computed(() => rows.value.filter((row) => row.status !== 'indexe
 
 async function sync() {
   await loadEvalState()
-  toast.push('已同步文档库')
+  toast.push(evalState.docs === null ? '文档库加载失败' : '已刷新文档库')
 }
 
-function upload() {
-  toast.push('上传走知识库端点，请在知识库页面登记文件')
+function statusLabel(status: string): string {
+  if (status === 'indexed') return '成功'
+  if (status === 'failed') return '失败'
+  if (status === 'processing') return '处理中'
+  return status || '—'
 }
 
-defineExpose({ sync, upload })
+function statusTone(status: string): string {
+  if (status === 'indexed') return 'bg-okbg text-ok'
+  if (status === 'failed') return 'bg-errbg text-err'
+  return 'bg-warnbg text-warn'
+}
+
+defineExpose({ sync })
 </script>

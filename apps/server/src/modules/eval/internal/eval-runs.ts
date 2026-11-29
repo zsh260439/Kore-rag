@@ -13,15 +13,43 @@ export class EvalTaskNotFoundError extends Error {
 /** 评测任务：列表、状态流转、阶段耗时与真实成本分项。 */
 export class EvalRuns extends EvalRepo {
   async listTasks(status?: string): Promise<EvalRunRow[]> {
-    const result =
-      status === undefined
-        ? await this.pool.query(
-            `SELECT * FROM ${this.table('eval_tasks')} ORDER BY started_at DESC`
-          )
-        : await this.pool.query(
-            `SELECT * FROM ${this.table('eval_tasks')} WHERE status = $1 ORDER BY started_at DESC`,
-            [status]
-          )
+    const filter = status === undefined ? '' : 'WHERE t.status = $1'
+    const result = await this.pool.query(
+      `SELECT t.id, t.status,
+              CASE WHEN coalesce(d.case_count, 0) = 0
+                   THEN CASE WHEN t.status = 'ok' THEN 100 ELSE 0 END
+                   ELSE least(100, round(coalesce(results.total, 0)::numeric * 100 / d.case_count))
+              END AS progress,
+              t.config_label, t.index_label,
+              t.dataset_label, t.started_at, t.stage,
+              CASE WHEN results.total = 0 THEN NULL
+                   ELSE round(results.passed::numeric * 100 / results.total, 1)
+              END AS pass_rate,
+              trace.p95_seconds,
+              coalesce(usage.micros, 0)::numeric / 1_000_000 AS cost_cny
+         FROM ${this.table('eval_tasks')} t
+         LEFT JOIN ${this.table('eval_dataset_versions')} d ON d.label = t.dataset_label
+         LEFT JOIN (
+           SELECT task_id, count(*)::int AS total,
+                  count(*) FILTER (WHERE passed = true)::int AS passed
+             FROM ${this.table('eval_case_runs')} GROUP BY task_id
+         ) results ON results.task_id = t.id
+         LEFT JOIN (
+           SELECT task_id, coalesce(sum(cost_micros), 0)::bigint AS micros
+             FROM ${this.table('eval_usage_records')} GROUP BY task_id
+         ) usage ON usage.task_id = t.id
+         LEFT JOIN LATERAL (
+           SELECT percentile_cont(0.95) WITHIN GROUP (ORDER BY spans.ms_total) / 1000.0 AS p95_seconds
+             FROM (
+               SELECT sum(ms)::double precision AS ms_total
+                 FROM ${this.table('eval_trace_spans')}
+                WHERE task_id = t.id GROUP BY case_key
+             ) spans
+         ) trace ON true
+         ${filter}
+        ORDER BY t.started_at DESC`,
+      status === undefined ? [] : [status]
+    )
     return (result.rows as Row[]).map(toRunRow)
   }
 
@@ -33,16 +61,20 @@ export class EvalRuns extends EvalRepo {
     const id = `E-${Number((next.rows[0] as Row).n ?? 1041) + 1}`
     const result = await this.pool.query(
       `INSERT INTO ${this.table('eval_tasks')}
-         (id, status, progress, config_label, index_label, dataset_label, cost_cny, started_at, stage)
-       VALUES ($1, 'running', 0, $2, $3, $4, 0, now(), '查询分析')
+         (id, status, progress, config_label, index_label, dataset_label, preset_id, cost_cny, started_at, stage)
+       VALUES ($1, 'running', 0, $2, $3, $4, $5, 0, now(), '查询分析')
        RETURNING *`,
-      [id, body.configLabel, body.indexLabel, body.datasetLabel]
+      [id, body.configLabel, body.indexLabel, body.datasetLabel, body.presetId ?? '']
     )
     return toRunRow(result.rows[0] as Row)
   }
 
   async deleteTask(id: string): Promise<void> {
-    await this.pool.query(`DELETE FROM ${this.table('eval_tasks')} WHERE id = $1`, [id])
+    const result = await this.pool.query(
+      `DELETE FROM ${this.table('eval_tasks')} WHERE id = $1`,
+      [id]
+    )
+    if (result.rowCount === 0) throw new EvalTaskNotFoundError()
   }
 
   async cancelTask(id: string): Promise<EvalRunRow> {
@@ -54,12 +86,8 @@ export class EvalRuns extends EvalRepo {
   }
 
   async taskDetail(id: string): Promise<EvalTaskDetail> {
-    const result = await this.pool.query(
-      `SELECT * FROM ${this.table('eval_tasks')} WHERE id = $1`,
-      [id]
-    )
-    if (result.rows.length === 0) throw new EvalTaskNotFoundError()
-    const run = toRunRow(result.rows[0] as Row)
+    const run = (await this.listTasks()).find((row) => row.id === id)
+    if (run === undefined) throw new EvalTaskNotFoundError()
     const dataset = await this.pool.query(
       `SELECT case_count FROM ${this.table('eval_dataset_versions')} WHERE label = $1`,
       [run.datasetLabel]
@@ -90,6 +118,16 @@ export class EvalRuns extends EvalRepo {
     const slowest = stages.reduce((best, row) => (row.ms > best.ms ? row : best), stages[0])
     const usage = await readUsageByTask(this.pool, this.table('eval_usage_records'), [id])
     const parts = usage.get(id)
+    const generation = parts?.get('generation') ?? 0
+    const judge = parts?.get('judge') ?? 0
+    const retrieval = (parts?.get('embedding') ?? 0) + (parts?.get('rerank') ?? 0)
+    const preset = await this.pool.query(
+      `SELECT p.name FROM ${this.table('eval_tasks')} t
+         LEFT JOIN ${this.table('eval_presets')} p ON p.id = t.preset_id
+        WHERE t.id = $1`,
+      [id]
+    )
+    const presetName = (preset.rows[0] as Row | undefined)?.name
     return {
       run,
       stages,
@@ -101,15 +139,13 @@ export class EvalRuns extends EvalRepo {
         config: run.configLabel,
         index: run.indexLabel,
         dataset: run.datasetLabel,
-        preset: '—'
+        preset: presetName === undefined || presetName === null ? '—' : String(presetName)
       },
       cost: {
-        // EvalTaskDetail.cost 在 share-type 固定为 number；无 usage 记录时只能给 0，
-        // 该契约缺口已在 docs/evidence/EVAL-REVIEW.md 登记，本 lane 不改 share-type。
-        generation: parts?.get('generation') ?? 0,
-        judge: parts?.get('judge') ?? 0,
-        retrieval: (parts?.get('embedding') ?? 0) + (parts?.get('rerank') ?? 0),
-        total: run.costCny
+        generation,
+        judge,
+        retrieval,
+        total: generation + judge + retrieval
       }
     }
   }
@@ -130,10 +166,10 @@ export class EvalRuns extends EvalRepo {
     stage: string
   ): Promise<EvalRunRow> {
     const result = await this.pool.query(
-      `UPDATE ${this.table('eval_tasks')} SET status = $2, stage = $3 WHERE id = $1 RETURNING *`,
+      `UPDATE ${this.table('eval_tasks')} SET status = $2, stage = $3 WHERE id = $1 RETURNING id`,
       [id, status, stage]
     )
     if (result.rows.length === 0) throw new EvalTaskNotFoundError()
-    return toRunRow(result.rows[0] as Row)
+    return (await this.listTasks()).find((row) => row.id === id)!
   }
 }

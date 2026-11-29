@@ -67,8 +67,8 @@ AssertionError: expected ... to contain '成本 ¥1.37'
 $ pnpm typecheck
 $ node node_modules/vitest/vitest.mjs run --reporter=dot --pool=threads
 
- Test Files  85 passed (85)
- Tests  673 passed | 1 skipped (674)
+ Test Files  87 passed (87)
+ Tests  683 passed | 1 skipped (684)
 
 ## RED 4：空冻结集不能清空已有数据（实现前）
 
@@ -138,3 +138,13 @@ AssertionError: expected [ '', '', '0', '0', '0' ] to deeply equal [ '', '', '',
 
 原因：表单初值用 `?? 0`，没有当前索引时把“无数据”显示成数值 0。
 改为 `number | null` 并让输入框留空；创建按钮仍由非空校验禁用。修复后 GREEN。
+
+## RED 9：成本构成回退到静态单价表（回归 RED，临时改用旧实现）
+
+$ node node_modules/vitest/vitest.mjs run apps/server/tests/eval.service.integration.test.ts -t "成本：月度口径" --reporter=verbose --pool=threads
+
+FAIL  ... > 成本：月度口径与最近 run 归集各取真实来源
+AssertionError: expected 1.79 to be close to 128.4, received difference is 126.61
+
+原因：旧实现从 `eval_price_versions.month_cost_cny` 取四个静态月度分项，合计 128.4；当前真实 usage 合计 1.79。
+恢复按 `eval_usage_records.operation` 聚合后同一命令 GREEN。

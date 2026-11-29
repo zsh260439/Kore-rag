@@ -16,7 +16,7 @@
             <td :class="TD">{{ LABELS[row.operation] ?? row.operation }}</td>
             <td :class="`${TD} eval-mono text-[12.5px]`">{{ row.model }} · {{ row.provider }}</td>
             <td :class="TD_RIGHT">{{ row.unitLabel }}</td>
-            <td :class="TD_RIGHT">{{ row.monthUsageLabel }}</td>
+            <td :class="TD_RIGHT">{{ row.monthUsageLabel || '—' }}</td>
             <td :class="TD_RIGHT">{{ row.monthCostCny === null ? '—' : `¥${row.monthCostCny.toFixed(2)}` }}</td>
           </tr>
           <tr v-if="prices.length === 0">
@@ -49,16 +49,18 @@ const props = defineProps<{ meta: EvalPageMeta; prices: EvalPriceRow[] }>()
 const toast = useToast()
 const LABELS: Record<string, string> = { generation: '生成', judge: 'Judge', embedding: 'Embedding', rerank: '重排' }
 const updatedAt = computed(() => {
-  const first = props.prices[0]
-  if (first === undefined) return '—'
-  const date = new Date(first.updatedAt)
+  if (props.prices.length === 0) return '—'
+  const latest = props.prices.reduce((best, row) =>
+    row.updatedAt > best.updatedAt ? row : best
+  )
+  const date = new Date(latest.updatedAt)
   const pad = (value: number) => String(value).padStart(2, '0')
   return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
 })
 
 async function sync() {
   const result = await syncEvalPrices()
-  toast.push(result.ok ? '单价已同步' : result.message)
+  toast.push(result.ok ? '单价已刷新' : result.message)
   if (result.ok) await refreshPrices()
 }
 

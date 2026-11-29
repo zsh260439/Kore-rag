@@ -37,7 +37,7 @@
           <div class="max-h-[260px] overflow-auto bg-[#fafbfc] px-4 pb-4 pt-3">
             <div class="mb-2 flex items-center gap-1.5 text-[11.5px] uppercase tracking-[0.08em] text-ink4">
               注入预览
-              <span class="inline-flex h-5 items-center rounded-[3px] border border-line bg-panel px-[7px] text-[11.5px] normal-case tracking-normal text-ink2">假数据</span>
+              <span class="inline-flex h-5 items-center rounded-[3px] border border-line bg-panel px-[7px] text-[11.5px] normal-case tracking-normal text-ink2">变量预览</span>
             </div>
             <div class="whitespace-pre-wrap break-words text-[13px] leading-[1.8] text-ink2">
               <template v-for="(segment, index) in previewSegments" :key="index">

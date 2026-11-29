@@ -294,13 +294,13 @@ const subtitle = computed(() => {
   return undefined
 })
 
-/** 页头动作图标与 Demo 对齐：新建 run / 报告导出 / 索引复制与重建 / 文档同步上传 / 单价同步。 */
+/** 页头动作图标：新建 run / 报告导出 / 索引复制与重建 / 文档刷新 / 单价刷新。 */
 function actionIcon(act: string | undefined) {
   if (act === 'newRun') return Play
   if (act === 'exportReport' || act === 'exportCost') return Download
   if (act === 'copyIndexParams' || act === 'copyPrompt') return Copy
   if (act === 'rebuildIndex' || act === 'syncDocs' || act === 'syncPrices') return RefreshCw
-  if (act === 'uploadDocs' || act === 'importCases') return Plus
+  if (act === 'importCases') return Plus
   return null
 }
 
@@ -313,24 +313,14 @@ const estimateRows = computed(() => {
     scored.length === 0
       ? null
       : scored.reduce((sum, row) => sum + (row.p95Seconds as number), 0) / scored.length
-  const durationSeconds =
-    dataset === undefined || averageP95 === null
-      ? null
-      : Math.round(dataset.caseCount * averageP95)
   return [
     {
-      label: '预计耗时',
-      value:
-        durationSeconds === null
-          ? '—'
-          : `${Math.floor(durationSeconds / 60)} 分 ${durationSeconds % 60} 秒（按历史 p95 均值）`
+      label: '历史 p95 均值',
+      value: averageP95 === null ? '—' : `${averageP95.toFixed(1)}s`
     },
     {
-      label: '预计成本',
-      value:
-        dataset === undefined || perQuestion === null
-          ? '—'
-          : `¥${(dataset.caseCount * perQuestion).toFixed(2)}（按本月单题均价）`
+      label: '本月单题均价',
+      value: perQuestion === null ? '—' : `¥${perQuestion.toFixed(3)}`
     },
     {
       label: '题目',
@@ -414,7 +404,6 @@ function runAction(act: string | undefined) {
   else if (act === 'copyIndexParams') void indexRef.value?.copyParams()
   else if (act === 'rebuildIndex') indexRef.value?.openRebuild()
   else if (act === 'syncDocs') void docsRef.value?.sync()
-  else if (act === 'uploadDocs') docsRef.value?.upload()
   else if (act === 'syncPrices') void priceRef.value?.sync()
   else if (act === 'exportCost') costRef.value?.exportCsv()
   else if (act === 'exportReport') void reportRef.value?.exportMarkdown()

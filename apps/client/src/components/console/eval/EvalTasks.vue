@@ -125,7 +125,7 @@
           <div class="flex items-start gap-[10px] border-b border-line px-5 pb-3 pt-4">
             <div>
               <b class="text-[15px] font-semibold text-ink">{{ detail.run.id }}</b>
-              <p class="mt-[3px] text-[12.5px] text-ink3">{{ detail.run.stage || '已完成' }} · {{ startLabel(detail.run.startedAt) }}</p>
+              <p class="mt-[3px] text-[12.5px] text-ink3">{{ detail.run.stage || (detail.run.status === 'ok' ? '已完成' : '—') }} · {{ startLabel(detail.run.startedAt) }}</p>
             </div>
             <EvalStatusChip :status="detail.run.status" class="mt-0.5" />
           </div>
@@ -364,7 +364,7 @@ async function copy() {
   toast.push('已复制 run ID')
 }
 
-/** 种子 run 是 Demo 固定时钟：跨天的行直接写「昨天 HH:mm」，其余只显示时分。 */
+/** 开始时间来自 DB 的真实时间戳；跨天记录按当前日期显示相对日期。 */
 function startLabel(iso: string): string {
   return formatEvalTime(iso, new Date())
 }
