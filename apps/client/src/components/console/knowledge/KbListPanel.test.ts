@@ -289,6 +289,22 @@ describe('KBLIST-003 加载失败态', () => {
 
     expect(wrapper.text()).not.toContain('统计加载失败')
   })
+
+  it('统计警告上的重试会重新请求并清除警告', async () => {
+    api.fetchConsoleStats
+      .mockResolvedValueOnce({ ok: false, stats: null })
+      .mockResolvedValueOnce({ ok: true, stats: overview })
+    api.fetchKbStats.mockResolvedValue(kbStats)
+    const wrapper = mountPanel()
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('统计加载失败')
+    await buttonByText(wrapper, '重试').trigger('click')
+    await flushPromises()
+
+    expect(api.fetchConsoleStats).toHaveBeenCalledTimes(2)
+    expect(wrapper.text()).not.toContain('统计加载失败')
+  })
 })
 
 describe('KBLIST-004 描述字段', () => {

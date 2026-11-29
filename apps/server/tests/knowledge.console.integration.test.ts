@@ -5,6 +5,7 @@ import { DEFAULT_PG_URL, KORE_SCHEMA } from '../src/modules/retrieval/pg/kore-co
 import { KnowledgeService, KnowledgeNotFoundError, IndexBuilderPendingError } from '../src/modules/knowledge/knowledge.service.js'
 import { KnowledgeController } from '../src/modules/knowledge/knowledge.controller.js'
 import type { ChunkRow, RetrievalPort } from '../src/modules/retrieval/retrieval.types.js'
+import { createIsolatedKnowledgeSchema, dropIsolatedKnowledgeSchema } from './knowledge.schema-fixture.js'
 
 const CONNECTION_STRING = process.env.KORE_PG_URL ?? DEFAULT_PG_URL
 const SEED_KB = `9${randomUUID().slice(1)}`
@@ -45,55 +46,8 @@ function createStubRetrievalPort(): RetrievalPort {
   }
 }
 
-async function createIsolatedSchema(): Promise<string> {
-  const schema = `kore_knowledge_stats_${randomUUID().replace(/-/g, '')}`
-  await pool.query(`CREATE SCHEMA ${schema}`)
-  await pool.query(`
-    CREATE TABLE ${schema}.knowledge_bases (
-      id uuid PRIMARY KEY,
-      name varchar(100) NOT NULL,
-      status varchar(20) NOT NULL,
-      created_at timestamptz NOT NULL DEFAULT now(),
-      updated_at timestamptz NOT NULL DEFAULT now()
-    );
-    CREATE TABLE ${schema}.knowledge_documents (
-      id uuid PRIMARY KEY,
-      knowledge_base_id uuid NOT NULL,
-      name varchar(255) NOT NULL,
-      ext varchar(50),
-      status varchar(20) NOT NULL,
-      deleted_at timestamptz,
-      active_revision_id uuid,
-      created_at timestamptz NOT NULL DEFAULT now(),
-      updated_at timestamptz NOT NULL DEFAULT now()
-    );
-    CREATE TABLE ${schema}.knowledge_document_revisions (
-      id uuid PRIMARY KEY,
-      document_id uuid NOT NULL,
-      chunk_count integer NOT NULL DEFAULT 0,
-      created_at timestamptz NOT NULL DEFAULT now()
-    );
-    CREATE TABLE ${schema}.index_versions (
-      id uuid PRIMARY KEY,
-      knowledge_base_id uuid NOT NULL,
-      label varchar(100) NOT NULL,
-      created_at timestamptz NOT NULL DEFAULT now()
-    );
-    CREATE TABLE ${schema}.knowledge_chunks (
-      id uuid PRIMARY KEY,
-      document_id uuid NOT NULL,
-      revision_id uuid NOT NULL,
-      index_version_id uuid NOT NULL,
-      knowledge_base_id uuid NOT NULL,
-      content text NOT NULL
-    )
-  `)
-  return schema
-}
-
-async function dropIsolatedSchema(schema: string): Promise<void> {
-  await pool.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`)
-}
+const createIsolatedSchema = () => createIsolatedKnowledgeSchema(pool, 'kore_knowledge_stats')
+const dropIsolatedSchema = (schema: string) => dropIsolatedKnowledgeSchema(pool, schema)
 
 describe('Console 知识库端点（真实 kore 表计数）', () => {
   beforeAll(async () => {
@@ -306,10 +260,11 @@ describe('Console 知识库端点（真实 kore 表计数）', () => {
         [kbId]
       )
       await pool.query(
-        `INSERT INTO ${isolatedSchema}.knowledge_documents (id, knowledge_base_id, name, ext, status, deleted_at)
-         VALUES ($1, $2, 'a.md', 'md', 'indexed', NULL),
-                ($3, $2, 'b.md', 'md', 'indexed', NULL),
-                ($4, $2, 'deleted.md', 'md', 'indexed', now())`,
+        `INSERT INTO ${isolatedSchema}.knowledge_documents
+           (id, knowledge_base_id, name, ext, status, deleted_at, created_at)
+         VALUES ($1, $2, 'a.md', 'md', 'indexed', NULL, now() - interval '1 hour'),
+                ($3, $2, 'b.md', 'md', 'indexed', NULL, now()),
+                ($4, $2, 'deleted.md', 'md', 'indexed', now(), now())`,
         [docA, kbId, docB, docDeleted]
       )
       await pool.query(
@@ -368,6 +323,7 @@ describe('Console 知识库端点（真实 kore 表计数）', () => {
       expect(stats.documents).toMatchObject({ indexed: 2, deleted: 1 })
 
       const docs = await isolatedService.listDocuments(kbId)
+      // a.md 早一小时创建：既断言按创建时间升序，也不依赖随机 UUID 兜底顺序。
       expect(docs.map((doc) => doc.name)).toEqual(['a.md', 'b.md'])
       expect(docs.find((doc) => doc.name === 'a.md')?.chunkCount).toBe(1)
       expect(docs.find((doc) => doc.name === 'b.md')?.chunkCount).toBe(1)

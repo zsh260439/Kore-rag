@@ -76,7 +76,7 @@ export class KnowledgeService {
       `SELECT id, name, description, status, created_at, updated_at
          FROM ${this.kbTable}
         WHERE status <> 'deleted'
-        ORDER BY created_at`
+        ORDER BY created_at, id`
     )
     return (result.rows as Array<Record<string, unknown>>).map(mapKbSummary)
   }
@@ -132,7 +132,7 @@ export class KnowledgeService {
                   )) AS chunk_count
          FROM ${this.docTable} d
         WHERE d.knowledge_base_id = $1 AND d.deleted_at IS NULL
-        ORDER BY d.created_at`,
+        ORDER BY d.created_at, d.id`,
       [kbId]
     )
     return (result.rows as Array<Record<string, unknown>>).map(mapDocSummary)
@@ -155,7 +155,7 @@ export class KnowledgeService {
                   )) AS chunk_count
          FROM ${this.docTable} d
         WHERE d.knowledge_base_id = $1 AND d.deleted_at IS NOT NULL
-        ORDER BY d.deleted_at DESC`,
+        ORDER BY d.deleted_at DESC, d.id`,
       [kbId]
     )
     return (result.rows as Array<Record<string, unknown>>).map((row) => ({
@@ -348,7 +348,7 @@ export class KnowledgeService {
               (SELECT count(*)::int FROM ${this.chunkTable} c WHERE c.index_version_id = iv.id) AS chunk_count
          FROM ${this.ivTable} iv
         WHERE iv.knowledge_base_id = $1
-        ORDER BY iv.created_at`,
+        ORDER BY iv.created_at, iv.id`,
       [kbId]
     )
     return (result.rows as Array<Record<string, unknown>>).map((row) => ({
