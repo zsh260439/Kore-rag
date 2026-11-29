@@ -101,14 +101,14 @@
           </div>
           <template v-if="slot.run">
             <div class="my-[11px] flex items-center justify-between gap-3">
-              <div><b class="text-[14px] font-semibold text-ink">{{ slot.run.stage || '—' }}</b> <span class="text-[12.5px] text-ink3">{{ slot.done }} / {{ slot.total }} 题</span></div>
+              <div><b class="text-[14px] font-semibold text-ink">{{ slot.run.stage || '—' }}</b> <span class="text-[12.5px] text-ink3">{{ progressLabel(slot.run) }}</span></div>
             </div>
             <div class="h-[5px] overflow-hidden rounded-[3px] bg-[#e8ebf1]">
               <i class="block h-full rounded-[3px] bg-accent" :style="{ width: `${slot.run.progress}%` }" />
             </div>
             <div class="mt-[7px] flex justify-between text-[12px] text-ink4">
               <span>config {{ slot.run.configLabel }} · index {{ slot.run.indexLabel }} · dataset {{ slot.run.datasetLabel }}</span>
-              <span>已用 {{ elapsed(slot.run) }}</span>
+              <span>已用 {{ slotProgress(slot.run).elapsed }}</span>
             </div>
           </template>
           <template v-else>
@@ -200,7 +200,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { ChevronRight, Copy, Pause, Play } from 'lucide-vue-next'
 import type { EvalRunRow, EvalTaskDetail } from '@kore/share-type'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
@@ -213,7 +213,7 @@ import { formatEvalTime } from './shared/eval-time'
 import type { EvalPageMeta } from './eval-pages'
 import { refreshTasks } from './eval-store'
 
-const props = defineProps<{ meta: EvalPageMeta; tasks: EvalRunRow[] }>()
+const props = defineProps<{ meta: EvalPageMeta; tasks: EvalRunRow[]; focusTaskId?: string }>()
 
 const toast = useToast()
 
@@ -236,28 +236,46 @@ const visibleRuns = computed(() =>
 /** 执行器固定 2 槽（03 EVAL-06）：运行中任务按开始时间占用，其余为空闲。 */
 const slots = computed(() => {
   const running = props.tasks.filter((run) => run.status === 'running').slice(0, 2)
-  return [0, 1].map((index) => {
-    const run = running[index] ?? null
-    return {
-      key: `slot-${index}`,
-      run,
-      done: run === null ? 0 : Math.round(30 * (run.progress / 100)),
-      total: 30
-    }
-  })
+  return [0, 1].map((index) => ({
+    key: `slot-${index}`,
+    run: running[index] ?? null
+  }))
 })
+
+const slotDetails = ref<Record<string, EvalTaskDetail>>({})
+
+/** 执行器的题数与已用时长来自 run 的真实阶段数据，不按 30 题或 p95 反推。 */
+function slotProgress(run: EvalRunRow): { done: number | null; total: number | null; elapsed: string } {
+  const detail = slotDetails.value[run.id]
+  const stages = detail?.stages ?? []
+  const stage = stages[0]
+  if (stage === undefined) return { done: null, total: null, elapsed: '—' }
+  const ms = stages.reduce((sum, item) => sum + item.ms, 0)
+  const seconds = Math.round(ms / 1000)
+  return {
+    done: stage.doneCount,
+    total: stage.totalCount,
+    elapsed: seconds === 0 ? '—' : `${Math.floor(seconds / 60)}m ${seconds % 60}s`
+  }
+}
+
+function progressLabel(run: EvalRunRow): string {
+  const row = slotProgress(run)
+  return row.done === null ? '—' : `${row.done} / ${row.total} 题`
+}
 
 const totalMs = computed(() => detail.value?.stages.reduce((sum, stage) => sum + stage.ms, 0) ?? 1)
 
 const doneLabel = computed(() => {
   const row = detail.value
   if (row === null) return ''
-  const total = row.stages[0]?.totalCount ?? 0
+  const stage = row.stages[0]
+  if (stage === undefined) return '—'
+  const total = stage.totalCount
   if (row.run.status === 'ok') return `${total} / ${total} 题`
-  const done = Math.round((total * row.run.progress) / 100)
   return row.run.status === 'running'
-    ? `${done} / ${total} 题 · 剩余约 ${Math.max(1, Math.round(((total - done) * 9.2) / 60))} 分钟`
-    : `中断于 ${done} / ${total} 题`
+    ? `${stage.doneCount} / ${total} 题`
+    : `中断于 ${stage.doneCount} / ${total} 题`
 })
 
 const bindings = computed(() => {
@@ -290,12 +308,45 @@ async function openRun(run: EvalRunRow) {
   detail.value = await fetchEvalTask(run.id)
 }
 
+/** 执行器需要与详情弹窗相同的阶段数据；进入页面时按运行中 run 拉一次，不推算。 */
+async function loadSlotDetails() {
+  const running = props.tasks.filter((run) => run.status === 'running').slice(0, 2)
+  const rows = await Promise.all(running.map((run) => fetchEvalTask(run.id)))
+  slotDetails.value = Object.fromEntries(
+    rows.flatMap((row) => (row === null ? [] : [[row.run.id, row]]))
+  )
+}
+
+onMounted(async () => {
+  await loadSlotDetails()
+  if (props.focusTaskId !== undefined && props.focusTaskId !== '') {
+    detail.value = slotDetails.value[props.focusTaskId] ?? (await fetchEvalTask(props.focusTaskId))
+  }
+})
+
+watch(
+  () => props.focusTaskId,
+  async (id) => {
+    if (id === undefined || id === '') return
+    detail.value = await fetchEvalTask(id)
+  }
+)
+
+/** 任务列表刷新后（如新建 run）执行器要重新取新 run 的阶段数据。 */
+watch(
+  () => props.tasks,
+  async () => {
+    await loadSlotDetails()
+  }
+)
+
 async function cancel() {
   if (detail.value === null) return
   const result = await cancelEvalTask(detail.value.run.id)
   toast.push(result.ok ? '已发送中断信号' : result.message)
   detail.value = await fetchEvalTask(detail.value.run.id)
   await refreshTasks()
+  await loadSlotDetails()
 }
 
 async function resume() {
@@ -304,6 +355,7 @@ async function resume() {
   toast.push(result.ok ? '续跑已排队' : result.message)
   detail.value = await fetchEvalTask(detail.value.run.id)
   await refreshTasks()
+  await loadSlotDetails()
 }
 
 async function copy() {
@@ -317,11 +369,4 @@ function startLabel(iso: string): string {
   return formatEvalTime(iso, new Date())
 }
 
-/** 已用时长取 run 自身的阶段耗时（p95 × 已完成题数），不读系统时钟，避免种子数据随时间漂移。 */
-function elapsed(run: EvalRunRow): string {
-  const perQuestionMs = run.p95Seconds === null ? 9200 : run.p95Seconds * 1000
-  const totalSeconds = Math.max(1, Math.round((perQuestionMs * Math.round(30 * (run.progress / 100))) / 1000))
-  const hours = Math.floor(totalSeconds / 3600)
-  return `${hours > 0 ? `${hours}h ` : ''}${Math.floor((totalSeconds % 3600) / 60)}m ${totalSeconds % 60}s`
-}
 </script>

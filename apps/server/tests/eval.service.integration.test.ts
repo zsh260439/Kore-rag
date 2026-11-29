@@ -154,6 +154,157 @@ describe('EVAL-SERVICE-001 评测台读模型', () => {
     }
   })
 
+  it('任务成本分项读 eval_usage_records，不按总额比例切分', async () => {
+    const taskId = 'E-9001'
+    try {
+      await pool.query(
+        `INSERT INTO ${EVAL_TEST_SCHEMA}.eval_tasks
+           (id, status, progress, config_label, index_label, dataset_label, cost_cny, started_at, stage)
+         VALUES ($1, 'ok', 100, 'v3', 'v7', 'v4', 0.5, now(), '')`,
+        [taskId]
+      )
+      const usage: Array<[string, number]> = [
+        ['generation', 300_000],
+        ['judge', 120_000],
+        ['embedding', 60_000],
+        ['rerank', 20_000]
+      ]
+      for (const [operation, micros] of usage) {
+        await pool.query(
+          `INSERT INTO ${EVAL_TEST_SCHEMA}.eval_usage_records
+             (run_id, task_id, operation, provider, model, cost_micros, occurred_at)
+           VALUES ($1, $1, $2, 'test', 'test-model', $3, now())`,
+          [taskId, operation, micros]
+        )
+      }
+
+      const detail = await service.taskDetail(taskId)
+      expect(detail.cost.generation).toBeCloseTo(0.3, 6)
+      expect(detail.cost.judge).toBeCloseTo(0.12, 6)
+      expect(detail.cost.retrieval).toBeCloseTo(0.08, 6)
+      expect(detail.cost.total).toBeCloseTo(0.5, 6)
+
+      const summary = await service.costSummary()
+      expect(summary.runs.find((row) => row.taskId === taskId)).toMatchObject({
+        caseCount: 30,
+        generationCny: 0.3,
+        judgeCny: 0.12,
+        retrievalCny: 0.08,
+        totalCny: 0.5
+      })
+    } finally {
+      await pool.query(
+        `DELETE FROM ${EVAL_TEST_SCHEMA}.eval_usage_records WHERE task_id = $1`,
+        [taskId]
+      )
+      await service.deleteTask(taskId)
+    }
+  })
+
+  it('题型均分只统计已判分 case，未判分不按 0 分参与', async () => {
+    const before = await service.report('E-1041')
+    const refusalBefore = before.types.find((row) => row.kind === 'refusal')!
+    const dataset = await pool.query(
+      `SELECT id FROM ${EVAL_TEST_SCHEMA}.eval_dataset_versions WHERE label = 'v4'`
+    )
+    const datasetId = (dataset.rows[0] as { id: string }).id
+    try {
+      await pool.query(
+        `INSERT INTO ${EVAL_TEST_SCHEMA}.eval_cases
+           (id, dataset_version_id, case_key, question, kind, answer, score, passed, why, evidence, sort_order)
+         VALUES (gen_random_uuid(), $1, 'Q99', '未判分用例', 'refusal', '', NULL, NULL, '', '[]'::jsonb, 99)`,
+        [datasetId]
+      )
+
+      const after = await service.report('E-1041')
+      const refusalAfter = after.types.find((row) => row.kind === 'refusal')!
+      expect(refusalAfter.count).toBe(refusalBefore.count + 1)
+      expect(refusalAfter.averageScore).toBeCloseTo(refusalBefore.averageScore as number, 6)
+    } finally {
+      await pool.query(
+        `DELETE FROM ${EVAL_TEST_SCHEMA}.eval_cases WHERE dataset_version_id = $1 AND case_key = 'Q99'`,
+        [datasetId]
+      )
+    }
+  })
+
+  it('任务详情的阶段耗时取该 run 自己的 trace spans', async () => {
+    const detail = await service.taskDetail('E-1041')
+    expect(detail.stages.map((row) => row.name)).toEqual([
+      '查询分析', '候选召回', '重排', '证据门禁', '生成', 'Judge'
+    ])
+    // 阶段耗时为该 run 全部 case 的同名 span 均值，逐段与 DB 聚合对账。
+    const expected = await pool.query(
+      `SELECT name, avg(ms)::numeric(10, 2) AS ms
+         FROM ${EVAL_TEST_SCHEMA}.eval_trace_spans
+        WHERE task_id = 'E-1041'
+        GROUP BY name`
+    )
+    const expectedMs = new Map(
+      (expected.rows as Array<{ name: string; ms: string }>).map((row) => [
+        row.name,
+        Number(row.ms)
+      ])
+    )
+    for (const stage of detail.stages) {
+      expect(stage.ms).toBeCloseTo(expectedMs.get(stage.name) as number, 2)
+    }
+    const expectedTotal = [...expectedMs.values()].reduce((sum, ms) => sum + ms, 0)
+    expect(detail.stages.reduce((sum, row) => sum + row.ms, 0)).toBeCloseTo(expectedTotal, 2)
+    expect(detail.stages[0].ms).not.toBe(110)
+    expect(detail.stages[0]).toMatchObject({ doneCount: 30, totalCount: 30 })
+    expect(detail.bottleneck).toContain('生成')
+
+    const running = await service.taskDetail('E-1042')
+    expect(running.stages).toEqual([])
+    expect(running.bottleneck).toBe('—')
+  })
+
+  it('已完成题数取该 run 的逐题结果，不从 progress 百分比反推', async () => {
+    const taskId = 'E-9002'
+    try {
+      await pool.query(
+        `INSERT INTO ${EVAL_TEST_SCHEMA}.eval_tasks
+           (id, status, progress, config_label, index_label, dataset_label, cost_cny, started_at, stage)
+         VALUES ($1, 'running', 50, 'v3', 'v7', 'v4', 0, now(), '生成')`,
+        [taskId]
+      )
+      const cases = await pool.query(
+        `SELECT id FROM ${EVAL_TEST_SCHEMA}.eval_cases
+          WHERE dataset_version_id = (
+            SELECT id FROM ${EVAL_TEST_SCHEMA}.eval_dataset_versions WHERE label = 'v4'
+          ) ORDER BY sort_order LIMIT 3`
+      )
+      for (const row of cases.rows as Array<{ id: string }>) {
+        await pool.query(
+          `INSERT INTO ${EVAL_TEST_SCHEMA}.eval_case_runs (id, task_id, case_id, status, score, passed, why)
+           VALUES (gen_random_uuid(), $1, $2, 'ok', 0.9, true, '')`,
+          [taskId, row.id]
+        )
+      }
+      await pool.query(
+        `INSERT INTO ${EVAL_TEST_SCHEMA}.eval_trace_spans
+           (case_key, task_id, sort_order, name, ms, note, input, output, tokens)
+         VALUES ('Z99', $1, 0, '生成', 900, '', '', '', 0)`,
+        [taskId]
+      )
+
+      const detail = await service.taskDetail(taskId)
+      // progress=50 × 30 题会得到 15；真实逐题结果是 3。
+      expect(detail.stages[0]).toMatchObject({ doneCount: 3, totalCount: 30 })
+    } finally {
+      await pool.query(
+        `DELETE FROM ${EVAL_TEST_SCHEMA}.eval_case_runs WHERE task_id = $1`,
+        [taskId]
+      )
+      await pool.query(
+        `DELETE FROM ${EVAL_TEST_SCHEMA}.eval_trace_spans WHERE task_id = $1`,
+        [taskId]
+      )
+      await service.deleteTask(taskId)
+    }
+  })
+
   it('单价表 4 条，与 Demo 项目一致', async () => {
     const prices = await service.prices()
     expect(prices.map((row) => row.operation)).toEqual(['generation', 'judge', 'embedding', 'rerank'])

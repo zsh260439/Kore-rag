@@ -40,34 +40,40 @@ const EXPECTED_TABLES = [
 ]
 
 let pool: Pool
-let dbAvailable = false
 let lock: PoolClient | undefined
 
-describe('EVAL-SCHEMA-001 评测域建表', () => {
+/**
+ * DB 不可用时显式 skip 而不是静默 return：4 个 it 若都 return，文件会显示绿色但零断言，
+ * 等于把「没跑」伪装成「通过」。收集阶段先探测一次连接，结果写进报告。
+ */
+const probe = new Pool({
+  connectionString: CONNECTION_STRING,
+  max: 1,
+  connectionTimeoutMillis: 2000
+})
+const dbAvailable = await probe
+  .query('SELECT 1')
+  .then(() => true)
+  .catch(() => false)
+await probe.end()
+
+describe.skipIf(!dbAvailable)('EVAL-SCHEMA-001 评测域建表', () => {
   beforeAll(async () => {
     pool = new Pool({ connectionString: CONNECTION_STRING, max: 2 })
-    try {
-      await pool.query('SELECT 1')
-      dbAvailable = true
-      lock = await acquireEvalLock(pool)
-      await prepareEvalTestSchema(pool, SCHEMA_SQL)
-    } catch {
-      dbAvailable = false
-    }
+    lock = await acquireEvalLock(pool)
+    await prepareEvalTestSchema(pool, SCHEMA_SQL)
   })
 
   afterAll(async () => {
     if (lock !== undefined) await releaseEvalLock(lock)
-    if (dbAvailable) await pool.end()
+    await pool.end()
   })
 
   it('建表脚本幂等：连续执行两次不报错', async () => {
-    if (!dbAvailable) return
     await expect(pool.query(evalTestSchemaSql(SCHEMA_SQL))).resolves.toBeDefined()
   })
 
   it('17 张评测表全部存在于 kore schema', async () => {
-    if (!dbAvailable) return
     const result = await pool.query(
       `SELECT table_name FROM information_schema.tables
         WHERE table_schema = $1 AND table_name LIKE 'eval_%'
@@ -79,7 +85,6 @@ describe('EVAL-SCHEMA-001 评测域建表', () => {
   })
 
   it('配置版本与索引版本各有唯一当前行约束', async () => {
-    if (!dbAvailable) return
     const result = await pool.query(
       `SELECT indexname FROM pg_indexes
         WHERE schemaname = $1
@@ -90,7 +95,6 @@ describe('EVAL-SCHEMA-001 评测域建表', () => {
   })
 
   it('评测任务表字段与 Demo 列一一对应', async () => {
-    if (!dbAvailable) return
     const result = await pool.query(
       `SELECT column_name FROM information_schema.columns
         WHERE table_schema = $1 AND table_name = 'eval_tasks'

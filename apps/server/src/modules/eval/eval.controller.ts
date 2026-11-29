@@ -114,9 +114,15 @@ export class EvalController {
     if (
       typeof body.embedding !== 'string' ||
       body.embedding.length === 0 ||
+      typeof body.splitter !== 'string' ||
+      body.splitter.length === 0 ||
       !Number.isInteger(body.dimensions) ||
+      body.dimensions <= 0 ||
       !Number.isInteger(body.chunkSize) ||
-      !Number.isInteger(body.overlap)
+      body.chunkSize <= 0 ||
+      !Number.isInteger(body.overlap) ||
+      body.overlap < 0 ||
+      body.overlap >= body.chunkSize
     ) {
       return invalid('embedding / dimensions / chunkSize / overlap 不合法')
     }
@@ -150,7 +156,12 @@ export class EvalController {
   }
 
   async importCases(body: ImportEvalCasesBody): Promise<HttpResponse> {
-    if (typeof body.name !== 'string' || body.name.length === 0 || body.cases.length === 0) {
+    if (
+      typeof body.name !== 'string' ||
+      body.name.length === 0 ||
+      !Array.isArray(body.cases) ||
+      body.cases.length === 0
+    ) {
       return invalid('name 不能为空，cases 不能为空')
     }
     const invalidCase = body.cases.find(

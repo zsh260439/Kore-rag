@@ -4,7 +4,7 @@
       <section class="border-t border-line pt-4">
         <div class="mb-2 flex items-baseline justify-between gap-3">
           <h2 class="text-[13px] font-[650] text-ink">分数分布</h2>
-          <span class="eval-mono text-[10px] text-ink4">{{ report?.caseCount ?? 0 }} 题 · 0.2 分档</span>
+          <span class="eval-mono text-[10px] text-ink4">{{ report === null ? '—' : report.caseCount }} 题 · 0.2 分档</span>
         </div>
         <div class="relative flex h-[142px] items-end gap-[14px] pb-0.5 pt-2">
           <div v-for="bucket in buckets" :key="bucket.label" class="flex h-full flex-1 flex-col items-center justify-end gap-1.5">
@@ -20,7 +20,7 @@
         </div>
         <div class="flex items-center justify-between pt-[9px] text-[12.5px] text-ink4">
           <span>均分 {{ report?.averageScore === null || report === null ? '—' : report.averageScore.toFixed(2) }}</span>
-          <span>失败 {{ report?.failureCount ?? 0 }} 题</span>
+          <span>失败 {{ report === null ? '—' : report.failureCount }} 题</span>
         </div>
       </section>
 
@@ -60,7 +60,7 @@
     <section class="mt-6 border-t border-line pt-4">
       <div class="mb-2 flex items-baseline justify-between gap-3">
         <h2 class="text-[13px] font-[650] text-ink">失分归因</h2>
-        <span class="eval-mono text-[10px] text-ink4">{{ report?.failureCount ?? 0 }} 题 · 按得分升序</span>
+        <span class="eval-mono text-[10px] text-ink4">{{ report === null ? '—' : report.failureCount }} 题 · 按得分升序</span>
       </div>
       <div v-if="report && report.failures.length > 0" class="overflow-hidden rounded-r3 border border-line bg-panel">
         <div
@@ -102,9 +102,10 @@ const bucketMax = computed(() => Math.max(1, ...buckets.value.map((bucket) => bu
 
 const worstText = computed(() => {
   const rows = props.report?.types ?? []
-  const worst = rows.filter((row) => row.averageScore !== null).sort((left, right) => (left.averageScore ?? 0) - (right.averageScore ?? 0))[0]
+  const scored = rows.filter((row) => row.averageScore !== null)
+  const worst = scored.sort((left, right) => (left.averageScore as number) - (right.averageScore as number))[0]
   if (worst === undefined) return '—'
-  return (worst.averageScore ?? 0) < 1 ? `${worst.label} 是失分项` : '各题型全部通过'
+  return (worst.averageScore as number) < 0.8 ? `${worst.label} 是失分项` : '各题型均分达标'
 })
 
 async function exportMarkdown() {

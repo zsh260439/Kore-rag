@@ -48,7 +48,7 @@
     </div>
     <div :class="FOOT_ROW">
       <span>{{ versions.length }} 个版本</span>
-      <span>存储 {{ storageGb }} GB</span>
+      <span>存储 {{ storageGb === null ? '—' : `${storageGb} GB` }}</span>
     </div>
 
     <Dialog :open="rebuildOpen" @update:open="rebuildOpen = $event">
@@ -89,7 +89,12 @@
         </div>
         <div class="flex justify-end gap-2 border-t border-line px-5 pb-[14px] pt-3">
           <button type="button" class="flex h-[31px] items-center rounded-r2 border border-line2 bg-panel px-3 text-[12.5px] font-medium text-ink2 hover:bg-sunk" @click="rebuildOpen = false">取消</button>
-          <button type="button" class="flex h-[31px] items-center rounded-r2 border border-accent bg-accent px-3 text-[12.5px] font-medium text-white hover:bg-accent2" @click="createVersion">创建并设为当前</button>
+          <button
+            type="button"
+            class="flex h-[31px] items-center rounded-r2 border border-accent bg-accent px-3 text-[12.5px] font-medium text-white hover:bg-accent2 disabled:cursor-not-allowed disabled:opacity-50"
+            :disabled="!canCreate"
+            @click="createVersion"
+          >创建并设为当前</button>
         </div>
       </DialogContent>
     </Dialog>
@@ -113,34 +118,53 @@ const toast = useToast()
 const rebuildOpen = ref(false)
 
 const current = computed(() => props.versions.find((row) => row.current) ?? null)
-/** 基准页脚「存储 1.8 GB」是当前索引版本的占用，不是历史版本累加。 */
-const storageGb = computed(() => ((current.value?.storageBytes ?? 0) / 1024 ** 3).toFixed(1))
+/** 基准页脚「存储 1.8 GB」是当前索引版本的占用，不是历史版本累加；无当前版本时为 —。 */
+const storageGb = computed(() =>
+  current.value === null ? null : (current.value.storageBytes / 1024 ** 3).toFixed(1)
+)
 
 const form = reactive({
   embedding: '',
-  dimensions: 1024,
-  chunkSize: 420,
-  overlap: 60,
-  splitter: 'section'
+  dimensions: 0,
+  chunkSize: 0,
+  overlap: 0,
+  splitter: ''
 })
 
-const estimateRows = computed(() => [
-  { label: '影响文档', value: `${current.value?.documentCount ?? 0} 篇` },
-  { label: '预计 chunk', value: `${current.value?.chunkCount ?? 0}` },
-  { label: '预计耗时', value: '约 2 分钟' },
-  { label: '预计费用', value: '¥0.12' }
-])
+/**
+ * 弹窗只展示当前索引的真实规模；耗时与费用没有构建基准表，显示 — 而不是编造估值。
+ */
+const estimateRows = computed(() => {
+  const row = current.value
+  return [
+    { label: '影响文档', value: row === null ? '—' : `${row.documentCount} 篇` },
+    { label: '预计 chunk', value: row === null ? '—' : `${row.chunkCount}` },
+    { label: '预计耗时', value: '—' },
+    { label: '预计费用', value: '—' }
+  ]
+})
+
+const canCreate = computed(
+  () =>
+    form.embedding.trim() !== '' &&
+    form.splitter.trim() !== '' &&
+    form.dimensions > 0 &&
+    form.chunkSize > 0 &&
+    form.overlap >= 0 &&
+    form.overlap < form.chunkSize
+)
 
 const STATUS_LABEL = { ok: '成功', dirty: '待构建', err: '失败' }
 const STATUS_TONE = { ok: 'bg-okbg text-ok', dirty: 'bg-warnbg text-warn', err: 'bg-errbg text-err' }
 
 function openRebuild() {
   const row = current.value
-  form.embedding = row?.embedding ?? 'Qwen3-Embedding-0.6B'
-  form.dimensions = row?.dimensions ?? 1024
-  form.chunkSize = row?.chunkSize ?? 420
-  form.overlap = row?.overlap ?? 60
-  form.splitter = row?.splitter ?? 'section'
+  // 无当前索引时不预填任何模型或参数，避免把种子 v7 的值当成产品默认值。
+  form.embedding = row?.embedding ?? ''
+  form.dimensions = row?.dimensions ?? 0
+  form.chunkSize = row?.chunkSize ?? 0
+  form.overlap = row?.overlap ?? 0
+  form.splitter = row?.splitter ?? ''
   rebuildOpen.value = true
 }
 

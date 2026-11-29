@@ -129,7 +129,7 @@
       <aside class="rounded-r4 border border-line bg-panel px-[14px] pb-[9px] pt-[13px]" aria-label="成本构成">
         <div class="mb-2 flex items-baseline justify-between gap-3">
           <h2 class="text-[13px] font-[650] text-ink">成本构成</h2>
-          <span class="eval-mono text-[10px] leading-none text-ink4">本月 ¥{{ monthCost }}</span>
+          <span class="eval-mono text-[10px] leading-none text-ink4">本月 {{ monthCost }}</span>
         </div>
         <div v-if="overview" class="flex flex-col gap-[10px]">
           <div
@@ -186,7 +186,7 @@
             <section v-for="group in versionGroups" :key="group.id" class="overflow-hidden rounded-r4 border border-line bg-panel">
               <header class="flex items-baseline gap-[9px] border-b border-line bg-[#fafbfc] px-[14px] py-[11px]">
                 <b class="text-[12.5px] font-semibold text-ink">{{ group.label }}</b>
-                <span class="eval-mono text-[11px] text-ink4">{{ group.weight }}%</span>
+                <span class="eval-mono text-[11px] text-ink4">{{ group.weight }}</span>
                 <span class="eval-mono ml-auto text-[15px] font-semibold text-ink">
                   {{ group.score === null ? '—' : group.score.toFixed(1) }}
                   <i v-if="group.delta !== null" class="ml-[7px] text-[10.5px] not-italic" :class="group.delta >= 0 ? 'text-ok' : 'text-[#a4632f]'">{{ group.delta >= 0 ? '+' : '' }}{{ group.delta.toFixed(1) }}</i>
@@ -202,7 +202,7 @@
                     {{ metric.label }}
                     <em v-if="metric.sub" class="text-[11px] not-italic text-ink4">{{ metric.sub }}</em>
                   </span>
-                  <span class="text-[10.5px] tracking-[0.01em] text-ink4">权重 {{ Math.round(metric.weight * 100) }}% · 贡献 {{ metric.contribution }}</span>
+                  <span class="text-[10.5px] tracking-[0.01em] text-ink4">权重 {{ Math.round(metric.weight * 100) }}%</span>
                 </div>
                 <div class="flex flex-none items-baseline gap-[10px]">
                   <b class="eval-mono text-[14px] font-semibold text-ink">{{ metric.value }}</b>
@@ -232,7 +232,7 @@
           </div>
           <div class="mt-[14px] flex items-center gap-[5px] text-[10.5px] text-ink4">
             <Clock :size="12" />
-            耗时 {{ durationText }} · 估算口径：生成 ¥0.9/M tok · Judge ¥0.4/M tok
+            耗时 {{ durationText }} · 成本 {{ versionCost === '—' ? '—' : `¥${versionCost}` }}
           </div>
         </div>
       </DialogContent>
@@ -246,6 +246,7 @@ import { ArrowRight, Clock } from 'lucide-vue-next'
 import {
   EVAL_METRIC_GROUPS,
   EVAL_METRIC_META,
+  EVAL_METRIC_WEIGHTS,
   type EvalMetricVersionDetail,
   type EvalMetricVersionSummary,
   type EvalOverview
@@ -273,7 +274,9 @@ const currentVersion = computed(() => current.value?.id ?? '暂无版本')
 const vpassText = computed(() =>
   props.overview?.vpass === null || props.overview === null ? '—' : props.overview.vpass.toFixed(1)
 )
-const monthCost = computed(() => (props.overview?.monthCostCny ?? 0).toFixed(1))
+const monthCost = computed(() =>
+  props.overview === null ? '—' : `¥${props.overview.monthCostCny.toFixed(1)}`
+)
 const layers = computed(() => props.overview?.layers ?? [])
 
 /** 纵轴 60–100，横轴按版本序号均分；点位置只由后端 vpass 决定。 */
@@ -327,6 +330,10 @@ const durationText = computed(() =>
   version.value === null ? '—' : formatDuration(version.value.durationMs)
 )
 
+const versionCost = computed(() =>
+  version.value === null ? '—' : version.value.costCny.toFixed(2)
+)
+
 const files = computed(() => version.value?.files.split(' · ') ?? [])
 
 const versionScope = computed(() => {
@@ -352,7 +359,7 @@ const versionGroups = computed(() => {
     return {
       id: group.id,
       label: group.label,
-      weight: layer?.weight ?? 0,
+      weight: layer === null ? '—' : `${layer.weight}%`,
       score: layer?.score ?? null,
       delta:
         layer?.score === null ||
@@ -370,8 +377,7 @@ const versionGroups = computed(() => {
           key,
           label: meta.label,
           sub: meta.sub,
-          weight: weightOf(key),
-          contribution: value === null ? '—' : (weightOf(key) * normalized(key, value)).toFixed(1),
+          weight: EVAL_METRIC_WEIGHTS[key],
           value: value === null ? '—' : `${meta.unit === 'cny' ? '¥' : ''}${value.toFixed(meta.digits)}${meta.unit === '%' ? '%' : meta.unit === 's' ? 's' : ''}`,
           delta: delta === null ? '—' : `${delta > 0 ? '+' : ''}${delta.toFixed(meta.digits)}`,
           tone: delta === null || delta === 0 ? 'text-ink4' : (meta.lower ? delta < 0 : delta > 0) ? 'text-ok' : 'text-[#a4632f]'
@@ -380,34 +386,6 @@ const versionGroups = computed(() => {
     }
   })
 })
-
-const WEIGHTS: Record<string, number> = {
-  recallK: 0.16,
-  ctxRecall: 0.12,
-  mrr: 0.1,
-  ctxPrec: 0.1,
-  ndcg: 0.08,
-  faith: 0.12,
-  ansRel: 0.08,
-  halluc: 0.08,
-  p95: 0.08,
-  costPerQ: 0.04,
-  fallback: 0.04
-}
-
-function weightOf(key: keyof typeof EVAL_METRIC_META): number {
-  return WEIGHTS[key]
-}
-
-/** 仅用于展示「贡献」；与 06 §7 的归一函数同式，vpass 本身仍只由后端下发。 */
-function normalized(key: keyof typeof EVAL_METRIC_META, value: number): number {
-  if (key === 'mrr' || key === 'ndcg') return value * 100
-  if (key === 'halluc') return 100 - value
-  if (key === 'p95') return Math.max(0, Math.min(100, ((14 - value) / 8) * 100))
-  if (key === 'costPerQ') return Math.max(0, Math.min(100, ((0.03 - value) / 0.018) * 100))
-  if (key === 'fallback') return Math.max(0, Math.min(100, (1 - value / 10) * 100))
-  return value
-}
 
 async function openVersion(row: EvalMetricVersionSummary) {
   version.value = await fetchEvalMetricVersion(row.id)

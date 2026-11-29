@@ -36,7 +36,7 @@
     </div>
     <div :class="FOOT_ROW">
       <span>共 {{ rows.length }} 篇 · 未索引 {{ pending }} 篇</span>
-      <span>缺失源文件 {{ docs?.missingSourceCount ?? 0 }}</span>
+      <span>缺失源文件 {{ docs === null ? '—' : docs.missingSourceCount }}</span>
     </div>
   </div>
 </template>
