@@ -44,20 +44,40 @@
 
       <div class="sheet-b">
         <div v-if="activeView === 'original'" class="orig">
-          <dl class="facts">
-            <div><dt>文件名称</dt><dd :title="document.name">{{ document.name }}</dd></div>
-            <div><dt>文件类型</dt><dd>{{ extLabel }}</dd></div>
-            <div><dt>文件大小</dt><dd>{{ fileSizeLabel }}</dd></div>
-            <div><dt>更新时间</dt><dd>{{ formatDateTime(document.updatedAt) }}</dd></div>
-            <div><dt>内容指纹</dt><dd :title="contentHash ?? ''">{{ contentHash ?? '—' }}</dd></div>
-          </dl>
-          <div class="orig-body">
-            <div v-if="loading" class="empty">
-              <b>正在加载解析文本</b>
-              <p>读取当前索引版本下的原文</p>
+          <aside class="orig-meta">
+            <div class="orig-head">
+              <div>
+                <h2>原文档信息</h2>
+                <p>这里展示入库时保存的原始文件，不经过切块和内容重排。</p>
+              </div>
+              <a v-if="fileAvailable" :href="fileUrl(true)" class="dl" download>下载原文件</a>
             </div>
-            <pre v-else-if="originalText !== ''" class="orig-text">{{ originalText }}</pre>
-            <div v-else class="empty"><b>暂无解析文本</b><p>当前 manifest 下没有可预览的原文</p></div>
+            <dl class="facts">
+              <div><dt>文件名称</dt><dd :title="document.name">{{ document.name }}</dd></div>
+              <div><dt>文件类型</dt><dd>{{ extLabel }}</dd></div>
+              <div><dt>文件大小</dt><dd>{{ fileSizeLabel }}</dd></div>
+              <div><dt>更新时间</dt><dd>{{ formatDateTime(document.updatedAt) }}</dd></div>
+              <div><dt>内容指纹</dt><dd :title="contentHash ?? ''">{{ contentHash ?? '—' }}</dd></div>
+              <div><dt>来源</dt><dd>{{ sourceLabel }}</dd></div>
+              <div><dt>所属</dt><dd>{{ kbName }}</dd></div>
+            </dl>
+          </aside>
+          <div class="orig-viewer">
+            <div v-if="loading" class="empty">
+              <b>正在加载原文档</b>
+              <p>读取原文件与文档信息</p>
+            </div>
+            <iframe
+              v-else-if="previewable"
+              :src="fileUrl(false)"
+              :title="`${document.name} 原文预览`"
+            ></iframe>
+            <div v-else-if="!fileAvailable" class="unsupported">
+              原文件未落盘，无法在线预览。
+            </div>
+            <div v-else class="unsupported">
+              当前文件类型不能在线预览，请下载原文件查看。
+            </div>
           </div>
         </div>
         <div v-else-if="loading" class="empty">
@@ -73,7 +93,14 @@
           <b>暂无分块</b>
           <p>该文档在当前索引版本下还没有分块</p>
         </div>
-        <div v-else class="chunkgrid">
+        <template v-else>
+          <div class="metaRow">
+            <div><span>分块</span><b>{{ formatCount(total) }}</b></div>
+            <div><span>状态</span><b>{{ statusLabel }}</b></div>
+            <div><span>来源</span><b>{{ sourceLabel }}</b></div>
+            <div><span>更新</span><b>{{ formatDateTime(document.updatedAt) }}</b></div>
+          </div>
+          <div class="chunkgrid">
           <article v-for="chunk in chunks" :key="chunk.id" class="chunk">
             <div class="ci">
               <b>#{{ chunk.sequence + 1 }}</b>
@@ -91,7 +118,8 @@
               <span v-if="chunk.contentHash" :title="chunk.contentHash">{{ chunk.contentHash.slice(0, 12) }}</span>
             </div>
           </article>
-        </div>
+          </div>
+        </template>
       </div>
 
       <footer v-if="activeView === 'chunks'" class="sheet-f">
@@ -115,7 +143,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { KnowledgeDocumentChunk, KnowledgeDocumentSummary } from '@kore/share-type'
-import { fetchDocumentChunks } from '@/api/knowledge'
+import { documentFileUrl, fetchDocumentChunks } from '@/api/knowledge'
 import { formatCount, formatDateTime } from './kb-mappers'
 
 const props = defineProps<{
@@ -130,6 +158,9 @@ const activeView = ref<'chunks' | 'original'>('chunks')
 const originalText = ref('')
 const contentHash = ref<string | null>(null)
 const fileSizeLabel = ref('—')
+const fileAvailable = ref(false)
+const sourceLabel = ref('—')
+const kbName = ref('—')
 const nextCursor = ref<string | null>(null)
 const loading = ref(true)
 const loadingMore = ref(false)
@@ -137,6 +168,11 @@ const failed = ref(false)
 const notice = ref('')
 
 const extLabel = computed(() => (props.document.ext ?? '—').toUpperCase())
+const previewable = computed(() =>
+  ['pdf', 'txt', 'md', 'html'].includes((props.document.ext ?? '').toLowerCase())
+)
+const fileUrl = (download: boolean) =>
+  documentFileUrl(props.kbId, props.document.id, download)
 const statusLabel = computed(() => {
   const map: Record<string, string> = {
     indexed: '就绪',
@@ -168,6 +204,9 @@ async function load(cursor: string | null) {
   nextCursor.value = result.nextCursor
   originalText.value = result.originalText
   contentHash.value = result.documentFacts.contentHash
+  fileAvailable.value = result.documentFacts.fileAvailable
+  sourceLabel.value = result.documentFacts.sourceLabel
+  kbName.value = result.documentFacts.knowledgeBaseName
   fileSizeLabel.value =
     result.documentFacts.fileSizeBytes === null ? '—' : `${result.documentFacts.fileSizeBytes} B`
 }
@@ -306,62 +345,142 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 
 .orig {
   display: grid;
-  grid-template-columns: 220px minmax(0, 1fr);
-  gap: 18px;
-  align-items: start;
+  min-height: 0;
+  flex: 1;
+  grid-template-columns: 280px minmax(0, 1fr);
+  overflow: hidden;
+  margin: -18px -22px -22px;
+  border-top: 1px solid var(--color-line);
+  background: var(--color-bg, #f1f1ed);
+}
+
+.orig-meta {
+  overflow: auto;
+  padding: 24px 20px;
+  border-right: 1px solid var(--color-line);
+  background: var(--color-side, #fafaf7);
+}
+
+.orig-head {
+  display: grid;
+  gap: 16px;
+  margin-bottom: 22px;
+}
+
+.orig-head h2 {
+  margin: 0 0 6px;
+  color: var(--color-ink);
+  font-size: 16px;
+}
+
+.orig-head p {
+  margin: 0;
+  color: var(--color-ink4);
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.dl {
+  display: inline-flex;
+  width: fit-content;
+  min-height: 34px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 11px;
+  border: 1px solid var(--color-line2);
+  border-radius: var(--radius-r7, 7px);
+  color: var(--color-ink2);
+  font-size: 12px;
+}
+
+.dl:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
 }
 
 .facts {
-  padding: 12px;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-r2);
+  margin: 0;
   font-size: 12px;
 }
 
 .facts > div {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 5px 0;
+  padding: 12px 0;
+  border-top: 1px solid var(--color-line);
 }
 
 .facts dt {
-  flex: none;
+  margin-bottom: 5px;
   color: var(--color-ink4);
+  font-size: 11px;
 }
 
 .facts dd {
+  margin: 0;
   min-width: 0;
   overflow: hidden;
   color: var(--color-ink2);
-  text-align: right;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.orig-body {
-  max-height: 62vh;
+.orig-viewer {
+  min-width: 0;
   overflow: auto;
-  padding: 14px 16px;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-r2);
-  background: var(--color-panel);
+  padding: 24px;
 }
 
-.orig-text {
-  margin: 0;
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 12px;
-  line-height: 1.75;
-  color: var(--color-ink2);
-  white-space: pre-wrap;
-  word-break: break-word;
+.orig-viewer iframe {
+  display: block;
+  width: 100%;
+  min-height: 100%;
+  border: 0;
+  background: #fff;
+}
+
+.unsupported {
+  display: grid;
+  min-height: 320px;
+  place-items: center;
+  color: var(--color-ink4);
+  background: #fff;
+  font-size: 13px;
 }
 
 .chunkgrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
+}
+
+.metaRow {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-bottom: 16px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-r2);
+}
+
+.metaRow > div {
+  padding: 9px 10px;
+  border-right: 1px solid var(--color-line);
+}
+
+.metaRow > div:last-child {
+  border-right: 0;
+}
+
+.metaRow span {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 10.5px;
+  color: var(--color-ink4);
+}
+
+.metaRow b {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--color-ink2);
+  font-variant-numeric: tabular-nums;
 }
 
 .chunk {

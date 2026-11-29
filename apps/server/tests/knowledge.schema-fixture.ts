@@ -26,6 +26,8 @@ export async function createIsolatedKnowledgeSchema(pool: Pool, prefix: string):
       status varchar(20) NOT NULL,
       deleted_at timestamptz,
       active_revision_id uuid,
+      source_path text,
+      size_bytes bigint,
       created_at timestamptz NOT NULL DEFAULT now(),
       updated_at timestamptz NOT NULL DEFAULT now()
     );

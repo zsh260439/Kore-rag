@@ -78,6 +78,17 @@ export function fetchDocumentChunks(
   )
 }
 
+/** 原文件地址：默认 inline 预览，download=1 时附件下载。 */
+export function documentFileUrl(
+  kbId: string,
+  documentId: string,
+  download = false,
+  baseUrl?: string,
+): string {
+  const path = `/api/knowledge-bases/${encodeURIComponent(kbId)}/documents/${encodeURIComponent(documentId)}/file`
+  return `${resolveBaseUrl(baseUrl)}${path}${download ? '?download=1' : ''}`
+}
+
 /** 服务端错误体：HTTP 非 2xx 时由后端按统一错误契约返回。 */
 interface ApiErrorBody {
   ok: false

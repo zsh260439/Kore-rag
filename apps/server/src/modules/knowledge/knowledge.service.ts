@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto'
+import { existsSync } from 'node:fs'
+import { resolve, sep } from 'node:path'
 import type { Pool } from 'pg'
 import type { RetrievalPort } from '../retrieval/retrieval.types.js'
 import type {
@@ -195,7 +197,8 @@ export class KnowledgeService {
     await this.assertKbExists(kbId)
     const docResult = await this.deps.pool.query(
       `SELECT d.id, d.knowledge_base_id, d.name, d.ext, d.status, d.created_at, d.updated_at,
-              r.source_hash,
+              d.source_path, d.size_bytes, r.source_hash,
+              (SELECT name FROM ${this.kbTable} WHERE id = d.knowledge_base_id) AS kb_name,
               (SELECT count(*)::int
                  FROM ${this.chunkTable} c
                 WHERE c.document_id = d.id
@@ -248,9 +251,12 @@ export class KnowledgeService {
         documentFacts: {
           fileName: document.name,
           fileType: document.ext,
-          fileSizeBytes: null,
+          fileSizeBytes: docRow.size_bytes === null ? null : Number(docRow.size_bytes),
           updatedAt: document.updatedAt,
-          contentHash: (docRow.source_hash as string | null) ?? null
+          contentHash: (docRow.source_hash as string | null) ?? null,
+          fileAvailable: docRow.source_path !== null,
+          sourceLabel: '本地',
+          knowledgeBaseName: String(docRow.kb_name ?? kbId)
         }
       }
     }
@@ -309,15 +315,38 @@ export class KnowledgeService {
       documentFacts: {
         fileName: document.name,
         fileType: document.ext,
-        fileSizeBytes: null,
+        fileSizeBytes: docRow.size_bytes === null ? null : Number(docRow.size_bytes),
         updatedAt: document.updatedAt,
-        contentHash: (docRow.source_hash as string | null) ?? null
+        contentHash: (docRow.source_hash as string | null) ?? null,
+        fileAvailable: docRow.source_path !== null,
+        sourceLabel: '本地',
+        knowledgeBaseName: String(docRow.kb_name ?? kbId)
       },
       nextCursor:
         rows.length > limit && last !== undefined
           ? `${String(last.sequence)}:${String(last.id)}`
           : null
     }
+  }
+
+  /** 原文件定位：只接受入库时记录的路径，且必须位于评测源文件根目录内。 */
+  async documentFile(kbId: string, documentId: string): Promise<{ path: string; name: string }> {
+    await this.assertKbExists(kbId)
+    const result = await this.deps.pool.query(
+      `SELECT name, source_path FROM ${this.docTable}
+        WHERE id = $1 AND knowledge_base_id = $2 AND deleted_at IS NULL`,
+      [documentId, kbId]
+    )
+    if (result.rows.length === 0) throw new KnowledgeNotFoundError('文档不存在')
+    const row = result.rows[0] as Record<string, unknown>
+    if (row.source_path === null) throw new KnowledgeNotFoundError('原文件未落盘')
+    const root = resolve(process.env.KORE_SOURCE_ROOT ?? 'C:/Users/123/Desktop/Kore-Rag/docs/eval/frozen')
+    const path = resolve(String(row.source_path))
+    if (path !== root && !path.startsWith(root + sep)) {
+      throw new KnowledgeNotFoundError('原文件路径不合法')
+    }
+    if (!existsSync(path)) throw new KnowledgeNotFoundError('原文件不存在')
+    return { path, name: String(row.name) }
   }
 
   /** 软删除文档：只置 deleted_at，保留 chunk 与 revision 以便恢复。 */
