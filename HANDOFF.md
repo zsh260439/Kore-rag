@@ -92,7 +92,8 @@
   - `feat/settings-console` `ceab587`（修复：settings 审查返工，补齐失败态与 CFG-06 口径，11 文件 / +373 −82）→ merge `72832c0`
 - 两个 lane 的改动全部落在各自独占目录，未触碰共享文件与 `apps/share-type`。
 - 顺带修复 `scripts/lane-merge.mjs` 三个真实缺陷（见 §10）：`--promote` 在无待合并 lane 时提前退出、有待合并 lane 全部失败时误判成功、`--dry-run` 与 `--promote` 同时传时静默不提升。
-- `trace`（15 个未提交改动）与 `eval`（24 个）仍未提交，未合并；`main` 工作区另有 8～9 个 `scripts/eval/` 未提交改动，与本轮提升文件不重叠。
+- 两个分支当前 HEAD 相同（提升用 `--ff-only`，因此必然一致）；核对：`git rev-parse --short integration-lane main`。本节不写死具体哈希，避免文档提交自身让哈希立刻过期。
+- `trace` 与 `eval` 仍有未提交改动（分支停在基线 `c83163d`），未合并；`main` 工作区另有一批与本轮提升文件不重叠的未提交改动，位于 `scripts/eval/` 与 `docs/evidence/`（评测文档工程，属其他会话）。
 
 仓库 `C:\Users\123\Desktop\kore-rag`（Windows 大小写不敏感，`Kore-Rag` 为同一目录），分支 `main`；最近提交（新→旧，均为中文说明）：
 
@@ -292,7 +293,7 @@ node node_modules/tsx/dist/cli.mjs tools/tasks.ts render           # 刷新 TASK
 
 * `pnpm lane:promote` 曾在「无待合并 lane」时提前 `exit 0`，导致提升分支永远走不到、`main` 静默停留在旧 HEAD（2026-11-29 已修 `scripts/lane-merge.mjs`）。判断提升是否真的发生，看输出里的 `✓ main 现在在 …`，不要只看退出码。
 
-* `lane:promote` 现在只拒绝「与本次提升文件重叠」的主工作区改动；无关脏文件会提示数量并保持原样，不再一律阻塞。
+* `lane:promote` 不再自己做脏文件重叠判定，直接交给 `git merge --ff-only`：主工作区有重叠改动时 git 会拒绝并保持原样，脚本以 exit 1 报告。
 
 ## 11. 下一步建议（不擅自开工，先确认）
 
