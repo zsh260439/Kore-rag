@@ -117,7 +117,7 @@ describe('DOCCHUNK-001 文档详情分块', () => {
 
     expect(api.fetchDocumentChunks).toHaveBeenCalledWith('kb1', 'd1', null)
     expect(wrapper.text()).toContain('#1')
-    expect(wrapper.text()).toContain('页码 2')
+    expect(wrapper.text()).toContain('p.2')
     expect(wrapper.text()).toContain('冷藏车厢保持 2-8 摄氏度')
     expect(wrapper.text()).toContain('已显示 1 / 2 块')
   })
@@ -221,15 +221,13 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     expect(wrapper.emitted('close')).toHaveLength(1)
   })
 
-  it('分块按原项目表格列展示，查看可展开完整内容', async () => {
+  it('分块卡片可点击查看，弹窗展示完整字段', async () => {
     api.fetchDocumentChunks.mockResolvedValueOnce(firstPage)
     const wrapper = mountSheet()
     await flushPromises()
 
-    const headers = wrapper.findAll('th').map((th) => th.text())
-    expect(headers).toEqual(['Chunk', '内容摘要', '结构摘要', '字数', '约 Token', '操作'])
-
-    await wrapper.get('button.link').trigger('click')
+    expect(wrapper.findAll('.chunk')).toHaveLength(1)
+    await wrapper.get('.chunk').trigger('click')
     expect(wrapper.get('.cd-body').text()).toContain('冷藏车厢保持 2-8 摄氏度')
     expect(wrapper.text()).toContain('def456')
   })
@@ -289,8 +287,8 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     const wrapper = mountSheet()
     await flushPromises()
 
-    expect(wrapper.get('.preview').text()).not.toContain('结尾标记')
-    await wrapper.get('button.link').trigger('click')
+    expect(wrapper.get('.tx').text()).toContain('结尾标记')
+    await wrapper.get('.chunk').trigger('click')
     expect(wrapper.get('.cd-body').text()).toContain('结尾标记')
   })
 

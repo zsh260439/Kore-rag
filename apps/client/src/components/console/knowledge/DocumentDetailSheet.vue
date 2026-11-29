@@ -151,35 +151,34 @@
             <div><span>更新</span><b>{{ formatDateTime(document.updatedAt) }}</b></div>
           </div>
           <div class="chunks-layout">
-            <table class="ctable">
-              <thead>
-                <tr>
-                  <th class="w-chunk">Chunk</th>
-                  <th>内容摘要</th>
-                  <th>结构摘要</th>
-                  <th class="w-num">字数</th>
-                  <th class="w-num">约 Token</th>
-                  <th class="w-act">操作</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="chunk in chunks" :key="chunk.id">
-                  <td class="mono">#{{ chunk.sequence + 1 }}</td>
-                  <td class="preview">{{ chunk.content.slice(0, 180) }}</td>
-                  <td>
-                    <div v-if="chunk.primaryTitle" class="spath">{{ chunk.primaryTitle }}</div>
-                    <div v-if="chunk.section" class="spath">{{ chunk.section }}</div>
-                    <div class="smeta">
-                      <span>页码 {{ chunk.page ?? '—' }}</span>
-                      <span v-if="chunk.blockTypes">{{ chunk.blockTypes }}</span>
-                    </div>
-                  </td>
-                  <td class="num">{{ chunk.charCount }}</td>
-                  <td class="num">{{ chunk.tokenCount === null ? '—' : `≈${chunk.tokenCount}` }}</td>
-                  <td class="act"><button type="button" class="link" @click="inspected = chunk">查看</button></td>
-                </tr>
-              </tbody>
-            </table>
+            <div class="chunkgrid">
+              <article
+                v-for="chunk in chunks"
+                :key="chunk.id"
+                class="chunk"
+                role="button"
+                tabindex="0"
+                :aria-label="`查看分块 ${chunk.sequence + 1}`"
+                @click="inspected = chunk"
+                @keydown.enter="inspected = chunk"
+              >
+                <div class="ci">
+                  <b>#{{ chunk.sequence + 1 }}</b>
+                  <span>{{ chunk.page === null ? 'p.—' : `p.${chunk.page}` }}</span>
+                  <span>·</span>
+                  <span>{{ chunk.charCount }} 字</span>
+                  <span>·</span>
+                  <span>{{ chunk.tokenCount === null ? '—' : `≈${chunk.tokenCount}` }}</span>
+                </div>
+                <p v-if="chunk.primaryTitle" class="title">{{ chunk.primaryTitle }}</p>
+                <p v-if="chunk.section" class="sec">{{ chunk.section }}</p>
+                <div class="tx">{{ chunk.content }}</div>
+                <div class="foot">
+                  <span v-if="chunk.blockTypes">{{ chunk.blockTypes }}</span>
+                  <span v-if="chunk.contentHash" :title="chunk.contentHash">{{ chunk.contentHash.slice(0, 12) }}</span>
+                </div>
+              </article>
+            </div>
             <aside class="side">
               <section>
                 <h4>文档</h4>
@@ -713,11 +712,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 }
 
 .tx {
-  display: -webkit-box;
-  overflow: hidden;
   white-space: pre-wrap;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 6;
+  word-break: break-word;
 }
 
 .sheet-f {
@@ -874,10 +870,19 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 .kv b { font-weight: 500; color: var(--color-ink2); }
 
 .cdialog {
-  margin-top: 14px;
-  padding: 12px;
+  position: fixed;
+  z-index: 90;
+  top: 50%;
+  left: 50%;
+  width: min(720px, calc(100vw - 48px));
+  max-height: min(72vh, 720px);
+  overflow: auto;
+  padding: 16px 18px;
   border: 1px solid var(--color-line);
-  border-radius: var(--radius-r2);
+  border-radius: var(--radius-r4, 12px);
+  background: var(--color-panel);
+  box-shadow: 0 24px 64px rgba(16, 24, 40, 0.28);
+  transform: translate(-50%, -50%);
 }
 
 .cd-head {
@@ -915,6 +920,55 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   margin-top: 16px;
   padding-top: 12px;
   border-top: 1px solid var(--color-line);
+}
+
+.vh {
+  margin-bottom: 10px;
+  font-size: 11px;
+  color: var(--color-ink4);
+}
+
+.vrow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.vmain {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+.vmain b {
+  font-weight: 600;
+}
+
+.cur {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--color-soft);
+  color: var(--color-accent);
+  font-size: 10.5px;
+}
+
+.vc {
+  color: var(--color-ink4);
+  font-size: 11.5px;
+}
+
+.vsub {
+  color: var(--color-ink4);
+  font-size: 11px;
+}
+
+.vrow .link {
+  grid-row: 1 / 3;
+  grid-column: 2;
+  align-self: center;
 }
 
 .vconfig h4 {
