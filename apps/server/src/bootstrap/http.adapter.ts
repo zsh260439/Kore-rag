@@ -477,7 +477,9 @@ async function readBody(req: IncomingMessage): Promise<Record<string, unknown> |
 
   if (chunks.length === 0) return {}
   try {
-    return JSON.parse(Buffer.concat(chunks).toString('utf8')) as Record<string, unknown>
+    const parsed: unknown = JSON.parse(Buffer.concat(chunks).toString('utf8'))
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return undefined
+    return parsed as Record<string, unknown>
   } catch {
     return undefined
   }

@@ -236,6 +236,18 @@ describe('HTTP-BOUNDARY-001 CORS 与请求体上限', () => {
     expect(JSON.parse(result.body).code).toBe('PAYLOAD_TOO_LARGE')
   })
 
+  it('JSON 请求体不是对象（null / 数组）时返回 400，不落到 500', async () => {
+    for (const body of [null, [1, 2]]) {
+      const res = await fetch(`${baseUrl}/api/conversations/conv-null/messages`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      })
+      expect(res.status).toBe(400)
+      expect(((await res.json()) as { code: string }).code).toBe('INVALID_INPUT')
+    }
+  })
+
   it('写接口拒绝非 JSON Content-Type，阻断跨站简单请求绕过预检', async () => {
     const before = await fetch(`${baseUrl}/api/runs`)
     const beforeCount = ((await before.json()) as { runs: unknown[] }).runs.length

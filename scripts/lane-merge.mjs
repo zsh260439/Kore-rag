@@ -159,7 +159,8 @@ for (const lane of pending) {
     bad('合并失败，已回滚')
     console.log(tail(`${merge.stdout ?? ''}${merge.stderr ?? ''}`, 15))
     git(['reset', '--hard', before], targetDir)
-    continue
+    if (merged.length > 0) console.log(`\n此前已验证通过的 lane：${merged.join('、')}`)
+    process.exit(1)
   }
 
   console.log('  跑 pnpm verify（typecheck + 全量测试）…')
@@ -168,7 +169,8 @@ for (const lane of pending) {
     bad('验证未通过，已回滚到合并前')
     console.log(tail(result.output, 30))
     git(['reset', '--hard', before], targetDir)
-    continue
+    if (merged.length > 0) console.log(`\n此前已验证通过的 lane：${merged.join('、')}`)
+    process.exit(1)
   }
 
   ok('合并后验证通过')
