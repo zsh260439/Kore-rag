@@ -55,6 +55,37 @@ export interface ChatModuleConfig {
   store?: RuntimeStore
 }
 
+interface ScopeRow {
+  id: string
+  current_index_version_id: string
+}
+
+interface ScopePool {
+  query(sql: string): Promise<{ rows: ScopeRow[] }>
+}
+
+/**
+ * 解析对话默认检索范围：所有活跃且已有当前索引指针的知识库。
+ * 写死常量只能兜底；库被重新导入后必须按 `current_index_version_id` 走，否则检索恒为空。
+ */
+export async function resolveActiveKbScope(
+  pool: ScopePool,
+  schema: string
+): Promise<{ kbIds: string[]; indexVersions: string[] } | null> {
+  const resolved = await pool.query(
+    `SELECT id, current_index_version_id
+       FROM ${schema}.knowledge_bases
+      WHERE status = 'active' AND current_index_version_id IS NOT NULL
+      ORDER BY updated_at DESC`
+  )
+  if (resolved.rows.length === 0) return null
+
+  return {
+    kbIds: resolved.rows.map((row) => String(row.id)),
+    indexVersions: resolved.rows.map((row) => String(row.current_index_version_id))
+  }
+}
+
 /**
  * 对话模块装配根（composition root）：同时装配 real（真实 PG + 抽取式生成器）与
  * fixture（内存语料 + fixture 生成器）两套执行器，控制器按请求 `?source=` 选择。
@@ -111,8 +142,19 @@ export function createChatModule(config: ChatModuleConfig = {}) {
     ? undefined
     : createSettingsModule({ pool: real.pool, schema: knowledgeSchema })
 
-  const realKbId = config.pg?.kbId ?? KORE_KB_ID
-  const realIndexVersionId = config.pg?.indexVersionId ?? KORE_INDEX_VERSION_ID
+  /**
+   * 真实来源的默认 KB / 索引版本：优先装配级配置，其次环境变量，最后代码常量。
+   * 常量只是兜底；实际库可能被重新导入（40 份冒烟集 / 500 份全量集），
+   * 因此服务启动时按 `current_index_version_id` 指针解析一次，避免写死 ID 与库内数据脱节。
+   */
+  let realKbId = config.pg?.kbId ?? (process.env.KORE_KB_ID?.trim() || KORE_KB_ID)
+  let realIndexVersionId =
+    config.pg?.indexVersionId ?? (process.env.KORE_INDEX_VERSION_ID?.trim() || KORE_INDEX_VERSION_ID)
+  const pinnedByConfig =
+    config.pg !== undefined ||
+    config.indexVersions !== undefined ||
+    Boolean(process.env.KORE_KB_ID?.trim()) ||
+    Boolean(process.env.KORE_INDEX_VERSION_ID?.trim())
 
   const buildExecutor = (retrieval: RetrievalService, generator: AnswerGenerator) =>
     createRunsModule({
@@ -135,6 +177,13 @@ export function createChatModule(config: ChatModuleConfig = {}) {
     real: buildExecutor(realRetrieval, realGenerator)
   }
 
+  const chatConfig = {
+    configVersion: config.configVersion ?? 1,
+    indexVersions: config.indexVersions ?? (defaultSource === 'real' ? [realIndexVersionId] : ['idx-7']),
+    promptVersion: config.promptVersion ?? 'prompt-v1',
+    defaultKbIds: defaultSource === 'real' ? [realKbId] : ['kb-1']
+  }
+
   const controller = new ChatController({
     executors,
     defaultSource,
@@ -143,17 +192,22 @@ export function createChatModule(config: ChatModuleConfig = {}) {
     attachments: chatService.attachments,
     store: runtimeStore,
     now,
-    config: {
-      configVersion: config.configVersion ?? 1,
-      indexVersions: config.indexVersions ?? (defaultSource === 'real' ? [realIndexVersionId] : ['idx-7']),
-      promptVersion: config.promptVersion ?? 'prompt-v1',
-      defaultKbIds: defaultSource === 'real' ? [realKbId] : ['kb-1']
-    }
+    config: chatConfig
   })
 
   const init = async (): Promise<void> => {
     if (runtimeStore instanceof PgRuntimeStore) await runtimeStore.ensureSchema()
     if (settingsModule !== undefined) await settingsModule.service.ensureSchema()
+    if (fixtureMode || pinnedByConfig) return
+
+    // 对话没有库选择器：默认覆盖所有活跃库，避免只命中其中一批语料。
+    const scope = await resolveActiveKbScope(real.pool, knowledgeSchema)
+    if (scope === null) return
+
+    realKbId = scope.kbIds[0]
+    realIndexVersionId = scope.indexVersions[0]
+    chatConfig.defaultKbIds = scope.kbIds
+    chatConfig.indexVersions = scope.indexVersions
   }
 
   return {
