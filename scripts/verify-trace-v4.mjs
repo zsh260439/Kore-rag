@@ -1,7 +1,9 @@
 /* 链路追踪 v4 复刻验收探针（一次性）：虚拟列表、检索式、动效、真实数据。
  * 用 Node 内置 WebSocket 驱动 headless Edge CDP；不装依赖，不改业务数据。
  * 环境变量：FRONTEND_URL（默认 http://localhost:5183）、CDP_PORT（默认 9224）、
- * ALLOW_NO_FAILED_RUN（库内无失败 run 时须显式置 1，否则失败定位断言判为未覆盖）。
+ * API_BASE（默认 http://localhost:3101，用于挑一条确定有命中片段的 run）、
+ * ALLOW_NO_FAILED_RUN（库内无失败 run 时须显式置 1，否则失败定位断言判为未覆盖）、
+ * ALLOW_EVAL_CASE_UNAVAILABLE（eval 详情不可用时须显式置 1 跳过来源条段，否则判失败）。
  */
 import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
@@ -12,6 +14,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const evidenceDir = join(root, 'docs', 'evidence', 'ui')
 const FRONTEND_URL = process.env.FRONTEND_URL ?? 'http://localhost:5183'
 const CDP_PORT = Number(process.env.CDP_PORT ?? 9224)
+const API_BASE = process.env.API_BASE ?? 'http://localhost:3101'
 
 const EDGE_CANDIDATES = [
   'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
@@ -153,6 +156,7 @@ async function main() {
         clientHeight: scroll.clientHeight,
         virtual: rendered < source,
         firstTitle: scroll.querySelector('.run .ttl')?.textContent ?? '',
+        firstRunId: scroll.querySelector('.run')?.dataset.runId ?? '',
       } : null
     })()`),
   )
@@ -183,7 +187,12 @@ async function main() {
     scroll.dispatchEvent(new Event('scroll'))
     return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => {
       const first = scroll.querySelector('.run .ttl')?.textContent ?? ''
-      resolve({ first, rendered: scroll.querySelectorAll('.run').length, scrollTop: scroll.scrollTop })
+      resolve({
+        first,
+        firstRunId: scroll.querySelector('.run')?.dataset.runId ?? '',
+        rendered: scroll.querySelectorAll('.run').length,
+        scrollTop: scroll.scrollTop,
+      })
     })))
   })()`)
 
@@ -279,6 +288,132 @@ async function main() {
     throw new Error('指标动效探针失败：' + JSON.stringify(motionFacts))
   }
   await client.screenshot('trace-v4-detail.png')
+
+  // 用真实 API 找一条确定有命中片段的 ok run，再在页面里按 id 定位。
+  const runListResponse = await fetch(`${API_BASE}/api/runs`).then((response) => response.json())
+  if (!Array.isArray(runListResponse.runs)) throw new Error(`无法读取运行列表：${API_BASE}/api/runs`)
+  let targetRunId = null
+  let targetHit = null
+  for (const row of runListResponse.runs.filter((item) => item.status === 'ok').slice(0, 30)) {
+    const detail = await fetch(`${API_BASE}/api/runs/${encodeURIComponent(row.runId)}`).then((response) =>
+      response.json(),
+    )
+    const hits = detail.payload?.hits ?? []
+    if (hits.length > 0 && hits.some((hit) => hit.kept === false)) {
+      targetRunId = row.runId
+      targetHit = hits[0]
+      break
+    }
+  }
+  if (targetRunId === null) throw new Error('没有找到同时包含保留 / 未保留片段的 ok run，无法验收证据原文与灰化')
+
+  const expectedScoreValue =
+    targetHit.ce !== null && targetHit.ce !== undefined ? targetHit.ce : targetHit.rrf
+  const expected = {
+    text: String(targetHit.text ?? ''),
+    normalizedText: String(targetHit.text ?? '').replace(/\s+/g, ' ').trim(),
+    doc: String(targetHit.doc ?? ''),
+    documentId: String(targetHit.documentId ?? ''),
+    revisionId: String(targetHit.revisionId ?? ''),
+    chunkId: String(targetHit.chunkId ?? ''),
+    scoreText:
+      expectedScoreValue === null || expectedScoreValue === undefined
+        ? '—'
+        : Number(expectedScoreValue).toFixed(2),
+  }
+
+  await client.evaluate(`(() => {
+    const input = document.querySelector('aside[aria-label="运行列表"] input')
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set
+    setter.call(input, ${JSON.stringify(`id:${targetRunId}`)})
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })()`)
+  await sleep(450)
+  await client.evaluate(`document.querySelector('[data-run-id=${JSON.stringify(targetRunId)}]')?.click()`)
+  await waitFor(
+    async () =>
+      client.evaluate(`document.querySelector('.tr-id')?.textContent?.trim() === ${JSON.stringify(targetRunId)}`),
+    8000,
+  )
+  await waitFor(async () => client.evaluate(`document.querySelectorAll('.hit-row').length > 0`), 8000)
+
+  const evidenceFacts = await client.evaluate(`(() => {
+    const expected = ${JSON.stringify(expected)}
+    const rows = [...document.querySelectorAll('.hit-row')]
+    const dropped = rows.filter((row) => row.classList.contains('hit-off'))
+    const first = rows[0]
+    if (!first) return { error: '没有命中片段，无法验收证据原文' }
+    try {
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: { writeText: async (text) => { window.__traceCopied = text } },
+      })
+    } catch {
+      // 不允许覆盖时退回真实剪贴板，下面的断言按实际结果判定。
+    }
+    first.click()
+    // 等行入场动画（约 0.5s）与弹层 zoom-in（0.2s）收敛后再量，避免量到动画中间值。
+    return new Promise((resolve) => setTimeout(() => {
+      const sheet = document.querySelector('[data-trace-evidence]')
+      if (!sheet) return resolve({ error: '点击片段后未出现证据原文' })
+      const copy = [...sheet.querySelectorAll('button')].find((b) => b.textContent.trim() === '复制片段')
+      const open = [...sheet.querySelectorAll('button')].find((b) => b.textContent.trim() === '在文档中打开')
+      copy?.click()
+      setTimeout(() => {
+        const box = sheet.getBoundingClientRect()
+        const mask = document.querySelector('[data-slot="dialog-overlay"]')
+        const droppedStyle = dropped[0] ? getComputedStyle(dropped[0]) : null
+        const bodyEl = sheet.querySelector('[data-trace-evidence-body]')
+        const footEl = sheet.querySelector('footer')
+        const originalBody = bodyEl.innerHTML
+        // 真实片段可能不够长；临时塞长文验证正文区可滚动、底部动作不被挤出，再还原。
+        bodyEl.textContent = '长文'.repeat(2000)
+        const longBox = sheet.getBoundingClientRect()
+        const bodyScrollable = bodyEl.scrollHeight > bodyEl.clientHeight
+        const footerVisible = footEl.getBoundingClientRect().bottom <= longBox.bottom + 1
+        bodyEl.innerHTML = originalBody
+        resolve({
+          rowCount: rows.length,
+          droppedCount: dropped.length,
+          droppedOpacity: droppedStyle?.opacity ?? null,
+          droppedBackground: droppedStyle?.backgroundColor ?? null,
+          sheetWidth: Math.round(box.width),
+          sheetRadius: getComputedStyle(sheet).borderRadius,
+          sheetText: sheet.textContent.replace(/\\s+/g, ' ').trim(),
+          maskBackground: mask ? getComputedStyle(mask).backgroundColor : null,
+          maskBackdrop: mask ? getComputedStyle(mask).backdropFilter : null,
+          maskLeft: mask ? getComputedStyle(mask).left : null,
+          headPadding: getComputedStyle(sheet.querySelector('header')).padding,
+          bodyPadding: getComputedStyle(sheet.querySelector('[data-trace-evidence-body]')).padding,
+          footPadding: getComputedStyle(sheet.querySelector('footer')).padding,
+          bodyScrollable,
+          footerVisible,
+          titleFontSize: getComputedStyle(sheet.querySelector('h2')).fontSize,
+          titleFontWeight: getComputedStyle(sheet.querySelector('h2')).fontWeight,
+          hasCopy: copy !== undefined,
+          copyEnabled: copy ? !copy.disabled : false,
+          copiedText: window.__traceCopied ?? null,
+          copyToast: document.body.innerText.includes('片段已复制'),
+          hasOpen: open !== undefined,
+          openDisabled: open ? open.disabled : null,
+          openTitle: open?.title ?? '',
+          chunkChipText: sheet.querySelector('[data-trace-evidence-chunk]')?.textContent?.trim() ?? '',
+        })
+      }, 250)
+    }, 700))
+  })()`)
+  if (evidenceFacts === undefined || evidenceFacts.error !== undefined) {
+    throw new Error('证据原文探针失败：' + JSON.stringify(evidenceFacts))
+  }
+  await client.evaluate(`document.querySelector('[aria-label="关闭"]')?.click()`)
+  await sleep(300)
+  await client.evaluate(`(() => {
+    const input = document.querySelector('aside[aria-label="运行列表"] input')
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set
+    setter.call(input, '')
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })()`)
+  await sleep(300)
 
   const tipFacts = await client.evaluate(`(() => {
     const row = document.querySelector('.tl-row')
@@ -376,6 +511,15 @@ async function main() {
   }
 
   // 评测 Case → 链路追踪：来源条必须带真实 Case 字段，并落到该 Case 的 run，返回后回到原 Case。
+  // 该段依赖 eval lane 的 Case 详情；数据 / 接口不可用时须显式设置 ALLOW_EVAL_CASE_UNAVAILABLE=1 跳过，
+  // 不能把「没验证」当成通过。
+  let caseQuestion = null
+  let evalCtxFacts = null
+  let backFacts = null
+  let backToCase = false
+  let evalProbe = 'executed'
+
+  evalBlock: {
   await client.evaluate(`(() => {
     const item = [...document.querySelectorAll('nav[aria-label="工作台"] button')]
       .find((node) => node.getAttribute('aria-label') === '评测台' || node.textContent.includes('评测台'))
@@ -394,17 +538,27 @@ async function main() {
   })()`)
   await waitFor(async () => client.evaluate(`Boolean(document.querySelector('[data-eval-page=case]'))`), 15000)
 
-  const caseQuestion = await waitFor(async () =>
-    client.evaluate(`(() => {
-      const heading = document.querySelector('[data-eval-page=case] h2')
-      return heading?.textContent?.trim() ?? null
-    })()`),
-  )
+  const heading = await waitFor(
+    async () =>
+      client.evaluate(`document.querySelector('[data-eval-page=case] h2')?.textContent?.trim() ?? null`),
+    4000,
+  ).catch(() => null)
+  if (heading === null) {
+    if (process.env.ALLOW_EVAL_CASE_UNAVAILABLE !== '1') {
+      throw new Error(
+        '评测 Case 详情未渲染（eval 数据 / 接口不可用）；确认与 trace 无关后可设置 ALLOW_EVAL_CASE_UNAVAILABLE=1 跳过该段',
+      )
+    }
+    evalProbe = 'skipped-case-detail-unavailable'
+    break evalBlock
+  }
+  caseQuestion = heading
+
   const openedTrace = await client.evaluate(clickButton('在链路追踪中查看'))
   if (!openedTrace) throw new Error('Case 页缺少「在链路追踪中查看」')
 
   // 列表加载完成后才可能定位到 run 或给出「没有找到」空态，不能刚看到来源条就取样。
-  const evalCtxFacts = await waitFor(async () =>
+  evalCtxFacts = await waitFor(async () =>
     client.evaluate(`(() => {
       const bar = document.querySelector('[data-trace-eval-context]')
       if (!bar) return null
@@ -436,8 +590,8 @@ async function main() {
     })()`),
   )
 
-  const backToCase = await client.evaluate(clickButton('返回 Case 审查'))
-  const backFacts = await waitFor(async () =>
+  backToCase = await client.evaluate(clickButton('返回 Case 审查'))
+  backFacts = await waitFor(async () =>
     client.evaluate(`(() => {
       const page = document.querySelector('[data-eval-page=case]')
       if (!page) return null
@@ -448,9 +602,15 @@ async function main() {
       }
     })()`),
   )
+  }
 
-  if (client.exceptions.length > 0) {
-    throw new Error('页面异常：\n' + client.exceptions.join('\n---\n'))
+  const evalExceptions = client.exceptions.filter((entry) => entry.includes('/components/console/eval/'))
+  const otherExceptions = client.exceptions.filter((entry) => !entry.includes('/components/console/eval/'))
+  if (otherExceptions.length > 0) {
+    throw new Error('页面异常：\n' + otherExceptions.join('\n---\n'))
+  }
+  if (evalProbe === 'executed' && evalExceptions.length > 0) {
+    throw new Error('评测台页面异常：\n' + evalExceptions.join('\n---\n'))
   }
 
   const record = {
@@ -465,12 +625,15 @@ async function main() {
     detailFacts,
     settledMetrics,
     motionFacts,
+    evidenceFacts,
     tipFacts,
     keyboardFacts,
     failureFacts,
     rerunFacts,
     evalCtxFacts,
     backFacts,
+    evalProbe,
+    evalExceptions,
     consoleErrors: client.consoleLogs.filter((log) => log.type === 'error'),
   }
 
@@ -485,7 +648,7 @@ async function main() {
   check(defaultSelection.header === defaultSelection.first, '详情头与选中 run 不一致')
   check(defaultSelection.rerunVisible === true, '重跑按钮不可见（被裁切）')
   check(defaultSelection.actionLabels.join('/') === '复制 ID/JSON/重跑', '详情头动作不是 复制 ID / JSON / 重跑')
-  check(scrolled.first !== listFacts.firstTitle, '滚动后首行未变化，虚拟列表可能未复用')
+  check(scrolled.firstRunId !== listFacts.firstRunId, '滚动后首行 runId 未变化，虚拟列表可能未复用')
   // status:ok 命中数应等于「成功」pill 的真实计数（库内可能全部为 ok，此时等于总数是正确的）。
   check(
     statusSearch.matched !== null && statusSearch.matched === listFacts.okCount,
@@ -502,10 +665,59 @@ async function main() {
     motionFacts.mid.some((value, index) => value !== motionFacts.late[index]),
     `指标未从 0 滚动到真实值：mid=${JSON.stringify(motionFacts.mid)} late=${JSON.stringify(motionFacts.late)}`,
   )
+  check(evidenceFacts.droppedCount > 0, '没有未保留片段，灰色底纹未覆盖')
+  check(evidenceFacts.droppedOpacity === '0.62', `未保留片段透明度与基准不符：${evidenceFacts.droppedOpacity}`)
+  check(
+    evidenceFacts.droppedBackground === 'rgba(32, 42, 48, 0.043)',
+    `未保留片段灰色底纹与 --color-tint 不符：${evidenceFacts.droppedBackground}`,
+  )
+  check(Math.abs(evidenceFacts.sheetWidth - 688) <= 1, `证据原文宽度与基准不符：${evidenceFacts.sheetWidth}`)
+  check(evidenceFacts.sheetRadius === '16px 16px 0px 0px', `证据原文圆角与基准不符：${evidenceFacts.sheetRadius}`)
+  check(evidenceFacts.maskBackground === 'rgba(32, 42, 48, 0.32)', `遮罩颜色与基准不符：${evidenceFacts.maskBackground}`)
+  check(evidenceFacts.maskBackdrop === 'blur(2px)', `遮罩模糊与基准不符：${evidenceFacts.maskBackdrop}`)
+  check(evidenceFacts.maskLeft === '56px', `遮罩左缩进与基准不符：${evidenceFacts.maskLeft}`)
+  check(evidenceFacts.headPadding === '16px 20px 12px', `头部内边距与基准不符：${evidenceFacts.headPadding}`)
+  check(evidenceFacts.bodyPadding === '18px 20px', `正文内边距与基准不符：${evidenceFacts.bodyPadding}`)
+  check(evidenceFacts.footPadding === '12px 20px', `底部内边距与基准不符：${evidenceFacts.footPadding}`)
+  check(evidenceFacts.bodyScrollable === true, '长正文未在证据区内滚动')
+  check(evidenceFacts.footerVisible === true, '长正文把底部动作挤出可视区')
+  check(
+    evidenceFacts.titleFontSize === '15px' && evidenceFacts.titleFontWeight === '650',
+    `标题字号 / 字重与基准不符：${evidenceFacts.titleFontSize} / ${evidenceFacts.titleFontWeight}`,
+  )
+  check(evidenceFacts.sheetText.includes('证据原文'), '证据原文标题缺失')
+  check(evidenceFacts.sheetText.includes(expected.doc), `证据原文缺少真实文档名：${expected.doc}`)
+  check(
+    evidenceFacts.sheetText.includes(`score ${expected.scoreText}`),
+    `证据原文 score 与真实数据不符：${expected.scoreText}`,
+  )
+  check(
+    evidenceFacts.sheetText.includes(`document ${expected.documentId} · revision ${expected.revisionId}`),
+    '证据原文缺少真实 document / revision 标识',
+  )
+  check(evidenceFacts.chunkChipText === expected.chunkId, `证据原文 chunkId 与真实数据不符：${evidenceFacts.chunkChipText}`)
+  check(
+    expected.normalizedText !== '' && evidenceFacts.sheetText.includes(expected.normalizedText),
+    '证据原文正文与真实命中片段不一致',
+  )
+  check(evidenceFacts.sheetText.includes('文档正文与分块操作由知识库模块提供'), '证据原文缺少文档入口待接入说明')
+  check(evidenceFacts.hasCopy === true && evidenceFacts.copyEnabled === true, '复制片段按钮缺失或被禁用')
+  check(
+    evidenceFacts.copiedText === expected.text && evidenceFacts.copyToast === true,
+    '复制片段写入的正文与当前证据不一致，或缺少提示',
+  )
+  check(evidenceFacts.hasOpen === true && evidenceFacts.openDisabled === true, '「在文档中打开」未按待接入状态禁用')
+  check(evidenceFacts.openTitle.includes('知识库模块接入'), `文档入口禁用原因缺失：${evidenceFacts.openTitle}`)
   check(tipFacts !== null && tipFacts.visible === '1', 'span 浮层未显示')
   check(keyboardFacts.afterDown !== null && keyboardFacts.afterDown !== keyboardFacts.afterSecondDown, '时间线键盘导航未移动')
   check(keyboardFacts.focusedRun !== null, '列表键盘导航未聚焦到 run')
   check(rerunFacts.after !== '' && rerunFacts.after !== rerunFacts.before, '重跑未产生新 runId')
+  if (evalCtxFacts === null || backFacts === null) {
+    record.crossLane = {
+      backToSameCase: null,
+      note: '评测 Case 详情不可用，未执行来源条与返回落点验证',
+    }
+  } else {
   check(backToCase === true, '来源条缺少「返回 Case 审查」按钮')
   check(evalCtxFacts.text.includes('来自评测 Case'), `来源条缺少「来自评测 Case」：${evalCtxFacts.text}`)
   check(evalCtxFacts.buttonLabel === '返回 Case 审查', `来源条返回按钮文案不符：${evalCtxFacts.buttonLabel}`)
@@ -541,6 +753,7 @@ async function main() {
     note: backToSameCase
       ? ''
       : '返回 Case 审查后未精确选中原 Case：需 App.vue / EvalConsole.openCase 在 case 分支挂载后再 select',
+  }
   }
   check(record.consoleErrors.length === 0, `页面存在 ${record.consoleErrors.length} 条 console error`)
   // 失败定位依赖真实失败 run；没有数据时不能伪装成通过，必须显式标记未覆盖并让验收不通过。

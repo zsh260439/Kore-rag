@@ -11,6 +11,7 @@ import {
   metricMotionOf,
   modeLabelOf,
   parseTraceQuery,
+  sortRowsNewestFirst,
   statusLabelOf,
   statusStyleOf,
   summarizeRow,
@@ -327,6 +328,37 @@ describe('TRACE-VIEW-016 命中分数条按列归一', () => {
   })
 })
 
+describe('TRACE-VIEW-017 列表按开始时间倒序', () => {
+  const at = (runId: string, startedAt: string | null) =>
+    summarizeRow({ ...fullSummary, runId, query: runId, startedAt })
+
+  it('新 run 在前，与基准的 unshift 语义一致', () => {
+    const rows = [
+      at('run-old', '2026-11-26T09:00:00.000Z'),
+      at('run-new', '2026-11-26T11:00:00.000Z'),
+      at('run-mid', '2026-11-26T10:00:00.000Z'),
+    ]
+
+    expect(sortRowsNewestFirst(rows).map((row) => row.runId)).toEqual(['run-new', 'run-mid', 'run-old'])
+  })
+
+  it('没有开始时间的行排最后，不参与倒序也不被丢弃', () => {
+    const rows = [
+      at('run-null', null),
+      at('run-old', '2026-11-26T09:00:00.000Z'),
+      at('run-new', '2026-11-26T11:00:00.000Z'),
+    ]
+
+    expect(sortRowsNewestFirst(rows).map((row) => row.runId)).toEqual(['run-new', 'run-old', 'run-null'])
+  })
+
+  it('时间相同的行保持服务端返回顺序，排序稳定', () => {
+    const rows = [at('run-a', '2026-11-26T10:00:00.000Z'), at('run-b', '2026-11-26T10:00:00.000Z')]
+
+    expect(sortRowsNewestFirst(rows).map((row) => row.runId)).toEqual(['run-a', 'run-b'])
+  })
+})
+
 describe('TRACE-VIEW-015 指标动效目标值', () => {
   it('完成态返回可滚动的数值与格式化方式；运行中与无数据不启动滚动', () => {
     const detail = summarizeTraceDetail('run-1', { status: 'ok', payload: fakePayload })
@@ -547,5 +579,22 @@ describe('TRACE-VIEW-013 JSON 语法分词', () => {
     expect(kinds).toContain('lit')
     const joined = tokens.map((t) => t.text).join('')
     expect(joined).toBe('{"limit": 50, "ok": true, "ratio": 0.86, "doc": "手册.pdf"}')
+  })
+})
+
+describe('TRACE-VIEW-018 证据原文分数优先级', () => {
+  const withScores = (ce: number | null, rrf: number | null) => ({
+    ...fakePayload,
+    hits: [{ ...fakePayload.hits[0], ce, rrf }],
+  })
+
+  it('优先 CE；无 CE 用 RRF；都没有为 null', () => {
+    expect(summarizeTraceDetail('run-1', { status: 'ok', payload: withScores(0.91, 0.02) }).hits[0].score).toBe(0.91)
+    expect(summarizeTraceDetail('run-1', { status: 'ok', payload: withScores(null, 0.02) }).hits[0].score).toBe(0.02)
+    expect(summarizeTraceDetail('run-1', { status: 'ok', payload: withScores(null, null) }).hits[0].score).toBeNull()
+  })
+
+  it('CE 为 0 时不被 RRF 顶替', () => {
+    expect(summarizeTraceDetail('run-1', { status: 'ok', payload: withScores(0, 0.02) }).hits[0].score).toBe(0)
   })
 })

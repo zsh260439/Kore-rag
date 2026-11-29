@@ -366,10 +366,13 @@
                   v-for="(hit, index) in detail.hits"
                   :key="hit.n"
                   class="hit-row hit-enter grid h-[46px] cursor-pointer grid-cols-[26px_minmax(0,1fr)_72px_72px_72px_72px] items-center gap-2 overflow-hidden border-b border-line px-3 transition-colors hover:bg-sunk last:border-b-0"
-                  :class="hit.kept ? '' : 'opacity-60 hover:opacity-90'"
+                  :class="hit.kept ? '' : 'hit-off'"
                   :style="{ animationDelay: `${Math.min(index * 22, 180)}ms` }"
                   role="button"
                   tabindex="0"
+                  @click="openHit(hit)"
+                  @keydown.enter.prevent="openHit(hit)"
+                  @keydown.space.prevent="openHit(hit)"
                 >
                   <span class="hit-n font-mono text-[11px] text-ink4">{{ hit.n }}</span>
                   <span class="hit-doc min-w-0 overflow-hidden">
@@ -546,6 +549,12 @@
       </aside>
     </section>
 
+    <TraceEvidenceSheet
+      :hit="selectedHit"
+      @close="selectedHit = null"
+      @copy="copyHit"
+    />
+
     <Teleport to="body">
       <div
         v-if="spanTip"
@@ -582,6 +591,7 @@ import { fetchRunDetail, fetchRuns, rerunRun } from '@/api/runs'
 import type { EvalCaseDetail } from '@kore/share-type'
 import { useToast } from '@/composables/use-toast'
 import { useModuleNav } from '@/modules/module-nav'
+import TraceEvidenceSheet from './TraceEvidenceSheet.vue'
 import {
   PLACEHOLDER,
   TRACE_FILTERS,
@@ -591,10 +601,12 @@ import {
   jsonTokens,
   metricMotionOf,
   parseTraceQuery,
+  sortRowsNewestFirst,
   statusStyleOf,
   summarizeRow,
   summarizeTraceDetail,
   type JsonTokenKind,
+  type HitRowModel,
   type MetricModel,
   type TraceDetailModel,
   type TraceFilterKey,
@@ -651,6 +663,7 @@ const searchHint = computed(() => {
 })
 
 const detail = ref<TraceDetailModel | null>(null)
+const selectedHit = ref<HitRowModel | null>(null)
 const detailLoading = ref(false)
 const detailError = ref<string | null>(null)
 const pollPaused = ref(false)
@@ -747,7 +760,7 @@ function tickTransform(index: number, count: number): string {
 async function loadRuns() {
   const result = await fetchRuns()
   listLoading.value = false
-  rows.value = result.ok ? result.runs.map(summarizeRow) : []
+  rows.value = result.ok ? sortRowsNewestFirst(result.runs.map(summarizeRow)) : []
   droppedRuns.value = result.dropped
   const target = defaultTraceRunId(rows.value, props.evalContext?.question)
   if (detailId.value === null && target !== null) open('detail', target)
@@ -908,6 +921,19 @@ function onRunListKeydown(event: KeyboardEvent) {
 
 function selectSpan(key: string) {
   selectedKey.value = key
+}
+
+function openHit(row: HitRowModel) {
+  selectedHit.value = row
+}
+
+async function copyHit(row: HitRowModel) {
+  try {
+    await navigator.clipboard.writeText(row.text)
+    push('片段已复制')
+  } catch {
+    push('复制失败，请手动选择文本')
+  }
 }
 
 /** 时间线键盘导航：↑↓ 上下移动，←→ 在阶段与首个子步骤之间切换，对齐基准 §2.11-1。 */
@@ -1122,7 +1148,18 @@ onBeforeUnmount(() => {
 }
 
 .hit-enter {
-  animation: trace-step-in 0.32s cubic-bezier(0.22, 0.72, 0.3, 1) both;
+  /* 不用 both：动画结束后要回落到 .hit-off 的 0.62 透明度。 */
+  animation: trace-step-in 0.32s cubic-bezier(0.22, 0.72, 0.3, 1) backwards;
+}
+
+/* 未保留片段：对齐基准 .hit-row.off 的 .62 透明度，并加一层灰色底纹。 */
+.hit-off {
+  opacity: 0.62;
+  background: var(--color-tint);
+}
+
+.hit-off:hover {
+  opacity: 0.9;
 }
 
 .score-grow {
