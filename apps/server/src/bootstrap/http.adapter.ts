@@ -332,7 +332,7 @@ async function dispatchKnowledge(
       `${download ? 'attachment' : 'inline'}; filename*=UTF-8''${encodeURIComponent(file.name)}`
     )
     res.flushHeaders()
-    createReadStream(file.path).pipe(res)
+    createReadStream(file.path).on('error', () => res.destroy()).pipe(res)
     return undefined
   }
 

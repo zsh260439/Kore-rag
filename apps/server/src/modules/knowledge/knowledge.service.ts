@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { existsSync } from 'node:fs'
+import { statSync } from 'node:fs'
 import { resolve, sep } from 'node:path'
 import type { Pool } from 'pg'
 import type { RetrievalPort } from '../retrieval/retrieval.types.js'
@@ -345,7 +345,13 @@ export class KnowledgeService {
     if (path !== root && !path.startsWith(root + sep)) {
       throw new KnowledgeNotFoundError('原文件路径不合法')
     }
-    if (!existsSync(path)) throw new KnowledgeNotFoundError('原文件不存在')
+    let stat
+    try {
+      stat = statSync(path)
+    } catch {
+      throw new KnowledgeNotFoundError('原文件不存在')
+    }
+    if (!stat.isFile()) throw new KnowledgeNotFoundError('原文件不存在')
     return { path, name: String(row.name) }
   }
 
