@@ -49,6 +49,31 @@
 - 业务状态、检索分数、指标、成本、耗时和成功结论不得由前端生成；演示 fixture 必须明确标注。
 - 所有 Git 提交标题和正文使用中文；任务 ID、路径、命令、哈希和代码标识符可保留原文。
 
+## 命令执行与踩坑
+
+1. 简单系统命令可以使用 PowerShell。
+2. 涉及批量文件、中文编码、复杂路径或大量文本处理时，优先编写一次性 Python 脚本。
+3. 同一种执行方式连续失败两次后立即停止重试。
+4. 先说明失败原因，再选择其他方案，不要反复修改路径、引号和转义方式盲目执行。
+5. 文件操作前确认目标路径，完成后检查处理结果。
+
+本机现状（2026-11-29 实测，已用 `uv run` 拉取独立解释器）：
+
+- `python` / `python3` 在 PATH 上指向 `%LOCALAPPDATA%\Microsoft\WindowsApps\` 的 0 字节应用商店存根，执行返回 9009，**不能用**。
+- 可用的调用方式：`C:\Users\123\.local\bin\uv.exe run --python 3.12 python -X utf8 <script.py>`，uv 已缓存 CPython 3.12.13。
+- 备用绝对路径（Kimi 运行时自带，含完整标准库）：`D:\KimiData\daimon-bundle\runtime\python\cpython-3.12\python.exe`。
+- `C:\Users\123\.local\bin\python3.11.exe` 是 uv 跳板，底层解释器已缺失，**不可用**。
+
+**中文输出必须显式指定 UTF-8**，否则默认 cp950 直接 `UnicodeEncodeError`：
+
+```powershell
+$uv = 'C:\Users\123\.local\bin\uv.exe'
+& $uv run --python 3.12 python -X utf8 scripts\oneoff\my-task.py
+```
+
+脚本内也可 `sys.stdout.reconfigure(encoding='utf-8')` 兜底。读取/写入文件一律显式 `encoding='utf-8'`。
+
+踩坑记录：任何命令实际报错或结果非预期，按全局规则第 7 条立刻追加到 `C:\Users\123\.codex\pitfalls\<lane>.md`；可复现的坑由集成会话合并进 `C:\Users\123\.codex\ENVIRONMENT-QUIRKS.md`。
 ## TDD 与验收
 
 - 每个行为先写有效 RED（真实断言失败，不是 import/语法/环境失败），再写最小实现变 GREEN，最后在绿色状态下重构。
