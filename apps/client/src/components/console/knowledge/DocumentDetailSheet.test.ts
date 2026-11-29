@@ -449,7 +449,7 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     await flushPromises()
 
     const labels = wrapper.findAll('.doc-side .st').map((item) => item.text())
-    expect(labels).toEqual(['文档', '引用与命中', '索引版本'])
+    expect(labels).toEqual(['文档', '引用与命中', '索引版本（全库）'])
     expect(wrapper.get('.doc-side').text()).toContain('所属')
     expect(wrapper.get('.doc-side').text()).toContain('召回冒烟集 · 40 份文档')
   })
@@ -489,7 +489,7 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     await wrapper.findAll('button[role="tab"]')[2].trigger('click')
     const labelsAfter = wrapper.findAll('.doc-side .st').map((item) => item.text())
 
-    expect(labelsBefore).toEqual(['文档', '引用与命中', '索引版本'])
+    expect(labelsBefore).toEqual(['文档', '引用与命中', '索引版本（全库）'])
     expect(labelsAfter).toEqual(labelsBefore)
   })
 
@@ -519,6 +519,23 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     await wrapper.findAll('button[role="tab"]')[2].trigger('click')
     expect(wrapper.text()).toContain('索引版本加载失败')
     expect(wrapper.text()).not.toContain('暂无索引版本')
+  })
+
+  it('版本行与侧栏明确标注全库口径，不冒充文档级块数', async () => {
+    api.fetchDocumentChunks.mockResolvedValue(firstPage)
+    api.fetchKbStats.mockResolvedValue({
+      indexVersions: [
+        { id: 'iv1', label: 'v1', chunkCount: 442, createdAt: '2026-11-21T00:00:00.000Z' },
+      ],
+    } as never)
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    expect(wrapper.get('.doc-side').text()).toContain('全库 442 块')
+    await wrapper.findAll('button[role="tab"]')[2].trigger('click')
+    expect(wrapper.text()).toContain('知识库索引版本 · 全库共用')
+    expect(wrapper.text()).toContain('全库 442 个分块')
+    expect(wrapper.text()).toContain('回滚后整库文档一起切换')
   })
 
   it('回滚成功后当前徽标与回滚按钮随之移动', async () => {

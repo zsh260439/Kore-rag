@@ -105,7 +105,7 @@
           <div class="doc-main">
             <div class="doc-bd">
               <template v-if="activeView === 'versions'">
-                <div class="lab">索引版本 · 保留最近 5 个</div>
+                <div class="lab">知识库索引版本 · 全库共用 · 保留最近 5 个</div>
                 <div v-if="versionsState === 'loading'" class="empty">
                   <b>正在加载索引版本</b>
                 </div>
@@ -121,10 +121,10 @@
                 <div v-for="version in sortedVersions" :key="version.id" class="rev">
                   <div class="ri">
                     <b>
-                      {{ version.label }} · {{ formatCount(version.chunkCount) }} 个分块
+                      {{ version.label }} · 全库 {{ formatCount(version.chunkCount) }} 个分块
                       <span v-if="version.id === currentIvId" class="cnt">当前</span>
                     </b>
-                    <span>{{ formatDateTime(version.createdAt) }}</span>
+                    <span>{{ formatDateTime(version.createdAt) }} · 回滚后整库文档一起切换</span>
                   </div>
                   <button
                     v-if="version.id !== currentIvId"
@@ -233,10 +233,10 @@
               <div class="kv"><span>平均相似度</span><b>—</b></div>
             </div>
             <div class="side-sec">
-              <div class="st">索引版本</div>
+              <div class="st">索引版本（全库）</div>
               <div v-for="version in sortedVersions" :key="version.id" class="vmini">
                 <span class="id">{{ version.label }}</span>
-                <span class="c">{{ formatCount(version.chunkCount) }} 块</span>
+                <span class="c">全库 {{ formatCount(version.chunkCount) }} 块</span>
               </div>
               <div v-if="sortedVersions.length === 0" class="kv"><span>—</span></div>
             </div>
@@ -390,8 +390,14 @@ async function load(cursor: string | null) {
   fileAvailable.value = result.documentFacts.fileAvailable
   sourceLabel.value = result.documentFacts.sourceLabel
   kbName.value = result.documentFacts.knowledgeBaseName
-  fileSizeLabel.value =
-    result.documentFacts.fileSizeBytes === null ? '—' : `${result.documentFacts.fileSizeBytes} B`
+  fileSizeLabel.value = formatFileSize(result.documentFacts.fileSizeBytes)
+}
+
+/** 与 demo 一致用 KB / MB 展示；无来源显示「—」。 */
+function formatFileSize(bytes: number | null): string {
+  if (bytes === null) return '—'
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`
 }
 
 async function rollback(indexVersionId: string) {
