@@ -101,7 +101,8 @@
 - 共享文件修复：`readBody` 现在拒绝 `null`/数组等非对象 JSON 请求体（此前会落 500），并补了对应行为用例；`lane:merge` 在合并或验证失败并回滚后立即退出，符合「验证绿了再合下一个」。
 - `docs/plan/tasks.json` 新增 `T-44`（`KNOWLEDGE-ORDER-001/002`），`TASKS.md` 由 `tools/tasks.ts render` 刷新；`docs/evidence/TDD-GREEN-44.log` 只记录合并后真实 GREEN，RED 由 knowledge lane 补交。
 - `apps/server/src/modules/retrieval/pg/test-schema.sql` 补 `knowledge_bases.description`，与生产 schema 对齐。
-- `eval` lane 仍未合并（分支有未提交改动）。
+- `feat/eval-console` `075321c`（补强 T-43 审查遗留用例）随后由 `lane:promote` 一并合并（`--promote` 会先处理待合并 lane）；改动全部落在 eval 独占目录与 `docs/evidence/`。
+- 全量测试改为串行：`pg.retrieval` 等集成测试共用 PG schema，并行时 DDL/DELETE 竞争会造成整组偶发失败；`package.json` 的 `test` 已固定 `--no-file-parallelism`（见 environment-registry §6）。
 
 仓库 `C:\Users\123\Desktop\kore-rag`（Windows 大小写不敏感，`Kore-Rag` 为同一目录），分支 `main`；最近提交（新→旧，均为中文说明）：
 
