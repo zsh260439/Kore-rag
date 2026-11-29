@@ -130,15 +130,19 @@ export class SettingsService {
 const SCHEMA_SQL = fileURLToPath(new URL('./internal/settings-schema.sql', import.meta.url))
 const GLOBAL_SCOPE = 'global'
 
-/** 单库只持久化与全局不同的键；保存全量表单时也先收敛成差异集。 */
+/**
+ * 单库只保留与全局不同的键；保存全量表单时也先收敛成差异集。
+ * 缺失键必须先跳过：`undefined !== global[key]` 为真，会把未覆盖项算成差异，
+ * 让 override 凭空长出 21 个键（其中 20 个值为 undefined）。
+ */
 function diffValues(
   global: RuntimeSettingsValues,
   values: RuntimeSettingsValues
 ): RuntimeSettingsValues {
   return Object.fromEntries(
-    RUNTIME_SETTING_FIELDS.filter((field) => values[field.key] !== global[field.key]).map(
-      (field) => [field.key, values[field.key]]
-    )
+    RUNTIME_SETTING_FIELDS.filter(
+      (field) => field.key in values && values[field.key] !== global[field.key]
+    ).map((field) => [field.key, values[field.key]])
   )
 }
 

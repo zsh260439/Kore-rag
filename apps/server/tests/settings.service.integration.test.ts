@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { Pool, type PoolClient } from 'pg'
+import { countRuntimeOverrides } from '@kore/share-type'
 import { DEFAULT_PG_URL } from '../src/modules/retrieval/pg/kore-constants.js'
 import { createSettingsModule } from '../src/modules/settings/settings.module.js'
 import type { SettingsService } from '../src/modules/settings/settings.service.js'
@@ -85,7 +86,15 @@ describe('SETTINGS-SERVICE-001 全局与单库配置版本', () => {
     expect(saved.scope).toBe('kb')
     expect(saved.values['chunk.parser']).toBe('pdf')
     expect(saved.values['retrieval.workspaceTopK']).toBe(6)
-    expect(saved.override).toEqual({ 'chunk.parser': 'pdf' })
+    // toStrictEqual 会数出值为 undefined 的键，能抓住 diffValues 把缺失键算成差异的回归。
+    expect(saved.override).toStrictEqual({ 'chunk.parser': 'pdf' })
+  })
+
+  it('从未发布过的单库：override 为空对象，不把缺失键算成差异', async () => {
+    const state = await service.readState('10000000-0000-4000-8000-0000000000ff')
+
+    expect(state.override).toStrictEqual({})
+    expect(countRuntimeOverrides(state.global, state.override)).toBe(0)
   })
 
   it('越界值在发布入口被拒绝，不写入新版本', async () => {

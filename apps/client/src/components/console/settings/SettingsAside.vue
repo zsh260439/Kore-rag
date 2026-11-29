@@ -16,7 +16,7 @@
         <span>送入上下文</span>
         <b>
           {{ (budget.chars / 1000).toFixed(1) }}k 字 ≈
-          {{ (budget.estimatedTokens / 1000).toFixed(1) }}k tok
+          {{ (budget.estimatedTokens / 1000).toFixed(1) }}k tok（估算）
         </b>
       </div>
       <div class="row">
@@ -69,8 +69,8 @@
         <b>{{ RUNTIME_SETTING_FIELDS.length }} 项</b>
       </div>
       <div class="row last">
-        <span>当前生效</span>
-        <b>{{ activeFieldCount }} 项</b>
+        <span>索引类</span>
+        <b>{{ indexFieldCount }} 项 · 改动后需重建</b>
       </div>
     </div>
   </aside>
@@ -80,6 +80,8 @@
 import { RUNTIME_SETTING_FIELDS } from '@kore/share-type'
 import { formatSettingValue, type SettingChange } from './settings-model'
 
+const indexFieldCount = RUNTIME_SETTING_FIELDS.filter((field) => field.group === 'chunking').length
+
 defineProps<{
   candidateLimit: number
   budget: { chars: number; estimatedTokens: number }
@@ -87,7 +89,6 @@ defineProps<{
   indexDirty: boolean
   changes: SettingChange[]
   targetLabel: string
-  activeFieldCount: number
 }>()
 </script>
 

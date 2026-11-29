@@ -230,6 +230,10 @@
               共 {{ RUNTIME_SETTING_GROUPS.length }} 组 /
               {{ RUNTIME_SETTING_FIELDS.length }} 项参数 · 目标 {{ targetLabel }}
             </div>
+            <p class="pt-1 text-[11px] leading-[16.5px] text-ink5">
+              另有 6 项不开放编辑：候选倍数与上下限由服务端常量固定（6 / 20 / 120）；回答温度固定 0；
+              Agent 候选/证据上限随 Agentic 冻结，尚未实现。
+            </p>
           </template>
         </div>
 
@@ -240,7 +244,6 @@
           :index-dirty="indexDirty"
           :changes="changes"
           :target-label="targetLabel"
-          :active-field-count="activeFieldCount"
         />
       </div>
     </div>
@@ -300,13 +303,14 @@ const draftValues = computed<RuntimeSettingsValues>(() => fromSettingsDraft(draf
 const changes = computed(() => diffSettings(savedValues.value, draftValues.value))
 const dirty = computed(() => changes.value.length > 0)
 const dirtyGroups = computed(() => dirtyGroupsOf(savedValues.value, draftValues.value))
-/** CFG-06：只有切块/解析字段变化才需要重建；检索权重与模型地址不影响索引。 */
+/**
+ * CFG-06：只有切块/解析字段变化才需重建；检索权重与模型地址不影响索引。
+ * 字段清单与 Demo 的 chunkDirty 一致（目标分块/最大分块/最小分块/重叠长度/解析器/扫描件 OCR），
+ * 恰好是 chunking 组全部 6 项。
+ */
 const indexDirty = computed(() => changes.value.some((change) => change.group === 'chunking'))
 const candidateLimit = computed(() => candidateLimitOf(draftValues.value))
 const contextBudget = computed(() => contextBudgetOf(draftValues.value))
-const activeFieldCount = computed(
-  () => RUNTIME_SETTING_FIELDS.filter((field) => field.effect === 'active').length,
-)
 const currentKbName = computed(
   () => knowledgeBases.value.find((kb) => kb.id === kbId.value)?.name ?? '未选择知识库',
 )
