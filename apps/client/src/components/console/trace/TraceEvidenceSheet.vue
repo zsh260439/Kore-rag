@@ -51,7 +51,7 @@
             </div>
 
             <p class="mt-3 text-[11px] leading-[1.6] text-ink4">
-              文档正文与分块操作由知识库模块提供，接入后可从这里定位到同一 revision / 页 / 章节。
+              文档正文由知识库模块提供；入口由集成层接入后按同一 revision / 页 / 章节定位到该片段。
             </p>
           </div>
 
@@ -66,7 +66,14 @@
               <AppIcon name="i-copy" class="size-3" />
               复制片段
             </Button>
-            <Button size="sm" class="text-[12.5px]" disabled title="文档操作入口由知识库模块接入后开放">
+            <Button
+              data-trace-open-document
+              size="sm"
+              class="text-[12.5px]"
+              :disabled="!canOpen"
+              :title="openTitle"
+              @click="emit('openDocument', hit)"
+            >
               在文档中打开
             </Button>
           </footer>
@@ -84,15 +91,24 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogDescription, DialogOverlay, DialogTitle } from '@/components/ui/dialog'
 import { PLACEHOLDER, type HitRowModel } from './trace-view'
 
-const props = defineProps<{ hit: HitRowModel | null }>()
+const props = defineProps<{ hit: HitRowModel | null; canOpenDocument?: boolean }>()
 const emit = defineEmits<{
   close: []
   copy: [hit: HitRowModel]
+  openDocument: [hit: HitRowModel]
 }>()
 
 const scoreText = computed(() => {
   const row = props.hit
   if (row === null) return PLACEHOLDER
   return row.score === null ? PLACEHOLDER : row.score.toFixed(2)
+})
+
+const canOpen = computed(() => props.canOpenDocument === true && props.hit !== null && props.hit.documentId !== PLACEHOLDER)
+
+const openTitle = computed(() => {
+  if (props.hit === null) return ''
+  if (props.canOpenDocument !== true) return '文档入口由集成层接入后开放'
+  return props.hit.documentId === PLACEHOLDER ? '该片段缺少文档定位信息' : '在知识库中打开并定位到该片段'
 })
 </script>

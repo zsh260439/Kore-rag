@@ -109,10 +109,11 @@ export function sortRowsNewestFirst(rows: TraceRow[]): TraceRow[] {
 }
 
 /**
- * 进入页面时的选中：无评测上下文时选第一条；带上下文时只认同问题的 run（Case 的问题即当次真实提问），
- * 未命中返回 null——宁可不选，也不能把无关 run 当成该 Case 的运行。
+ * 进入页面时的选中：无评测上下文时选第一条；带上下文时优先用 Case 的真实 runId 精确命中，
+ * 没有 runId 才退回同问题匹配；两种情况都未命中返回 null——宁可不选，也不能把无关 run 当成该 Case 的运行。
  */
-export function defaultTraceRunId(rows: TraceRow[], question?: string): string | null {
+export function defaultTraceRunId(rows: TraceRow[], question?: string, runId?: string | null): string | null {
+  if (runId != null) return rows.some((row) => row.runId === runId) ? runId : null
   if (question === undefined) return rows[0]?.runId ?? null
   const asked = question.trim()
   return rows.find((row) => row.query === asked)?.runId ?? null

@@ -287,6 +287,14 @@ describe('TRACE-VIEW-014 语义标题与多条件检索', () => {
     expect(defaultTraceRunId(rows, '库里没有的问题')).toBeNull()
     expect(defaultTraceRunId([], '任何问题')).toBeNull()
   })
+
+  it('评测上下文带 runId 时精确选中该 run，不被同问题的新 run 抢走', () => {
+    expect(defaultTraceRunId(rows, '偏差发生后的首次处置时限是多少？', 'run-queue-9')).toBe('run-queue-9')
+  })
+
+  it('runId 不在列表时返回 null，不退回同问题 run', () => {
+    expect(defaultTraceRunId(rows, '偏差发生后的首次处置时限是多少？', 'run-missing')).toBeNull()
+  })
 })
 
 describe('TRACE-VIEW-016 命中分数条按列归一', () => {
