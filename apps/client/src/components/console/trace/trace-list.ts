@@ -97,6 +97,18 @@ export function filterRows(rows: TraceRow[], filter: TraceFilterKey, query: stri
 }
 
 /**
+ * 列表按开始时间倒序：基准里新 run 用 unshift 置顶，服务端返回的是升序，
+ * 展示层必须倒过来。无真实时间的行排最后，不丢弃。
+ */
+export function sortRowsNewestFirst(rows: TraceRow[]): TraceRow[] {
+  return [...rows].sort((left, right) => {
+    if (left.startedAtMs === null) return right.startedAtMs === null ? 0 : 1
+    if (right.startedAtMs === null) return -1
+    return right.startedAtMs - left.startedAtMs
+  })
+}
+
+/**
  * 进入页面时的选中：无评测上下文时选第一条；带上下文时只认同问题的 run（Case 的问题即当次真实提问），
  * 未命中返回 null——宁可不选，也不能把无关 run 当成该 Case 的运行。
  */

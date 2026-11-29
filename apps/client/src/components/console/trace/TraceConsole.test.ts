@@ -70,6 +70,28 @@ const payload = (runId: string) => ({
   error: null as { code: string; message: string; stage: string | null } | null,
 })
 
+const payloadWithSubs = (runId: string) => ({
+  ...payload(runId),
+  stages: [
+    {
+      name: '检索',
+      service: 'retriever',
+      ms: 120,
+      start: 0,
+      status: 'ok',
+      span: `${runId}-s01`,
+      params: {},
+      input: {},
+      output: {},
+      error: null,
+      subs: [
+        { name: 'bm25', service: 'search', ms: 40, start: 0, status: 'ok', span: `${runId}-s01.1`, params: {}, input: {}, output: {}, error: null, subs: [] },
+      ],
+    },
+    { name: '生成', service: 'llm', ms: 200, start: 120, status: 'ok', span: `${runId}-s02`, params: {}, input: {}, output: {}, error: null, subs: [] },
+  ],
+})
+
 function mountConsole(props: Record<string, unknown> = {}) {
   return mount(TraceConsole, { attachTo: document.body, props })
 }
@@ -509,6 +531,236 @@ describe('TRACE-EVAL-002 按评测 Case 定位 run', () => {
 
     expect(api.fetchRunDetail).toHaveBeenCalledWith('run-2')
     expect(wrapper.find('[data-run-id="run-2"]').attributes('aria-current')).toBe('true')
+    wrapper.unmount()
+  })
+})
+
+describe('TRACE-UI-006 列表加载与搜索交互', () => {
+  beforeEach(() => {
+    api.fetchRuns.mockResolvedValue({
+      ok: true,
+      runs: [run('run-1', '第一问'), run('run-2', '第二问')],
+      dropped: 0,
+    })
+    api.fetchRunDetail.mockResolvedValue({ ok: true, status: 'ok', payload: payload('run-1') })
+  })
+
+  afterEach(() => {
+    vi.clearAllMocks()
+    document.body.innerHTML = ''
+  })
+
+  it('首屏显示加载中，数据到达后移除', async () => {
+    const wrapper = mountConsole()
+    expect(wrapper.text()).toContain('加载中…')
+
+    await flushPromises()
+
+    expect(wrapper.text()).not.toContain('加载中…')
+    expect(wrapper.find('[data-run-id="run-1"]').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('筛选无结果时显示「没有匹配的运行」，不残留旧行', async () => {
+    const wrapper = mountConsole()
+    await flushPromises()
+
+    await wrapper.find('aside[aria-label="运行列表"] input').setValue('库里没有的词')
+
+    expect(wrapper.text()).toContain('没有匹配的运行')
+    expect(wrapper.findAll('[data-run-id]')).toHaveLength(0)
+    wrapper.unmount()
+  })
+
+  it('Esc 清空搜索并恢复全部结果', async () => {
+    const wrapper = mountConsole()
+    await flushPromises()
+    const input = wrapper.find('aside[aria-label="运行列表"] input')
+    await input.setValue('库里没有的词')
+    expect(wrapper.findAll('[data-run-id]')).toHaveLength(0)
+
+    await input.trigger('keydown', { key: 'Escape' })
+
+    expect((input.element as HTMLInputElement).value).toBe('')
+    expect(wrapper.findAll('[data-run-id]')).toHaveLength(2)
+    wrapper.unmount()
+  })
+
+  it('回车打开当前筛选结果的第一条，而不是列表全局第一条', async () => {
+    const wrapper = mountConsole()
+    await flushPromises()
+    api.fetchRunDetail.mockClear()
+
+    const input = wrapper.find('aside[aria-label="运行列表"] input')
+    await input.setValue('第二问')
+    await input.trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+
+    expect(api.fetchRunDetail).toHaveBeenCalledWith('run-2')
+    expect(wrapper.find('[data-run-id="run-2"]').attributes('aria-current')).toBe('true')
+    wrapper.unmount()
+  })
+
+  it('列表按开始时间倒序，默认选中最新一条', async () => {
+    api.fetchRuns.mockResolvedValue({
+      ok: true,
+      runs: [
+        { ...run('run-old', '旧问题'), startedAt: '2026-11-26T09:00:00.000Z' },
+        { ...run('run-new', '新问题'), startedAt: '2026-11-26T11:00:00.000Z' },
+      ],
+      dropped: 0,
+    })
+    api.fetchRunDetail.mockResolvedValue({ ok: true, status: 'ok', payload: payload('run-new') })
+
+    const wrapper = mountConsole()
+    await flushPromises()
+
+    expect(wrapper.findAll('[data-run-id]')[0].attributes('data-run-id')).toBe('run-new')
+    expect(api.fetchRunDetail).toHaveBeenCalledWith('run-new')
+    wrapper.unmount()
+  })
+})
+
+describe('TRACE-UI-007 时间线键盘导航', () => {
+  beforeEach(() => {
+    api.fetchRuns.mockResolvedValue({ ok: true, runs: [run('run-1', '第一问')], dropped: 0 })
+    api.fetchRunDetail.mockResolvedValue({ ok: true, status: 'ok', payload: payloadWithSubs('run-1') })
+  })
+
+  afterEach(() => {
+    vi.clearAllMocks()
+    document.body.innerHTML = ''
+  })
+
+  const selected = (wrapper: ReturnType<typeof mountConsole>) =>
+    wrapper.find('.tl-row.bg-soft, .tl-sub.bg-soft').attributes('data-span-key')
+
+  const focusRow = async (wrapper: ReturnType<typeof mountConsole>, key: string) => {
+    const row = wrapper.find(`[data-span-key="${key}"]`)
+    ;(row.element as HTMLElement).focus()
+    await flushPromises()
+    return row
+  }
+
+  it('Enter / Space 选中当前聚焦行', async () => {
+    const wrapper = mountConsole()
+    await flushPromises()
+
+    await wrapper.find('[data-span-key="1"]').trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+    expect(selected(wrapper)).toBe('1')
+
+    await wrapper.find('[data-span-key="0"]').trigger('keydown', { key: ' ' })
+    await flushPromises()
+    expect(selected(wrapper)).toBe('0')
+    wrapper.unmount()
+  })
+
+  it('上下键在阶段与子步骤之间移动并接管焦点', async () => {
+    const wrapper = mountConsole()
+    await flushPromises()
+
+    const first = await focusRow(wrapper, '0')
+    await first.trigger('keydown', { key: 'ArrowDown' })
+    await flushPromises()
+    expect(selected(wrapper)).toBe('0.0')
+    expect(document.activeElement).toBe(wrapper.find('[data-span-key="0.0"]').element)
+
+    const sub = await focusRow(wrapper, '0.0')
+    await sub.trigger('keydown', { key: 'ArrowDown' })
+    await flushPromises()
+    expect(selected(wrapper)).toBe('1')
+    expect(document.activeElement).toBe(wrapper.find('[data-span-key="1"]').element)
+
+    const last = await focusRow(wrapper, '1')
+    await last.trigger('keydown', { key: 'ArrowUp' })
+    await flushPromises()
+    expect(selected(wrapper)).toBe('0.0')
+    expect(document.activeElement).toBe(wrapper.find('[data-span-key="0.0"]').element)
+    wrapper.unmount()
+  })
+
+  it('右键进子步骤，左键回父阶段', async () => {
+    const wrapper = mountConsole()
+    await flushPromises()
+
+    const parent = await focusRow(wrapper, '0')
+    await parent.trigger('keydown', { key: 'ArrowRight' })
+    await flushPromises()
+    expect(selected(wrapper)).toBe('0.0')
+    expect(document.activeElement).toBe(wrapper.find('[data-span-key="0.0"]').element)
+
+    const sub = await focusRow(wrapper, '0.0')
+    await sub.trigger('keydown', { key: 'ArrowLeft' })
+    await flushPromises()
+    expect(selected(wrapper)).toBe('0')
+    expect(document.activeElement).toBe(wrapper.find('[data-span-key="0"]').element)
+    wrapper.unmount()
+  })
+
+  it('越界的上下左右不移动选中，也不夺走焦点', async () => {
+    const wrapper = mountConsole()
+    await flushPromises()
+
+    const first = await focusRow(wrapper, '0')
+    await first.trigger('keydown', { key: 'ArrowUp' })
+    await flushPromises()
+    expect(selected(wrapper)).toBe('0')
+    expect(document.activeElement).toBe(first.element)
+
+    const last = await focusRow(wrapper, '1')
+    await last.trigger('keydown', { key: 'ArrowDown' })
+    await flushPromises()
+    expect(selected(wrapper)).toBe('0')
+    expect(document.activeElement).toBe(last.element)
+
+    const sub = await focusRow(wrapper, '0.0')
+    await sub.trigger('keydown', { key: 'ArrowRight' })
+    await flushPromises()
+    expect(selected(wrapper)).toBe('0')
+    expect(document.activeElement).toBe(sub.element)
+
+    const parent = await focusRow(wrapper, '0')
+    await parent.trigger('keydown', { key: 'ArrowLeft' })
+    await flushPromises()
+    expect(selected(wrapper)).toBe('0')
+    expect(document.activeElement).toBe(parent.element)
+    wrapper.unmount()
+  })
+})
+
+describe('TRACE-UI-008 减弱动效', () => {
+  afterEach(() => {
+    vi.clearAllMocks()
+    vi.unstubAllGlobals()
+    document.body.innerHTML = ''
+  })
+
+  it('prefers-reduced-motion 时不启动指标滚动，直接显示真实值', async () => {
+    api.fetchRuns.mockResolvedValue({ ok: true, runs: [run('run-1', '第一问')], dropped: 0 })
+    api.fetchRunDetail.mockResolvedValue({ ok: true, status: 'ok', payload: payload('run-1') })
+    const frames: FrameRequestCallback[] = []
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+      frames.push(callback)
+      return frames.length
+    })
+    vi.stubGlobal('cancelAnimationFrame', () => undefined)
+    const matchMedia = vi.fn(() => ({ matches: true }))
+    vi.stubGlobal('matchMedia', matchMedia)
+
+    const wrapper = mountConsole()
+    await flushPromises()
+
+    const settled = wrapper.findAll('.mx-i .v').map((node) => node.text())
+    expect(settled[0]).toBe('0.12s')
+    expect(matchMedia).toHaveBeenCalledWith('(prefers-reduced-motion: reduce)')
+
+    // 虚拟列表自身也用 rAF；在动画中段推进所有帧。若 reduced-motion 分支失效，
+    // 指标会被改成中间值（约 20%），这里就会失败。
+    for (const frame of frames.splice(0)) frame(performance.now() + 100)
+    await flushPromises()
+
+    expect(wrapper.findAll('.mx-i .v').map((node) => node.text())).toEqual(settled)
     wrapper.unmount()
   })
 })

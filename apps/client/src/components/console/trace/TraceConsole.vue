@@ -591,6 +591,7 @@ import {
   jsonTokens,
   metricMotionOf,
   parseTraceQuery,
+  sortRowsNewestFirst,
   statusStyleOf,
   summarizeRow,
   summarizeTraceDetail,
@@ -747,7 +748,7 @@ function tickTransform(index: number, count: number): string {
 async function loadRuns() {
   const result = await fetchRuns()
   listLoading.value = false
-  rows.value = result.ok ? result.runs.map(summarizeRow) : []
+  rows.value = result.ok ? sortRowsNewestFirst(result.runs.map(summarizeRow)) : []
   droppedRuns.value = result.dropped
   const target = defaultTraceRunId(rows.value, props.evalContext?.question)
   if (detailId.value === null && target !== null) open('detail', target)

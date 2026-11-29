@@ -14,6 +14,8 @@ export interface TraceRow {
   model: string
   /** 列表右侧时间：只保留 MM-DD HH:mm，完整时间在详情头。 */
   timeLabel: string
+  /** 排序用时间戳；null 表示无真实开始时间，展示仍用 timeLabel。 */
+  startedAtMs: number | null
   /** 可检索的聚合文本：问题、runId、会话、模型、状态中文标签。 */
   searchText: string
 }
@@ -112,6 +114,7 @@ export function summarizeRow(summary: RunSummary): TraceRow {
   const query = summary.query.trim()
   const model = summary.model?.trim() ?? ''
   const queryText = query === '' ? PLACEHOLDER : query
+  const started = summary.startedAt === null ? Number.NaN : Date.parse(summary.startedAt)
   const modeLabel = modeLabelOf(summary.mode)
   const row: TraceRow = {
     runId: summary.runId,
@@ -124,6 +127,7 @@ export function summarizeRow(summary: RunSummary): TraceRow {
     status: summary.status,
     model: model === '' ? PLACEHOLDER : model,
     timeLabel: shortStartedAt(summary.startedAt),
+    startedAtMs: Number.isNaN(started) ? null : started,
     searchText: '',
   }
   row.searchText = [

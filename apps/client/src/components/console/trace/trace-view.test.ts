@@ -11,6 +11,7 @@ import {
   metricMotionOf,
   modeLabelOf,
   parseTraceQuery,
+  sortRowsNewestFirst,
   statusLabelOf,
   statusStyleOf,
   summarizeRow,
@@ -324,6 +325,37 @@ describe('TRACE-VIEW-016 命中分数条按列归一', () => {
     const detail = summarizeTraceDetail('run-1', { status: 'ok', payload })
     expect(detail.hits[0].scores.map((score) => score.pct)).toEqual([null, null, 100, null])
     expect(detail.hits[0].scores[0].value).toBeNull()
+  })
+})
+
+describe('TRACE-VIEW-017 列表按开始时间倒序', () => {
+  const at = (runId: string, startedAt: string | null) =>
+    summarizeRow({ ...fullSummary, runId, query: runId, startedAt })
+
+  it('新 run 在前，与基准的 unshift 语义一致', () => {
+    const rows = [
+      at('run-old', '2026-11-26T09:00:00.000Z'),
+      at('run-new', '2026-11-26T11:00:00.000Z'),
+      at('run-mid', '2026-11-26T10:00:00.000Z'),
+    ]
+
+    expect(sortRowsNewestFirst(rows).map((row) => row.runId)).toEqual(['run-new', 'run-mid', 'run-old'])
+  })
+
+  it('没有开始时间的行排最后，不参与倒序也不被丢弃', () => {
+    const rows = [
+      at('run-null', null),
+      at('run-old', '2026-11-26T09:00:00.000Z'),
+      at('run-new', '2026-11-26T11:00:00.000Z'),
+    ]
+
+    expect(sortRowsNewestFirst(rows).map((row) => row.runId)).toEqual(['run-new', 'run-old', 'run-null'])
+  })
+
+  it('时间相同的行保持服务端返回顺序，排序稳定', () => {
+    const rows = [at('run-a', '2026-11-26T10:00:00.000Z'), at('run-b', '2026-11-26T10:00:00.000Z')]
+
+    expect(sortRowsNewestFirst(rows).map((row) => row.runId)).toEqual(['run-a', 'run-b'])
   })
 })
 
