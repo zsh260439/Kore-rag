@@ -1,0 +1,149 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { Pool } from 'pg'
+import { DEFAULT_PG_URL } from '../src/modules/retrieval/pg/kore-constants.js'
+import { KnowledgeService } from '../src/modules/knowledge/knowledge.service.js'
+import {
+  createIsolatedKnowledgeSchema,
+  dropIsolatedKnowledgeSchema,
+} from './knowledge.schema-fixture.js'
+
+/** 只记录 SQL，返回满足调用方最小形状的空结果。 */
+function recordingPool() {
+  const queries: string[] = []
+  const pool = {
+    async query(sql: string) {
+      queries.push(sql)
+      if (sql.includes('SELECT id FROM') && sql.includes('knowledge_bases')) {
+        return { rows: [{ id: 'kb-1' }] }
+      }
+      if (sql.includes('count(*)::int AS n')) {
+        return { rows: [{ n: 0 }] }
+      }
+      return { rows: [] }
+    }
+  }
+  return { pool: pool as unknown as Pool, queries }
+}
+
+const service = (pool: Pool) => new KnowledgeService({ pool, schema: 'kore' })
+
+describe('KNOWLEDGE-ORDER-001 列表排序稳定', () => {
+  it('KB 列表在相同创建时间下用 id 兜底排序', async () => {
+    const { pool, queries } = recordingPool()
+    await service(pool).listKnowledgeBases()
+
+    const kbSql = queries[0]
+    expect(kbSql).toBeDefined()
+    expect(kbSql).toMatch(/ORDER BY created_at, id/)
+  })
+
+  it('文档列表在相同创建时间下用 id 兜底排序', async () => {
+    const { pool, queries } = recordingPool()
+    await service(pool).listDocuments('kb-1')
+
+    const listSql = queries.find((sql) => sql.includes('d.created_at'))
+    expect(listSql).toBeDefined()
+    expect(listSql).toMatch(/ORDER BY d\.created_at, d\.id/)
+  })
+
+  it('回收站在相同删除时间下用 id 兜底排序', async () => {
+    const { pool, queries } = recordingPool()
+    await service(pool).listTrash('kb-1')
+
+    const trashSql = queries.find((sql) => sql.includes('d.deleted_at'))
+    expect(trashSql).toBeDefined()
+    expect(trashSql).toMatch(/ORDER BY d\.deleted_at DESC, d\.id/)
+  })
+
+  it('索引版本在相同创建时间下用 id 兜底排序', async () => {
+    const { pool, queries } = recordingPool()
+    await service(pool).knowledgeBaseStats('kb-1')
+
+    const versionSql = queries.find(
+      (sql) => sql.includes('iv.label') && sql.includes('ORDER BY iv.created_at'),
+    )
+    expect(versionSql).toBeDefined()
+    expect(versionSql).toMatch(/ORDER BY iv\.created_at, iv\.id/)
+  })
+})
+
+describe('KNOWLEDGE-ORDER-002 相同时间戳的行为级排序', () => {
+  const pool = new Pool({ connectionString: process.env.KORE_PG_URL ?? DEFAULT_PG_URL, max: 1 })
+  let schema: string | null = null
+  let dbAvailable = false
+
+  beforeAll(async () => {
+    try {
+      await pool.query('SELECT 1')
+      dbAvailable = true
+    } catch {
+      return
+    }
+    schema = await createIsolatedKnowledgeSchema(pool, 'kore_knowledge_order')
+  })
+
+  afterAll(async () => {
+    if (schema !== null) await dropIsolatedKnowledgeSchema(pool, schema)
+    await pool.end()
+  })
+
+  it('数据库必须可用：行为级排序断言不得静默跳过', () => {
+    // 库不可用时行为断言会全部跳过，等于没有测试；这里显式失败。
+    expect(dbAvailable).toBe(true)
+  })
+
+  it('KB / 文档 / 回收站在时间戳相同时按 id 稳定排序，不受插入顺序影响', async () => {
+    if (schema === null) return
+    // 插入顺序与 id 顺序相反：若 SQL 缺少 id 兜底，PostgreSQL 只能返回插入顺序。
+    const laterKbId = '55555555-5555-4555-8555-555555555555'
+    const earlierKbId = '44444444-4444-4444-8444-444444444444'
+    // 文档 / 回收站 / 索引版本都挂在 later-kb 上；只影响 KB 内相对顺序，不影响上面的 KB 列表断言。
+    const kbId = laterKbId
+    const laterId = '11111111-1111-4111-8111-111111111111'
+    const earlierId = '00000000-0000-4000-8000-000000000000'
+    await pool.query(
+      `INSERT INTO ${schema}.knowledge_bases (id, name, status, created_at)
+       VALUES ($1, 'later-kb', 'active', '2026-11-29T00:00:00Z'),
+              ($2, 'earlier-kb', 'active', '2026-11-29T00:00:00Z')`,
+      [laterKbId, earlierKbId]
+    )
+    await pool.query(
+      `INSERT INTO ${schema}.knowledge_documents (id, knowledge_base_id, name, ext, status, created_at)
+       VALUES ($1, $3, 'later.md', 'md', 'indexed', '2026-11-29T00:00:00Z'),
+              ($2, $3, 'earlier.md', 'md', 'indexed', '2026-11-29T00:00:00Z')`,
+      [laterId, earlierId, kbId]
+    )
+    const deletedLaterId = '33333333-3333-4333-8333-333333333333'
+    const deletedEarlierId = '22222222-2222-4222-8222-222222222222'
+    await pool.query(
+      `INSERT INTO ${schema}.knowledge_documents
+         (id, knowledge_base_id, name, ext, status, deleted_at, created_at)
+       VALUES ($1, $3, 'deleted-later.md', 'md', 'indexed', '2026-11-29T00:00:00Z', '2026-11-01T00:00:00Z'),
+              ($2, $3, 'deleted-earlier.md', 'md', 'indexed', '2026-11-29T00:00:00Z', '2026-11-01T00:00:00Z')`,
+      [deletedLaterId, deletedEarlierId, kbId]
+    )
+    const ivLaterId = '77777777-7777-4777-8777-777777777777'
+    const ivEarlierId = '66666666-6666-4666-8666-666666666666'
+    await pool.query(
+      `INSERT INTO ${schema}.index_versions (id, knowledge_base_id, label, created_at)
+       VALUES ($1, $3, 'iv-later', '2026-11-29T00:00:00Z'),
+              ($2, $3, 'iv-earlier', '2026-11-29T00:00:00Z')`,
+      [ivLaterId, ivEarlierId, kbId]
+    )
+
+    const isolated = new KnowledgeService({ pool, schema })
+    expect((await isolated.listKnowledgeBases()).map((kb) => kb.id)).toEqual([
+      earlierKbId,
+      laterKbId,
+    ])
+    expect((await isolated.listDocuments(kbId)).map((doc) => doc.id)).toEqual([earlierId, laterId])
+    expect((await isolated.listTrash(kbId)).map((doc) => doc.id)).toEqual([
+      deletedEarlierId,
+      deletedLaterId,
+    ])
+    expect(
+      (await isolated.knowledgeBaseStats(kbId)).indexVersions.map((version) => version.id),
+    ).toEqual([ivEarlierId, ivLaterId])
+  })
+})
+
