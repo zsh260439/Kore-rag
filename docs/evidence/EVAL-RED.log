@@ -124,3 +124,17 @@ Received: "来自评测 Case SMK-001沉降报警值是多少？pass · — 返�
 
 原因：来源条只区分 `passed === false` 与其它值，`passed === null` 落入 `pass`。
 修复后同一命令 GREEN：`Tests 2 passed (2)`。
+
+## RED 8：无当前索引时表单把空值显示成 0（实现前）
+
+$ node node_modules/vitest/vitest.mjs run apps/client/src/components/console/eval/EvalIndex.test.ts --reporter=verbose --pool=threads
+
+FAIL  ... > 无当前索引时规模与存储显示 —，不预填种子参数
+AssertionError: expected [ '', '', '0', '0', '0' ] to deeply equal [ '', '', '', '', '' ]
+- Expected
++ Received
+  "", "", "", "", ""
+  "", "", "0", "0", "0"
+
+原因：表单初值用 `?? 0`，没有当前索引时把“无数据”显示成数值 0。
+改为 `number | null` 并让输入框留空；创建按钮仍由非空校验禁用。修复后 GREEN。

@@ -162,6 +162,7 @@ client build        ✓ built in 3.84s
 - 代码纯净度：**PASS**。无阻塞项；`nextVersionLabel`、`withTransaction`、`stableId` 均已单份复用；`eval-frozen.ts` 业务语句 249 行。
 - 测试达标度：**PASS**。full 行级映射、失败快照、schema 类型/默认值/升级、哈希变化清理、corpus 非法结构、空数组、无落库断言均通过。
 - 后续修复：`TraceConsole` 的 `passed=null` 已改为显示 `待判定`，来源条测试直接断言，不再存在未判定显示 pass 的路径。
+- 后续修复：索引重建弹窗在没有当前版本时不再把 dimensions/chunkSize/overlap 预填成 0，三个数字输入保持空值，并由非空校验禁用创建。
 
 门禁结果：
 

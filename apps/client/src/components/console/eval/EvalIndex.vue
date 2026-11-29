@@ -125,9 +125,9 @@ const storageGb = computed(() =>
 
 const form = reactive({
   embedding: '',
-  dimensions: 0,
-  chunkSize: 0,
-  overlap: 0,
+  dimensions: null as number | null,
+  chunkSize: null as number | null,
+  overlap: null as number | null,
   splitter: ''
 })
 
@@ -148,9 +148,9 @@ const canCreate = computed(
   () =>
     form.embedding.trim() !== '' &&
     form.splitter.trim() !== '' &&
-    form.dimensions > 0 &&
-    form.chunkSize > 0 &&
-    form.overlap >= 0 &&
+    form.dimensions !== null && form.dimensions > 0 &&
+    form.chunkSize !== null && form.chunkSize > 0 &&
+    form.overlap !== null && form.overlap >= 0 &&
     form.overlap < form.chunkSize
 )
 
@@ -161,15 +161,19 @@ function openRebuild() {
   const row = current.value
   // 无当前索引时不预填任何模型或参数，避免把种子 v7 的值当成产品默认值。
   form.embedding = row?.embedding ?? ''
-  form.dimensions = row?.dimensions ?? 0
-  form.chunkSize = row?.chunkSize ?? 0
-  form.overlap = row?.overlap ?? 0
+  form.dimensions = row?.dimensions ?? null
+  form.chunkSize = row?.chunkSize ?? null
+  form.overlap = row?.overlap ?? null
   form.splitter = row?.splitter ?? ''
   rebuildOpen.value = true
 }
 
 async function createVersion() {
-  const result = await createEvalIndexVersion({ ...form })
+  const { embedding, dimensions, chunkSize, overlap, splitter } = form
+  if (dimensions === null || chunkSize === null || overlap === null) return
+  const result = await createEvalIndexVersion({
+    embedding, dimensions, chunkSize, overlap, splitter
+  })
   toast.push(result.ok ? `已创建索引 ${result.label}` : result.message)
   rebuildOpen.value = false
   if (result.ok) await refreshIndexVersions()

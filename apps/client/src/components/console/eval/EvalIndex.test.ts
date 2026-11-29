@@ -69,7 +69,7 @@ describe('EVAL-INDEX-001 索引弹窗真实口径', () => {
     expect(button).toBeDefined()
     expect(button?.attributes('disabled')).toBeDefined()
     const inputs = wrapper.findAll('input')
-    expect(inputs.map((item) => (item.element as HTMLInputElement).value)).toEqual(['', '', '0', '0', '0'])
+    expect(inputs.map((item) => (item.element as HTMLInputElement).value)).toEqual(['', '', '', '', ''])
   })
 
   it('有当前索引时展示真实规模，耗时与费用保持 —', async () => {
