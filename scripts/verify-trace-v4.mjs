@@ -1,6 +1,7 @@
 /* 链路追踪 v4 复刻验收探针（一次性）：虚拟列表、检索式、动效、真实数据。
  * 用 Node 内置 WebSocket 驱动 headless Edge CDP；不装依赖，不改业务数据。
- * 环境变量：FRONTEND_URL（默认 http://localhost:5173）、CDP_PORT（默认 9223）。
+ * 环境变量：FRONTEND_URL（默认 http://localhost:5183）、CDP_PORT（默认 9224）、
+ * ALLOW_NO_FAILED_RUN（库内无失败 run 时须显式置 1，否则失败定位断言判为未覆盖）。
  */
 import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
@@ -9,8 +10,8 @@ import { fileURLToPath } from 'node:url'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const evidenceDir = join(root, 'docs', 'evidence', 'ui')
-const FRONTEND_URL = process.env.FRONTEND_URL ?? 'http://localhost:5173'
-const CDP_PORT = Number(process.env.CDP_PORT ?? 9223)
+const FRONTEND_URL = process.env.FRONTEND_URL ?? 'http://localhost:5183'
+const CDP_PORT = Number(process.env.CDP_PORT ?? 9224)
 
 const EDGE_CANDIDATES = [
   'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
@@ -374,6 +375,80 @@ async function main() {
     throw new Error('重跑探针失败：' + JSON.stringify(rerunFacts))
   }
 
+  // 评测 Case → 链路追踪：来源条必须带真实 Case 字段，并落到该 Case 的 run，返回后回到原 Case。
+  await client.evaluate(`(() => {
+    const item = [...document.querySelectorAll('nav[aria-label="工作台"] button')]
+      .find((node) => node.getAttribute('aria-label') === '评测台' || node.textContent.includes('评测台'))
+    item?.click()
+  })()`)
+  await waitFor(async () => client.evaluate(`Boolean(document.querySelector('[data-eval-page]'))`), 15000)
+  await client.evaluate(`(() => {
+    const group = [...document.querySelectorAll('nav[aria-label="评测台导航"] button')]
+      .find((node) => node.textContent.trim() === '评测')
+    group?.click()
+  })()`)
+  await sleep(400)
+  await client.evaluate(`(() => {
+    const tab = [...document.querySelectorAll('[role=tab]')].find((node) => node.textContent.trim().startsWith('Case 审查'))
+    tab?.click()
+  })()`)
+  await waitFor(async () => client.evaluate(`Boolean(document.querySelector('[data-eval-page=case]'))`), 15000)
+
+  const caseQuestion = await waitFor(async () =>
+    client.evaluate(`(() => {
+      const heading = document.querySelector('[data-eval-page=case] h2')
+      return heading?.textContent?.trim() ?? null
+    })()`),
+  )
+  const openedTrace = await client.evaluate(clickButton('在链路追踪中查看'))
+  if (!openedTrace) throw new Error('Case 页缺少「在链路追踪中查看」')
+
+  // 列表加载完成后才可能定位到 run 或给出「没有找到」空态，不能刚看到来源条就取样。
+  const evalCtxFacts = await waitFor(async () =>
+    client.evaluate(`(() => {
+      const bar = document.querySelector('[data-trace-eval-context]')
+      if (!bar) return null
+      const question = document.querySelector('.tr-q')?.textContent?.trim() ?? ''
+      const missingBar = document.querySelector('[data-trace-eval-missing]')
+      const missingText = missingBar?.textContent?.replace(/\\s+/g, ' ').trim() ?? ''
+      const settled = question !== '' || missingBar !== null
+      if (!settled) return null
+      const style = getComputedStyle(bar)
+      const button = bar.querySelector('button')
+      const barBox = bar.getBoundingClientRect()
+      const buttonBox = button?.getBoundingClientRect()
+      const barStyle = getComputedStyle(bar)
+      const rightGap = buttonBox ? barBox.right - parseFloat(barStyle.paddingRight) - buttonBox.right : null
+      return {
+        text: bar.textContent.replace(/\\s+/g, ' ').trim(),
+        buttonLabel: button?.textContent.trim() ?? '',
+        hasChartIcon: Boolean(bar.querySelector('svg')),
+        background: style.backgroundColor,
+        padding: style.padding,
+        fontSize: style.fontSize,
+        buttonRadius: button ? getComputedStyle(button).borderRadius : '',
+        buttonHeight: button ? getComputedStyle(button).height : '',
+        rightGap,
+        detailQuestion: question,
+        missingHint: missingText,
+        runRowsClickable: document.querySelectorAll('.runlist .run').length,
+      }
+    })()`),
+  )
+
+  const backToCase = await client.evaluate(clickButton('返回 Case 审查'))
+  const backFacts = await waitFor(async () =>
+    client.evaluate(`(() => {
+      const page = document.querySelector('[data-eval-page=case]')
+      if (!page) return null
+      return {
+        onCasePage: true,
+        heading: page.querySelector('h2')?.textContent?.trim() ?? '',
+        activeRow: page.querySelector('[aria-current="true"]')?.textContent?.trim() ?? '',
+      }
+    })()`),
+  )
+
   if (client.exceptions.length > 0) {
     throw new Error('页面异常：\n' + client.exceptions.join('\n---\n'))
   }
@@ -394,6 +469,8 @@ async function main() {
     keyboardFacts,
     failureFacts,
     rerunFacts,
+    evalCtxFacts,
+    backFacts,
     consoleErrors: client.consoleLogs.filter((log) => log.type === 'error'),
   }
 
@@ -429,14 +506,54 @@ async function main() {
   check(keyboardFacts.afterDown !== null && keyboardFacts.afterDown !== keyboardFacts.afterSecondDown, '时间线键盘导航未移动')
   check(keyboardFacts.focusedRun !== null, '列表键盘导航未聚焦到 run')
   check(rerunFacts.after !== '' && rerunFacts.after !== rerunFacts.before, '重跑未产生新 runId')
+  check(backToCase === true, '来源条缺少「返回 Case 审查」按钮')
+  check(evalCtxFacts.text.includes('来自评测 Case'), `来源条缺少「来自评测 Case」：${evalCtxFacts.text}`)
+  check(evalCtxFacts.buttonLabel === '返回 Case 审查', `来源条返回按钮文案不符：${evalCtxFacts.buttonLabel}`)
+  check(evalCtxFacts.hasChartIcon === true, '来源条缺少基准的图标')
+  // 基准最终 computed style：padding 9px 24px、字号 12px、按钮 26px 高 / 999px 圆角 / 左自动外边距。
+  check(evalCtxFacts.padding === '9px 24px', `来源条内边距与基准不符：${evalCtxFacts.padding}`)
+  check(evalCtxFacts.fontSize === '12px', `来源条字号与基准不符：${evalCtxFacts.fontSize}`)
+  check(evalCtxFacts.buttonHeight === '26px', `返回按钮高度与基准不符：${evalCtxFacts.buttonHeight}`)
+  check(evalCtxFacts.buttonRadius === '999px', `返回按钮圆角与基准不符：${evalCtxFacts.buttonRadius}`)
+  check(evalCtxFacts.rightGap !== null && Math.abs(evalCtxFacts.rightGap) <= 1, `返回按钮未右对齐：右侧余量 ${evalCtxFacts.rightGap}`)
+  check(
+    caseQuestion !== null && evalCtxFacts.text.includes(caseQuestion),
+    `来源条未展示真实 Case 问题：${caseQuestion}`,
+  )
+  // 有同问 run 必须定位到它；没有同问 run 必须给出诚实空态，不能拿别的 run 冒充。
+  check(
+    caseQuestion !== null &&
+      (evalCtxFacts.detailQuestion === caseQuestion ||
+        evalCtxFacts.missingHint.includes('没有找到该评测 Case 对应的运行')),
+    `既未定位到该 Case 的 run，也没有诚实提示：详情问题 ${evalCtxFacts.detailQuestion} / ${evalCtxFacts.missingHint}`,
+  )
+  // 提示存在时列表必须仍可用，不能被空态锁死。
+  check(
+    !evalCtxFacts.missingHint.includes('没有找到该评测 Case 对应的运行') || evalCtxFacts.runRowsClickable > 0,
+    '评测 Case 无同问 run 时列表被锁死，无法查看其它运行',
+  )
+  check(backFacts.onCasePage === true, '返回后未落到 Case 审查页')
+  // 「返回后是否精确选中原 Case」由 App.vue + EvalConsole.openCase 决定（共享 / 他 lane 文件），
+  // trace lane 只负责按钮与事件。未完成时显式列为跨 lane 待办，不能让整轮验收看起来全绿。
+  const backToSameCase = caseQuestion !== null && backFacts.heading === caseQuestion
+  record.crossLane = {
+    backToSameCase,
+    note: backToSameCase
+      ? ''
+      : '返回 Case 审查后未精确选中原 Case：需 App.vue / EvalConsole.openCase 在 case 分支挂载后再 select',
+  }
   check(record.consoleErrors.length === 0, `页面存在 ${record.consoleErrors.length} 条 console error`)
-  // 失败定位依赖真实失败 run；没有数据时必须显式跳过，不能伪装成通过。
+  // 失败定位依赖真实失败 run；没有数据时不能伪装成通过，必须显式标记未覆盖并让验收不通过。
   if (failureFacts.pillCount === 0) {
-    console.log('[SKIP] 当前库无失败 run，失败定位断言未执行')
-    // 无失败数据时仍要断言筛选行为正确：失败筛选必须给出空态而不是残留其它行。
+    record.failureProbe = 'skipped-no-failed-run'
     check(failureFacts.available === false, '失败计数为 0 却筛选出了 run')
     check(failureFacts.emptyHint.includes('没有匹配'), `失败筛选空态文案异常：${failureFacts.emptyHint}`)
+    check(
+      process.env.ALLOW_NO_FAILED_RUN === '1',
+      '库内无失败 run，失败定位与错误条断言未执行；需准备失败数据或显式设置 ALLOW_NO_FAILED_RUN=1',
+    )
   } else {
+    record.failureProbe = 'executed'
     check(failureFacts.available === true, '有失败 run 但筛选结果为空')
     check(failureFacts.hasError === true, '失败 run 未渲染运行级错误条')
     check(failureFacts.selectedSpan !== null, '失败 run 未自动定位到 span')

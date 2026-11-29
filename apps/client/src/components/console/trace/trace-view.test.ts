@@ -12,12 +12,9 @@ import {
   modeLabelOf,
   parseTraceQuery,
   statusLabelOf,
-  statusToneOf,
-  summarizeDetail,
+  statusStyleOf,
   summarizeRow,
   summarizeTraceDetail,
-  traceTitleOf,
-  withTraceTitles,
 } from './trace-view'
 
 const fullSummary: RunSummary = {
@@ -56,13 +53,17 @@ describe('TRACE-VIEW-002 状态文案与语气派生', () => {
     expect(statusLabelOf('queued')).toBe('queued')
   })
 
-  it('状态语气按已知状态分桶，其余归入 neutral', () => {
-    expect(statusToneOf('run')).toBe('running')
-    expect(statusToneOf('ok')).toBe('success')
-    expect(statusToneOf('err')).toBe('danger')
-    expect(statusToneOf('stopped')).toBe('neutral')
-    expect(statusToneOf(null)).toBe('neutral')
-    expect(statusToneOf('queued')).toBe('neutral')
+  it('圆点 / 检查器 chip 同源，不再各写一套状态表', () => {
+    expect(statusStyleOf('run')).toMatchObject({ dot: 'bg-accent animate-[dotp_1.4s_infinite]', chipLabel: 'running' })
+    expect(statusStyleOf('ok')).toMatchObject({ dot: 'bg-ok', chipLabel: 'ok' })
+    expect(statusStyleOf('err').dot).toBe('bg-err')
+    expect(statusStyleOf('error').dot).toBe('bg-err')
+    expect(statusStyleOf('stopped').dot).toBe('bg-warn')
+    expect(statusStyleOf('stopped').chipLabel).toBe('—')
+    expect(statusStyleOf(null).dot).toBe('bg-idle')
+    expect(statusStyleOf('queued').dot).toBe('bg-idle')
+    expect(statusStyleOf('degraded')).toMatchObject({ dot: 'bg-warn', chipLabel: '降级' })
+    expect(statusStyleOf('skipped')).toMatchObject({ dot: 'bg-idle', chipLabel: 'skipped' })
   })
 })
 
@@ -95,13 +96,13 @@ describe('TRACE-VIEW-005 列表行映射', () => {
     expect(row.modeLabel).toBe('Agentic')
     expect(row.think).toBe(true)
     expect(row.status).toBe('run')
-    expect(row.statusLabel).toBe('运行中')
-    expect(row.statusTone).toBe('running')
     expect(row.model).toBe('qwen-max')
-    expect(row.startedAt).not.toBe('—')
+    expect(row.timeLabel).not.toBe('—')
+    expect(row.title).toBe('链路追踪怎么看')
+    expect(row.searchText).toContain('运行中')
   })
 
-  it('query / model / startedAt 为空时兜底「—」，不编造展示值', () => {
+  it('query / model 为空时兜底「—」，标题退回 runId，不编造展示值', () => {
     const row = summarizeRow({
       ...fullSummary,
       query: '   ',
@@ -113,38 +114,10 @@ describe('TRACE-VIEW-005 列表行映射', () => {
     })
     expect(row.query).toBe('—')
     expect(row.model).toBe('—')
-    expect(row.startedAt).toBe('—')
+    expect(row.timeLabel).toBe('—')
+    expect(row.title).toBe('run-1')
     expect(row.modeLabel).toBe('RAG')
-    expect(row.statusLabel).toBe('失败')
-    expect(row.statusTone).toBe('danger')
     expect(row.think).toBe(false)
-  })
-})
-
-describe('TRACE-VIEW-006 详情映射', () => {
-  it('status 与 payload 均为空时判定无数据，文案诚实兜底', () => {
-    const detail = summarizeDetail('run-1', { status: null, payload: null })
-    expect(detail.runId).toBe('run-1')
-    expect(detail.hasData).toBe(false)
-    expect(detail.statusLabel).toBe('—')
-    expect(detail.statusTone).toBe('neutral')
-    expect(detail.payloadText).toBe('')
-  })
-
-  it('仅有状态时仍判定有数据，payload 文本为空', () => {
-    const detail = summarizeDetail('run-2', { status: 'ok', payload: null })
-    expect(detail.hasData).toBe(true)
-    expect(detail.statusLabel).toBe('完成')
-    expect(detail.payloadText).toBe('')
-  })
-
-  it('状态与 payload 齐备时序列化负载并保留状态派生', () => {
-    const payload = { query: { raw: '温度要求' } }
-    const detail = summarizeDetail('run-3', { status: 'err', payload })
-    expect(detail.hasData).toBe(true)
-    expect(detail.statusLabel).toBe('失败')
-    expect(detail.statusTone).toBe('danger')
-    expect(detail.payloadText).toBe(JSON.stringify(payload, null, 2))
   })
 })
 
@@ -274,23 +247,14 @@ describe('TRACE-VIEW-014 语义标题与多条件检索', () => {
     }),
   ]
 
-  it('标题取真实问题；同题多 run 由第二行 runId 区分，标题不被截断', () => {
-    expect(traceTitleOf(rows[0])).toBe('偏差发生后的首次处置时限是多少？')
-    expect(traceTitleOf(rows[2])).toBe('谁可以删除已归档的会话？')
-    expect(withTraceTitles(rows).map((row) => row.runId)).toEqual(['run-queue-8', 'run-queue-9', 'run-eval-12'])
-  })
-
-  it('无问题文本时退回 runId，不编造业务标题', () => {
-    const blank = summarizeRow({ ...fullSummary, runId: 'run-blank', query: '   ' })
-    expect(traceTitleOf(blank)).toBe('run-blank')
-  })
-
-  it('批处理给每行写入真实问题标题', () => {
-    expect(withTraceTitles(rows).map((row) => row.title)).toEqual([
+  it('行标题在映射时一次定型：真实问题优先，无问题退回 runId', () => {
+    expect(rows.map((row) => row.title)).toEqual([
       '偏差发生后的首次处置时限是多少？',
       '偏差发生后的首次处置时限是多少？',
       '谁可以删除已归档的会话？',
     ])
+    const blank = summarizeRow({ ...fullSummary, runId: 'run-blank', query: '   ' })
+    expect(blank.title).toBe('run-blank')
   })
 
   it('空格分词为 AND；支持 status / mode / model / id / conv 限定', () => {
@@ -315,6 +279,52 @@ describe('TRACE-VIEW-014 语义标题与多条件检索', () => {
     expect(defaultTraceRunId(rows)).toBe('run-queue-8')
     expect(defaultTraceRunId([])).toBeNull()
   })
+
+  it('带评测上下文时只认同问题 run；未命中不退回第一条', () => {
+    expect(defaultTraceRunId(rows, '谁可以删除已归档的会话？')).toBe('run-eval-12')
+    expect(defaultTraceRunId(rows, '  偏差发生后的首次处置时限是多少？  ')).toBe('run-queue-8')
+    expect(defaultTraceRunId(rows, '库里没有的问题')).toBeNull()
+    expect(defaultTraceRunId([], '任何问题')).toBeNull()
+  })
+})
+
+describe('TRACE-VIEW-016 命中分数条按列归一', () => {
+  it('RRF 真实量级（0.016）按本列最大值归一，不被压成 2% 或溢出', () => {
+    const payload = {
+      ...fakePayload,
+      hits: [
+        { n: 1, doc: 'a.md', page: 1, section: 's', bm25: 0.86, vec: 0.82, rrf: 0.0164, ce: 0.91, kept: true, drop: null, matchedBy: [] },
+        { n: 2, doc: 'b.md', page: 1, section: 's', bm25: 0.43, vec: 0.41, rrf: 0.0082, ce: 0.45, kept: true, drop: null, matchedBy: [] },
+      ],
+    }
+    const detail = summarizeTraceDetail('run-1', { status: 'ok', payload })
+    const rrf = detail.hits.map((hit) => hit.scores[2].pct)
+    expect(rrf).toEqual([100, 50])
+  })
+
+  it('BM25 原始分可大于 1，条宽封顶 100%，不溢出容器', () => {
+    const payload = {
+      ...fakePayload,
+      hits: [
+        { n: 1, doc: 'a.md', page: 1, section: 's', bm25: 12.4, vec: 0.9, rrf: 0.02, ce: 0.8, kept: true, drop: null, matchedBy: [] },
+        { n: 2, doc: 'b.md', page: 1, section: 's', bm25: 6.2, vec: 0.45, rrf: 0.01, ce: 0.4, kept: true, drop: null, matchedBy: [] },
+      ],
+    }
+    const detail = summarizeTraceDetail('run-1', { status: 'ok', payload })
+    expect(detail.hits.map((hit) => hit.scores[0].pct)).toEqual([100, 50])
+  })
+
+  it('本列全为空时条宽为 null，不补 0', () => {
+    const payload = {
+      ...fakePayload,
+      hits: [
+        { n: 1, doc: 'a.md', page: 1, section: 's', bm25: null, vec: null, rrf: 0.02, ce: null, kept: true, drop: null, matchedBy: [] },
+      ],
+    }
+    const detail = summarizeTraceDetail('run-1', { status: 'ok', payload })
+    expect(detail.hits[0].scores.map((score) => score.pct)).toEqual([null, null, 100, null])
+    expect(detail.hits[0].scores[0].value).toBeNull()
+  })
 })
 
 describe('TRACE-VIEW-015 指标动效目标值', () => {
@@ -335,8 +345,7 @@ describe('TRACE-VIEW-008 详情头与五项指标', () => {
   it('派生头部字段，空值字段兜底不编造', () => {
     const detail = summarizeTraceDetail('run-1', { status: 'ok', payload: fakePayload })
     expect(detail.runId).toBe('run-1')
-    expect(detail.statusLabel).toBe('完成')
-    expect(detail.statusTone).toBe('success')
+    expect(detail.status).toBe('ok')
     expect(detail.startedLabel).not.toBe('—')
     expect(detail.user).toBe('local-user')
     expect(detail.ws).toBe('Kore-Rag')
@@ -411,7 +420,9 @@ describe('TRACE-VIEW-010 漏斗与命中表', () => {
     expect(kept.kept).toBe(true)
     expect(kept.drop).toBeNull()
     expect(kept.scores[0].value).toBe(0.86)
-    expect(kept.scores[0].pct).toBe(86)
+    // 条宽按本列最大值归一：fixture 中 0.86 是该列最高分。
+    expect(kept.scores[0].pct).toBe(100)
+    expect(dropped.scores[0].pct).toBe(47)
     expect(dropped.kept).toBe(false)
     expect(dropped.drop).toBe('low_score')
   })
