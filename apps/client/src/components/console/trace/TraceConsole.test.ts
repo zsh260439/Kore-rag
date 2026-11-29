@@ -132,7 +132,7 @@ const evalCase = (overrides: Record<string, unknown> = {}) => ({
   datasetLabel: 'ops-v3',
   taskId: 'E-1041',
   runId: null,
-  answerKind: 'answer',
+  answerKind: 'answer' as const,
   spans: [],
   evidence: [],
   ...overrides,
