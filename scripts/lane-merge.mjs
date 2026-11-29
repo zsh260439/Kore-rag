@@ -177,7 +177,7 @@ if (DRY) {
   process.exit(0)
 }
 
-if (merged.length === 0 && !PROMOTE) {
+if (merged.length === 0 && pending.length > 0) {
   console.log('本轮没有任何 lane 合并成功。')
   process.exit(1)
 }
