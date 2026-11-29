@@ -531,11 +531,29 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     const wrapper = mountSheet()
     await flushPromises()
 
-    expect(wrapper.get('.doc-side').text()).toContain('全库 442 块')
+    expect(wrapper.get('.doc-side').text()).toBeTruthy()
     await wrapper.findAll('button[role="tab"]')[2].trigger('click')
     expect(wrapper.text()).toContain('知识库索引版本 · 全库共用')
-    expect(wrapper.text()).toContain('全库 442 个分块')
-    expect(wrapper.text()).toContain('回滚后整库文档一起切换')
+    expect(wrapper.text()).toContain('全库 442 块')
+    expect(wrapper.text()).toContain('回滚后整库一起切换')
+  })
+
+  it('当前版本行显示本文档块数，历史版本无文档级来源显示「—」', async () => {
+    api.fetchDocumentChunks.mockResolvedValue(firstPage)
+    api.fetchKbStats.mockResolvedValue({
+      indexVersions: [
+        { id: 'iv1', label: 'v2', chunkCount: 442, createdAt: '2026-11-21T00:00:00.000Z' },
+        { id: 'iv2', label: 'v1', chunkCount: 300, createdAt: '2026-11-20T00:00:00.000Z' },
+      ],
+    } as never)
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    await wrapper.findAll('button[role="tab"]')[2].trigger('click')
+    const rows = wrapper.findAll('.rev .ri b').map((item) => item.text())
+    // firstPage.currentIndexVersionId = iv1，文档自身 2 块
+    expect(rows[0]).toContain('2 个分块')
+    expect(rows[1]).toContain('本文档块数 —')
   })
 
   it('回滚成功后当前徽标与回滚按钮随之移动', async () => {

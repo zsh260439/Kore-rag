@@ -121,10 +121,18 @@
                 <div v-for="version in sortedVersions" :key="version.id" class="rev">
                   <div class="ri">
                     <b>
-                      {{ version.label }} · 全库 {{ formatCount(version.chunkCount) }} 个分块
+                      {{ version.label }} ·
+                      {{
+                        version.id === currentIvId
+                          ? `${formatCount(document.chunkCount)} 个分块`
+                          : '本文档块数 —'
+                      }}
                       <span v-if="version.id === currentIvId" class="cnt">当前</span>
                     </b>
-                    <span>{{ formatDateTime(version.createdAt) }} · 回滚后整库文档一起切换</span>
+                    <span>
+                      {{ formatDateTime(version.createdAt) }} · 全库
+                      {{ formatCount(version.chunkCount) }} 块 · 回滚后整库一起切换
+                    </span>
                   </div>
                   <button
                     v-if="version.id !== currentIvId"
@@ -236,7 +244,9 @@
               <div class="st">索引版本（全库）</div>
               <div v-for="version in sortedVersions" :key="version.id" class="vmini">
                 <span class="id">{{ version.label }}</span>
-                <span class="c">全库 {{ formatCount(version.chunkCount) }} 块</span>
+                <span class="c">
+                  {{ version.id === currentIvId ? `${formatCount(document.chunkCount)} 块` : '—' }}
+                </span>
               </div>
               <div v-if="sortedVersions.length === 0" class="kv"><span>—</span></div>
             </div>
@@ -474,6 +484,7 @@ watch(activeView, (view) => {
   z-index: 80;
   display: grid;
   place-items: center;
+  overflow: hidden;
   padding: 32px 24px;
   background: rgba(20, 24, 32, 0.3);
   backdrop-filter: blur(2px);
@@ -484,8 +495,9 @@ watch(activeView, (view) => {
   flex-direction: column;
   width: 900px;
   max-width: calc(100vw - 48px);
+  /* 固定高度：三个页签与加载过程都不随内容伸缩，避免切换时窗口抖动 */
   height: min(80vh, 860px);
-  max-height: min(86vh, 940px);
+  min-height: 0;
   overflow: hidden;
   border-radius: 14px;
   background: var(--color-panel);
@@ -1223,4 +1235,3 @@ watch(activeView, (view) => {
   }
 }
 </style>
-
