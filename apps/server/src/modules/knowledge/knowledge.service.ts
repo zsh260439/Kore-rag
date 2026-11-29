@@ -195,6 +195,7 @@ export class KnowledgeService {
     await this.assertKbExists(kbId)
     const docResult = await this.deps.pool.query(
       `SELECT d.id, d.knowledge_base_id, d.name, d.ext, d.status, d.created_at, d.updated_at,
+              r.source_hash,
               (SELECT count(*)::int
                  FROM ${this.chunkTable} c
                 WHERE c.document_id = d.id
@@ -219,11 +220,13 @@ export class KnowledgeService {
                       LIMIT 1)
                   )) AS chunk_count
          FROM ${this.docTable} d
+         LEFT JOIN ${this.deps.schema}.knowledge_document_revisions r ON r.id = d.active_revision_id
         WHERE d.id = $1 AND d.knowledge_base_id = $2 AND d.deleted_at IS NULL`,
       [documentId, kbId]
     )
     if (docResult.rows.length === 0) throw new KnowledgeNotFoundError('文档不存在')
-    const document = mapDocSummary(docResult.rows[0] as Record<string, unknown>)
+    const docRow = docResult.rows[0] as Record<string, unknown>
+    const document = mapDocSummary(docRow)
 
     const ivResult = await this.deps.pool.query(
       `SELECT COALESCE(
@@ -235,11 +238,27 @@ export class KnowledgeService {
     )
     const ivId = (ivResult.rows[0] as Record<string, unknown>).id
     if (ivId === null || ivId === undefined) {
-      return { document, currentIndexVersionId: null, chunks: [], totalChunks: 0, nextCursor: null }
+      return {
+        document,
+        currentIndexVersionId: null,
+        chunks: [],
+        totalChunks: 0,
+        nextCursor: null,
+        originalText: '',
+        documentFacts: {
+          fileName: document.name,
+          fileType: document.ext,
+          fileSizeBytes: null,
+          updatedAt: document.updatedAt,
+          contentHash: (docRow.source_hash as string | null) ?? null
+        }
+      }
     }
 
     const page = await this.deps.pool.query(
-      `SELECT c.id, c.sequence, c.page, c.section_path, c.content
+      `SELECT c.id, c.sequence, c.page, c.section_path, c.content,
+              c.primary_title, c.block_types, c.char_count, c.token_count,
+              c.content_hash, c.source_kind
          FROM ${this.chunkTable} c
         WHERE c.document_id = $1
           AND c.revision_id = (
@@ -255,6 +274,18 @@ export class KnowledgeService {
     const rows = page.rows as Array<Record<string, unknown>>
     const visible = rows.slice(0, limit)
     const last = visible.at(-1)
+
+    const original = await this.deps.pool.query(
+      `SELECT c.content FROM ${this.chunkTable} c
+        WHERE c.document_id = $1
+          AND c.revision_id = (
+            SELECT revision_id FROM ${this.deps.schema}.index_version_items
+             WHERE index_version_id = $2 AND document_id = $1
+          )
+          AND c.index_version_id = $2
+        ORDER BY c.sequence, c.id`,
+      [documentId, String(ivId)]
+    )
     return {
       document,
       currentIndexVersionId: String(ivId),
@@ -263,10 +294,25 @@ export class KnowledgeService {
         sequence: Number(row.sequence),
         page: row.page === null ? null : Number(row.page),
         section: (row.section_path as string | null) ?? null,
+        primaryTitle: (row.primary_title as string | null) ?? null,
+        blockTypes: (row.block_types as string | null) ?? null,
         content: String(row.content),
-        tokenCount: null
+        charCount: Number(row.char_count),
+        tokenCount: row.token_count === null ? null : Number(row.token_count),
+        contentHash: (row.content_hash as string | null) ?? null,
+        sourceKind: (row.source_kind as string | null) ?? null
       })),
       totalChunks: document.chunkCount,
+      originalText: (original.rows as Array<Record<string, unknown>>)
+        .map((row) => String(row.content))
+        .join('\n\n'),
+      documentFacts: {
+        fileName: document.name,
+        fileType: document.ext,
+        fileSizeBytes: null,
+        updatedAt: document.updatedAt,
+        contentHash: (docRow.source_hash as string | null) ?? null
+      },
       nextCursor:
         rows.length > limit && last !== undefined
           ? `${String(last.sequence)}:${String(last.id)}`

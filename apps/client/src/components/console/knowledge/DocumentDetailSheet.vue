@@ -21,8 +21,42 @@
         <button type="button" class="x" aria-label="关闭文档详情" @click="emit('close')">×</button>
       </header>
 
+      <div class="dtabs" role="tablist">
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="activeView === 'chunks'"
+          :class="['dtab', { on: activeView === 'chunks' }]"
+          @click="activeView = 'chunks'"
+        >
+          分块<span class="n">{{ formatCount(total) }}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="activeView === 'original'"
+          :class="['dtab', { on: activeView === 'original' }]"
+          @click="activeView = 'original'"
+        >
+          原文档
+        </button>
+      </div>
+
       <div class="sheet-b">
-        <div v-if="loading" class="empty">
+        <div v-if="activeView === 'original'" class="orig">
+          <dl class="facts">
+            <div><dt>文件名称</dt><dd :title="document.name">{{ document.name }}</dd></div>
+            <div><dt>文件类型</dt><dd>{{ extLabel }}</dd></div>
+            <div><dt>文件大小</dt><dd>{{ fileSizeLabel }}</dd></div>
+            <div><dt>更新时间</dt><dd>{{ document.updatedAt }}</dd></div>
+            <div><dt>内容指纹</dt><dd :title="contentHash ?? ''">{{ contentHash ?? '—' }}</dd></div>
+          </dl>
+          <div class="orig-body">
+            <pre v-if="originalText !== ''" class="orig-text">{{ originalText }}</pre>
+            <div v-else class="empty"><b>暂无解析文本</b><p>当前 manifest 下没有可预览的原文</p></div>
+          </div>
+        </div>
+        <div v-else-if="loading" class="empty">
           <b>正在加载分块</b>
           <p>读取当前索引版本下的真实分块</p>
         </div>
@@ -41,15 +75,22 @@
               <b>#{{ chunk.sequence + 1 }}</b>
               <span>{{ chunk.page === null ? 'p.—' : `p.${chunk.page}` }}</span>
               <span>·</span>
+              <span>{{ chunk.charCount }} 字</span>
+              <span>·</span>
               <span>{{ chunk.tokenCount === null ? '—' : `${chunk.tokenCount} tokens` }}</span>
             </div>
+            <p v-if="chunk.primaryTitle" class="title">{{ chunk.primaryTitle }}</p>
             <p v-if="chunk.section" class="sec">{{ chunk.section }}</p>
             <div class="tx">{{ chunk.content }}</div>
+            <div class="foot">
+              <span v-if="chunk.blockTypes">{{ chunk.blockTypes }}</span>
+              <span v-if="chunk.contentHash" :title="chunk.contentHash">{{ chunk.contentHash.slice(0, 12) }}</span>
+            </div>
           </article>
         </div>
       </div>
 
-      <footer class="sheet-f">
+      <footer v-if="activeView === 'chunks'" class="sheet-f">
         <span class="count">已显示 {{ chunks.length }} / {{ formatCount(total) }} 块</span>
         <span v-if="notice && chunks.length > 0" class="err">{{ notice }}</span>
         <button
@@ -81,6 +122,10 @@ const emit = defineEmits<{ close: [] }>()
 
 const chunks = ref<KnowledgeDocumentChunk[]>([])
 const total = ref<number | null>(null)
+const activeView = ref<'chunks' | 'original'>('chunks')
+const originalText = ref('')
+const contentHash = ref<string | null>(null)
+const fileSizeLabel = ref('—')
 const nextCursor = ref<string | null>(null)
 const loading = ref(true)
 const loadingMore = ref(false)
@@ -117,6 +162,10 @@ async function load(cursor: string | null) {
   chunks.value = cursor === null ? result.chunks : [...chunks.value, ...result.chunks]
   total.value = result.totalChunks
   nextCursor.value = result.nextCursor
+  originalText.value = result.originalText
+  contentHash.value = result.documentFacts.contentHash
+  fileSizeLabel.value =
+    result.documentFacts.fileSizeBytes === null ? '—' : `${result.documentFacts.fileSizeBytes} B`
 }
 
 function onKeydown(event: KeyboardEvent) {
@@ -216,6 +265,95 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   padding: 18px 22px 22px;
 }
 
+.dtabs {
+  display: flex;
+  gap: 2px;
+  padding: 0 22px;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.dtab {
+  position: relative;
+  padding: 9px 10px;
+  font-size: 12.5px;
+  color: var(--color-ink3);
+}
+
+.dtab .n {
+  margin-left: 5px;
+  font-size: 10.5px;
+  color: var(--color-ink4);
+  font-variant-numeric: tabular-nums;
+}
+
+.dtab.on {
+  color: var(--color-accent);
+}
+
+.dtab.on::after {
+  position: absolute;
+  right: 8px;
+  bottom: -1px;
+  left: 8px;
+  height: 2px;
+  background: var(--color-accent);
+  content: '';
+}
+
+.orig {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.facts {
+  padding: 12px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-r2);
+  font-size: 12px;
+}
+
+.facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 5px 0;
+}
+
+.facts dt {
+  flex: none;
+  color: var(--color-ink4);
+}
+
+.facts dd {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-ink2);
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.orig-body {
+  max-height: 62vh;
+  overflow: auto;
+  padding: 14px 16px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-r2);
+  background: var(--color-panel);
+}
+
+.orig-text {
+  margin: 0;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 12px;
+  line-height: 1.75;
+  color: var(--color-ink2);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
 .chunkgrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -255,6 +393,22 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   margin-bottom: 4px;
   font-size: 11.5px;
   color: var(--color-ink4);
+}
+
+.title {
+  margin-bottom: 2px;
+  font-size: 11.5px;
+  color: var(--color-ink3);
+}
+
+.foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 10.5px;
+  color: var(--color-ink4);
+  font-variant-numeric: tabular-nums;
 }
 
 .tx {
@@ -332,6 +486,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 
 @media (max-width: 720px) {
   .chunkgrid {
+    grid-template-columns: 1fr;
+  }
+
+  .orig {
     grid-template-columns: 1fr;
   }
 }

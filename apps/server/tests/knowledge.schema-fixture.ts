@@ -32,6 +32,7 @@ export async function createIsolatedKnowledgeSchema(pool: Pool, prefix: string):
     CREATE TABLE ${schema}.knowledge_document_revisions (
       id uuid PRIMARY KEY,
       document_id uuid NOT NULL,
+      source_hash varchar(64),
       chunk_count integer NOT NULL DEFAULT 0,
       created_at timestamptz NOT NULL DEFAULT now()
     );
@@ -55,7 +56,13 @@ export async function createIsolatedKnowledgeSchema(pool: Pool, prefix: string):
       knowledge_base_id uuid NOT NULL,
       content text NOT NULL,
       page integer,
+      primary_title varchar(255),
       section_path text,
+      block_types text,
+      char_count integer NOT NULL DEFAULT 0,
+      token_count integer,
+      content_hash varchar(64),
+      source_kind varchar(50),
       sequence integer NOT NULL DEFAULT 0
     )
   `)
