@@ -14,6 +14,7 @@ export async function createIsolatedKnowledgeSchema(pool: Pool, prefix: string):
       name varchar(100) NOT NULL,
       description varchar(500),
       status varchar(20) NOT NULL,
+      current_index_version_id uuid,
       created_at timestamptz NOT NULL DEFAULT now(),
       updated_at timestamptz NOT NULL DEFAULT now()
     );
@@ -40,13 +41,22 @@ export async function createIsolatedKnowledgeSchema(pool: Pool, prefix: string):
       label varchar(100) NOT NULL,
       created_at timestamptz NOT NULL DEFAULT now()
     );
+    CREATE TABLE ${schema}.index_version_items (
+      index_version_id uuid NOT NULL,
+      document_id uuid NOT NULL,
+      revision_id uuid NOT NULL,
+      PRIMARY KEY (index_version_id, document_id)
+    );
     CREATE TABLE ${schema}.knowledge_chunks (
       id uuid PRIMARY KEY,
       document_id uuid NOT NULL,
       revision_id uuid NOT NULL,
       index_version_id uuid NOT NULL,
       knowledge_base_id uuid NOT NULL,
-      content text NOT NULL
+      content text NOT NULL,
+      page integer,
+      section_path text,
+      sequence integer NOT NULL DEFAULT 0
     )
   `)
   return schema

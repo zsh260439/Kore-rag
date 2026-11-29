@@ -22,6 +22,15 @@ function stubPool(chunkCount: number, counts = { n: chunkCount, d: chunkCount > 
         return { rows: [counts] }
       }
       return { rows: [] }
+    },
+    async connect() {
+      return {
+        async query(sql: string, params?: unknown[]) {
+          queries.push({ sql, params: params ?? [] })
+          return { rows: [] }
+        },
+        release() {}
+      }
     }
   }
   return { pool: pool as unknown as Pool, queries }
@@ -50,6 +59,9 @@ describe('AINDEX-001 单文档重建透传 documentIds', () => {
     expect(countSql?.sql).toContain('document_id = ANY($3::uuid[])')
     expect(countSql?.params).toEqual(['kb-1', IV_ID, ['d-1']])
     expect(result).toMatchObject({ indexVersionId: IV_ID, documentCount: 1, chunkCount: 2 })
+    // 整批成功才写不可变 manifest 并切换 current pointer，两个动作必须成对出现。
+    expect(queries.some((q) => q.sql.includes('INSERT INTO kore.index_version_items'))).toBe(true)
+    expect(queries.some((q) => q.sql.includes('SET current_index_version_id'))).toBe(true)
   })
 
   it('全库重建传空数组，计数不带文档过滤', async () => {
@@ -69,13 +81,15 @@ describe('AINDEX-001 单文档重建透传 documentIds', () => {
   })
 
   it('部分嵌入时返回 failed，不把半成品标成 ready', async () => {
-    const { pool } = stubPool(3, { n: 3, d: 1 })
+    const { pool, queries } = stubPool(3, { n: 3, d: 1 })
     const indexBuilder = stubIndexBuilder({ total: 3, embedded: 2, skipped: 1 })
     const port = createAIndexBuilder({ pool, schema: 'kore', indexBuilder })
 
     const result = await port.buildIndex('kb-1', [])
 
     expect(result.status).toBe('failed')
+    expect(queries.some((q) => q.sql.includes('index_version_items'))).toBe(false)
+    expect(queries.some((q) => q.sql.includes('SET current_index_version_id'))).toBe(false)
   })
 
   it('全部片段都跳过嵌入时返回 failed', async () => {

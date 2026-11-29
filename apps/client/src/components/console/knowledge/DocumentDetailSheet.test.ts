@@ -1,0 +1,133 @@
+// @vitest-environment happy-dom
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import type { KnowledgeDocumentSummary } from '@kore/share-type'
+import DocumentDetailSheet from './DocumentDetailSheet.vue'
+
+const api = vi.hoisted(() => ({ fetchDocumentChunks: vi.fn() }))
+vi.mock('@/api/knowledge', () => ({ fetchDocumentChunks: api.fetchDocumentChunks }))
+
+const document: KnowledgeDocumentSummary = {
+  id: 'd1',
+  knowledgeBaseId: 'kb1',
+  name: '冷链规范.md',
+  ext: 'md',
+  status: 'indexed',
+  chunkCount: 2,
+  createdAt: '2026-11-20T00:00:00.000Z',
+  updatedAt: '2026-11-21T00:00:00.000Z'
+}
+
+const firstPage = {
+  ok: true as const,
+  document,
+  currentIndexVersionId: 'iv1',
+  totalChunks: 2,
+  nextCursor: '0:c1',
+  chunks: [
+    { id: 'c1', sequence: 0, page: 2, section: '温控', content: '冷藏车厢保持 2-8 摄氏度', tokenCount: null }
+  ]
+}
+
+const secondPage = {
+  ok: true as const,
+  document,
+  currentIndexVersionId: 'iv1',
+  totalChunks: 2,
+  nextCursor: null,
+  chunks: [
+    { id: 'c2', sequence: 1, page: null, section: null, content: '异常放行需双人复核', tokenCount: null }
+  ]
+}
+
+const mountSheet = () =>
+  mount(DocumentDetailSheet, { props: { kbId: 'kb1', document } })
+
+describe('DOCCHUNK-001 文档详情分块', () => {
+  beforeEach(() => {
+    api.fetchDocumentChunks.mockReset()
+  })
+
+  it('首屏渲染真实分块、页码与 token 未知显示「—」', async () => {
+    api.fetchDocumentChunks.mockResolvedValueOnce(firstPage)
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    expect(api.fetchDocumentChunks).toHaveBeenCalledWith('kb1', 'd1', null)
+    expect(wrapper.text()).toContain('#1')
+    expect(wrapper.text()).toContain('p.2')
+    expect(wrapper.text()).toContain('冷藏车厢保持 2-8 摄氏度')
+    expect(wrapper.text()).toContain('已显示 1 / 2 块')
+  })
+
+  it('加载更多携带游标并追加下一页，末页显示已全部加载', async () => {
+    api.fetchDocumentChunks.mockResolvedValueOnce(firstPage).mockResolvedValueOnce(secondPage)
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    await wrapper.get('button.more').trigger('click')
+    await flushPromises()
+
+    expect(api.fetchDocumentChunks).toHaveBeenLastCalledWith('kb1', 'd1', '0:c1')
+    expect(wrapper.text()).toContain('异常放行需双人复核')
+    expect(wrapper.text()).toContain('已显示 2 / 2 块')
+    expect(wrapper.text()).toContain('已显示全部分块')
+  })
+
+  it('加载失败显示原因，点击重试重新请求首页', async () => {
+    api.fetchDocumentChunks
+      .mockResolvedValueOnce({ ok: false, status: 0, code: 'NETWORK_ERROR', message: '网络异常，操作未提交' })
+      .mockResolvedValueOnce(firstPage)
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('分块加载失败')
+    expect(wrapper.text()).toContain('网络异常，操作未提交')
+
+    await wrapper.get('button.more').trigger('click')
+    await flushPromises()
+
+    expect(api.fetchDocumentChunks).toHaveBeenLastCalledWith('kb1', 'd1', null)
+    expect(wrapper.text()).toContain('冷藏车厢保持 2-8 摄氏度')
+  })
+
+  it('空分块显示空态而不是伪造占位块', async () => {
+    api.fetchDocumentChunks.mockResolvedValueOnce({
+      ok: true,
+      document,
+      currentIndexVersionId: 'iv1',
+      totalChunks: 0,
+      nextCursor: null,
+      chunks: []
+    })
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('暂无分块')
+    expect(wrapper.find('.chunk').exists()).toBe(false)
+  })
+
+  it('加载更多失败保留已加载分块并提示原因', async () => {
+    api.fetchDocumentChunks
+      .mockResolvedValueOnce(firstPage)
+      .mockResolvedValueOnce({ ok: false, status: 0, code: 'NETWORK_ERROR', message: '网络异常，操作未提交' })
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    await wrapper.get('button.more').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('冷藏车厢保持 2-8 摄氏度')
+    expect(wrapper.text()).toContain('网络异常，操作未提交')
+    expect(wrapper.text()).toContain('已显示 1 / 2 块')
+  })
+
+  it('Esc 关闭弹层', async () => {
+    api.fetchDocumentChunks.mockResolvedValueOnce(firstPage)
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    expect(wrapper.emitted('close')).toHaveLength(1)
+  })
+})

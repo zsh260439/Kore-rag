@@ -102,6 +102,8 @@ export interface KbRowModel {
   updatedLabel: string
   documentCount: number | null
   chunkCount: number | null
+  averageChunks: number | null
+  readyPercent: number | null
   readyCount: number | null
   processingCount: number | null
   failedCount: number | null
@@ -125,6 +127,8 @@ export function toKbRows(
       updatedLabel: formatDateTime(item.updatedAt),
       documentCount,
       chunkCount,
+      averageChunks: stats?.averageChunks ?? null,
+      readyPercent: stats?.readyPercent ?? null,
       readyCount,
       processingCount: stats?.documents.processing ?? null,
       failedCount: stats?.documents.failed ?? null,

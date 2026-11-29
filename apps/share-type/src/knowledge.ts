@@ -3,7 +3,10 @@
  * 统计计数全部来自真实 kore 表 COUNT/GROUP BY；空库计数字段为 0，仅无来源标量用 null。
  */
 
-/** KB 列表项：与 kore.knowledge_bases 行对齐。 */
+/**
+ * KB 列表项：id/name/description/status 对齐 kore.knowledge_bases 行；
+ * updatedAt 是该 KB、其文档与索引版本三类活动时间的最大值（03 §4.1 KB-07）。
+ */
 export interface KnowledgeBaseSummary {
   id: string
   name: string
@@ -11,6 +14,8 @@ export interface KnowledgeBaseSummary {
   status: string
   createdAt: string
   updatedAt: string
+  /** KB 当前生效的索引版本；尚未构建时为 null。 */
+  currentIndexVersionId: string | null
 }
 
 /** 索引版本列表项：状态由 chunk 覆盖与文档齐备度派生，不编造构建耗时。 */
@@ -31,6 +36,10 @@ export interface KnowledgeBaseStats {
   indexVersionCount: number
   documents: { indexed: number; processing: number; failed: number; deleted: number }
   indexVersions: IndexVersionSummary[]
+  /** ready 文档在当前 manifest 下的平均分块数；无 ready 文档为 null（06 §4）。 */
+  averageChunks: number | null
+  /** ready active docs / active docs ×100；0 文档为 null（06 §4）。 */
+  readyPercent: number | null
 }
 
 /** 聚合看板总览（GET /api/console/stats）。 */
@@ -119,4 +128,30 @@ export interface KnowledgeSearchHit {
 export interface KnowledgeSearchResult {
   query: string
   hits: KnowledgeSearchHit[]
+}
+
+/** POST /api/knowledge-bases/:kbId/documents/:docId/chunks 请求体：游标分页。 */
+export interface KnowledgeDocumentChunksBody {
+  /** 上一页返回的 nextCursor；首页省略。 */
+  cursor?: string | null
+  limit?: number
+}
+
+/** 文档详情里的单个分块：token 数无真实来源时为 null，UI 显示「—」。 */
+export interface KnowledgeDocumentChunk {
+  id: string
+  sequence: number
+  page: number | null
+  section: string | null
+  content: string
+  tokenCount: number | null
+}
+
+/** 文档详情：当前 manifest 下的分块分页与文档元信息。 */
+export interface KnowledgeDocumentChunks {
+  document: KnowledgeDocumentSummary
+  currentIndexVersionId: string | null
+  chunks: KnowledgeDocumentChunk[]
+  totalChunks: number
+  nextCursor: string | null
 }

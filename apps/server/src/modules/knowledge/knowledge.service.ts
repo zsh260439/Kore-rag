@@ -7,6 +7,7 @@ import type {
   IndexBuildResult,
   KnowledgeBaseSummary,
   KnowledgeBaseStats,
+  KnowledgeDocumentChunks,
   KnowledgeDocumentSummary,
   KnowledgeSearchResult,
   KnowledgeTrashDocument
@@ -73,10 +74,18 @@ export class KnowledgeService {
 
   async listKnowledgeBases(): Promise<KnowledgeBaseSummary[]> {
     const result = await this.deps.pool.query(
-      `SELECT id, name, description, status, created_at, updated_at
-         FROM ${this.kbTable}
-        WHERE status <> 'deleted'
-        ORDER BY created_at, id`
+      `SELECT kb.id, kb.name, kb.description, kb.status, kb.created_at,
+              kb.current_index_version_id,
+              GREATEST(
+                kb.updated_at,
+                (SELECT max(d.updated_at) FROM ${this.docTable} d
+                  WHERE d.knowledge_base_id = kb.id),
+                (SELECT max(iv.created_at) FROM ${this.ivTable} iv
+                  WHERE iv.knowledge_base_id = kb.id)
+              ) AS updated_at
+         FROM ${this.kbTable} kb
+        WHERE kb.status <> 'deleted'
+        ORDER BY kb.created_at, kb.id`
     )
     return (result.rows as Array<Record<string, unknown>>).map(mapKbSummary)
   }
@@ -85,7 +94,7 @@ export class KnowledgeService {
     const id = randomUUID()
     const result = await this.deps.pool.query(
       `INSERT INTO ${this.kbTable} (id, name, description, status) VALUES ($1, $2, $3, 'active')
-       RETURNING id, name, description, status, created_at, updated_at`,
+       RETURNING id, name, description, status, current_index_version_id, created_at, updated_at`,
       [id, name, description]
     )
     return mapKbSummary(result.rows[0] as Record<string, unknown>)
@@ -102,7 +111,7 @@ export class KnowledgeService {
               description = CASE WHEN $4::boolean THEN $3 ELSE description END,
               updated_at = now()
         WHERE id = $1
-       RETURNING id, name, description, status, created_at, updated_at`,
+       RETURNING id, name, description, status, current_index_version_id, created_at, updated_at`,
       [kbId, patch.name ?? null, patch.description ?? null, 'description' in patch]
     )
     return mapKbSummary(result.rows[0] as Record<string, unknown>)
@@ -124,11 +133,13 @@ export class KnowledgeService {
                  FROM ${this.chunkTable} c
                 WHERE c.document_id = d.id
                   AND c.revision_id = d.active_revision_id
-                  AND c.index_version_id = (
-                    SELECT iv.id FROM ${this.ivTable} iv
-                     WHERE iv.knowledge_base_id = d.knowledge_base_id
-                     ORDER BY iv.created_at DESC, iv.id DESC
-                     LIMIT 1
+                  AND c.index_version_id = COALESCE(
+                    (SELECT kb.current_index_version_id FROM ${this.kbTable} kb
+                      WHERE kb.id = d.knowledge_base_id),
+                    (SELECT iv.id FROM ${this.ivTable} iv
+                      WHERE iv.knowledge_base_id = d.knowledge_base_id
+                      ORDER BY iv.created_at DESC, iv.id DESC
+                      LIMIT 1)
                   )) AS chunk_count
          FROM ${this.docTable} d
         WHERE d.knowledge_base_id = $1 AND d.deleted_at IS NULL
@@ -147,11 +158,13 @@ export class KnowledgeService {
                  FROM ${this.chunkTable} c
                 WHERE c.document_id = d.id
                   AND c.revision_id = d.active_revision_id
-                  AND c.index_version_id = (
-                    SELECT iv.id FROM ${this.ivTable} iv
-                     WHERE iv.knowledge_base_id = d.knowledge_base_id
-                     ORDER BY iv.created_at DESC, iv.id DESC
-                     LIMIT 1
+                  AND c.index_version_id = COALESCE(
+                    (SELECT kb.current_index_version_id FROM ${this.kbTable} kb
+                      WHERE kb.id = d.knowledge_base_id),
+                    (SELECT iv.id FROM ${this.ivTable} iv
+                      WHERE iv.knowledge_base_id = d.knowledge_base_id
+                      ORDER BY iv.created_at DESC, iv.id DESC
+                      LIMIT 1)
                   )) AS chunk_count
          FROM ${this.docTable} d
         WHERE d.knowledge_base_id = $1 AND d.deleted_at IS NOT NULL
@@ -167,6 +180,98 @@ export class KnowledgeService {
       chunkCount: Number(row.chunk_count ?? 0),
       deletedAt: iso(row.deleted_at)
     }))
+  }
+
+  /**
+   * 文档详情分块：只读当前 manifest × 文档 active revision，按 (sequence, id) 游标推进。
+   * token 数当前没有真实来源，返回 null 由 UI 显示「—」。
+   */
+  async documentChunks(
+    kbId: string,
+    documentId: string,
+    cursor: { sequence: number; id: string } | null,
+    limit: number
+  ): Promise<KnowledgeDocumentChunks> {
+    await this.assertKbExists(kbId)
+    const docResult = await this.deps.pool.query(
+      `SELECT d.id, d.knowledge_base_id, d.name, d.ext, d.status, d.created_at, d.updated_at,
+              (SELECT count(*)::int
+                 FROM ${this.chunkTable} c
+                WHERE c.document_id = d.id
+                  AND c.revision_id = (
+                    SELECT i.revision_id FROM ${this.deps.schema}.index_version_items i
+                     WHERE i.document_id = d.id
+                       AND i.index_version_id = COALESCE(
+                         (SELECT kb.current_index_version_id FROM ${this.kbTable} kb
+                           WHERE kb.id = d.knowledge_base_id),
+                         (SELECT iv.id FROM ${this.ivTable} iv
+                           WHERE iv.knowledge_base_id = d.knowledge_base_id
+                           ORDER BY iv.created_at DESC, iv.id DESC
+                           LIMIT 1)
+                       )
+                  )
+                  AND c.index_version_id = COALESCE(
+                    (SELECT kb.current_index_version_id FROM ${this.kbTable} kb
+                      WHERE kb.id = d.knowledge_base_id),
+                    (SELECT iv.id FROM ${this.ivTable} iv
+                      WHERE iv.knowledge_base_id = d.knowledge_base_id
+                      ORDER BY iv.created_at DESC, iv.id DESC
+                      LIMIT 1)
+                  )) AS chunk_count
+         FROM ${this.docTable} d
+        WHERE d.id = $1 AND d.knowledge_base_id = $2 AND d.deleted_at IS NULL`,
+      [documentId, kbId]
+    )
+    if (docResult.rows.length === 0) throw new KnowledgeNotFoundError('文档不存在')
+    const document = mapDocSummary(docResult.rows[0] as Record<string, unknown>)
+
+    const ivResult = await this.deps.pool.query(
+      `SELECT COALESCE(
+                (SELECT current_index_version_id FROM ${this.kbTable} WHERE id = $1),
+                (SELECT id FROM ${this.ivTable}
+                  WHERE knowledge_base_id = $1 ORDER BY created_at DESC, id DESC LIMIT 1)
+              ) AS id`,
+      [kbId]
+    )
+    const ivId = (ivResult.rows[0] as Record<string, unknown>).id
+    if (ivId === null || ivId === undefined) {
+      return { document, currentIndexVersionId: null, chunks: [], totalChunks: 0, nextCursor: null }
+    }
+
+    const page = await this.deps.pool.query(
+      `SELECT c.id, c.sequence, c.page, c.section_path, c.content
+         FROM ${this.chunkTable} c
+        WHERE c.document_id = $1
+          AND c.revision_id = (
+            SELECT revision_id FROM ${this.deps.schema}.index_version_items
+             WHERE index_version_id = $2 AND document_id = $1
+          )
+          AND c.index_version_id = $2
+          AND ($3::int IS NULL OR (c.sequence, c.id) > ($3::int, $4::uuid))
+        ORDER BY c.sequence, c.id
+        LIMIT $5`,
+      [documentId, String(ivId), cursor?.sequence ?? null, cursor?.id ?? null, limit + 1]
+    )
+    const rows = page.rows as Array<Record<string, unknown>>
+    const visible = rows.slice(0, limit)
+    const last = visible.at(-1)
+    return {
+      document,
+      currentIndexVersionId: String(ivId),
+      chunks: visible.map((row) => ({
+        id: String(row.id),
+        sequence: Number(row.sequence),
+        page: row.page === null ? null : Number(row.page),
+        section: (row.section_path as string | null) ?? null,
+        content: String(row.content),
+        tokenCount: null
+      })),
+      totalChunks: document.chunkCount,
+      nextCursor:
+        rows.length > limit && last !== undefined
+          ? `${String(last.sequence)}:${String(last.id)}`
+          : null
+    }
   }
 
   /** 软删除文档：只置 deleted_at，保留 chunk 与 revision 以便恢复。 */
@@ -203,12 +308,16 @@ export class KnowledgeService {
     await this.assertKbExists(kbId)
     if (this.deps.retrieval === undefined) throw new IndexBuilderPendingError('检索端口未接入')
     const ivResult = await this.deps.pool.query(
-      `SELECT id FROM ${this.ivTable}
-        WHERE knowledge_base_id = $1 ORDER BY created_at DESC, id DESC LIMIT 1`,
+      `SELECT COALESCE(
+                (SELECT current_index_version_id FROM ${this.kbTable} WHERE id = $1),
+                (SELECT id FROM ${this.ivTable}
+                  WHERE knowledge_base_id = $1 ORDER BY created_at DESC, id DESC LIMIT 1)
+              ) AS id`,
       [kbId]
     )
-    if (ivResult.rows.length === 0) return { query, hits: [] }
-    const indexVersionId = String((ivResult.rows[0] as Record<string, unknown>).id)
+    const ivId = (ivResult.rows[0] as Record<string, unknown>).id
+    if (ivId === null || ivId === undefined) return { query, hits: [] }
+    const indexVersionId = String(ivId)
 
     const rows = await this.deps.retrieval.bm25({
       query,
@@ -267,11 +376,12 @@ export class KnowledgeService {
 
   async knowledgeBaseStats(kbId: string): Promise<KnowledgeBaseStats> {
     await this.assertKbExists(kbId)
-    const [documents, deleted, chunks, indexVersions] = await Promise.all([
+    const [documents, deleted, chunks, indexVersions, readyAgg] = await Promise.all([
       this.countRow(this.docTable, 'knowledge_base_id = $1 AND deleted_at IS NULL', [kbId]),
       this.countRow(this.docTable, 'knowledge_base_id = $1 AND deleted_at IS NOT NULL', [kbId]),
       this.activeManifestChunkCount('c.knowledge_base_id = $1', [kbId]),
-      this.listIndexVersions(kbId)
+      this.listIndexVersions(kbId),
+      this.readyDocChunkAggregate(kbId)
     ])
     // 状态桶只统计未删除文档，否则软删除文档会把「就绪」计数虚高。
     const buckets = await this.statusBuckets(this.docTable, 'knowledge_base_id = $1 AND deleted_at IS NULL', [kbId])
@@ -281,7 +391,9 @@ export class KnowledgeService {
       chunkCount: chunks,
       indexVersionCount: indexVersions.length,
       documents: { ...buckets, deleted },
-      indexVersions
+      indexVersions,
+      averageChunks: readyAgg.docs === 0 ? null : round1(readyAgg.chunks / readyAgg.docs),
+      readyPercent: documents === 0 ? null : round1((buckets.indexed / documents) * 100)
     }
   }
 
@@ -294,6 +406,29 @@ export class KnowledgeService {
   private async assertKbExists(kbId: string): Promise<void> {
     const result = await this.deps.pool.query(`SELECT id FROM ${this.kbTable} WHERE id = $1 AND status <> 'deleted'`, [kbId])
     if (result.rows.length === 0) throw new KnowledgeNotFoundError()
+  }
+
+  /** ready 文档在其当前 manifest 下的 chunk 总数与文档数；无 ready 文档时平均值为 null。 */
+  private async readyDocChunkAggregate(kbId: string): Promise<{ docs: number; chunks: number }> {
+    const result = await this.deps.pool.query(
+      `SELECT count(DISTINCT d.id)::int AS docs, count(c.id)::int AS chunks
+         FROM ${this.docTable} d
+         LEFT JOIN ${this.chunkTable} c
+           ON c.document_id = d.id
+          AND c.revision_id = d.active_revision_id
+          AND c.index_version_id = COALESCE(
+            (SELECT kb.current_index_version_id FROM ${this.kbTable} kb
+              WHERE kb.id = d.knowledge_base_id),
+            (SELECT iv.id FROM ${this.ivTable} iv
+              WHERE iv.knowledge_base_id = d.knowledge_base_id
+              ORDER BY iv.created_at DESC, iv.id DESC
+              LIMIT 1)
+          )
+        WHERE d.knowledge_base_id = $1 AND d.deleted_at IS NULL AND d.status = 'indexed'`,
+      [kbId]
+    )
+    const row = result.rows[0] as Record<string, unknown>
+    return { docs: Number(row.docs), chunks: Number(row.chunks) }
   }
 
   private async countRow(table: string, where: string, params: string[] = []): Promise<number> {
@@ -314,11 +449,12 @@ export class KnowledgeService {
         WHERE kb.status <> 'deleted'
           AND d.deleted_at IS NULL
           AND c.revision_id = d.active_revision_id
-          AND c.index_version_id = (
-            SELECT iv.id FROM ${this.ivTable} iv
-             WHERE iv.knowledge_base_id = c.knowledge_base_id
-             ORDER BY iv.created_at DESC, iv.id DESC
-             LIMIT 1
+          AND c.index_version_id = COALESCE(
+            kb.current_index_version_id,
+            (SELECT iv.id FROM ${this.ivTable} iv
+              WHERE iv.knowledge_base_id = c.knowledge_base_id
+              ORDER BY iv.created_at DESC, iv.id DESC
+              LIMIT 1)
           )
           AND ${where}`,
       params
@@ -366,12 +502,17 @@ function iso(value: unknown): string {
   return value instanceof Date ? value.toISOString() : String(value)
 }
 
+function round1(value: number): number {
+  return Math.round(value * 10) / 10
+}
+
 function mapKbSummary(row: Record<string, unknown>): KnowledgeBaseSummary {
   return {
     id: String(row.id),
     name: String(row.name),
     description: (row.description as string | null) ?? null,
     status: String(row.status),
+    currentIndexVersionId: (row.current_index_version_id as string | null) ?? null,
     createdAt: iso(row.created_at),
     updatedAt: iso(row.updated_at)
   }

@@ -19,6 +19,9 @@ function recordingPool() {
       if (sql.includes('count(*)::int AS n')) {
         return { rows: [{ n: 0 }] }
       }
+      if (sql.includes('AS docs')) {
+        return { rows: [{ docs: 0, chunks: 0 }] }
+      }
       return { rows: [] }
     }
   }
@@ -34,7 +37,7 @@ describe('KNOWLEDGE-ORDER-001 列表排序稳定', () => {
 
     const kbSql = queries[0]
     expect(kbSql).toBeDefined()
-    expect(kbSql).toMatch(/ORDER BY created_at, id/)
+    expect(kbSql).toMatch(/ORDER BY (?:kb\.)?created_at, (?:kb\.)?id/)
   })
 
   it('文档列表在相同创建时间下用 id 兜底排序', async () => {

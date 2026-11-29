@@ -28,6 +28,9 @@ CREATE TABLE IF NOT EXISTS kore.knowledge_bases (
 -- 既有库补列：CREATE TABLE IF NOT EXISTS 不会修改已存在的表。
 ALTER TABLE kore.knowledge_bases ADD COLUMN IF NOT EXISTS description varchar(500);
 
+-- KB 当前生效的索引版本指针；构建成功才切换，历史 run 仍读其绑定的 manifest（02 §6.2）。
+ALTER TABLE kore.knowledge_bases ADD COLUMN IF NOT EXISTS current_index_version_id uuid;
+
 CREATE TABLE IF NOT EXISTS kore.knowledge_document_revisions (
   id uuid PRIMARY KEY,
   document_id uuid NOT NULL,
@@ -67,6 +70,24 @@ CREATE TABLE IF NOT EXISTS kore.index_versions (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
+-- 不可变 manifest：每个 IndexVersion 固定引用每个文档当时的 revision，不被后续重建回写。
+CREATE TABLE IF NOT EXISTS kore.index_version_items (
+  index_version_id uuid NOT NULL REFERENCES kore.index_versions(id),
+  document_id uuid NOT NULL REFERENCES kore.knowledge_documents(id),
+  revision_id uuid NOT NULL REFERENCES kore.knowledge_document_revisions(id),
+  PRIMARY KEY (index_version_id, document_id)
+);
+
+-- 回填：无指针的 KB 指向最近创建的版本；manifest 按该版本现有 chunks 去重推导。
+UPDATE kore.knowledge_bases kb
+   SET current_index_version_id = latest.id
+  FROM (
+    SELECT DISTINCT ON (knowledge_base_id) knowledge_base_id, id
+      FROM kore.index_versions
+     ORDER BY knowledge_base_id, created_at DESC, id DESC
+  ) latest
+ WHERE kb.id = latest.knowledge_base_id AND kb.current_index_version_id IS NULL;
+
 CREATE TABLE IF NOT EXISTS kore.knowledge_chunks (
   id uuid PRIMARY KEY,
   document_id uuid NOT NULL REFERENCES kore.knowledge_documents(id),
@@ -81,6 +102,8 @@ CREATE TABLE IF NOT EXISTS kore.knowledge_chunks (
   document_role varchar(50),
   tags jsonb NOT NULL DEFAULT '[]'::jsonb,
   bm25_score double precision,
+  -- 文档内分块顺序；游标分页按 (sequence, id) 稳定推进，跨页不缺不重。
+  sequence integer NOT NULL DEFAULT 0,
   -- 维度对齐当前真实 embedding 模型（1024）；模型维度漂移时由 reconcileEmbeddingDimension 按配置重建。
   embedding vector(1024),
   created_at timestamptz NOT NULL DEFAULT now()
@@ -96,6 +119,14 @@ CREATE INDEX IF NOT EXISTS knowledge_chunks_bm25_idx ON kore.knowledge_chunks
     content,
     section_path
   ) WITH (key_field = 'id', search_tokenizer = 'chinese_compatible');
+
+ALTER TABLE kore.knowledge_chunks ADD COLUMN IF NOT EXISTS sequence integer NOT NULL DEFAULT 0;
+
+-- 回填放在 knowledge_chunks 建表之后：空库首次执行时该表此前尚不存在。
+INSERT INTO kore.index_version_items (index_version_id, document_id, revision_id)
+SELECT DISTINCT c.index_version_id, c.document_id, c.revision_id
+  FROM kore.knowledge_chunks c
+ON CONFLICT DO NOTHING;
 
 -- 向量 HNSW 预留：本期 embedding 恒 NULL，部分索引不收录任何行；待真实 embedding provider 落地后启用。
 CREATE INDEX IF NOT EXISTS knowledge_chunks_embedding_hnsw_idx ON kore.knowledge_chunks

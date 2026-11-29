@@ -31,6 +31,8 @@ const KB_SEARCH = /^\/api\/knowledge-bases\/(?<kbId>[^/]+)\/search$/
 const KB_DOCUMENT_ITEM = /^\/api\/knowledge-bases\/(?<kbId>[^/]+)\/documents\/(?<documentId>[^/]+)$/
 const KB_DOCUMENT_RESTORE =
   /^\/api\/knowledge-bases\/(?<kbId>[^/]+)\/documents\/(?<documentId>[^/]+)\/restore$/
+const KB_DOCUMENT_CHUNKS =
+  /^\/api\/knowledge-bases\/(?<kbId>[^/]+)\/documents\/(?<documentId>[^/]+)\/chunks$/
 const KB_INDEX_VERSIONS = /^\/api\/knowledge-bases\/(?<kbId>[^/]+)\/index-versions$/
 
 /**
@@ -281,6 +283,17 @@ async function dispatchKnowledge(
     return knowledge.restoreDocument(
       documentRestoreMatch.groups?.kbId ?? '',
       documentRestoreMatch.groups?.documentId ?? ''
+    )
+  }
+
+  const documentChunksMatch = KB_DOCUMENT_CHUNKS.exec(path)
+  if (req.method === 'POST' && documentChunksMatch !== null) {
+    const body = await readBody(req)
+    if (body === undefined) return writeBadRequest('请求体不是合法 JSON')
+    return knowledge.documentChunks(
+      documentChunksMatch.groups?.kbId ?? '',
+      documentChunksMatch.groups?.documentId ?? '',
+      body as never
     )
   }
 
