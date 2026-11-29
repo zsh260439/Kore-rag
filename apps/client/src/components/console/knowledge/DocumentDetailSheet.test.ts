@@ -24,8 +24,28 @@ const firstPage = {
   currentIndexVersionId: 'iv1',
   totalChunks: 2,
   nextCursor: '0:c1',
+  originalText: '温控\n冷藏车厢保持 2-8 摄氏度',
+  documentFacts: {
+    fileName: '冷链规范.md',
+    fileType: 'md',
+    fileSizeBytes: null,
+    updatedAt: '2026-11-21T00:00:00.000Z',
+    contentHash: 'abc123'
+  },
   chunks: [
-    { id: 'c1', sequence: 0, page: 2, section: '温控', content: '冷藏车厢保持 2-8 摄氏度', tokenCount: null }
+    {
+      id: 'c1',
+      sequence: 0,
+      page: 2,
+      section: '温控',
+      primaryTitle: '冷链规范',
+      blockTypes: 'paragraph',
+      content: '冷藏车厢保持 2-8 摄氏度',
+      charCount: 12,
+      tokenCount: null,
+      contentHash: 'def456',
+      sourceKind: 'eval'
+    }
   ]
 }
 
@@ -35,8 +55,28 @@ const secondPage = {
   currentIndexVersionId: 'iv1',
   totalChunks: 2,
   nextCursor: null,
+  originalText: '温控\n冷藏车厢保持 2-8 摄氏度\n\n异常放行需双人复核',
+  documentFacts: {
+    fileName: '冷链规范.md',
+    fileType: 'md',
+    fileSizeBytes: null,
+    updatedAt: '2026-11-21T00:00:00.000Z',
+    contentHash: 'abc123'
+  },
   chunks: [
-    { id: 'c2', sequence: 1, page: null, section: null, content: '异常放行需双人复核', tokenCount: null }
+    {
+      id: 'c2',
+      sequence: 1,
+      page: null,
+      section: null,
+      primaryTitle: '冷链规范',
+      blockTypes: null,
+      content: '异常放行需双人复核',
+      charCount: 8,
+      tokenCount: null,
+      contentHash: 'aaa111',
+      sourceKind: 'eval'
+    }
   ]
 }
 
@@ -98,6 +138,14 @@ describe('DOCCHUNK-001 文档详情分块', () => {
       currentIndexVersionId: 'iv1',
       totalChunks: 0,
       nextCursor: null,
+      originalText: '',
+      documentFacts: {
+        fileName: '冷链规范.md',
+        fileType: 'md',
+        fileSizeBytes: null,
+        updatedAt: '2026-11-21T00:00:00.000Z',
+        contentHash: null
+      },
       chunks: []
     })
     const wrapper = mountSheet()
@@ -105,6 +153,21 @@ describe('DOCCHUNK-001 文档详情分块', () => {
 
     expect(wrapper.text()).toContain('暂无分块')
     expect(wrapper.find('.chunk').exists()).toBe(false)
+  })
+
+  it('原文档页签展示文件信息与解析文本', async () => {
+    api.fetchDocumentChunks.mockResolvedValueOnce(firstPage)
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    const tabs = wrapper.findAll('button[role="tab"]')
+    await tabs[1].trigger('click')
+
+    expect(wrapper.text()).toContain('文件名称')
+    expect(wrapper.text()).toContain('冷链规范.md')
+    expect(wrapper.text()).toContain('内容指纹')
+    expect(wrapper.text()).toContain('abc123')
+    expect(wrapper.get('.orig-text').text()).toContain('冷藏车厢保持 2-8 摄氏度')
   })
 
   it('加载更多失败保留已加载分块并提示原因', async () => {

@@ -143,8 +143,13 @@ export interface KnowledgeDocumentChunk {
   sequence: number
   page: number | null
   section: string | null
+  primaryTitle: string | null
+  blockTypes: string | null
   content: string
+  charCount: number
   tokenCount: number | null
+  contentHash: string | null
+  sourceKind: string | null
 }
 
 /** 文档详情：当前 manifest 下的分块分页与文档元信息。 */
@@ -154,4 +159,13 @@ export interface KnowledgeDocumentChunks {
   chunks: KnowledgeDocumentChunk[]
   totalChunks: number
   nextCursor: string | null
+  /** 按当前 manifest 顺序拼接的解析文本，供「原文档」视图只读预览。 */
+  originalText: string
+  documentFacts: {
+    fileName: string
+    fileType: string | null
+    fileSizeBytes: number | null
+    updatedAt: string
+    contentHash: string | null
+  }
 }

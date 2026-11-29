@@ -97,8 +97,14 @@ CREATE TABLE IF NOT EXISTS kore.knowledge_chunks (
   document_name varchar(255),
   ext varchar(50),
   page integer,
+  primary_title varchar(255),
   section_path text,
+  block_types text,
   content text NOT NULL,
+  char_count integer NOT NULL DEFAULT 0,
+  token_count integer,
+  content_hash varchar(64),
+  source_kind varchar(50),
   document_role varchar(50),
   tags jsonb NOT NULL DEFAULT '[]'::jsonb,
   bm25_score double precision,
@@ -121,6 +127,12 @@ CREATE INDEX IF NOT EXISTS knowledge_chunks_bm25_idx ON kore.knowledge_chunks
   ) WITH (key_field = 'id', search_tokenizer = 'chinese_compatible');
 
 ALTER TABLE kore.knowledge_chunks ADD COLUMN IF NOT EXISTS sequence integer NOT NULL DEFAULT 0;
+ALTER TABLE kore.knowledge_chunks ADD COLUMN IF NOT EXISTS primary_title varchar(255);
+ALTER TABLE kore.knowledge_chunks ADD COLUMN IF NOT EXISTS block_types text;
+ALTER TABLE kore.knowledge_chunks ADD COLUMN IF NOT EXISTS char_count integer NOT NULL DEFAULT 0;
+ALTER TABLE kore.knowledge_chunks ADD COLUMN IF NOT EXISTS token_count integer;
+ALTER TABLE kore.knowledge_chunks ADD COLUMN IF NOT EXISTS content_hash varchar(64);
+ALTER TABLE kore.knowledge_chunks ADD COLUMN IF NOT EXISTS source_kind varchar(50);
 
 -- 回填放在 knowledge_chunks 建表之后：空库首次执行时该表此前尚不存在。
 INSERT INTO kore.index_version_items (index_version_id, document_id, revision_id)
