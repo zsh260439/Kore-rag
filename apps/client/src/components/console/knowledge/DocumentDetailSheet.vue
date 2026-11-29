@@ -84,6 +84,7 @@
             <div class="kv"><span>向量模型</span><b>—</b></div>
             <div class="kv"><span>距离度量</span><b>cosine</b></div>
           </div>
+          <p v-if="notice" class="err">{{ notice }}</p>
         </div>
         <div v-else-if="activeView === 'original'" class="orig">
           <aside class="orig-meta">
@@ -109,9 +110,9 @@
               <b>正在加载原文档</b>
               <p>读取原文件与文档信息</p>
             </div>
-            <VueOfficeDocx v-else-if="isDocx" :src="fileUrl(false)" class="docx" />
+            <VueOfficeDocx v-else-if="isDocx && fileAvailable" :src="fileUrl(false)" class="docx" />
             <iframe
-              v-else-if="previewable"
+              v-else-if="previewable && fileAvailable"
               :src="fileUrl(false)"
               :title="`${document.name} 原文预览`"
             ></iframe>
@@ -350,17 +351,19 @@ async function exportChunksJson() {
   exporting.value = true
   const all: KnowledgeDocumentChunk[] = []
   let cursor: string | null = null
+  let aborted = false
   do {
     const page = await fetchDocumentChunks(props.kbId, props.document.id, cursor, 100)
     if (!page.ok) {
       notice.value = page.message
+      aborted = true
       break
     }
     all.push(...page.chunks)
     cursor = page.nextCursor
   } while (cursor !== null)
   exporting.value = false
-  if (all.length === 0) return
+  if (aborted || all.length === 0) return
   const blob = new Blob([JSON.stringify(all, null, 2)], { type: 'application/json' })
   const url = URL.createObjectURL(blob)
   const anchor = document.createElement('a')

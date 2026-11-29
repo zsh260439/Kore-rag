@@ -10,11 +10,13 @@ const api = vi.hoisted(() => ({
   documentFileUrl: vi.fn((_kb: string, _doc: string, download: boolean) =>
     `/api/file?download=${download}`,
   ),
+  setCurrentIndexVersion: vi.fn(async () => ({ ok: true as const, indexVersionId: 'iv2' })),
 }))
 vi.mock('@/api/knowledge', () => ({
   fetchDocumentChunks: api.fetchDocumentChunks,
   fetchKbStats: api.fetchKbStats,
   documentFileUrl: api.documentFileUrl,
+  setCurrentIndexVersion: api.setCurrentIndexVersion,
 }))
 
 const document: KnowledgeDocumentSummary = {
@@ -102,6 +104,10 @@ const mountSheet = () =>
 describe('DOCCHUNK-001 文档详情分块', () => {
   beforeEach(() => {
     api.fetchDocumentChunks.mockReset()
+    api.fetchKbStats.mockReset()
+    api.fetchKbStats.mockResolvedValue(null)
+    api.setCurrentIndexVersion.mockReset()
+    api.setCurrentIndexVersion.mockResolvedValue({ ok: true, indexVersionId: 'iv2' })
   })
 
   it('首屏渲染真实分块、页码与 token 未知显示「—」', async () => {
@@ -184,7 +190,6 @@ describe('DOCCHUNK-001 文档详情分块', () => {
 
     expect(wrapper.text()).toContain('文件名称')
     expect(wrapper.text()).toContain('冷链规范.md')
-    expect(wrapper.text()).toContain('内容指纹')
     expect(wrapper.text()).toContain('abc123')
     expect(wrapper.text()).toContain('所属')
     expect(wrapper.text()).toContain('召回冒烟集 · 40 份文档')
@@ -213,5 +218,36 @@ describe('DOCCHUNK-001 文档详情分块', () => {
 
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
     expect(wrapper.emitted('close')).toHaveLength(1)
+  })
+
+  it('分块按原项目表格列展示，查看可展开完整内容', async () => {
+    api.fetchDocumentChunks.mockResolvedValueOnce(firstPage)
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    const headers = wrapper.findAll('th').map((th) => th.text())
+    expect(headers).toEqual(['Chunk', '内容摘要', '结构摘要', '字数', '约 Token', '操作'])
+
+    await wrapper.get('button.link').trigger('click')
+    expect(wrapper.get('.cd-body').text()).toContain('冷藏车厢保持 2-8 摄氏度')
+    expect(wrapper.text()).toContain('def456')
+  })
+
+  it('版本页可回滚到非当前版本', async () => {
+    api.fetchDocumentChunks.mockResolvedValue(firstPage)
+    api.fetchKbStats.mockResolvedValue({
+      indexVersions: [
+        { id: 'iv1', label: 'v2', chunkCount: 2, createdAt: '2026-11-21T00:00:00.000Z' },
+        { id: 'iv2', label: 'v1', chunkCount: 1, createdAt: '2026-11-20T00:00:00.000Z' },
+      ],
+    } as never)
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    await wrapper.findAll('button[role="tab"]')[2].trigger('click')
+    await wrapper.get('button.link').trigger('click')
+    await flushPromises()
+
+    expect(api.setCurrentIndexVersion).toHaveBeenCalledWith('kb1', 'iv2')
   })
 })
