@@ -48,11 +48,15 @@
             <div><dt>文件名称</dt><dd :title="document.name">{{ document.name }}</dd></div>
             <div><dt>文件类型</dt><dd>{{ extLabel }}</dd></div>
             <div><dt>文件大小</dt><dd>{{ fileSizeLabel }}</dd></div>
-            <div><dt>更新时间</dt><dd>{{ document.updatedAt }}</dd></div>
+            <div><dt>更新时间</dt><dd>{{ formatDateTime(document.updatedAt) }}</dd></div>
             <div><dt>内容指纹</dt><dd :title="contentHash ?? ''">{{ contentHash ?? '—' }}</dd></div>
           </dl>
           <div class="orig-body">
-            <pre v-if="originalText !== ''" class="orig-text">{{ originalText }}</pre>
+            <div v-if="loading" class="empty">
+              <b>正在加载解析文本</b>
+              <p>读取当前索引版本下的原文</p>
+            </div>
+            <pre v-else-if="originalText !== ''" class="orig-text">{{ originalText }}</pre>
             <div v-else class="empty"><b>暂无解析文本</b><p>当前 manifest 下没有可预览的原文</p></div>
           </div>
         </div>
@@ -112,7 +116,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { KnowledgeDocumentChunk, KnowledgeDocumentSummary } from '@kore/share-type'
 import { fetchDocumentChunks } from '@/api/knowledge'
-import { formatCount } from './kb-mappers'
+import { formatCount, formatDateTime } from './kb-mappers'
 
 const props = defineProps<{
   kbId: string
