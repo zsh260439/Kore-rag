@@ -4,25 +4,20 @@ import { SettingsService } from './settings.service.js'
 
 /**
  * 设置 HTTP 控制器：入口只校验一次，内部靠类型流转。
- * 只有 SettingValidationError 映射 400；DB / 装配故障照常上抛，由适配器回 500。
+ * 只有发布请求的 SettingValidationError 映射 400；读路径不接客户端输入，
+ * 库内数据非法与 DB 故障一样照常上抛，由适配器回 500。
  */
 export class SettingsController {
   constructor(private readonly service: SettingsService) {}
 
   async read(kbId: string | undefined): Promise<HttpResponse> {
-    try {
-      return ok(await this.service.readState(kbId ?? null))
-    } catch (error) {
-      if (error instanceof SettingValidationError) return invalid(error.message)
-      throw error
-    }
+    return ok(await this.service.readState(kbId ?? null))
   }
 
   async publish(kbId: string | undefined, body: unknown): Promise<HttpResponse> {
     if (!isValuesBody(body)) return invalid('请求体必须包含 values 对象')
     try {
-      // 边界断言：body 形状已在上一行校验，值类型交给 normalizeRuntimeSettings 统一收敛。
-      return ok(await this.service.publish(kbId ?? null, body.values as never), 201)
+      return ok(await this.service.publish(kbId ?? null, body.values), 201)
     } catch (error) {
       if (error instanceof SettingValidationError) return invalid(error.message)
       throw error

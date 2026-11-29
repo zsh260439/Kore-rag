@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { Server } from 'node:http'
 import { Pool, type PoolClient } from 'pg'
 import { DEFAULT_PG_URL } from '../src/modules/retrieval/pg/kore-constants.js'
@@ -35,6 +35,11 @@ beforeAll(async () => {
   const address = server.address()
   if (address === null || typeof address === 'string') throw new Error('测试端口未分配')
   baseUrl = `http://127.0.0.1:${address.port}`
+})
+
+/** 每条用例从空库开始：清空版本行，不依赖前一条用例发布的配置。 */
+beforeEach(async () => {
+  await pool.query(`DELETE FROM ${TEST_SCHEMA}.runtime_settings_versions`)
 })
 
 afterAll(async () => {
@@ -90,6 +95,13 @@ describe('SETTINGS-HTTP-001 读取与发布', () => {
 
   it('单库 PUT 只落差异项，GET 返回合并后的有效值与 override', async () => {
     const kbId = '10000000-0000-4000-8000-0000000000aa'
+    const base = (await fetch(`${baseUrl}/api/settings`).then((res) => res.json())) as Record<
+      string,
+      any
+    >
+    await putJson('/api/settings', {
+      values: { ...base.values, 'retrieval.workspaceTopK': 7 }
+    })
     const current = (await fetch(`${baseUrl}/api/settings?kbId=${kbId}`).then((res) =>
       res.json(),
     )) as Record<string, any>

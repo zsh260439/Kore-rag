@@ -1,28 +1,35 @@
 import {
   RUNTIME_SETTING_FIELDS,
   countRuntimeOverrides,
+  normalizeFieldValue,
   type RuntimeSettingField,
   type RuntimeSettingValue,
+  type RuntimeSettingsScope,
   type RuntimeSettingsState,
   type RuntimeSettingsValues,
 } from '@kore/share-type'
 
-export type SettingsScope = 'global' | 'kb'
-
 export interface ScopeOption {
-  id: SettingsScope
+  id: RuntimeSettingsScope
   label: string
 }
 
-/** 作用范围切换：全局默认 / 单库覆盖（与基准 .seg 两项一一对应）。 */
-export const SCOPE_OPTIONS: ScopeOption[] = [
-  { id: 'global', label: '全局默认' },
-  { id: 'kb', label: '单库覆盖' },
-]
+/** 作用域文案唯一来源；选项顺序与文案都从这里派生，不另写一份。 */
+const SCOPE_LABELS: Record<RuntimeSettingsScope, string> = {
+  global: '全局默认',
+  kb: '单库覆盖',
+}
 
-/** 作用域 id → 中文文案；未知值回退全局默认，不编造标签。 */
-export function scopeLabelOf(scope: SettingsScope): string {
-  return SCOPE_OPTIONS.find((option) => option.id === scope)?.label ?? SCOPE_OPTIONS[0].label
+const SCOPE_ORDER: RuntimeSettingsScope[] = ['global', 'kb']
+
+/** 作用范围切换：全局默认 / 单库覆盖（与基准 .seg 两项一一对应）。 */
+export const SCOPE_OPTIONS: ScopeOption[] = SCOPE_ORDER.map((id) => ({
+  id,
+  label: SCOPE_LABELS[id],
+}))
+
+export function scopeLabelOf(scope: RuntimeSettingsScope): string {
+  return SCOPE_LABELS[scope]
 }
 
 export type SettingsDraft = Record<string, string | boolean>
@@ -56,24 +63,30 @@ export function fromSettingsDraft(draft: SettingsDraft): RuntimeSettingsValues {
     RUNTIME_SETTING_FIELDS.map((field) => {
       const value = draft[field.key]
       if (field.type === 'bool') return [field.key, value === true]
-      if (field.type === 'text' || field.type === 'select') {
-        return [field.key, String(value ?? field.defaultValue).trim()]
+      if (isNumericField(field)) {
+        return [field.key, Number(clampDraftValue(field, String(value ?? '')))]
       }
-      return [field.key, Number(clampDraftValue(field, String(value ?? '')))]
+      return [field.key, String(value ?? field.defaultValue).trim()]
     }),
   )
 }
 
-export function clampDraftValue(field: RuntimeSettingField, raw: string): string {
+export type RuntimeNumericSettingField = RuntimeSettingField & { type: 'int' | 'float' }
+
+/** 数值字段收窄：夹紧与取整只对 int/float 成立，文本与枚举走 trim 分支。 */
+export function isNumericField(field: RuntimeSettingField): field is RuntimeNumericSettingField {
+  return field.type === 'int' || field.type === 'float'
+}
+
+export function clampDraftValue(field: RuntimeNumericSettingField, raw: string): string {
   const text = raw.trim()
   if (text === '') return String(field.defaultValue)
   const numeric = Number(text)
   if (!Number.isFinite(numeric)) return String(field.defaultValue)
 
+  // 收敛规则只有 share-type 一份：这里只负责把输入夹进范围，取整与精度仍走 normalizeFieldValue。
   const bounded = Math.min(Math.max(numeric, field.min ?? numeric), field.max ?? numeric)
-  if (field.type === 'int') return String(Math.round(bounded))
-  const decimals = field.step === undefined ? 2 : String(field.step).split('.')[1]?.length ?? 0
-  return String(Number(bounded.toFixed(decimals)))
+  return String(normalizeFieldValue(field, bounded))
 }
 
 export function diffSettings(

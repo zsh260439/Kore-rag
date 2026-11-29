@@ -13,6 +13,15 @@ import {
   normalizeRuntimeSettings
 } from '@kore/share-type'
 import { toRetrievalConfig } from '../src/modules/settings/internal/to-retrieval-config.js'
+import { RetrievalService } from '../src/modules/retrieval/retrieval.service.js'
+import { RagRunExecutor } from '../src/modules/runs/rag-run-executor.js'
+import { createFixedPlan } from '../src/modules/query/fixed-plan.js'
+import { rewriteOnce } from '../src/modules/query/rewrite.service.js'
+import { createPort } from './fixtures/retrieval-port.js'
+import { CORPUS } from './fixtures/corpus.js'
+import { createGenerator } from './fixtures/generator.js'
+import { createClock } from './fixtures/clock.js'
+import { makeSnapshot } from './fixtures/snapshot.js'
 
 describe('SETTINGS-SCHEMA-001 v4 四组 21 项字段', () => {
   it('分组顺序与字段数量对齐 v4 §4.2：5 / 6 / 6 / 4', () => {
@@ -178,5 +187,24 @@ describe('SETTINGS-RUNTIME-005 设置映射到检索执行', () => {
     )
     expect(config.finalK).toBe(12)
     expect(config.maxCandidateLimit).toBeLessThanOrEqual(120)
+  })
+
+  it('CFG-04：预览候选数与真实 run 的 candidateLimit 一致', async () => {
+    for (const topK of [1, 4, 12]) {
+      const values = normalizeRuntimeSettings({ 'retrieval.workspaceTopK': topK })
+      const clock = createClock()
+      const executor = new RagRunExecutor({
+        retrieval: new RetrievalService(createPort(CORPUS), { nowMs: () => clock.nowMs() }),
+        generator: createGenerator(['ok[1]']),
+        planner: (input, rewritten) => createFixedPlan(input, rewritten),
+        rewrite: rewriteOnce,
+        config: toRetrievalConfig(values),
+        now: () => clock.now(),
+        nowMs: () => clock.nowMs()
+      })
+
+      const execution = await executor.execute(makeSnapshot(), new AbortController().signal)
+      expect(execution.payload.retrieval.candidateLimit).toBe(candidateLimitOf(values))
+    }
   })
 })

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { Pool, type PoolClient } from 'pg'
 import { DEFAULT_PG_URL } from '../src/modules/retrieval/pg/kore-constants.js'
 import { createSettingsModule } from '../src/modules/settings/settings.module.js'
@@ -26,9 +26,13 @@ beforeAll(async () => {
   pool = new Pool({ connectionString: CONNECTION_STRING, max: 2 })
   lock = await pool.connect()
   await lock.query('SELECT pg_advisory_lock($1)', [73_410_002])
-  await pool.query(`DROP SCHEMA IF EXISTS ${TEST_SCHEMA} CASCADE`)
   const module = createSettingsModule({ pool, schema: TEST_SCHEMA })
   service = module.service
+})
+
+/** 每条用例自带基线：清空本 schema 的版本行，避免依赖上一条用例的发布结果。 */
+beforeEach(async () => {
+  await pool.query(`DROP SCHEMA IF EXISTS ${TEST_SCHEMA} CASCADE`)
   await service.ensureSchema()
 })
 
@@ -73,10 +77,7 @@ describe('SETTINGS-SERVICE-001 全局与单库配置版本', () => {
 
   it('单库 override 只保存差异项，未覆盖字段继承全局', async () => {
     const kbId = '10000000-0000-4000-8000-000000000001'
-    await pool.query(
-      `DELETE FROM ${TEST_SCHEMA}.runtime_settings_versions WHERE scope = $1`,
-      [kbId]
-    )
+    await service.publish(null, { ...(await service.readState(null)).values, 'retrieval.workspaceTopK': 6 })
     const saved = await service.publish(kbId, {
       ...(await service.readState(kbId)).values,
       'chunk.parser': 'pdf'
@@ -88,6 +89,7 @@ describe('SETTINGS-SERVICE-001 全局与单库配置版本', () => {
   })
 
   it('越界值在发布入口被拒绝，不写入新版本', async () => {
+    await service.publish(null, { ...(await service.readState(null)).values, 'retrieval.workspaceTopK': 6 })
     await expect(
       service.publish(null, {
         ...(await service.readState(null)).values,
@@ -98,6 +100,7 @@ describe('SETTINGS-SERVICE-001 全局与单库配置版本', () => {
   })
 
   it('已发布配置能转换为检索执行参数（topK / 上下文预算 / 权重）', async () => {
+    await service.publish(null, { ...(await service.readState(null)).values, 'retrieval.workspaceTopK': 6 })
     const state = await service.readState(null)
     const config = toRetrievalConfig(state.values)
     expect(config.finalK).toBe(6)
@@ -108,8 +111,7 @@ describe('SETTINGS-SERVICE-001 全局与单库配置版本', () => {
   })
 
   it('保存后下一次 run 使用新配置（finalK 进入计划）', async () => {
-    const before = await service.readState(null)
-    await service.publish(null, { ...before.values, 'retrieval.workspaceTopK': 9 })
+    await service.publish(null, { ...(await service.readState(null)).values, 'retrieval.workspaceTopK': 9 })
 
     const clock = createClock()
     const retrieval = new RetrievalService(createPort(CORPUS), { nowMs: () => clock.nowMs() })
@@ -118,7 +120,7 @@ describe('SETTINGS-SERVICE-001 全局与单库配置版本', () => {
       generator: createGenerator(['ok[1]']),
       planner: (input, rewritten) => createFixedPlan(input, rewritten),
       rewrite: rewriteOnce,
-      config: toRetrievalConfig(before.values),
+      config: toRetrievalConfig((await service.readState(null)).values),
       configProvider: async () => toRetrievalConfig((await service.readState(null)).values),
       now: () => clock.now(),
       nowMs: () => clock.nowMs()
@@ -132,26 +134,31 @@ describe('SETTINGS-SERVICE-001 全局与单库配置版本', () => {
   })
 
   it('并发发布同一作用域时串行分配版本号，不撞唯一索引', async () => {
-    const base = (await service.readState(null)).values
     const before = (await service.readState(null)).version
-    const results = await Promise.all(
-      [5, 6, 7].map((topK) => service.publish(null, { ...base, 'retrieval.workspaceTopK': topK }))
-    )
-    expect(results.every((result) => result.values['retrieval.workspaceTopK'] !== undefined)).toBe(
-      true
+    await Promise.all(
+      [5, 6, 7].map(async (topK) =>
+        service.publish(null, {
+          ...(await service.readState(null)).values,
+          'retrieval.workspaceTopK': topK
+        })
+      )
     )
 
     const rows = await pool.query(
-      `SELECT version, is_current FROM ${TEST_SCHEMA}.runtime_settings_versions
+      `SELECT version, values, is_current FROM ${TEST_SCHEMA}.runtime_settings_versions
         WHERE scope = 'global' ORDER BY version`
     )
-    const versions = (rows.rows as Array<{ version: number; is_current: boolean }>).map(
-      (row) => row.version
-    )
+    const all = rows.rows as Array<{
+      version: number
+      values: Record<string, unknown>
+      is_current: boolean
+    }>
+    const versions = all.map((row) => row.version)
     expect(versions).toHaveLength(before + 3)
     expect(versions.slice(-3)).toEqual([before + 1, before + 2, before + 3])
-    expect(
-      (rows.rows as Array<{ is_current: boolean }>).filter((row) => row.is_current),
-    ).toHaveLength(1)
+    expect(new Set(all.slice(-3).map((row) => row.values['retrieval.workspaceTopK']))).toEqual(
+      new Set([5, 6, 7])
+    )
+    expect(all.filter((row) => row.is_current)).toHaveLength(1)
   })
 })

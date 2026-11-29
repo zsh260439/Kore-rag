@@ -55,7 +55,7 @@ export class SettingsService {
 
   async publish(
     kbId: string | null,
-    values: RuntimeSettingsValues
+    values: Record<string, unknown>
   ): Promise<RuntimeSettingsState> {
     const scope = kbId ?? GLOBAL_SCOPE
     const global = await this.readScope(GLOBAL_SCOPE)

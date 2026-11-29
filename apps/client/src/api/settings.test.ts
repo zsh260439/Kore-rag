@@ -106,4 +106,17 @@ describe('SETTINGS-API-002 发布', () => {
     if (result.ok) throw new Error('unreachable')
     expect(result.code).toBe('NETWORK_ERROR')
   })
+
+  it('非 JSON 响应返回 PROVIDER_ERROR 并保留状态码，不抛异常', async () => {
+    stubFetch(async () => new Response('<html>502 Bad Gateway</html>', { status: 502 }))
+
+    const result = await saveSettings(null, DEFAULT_RUNTIME_SETTINGS)
+
+    expect(result).toEqual({
+      ok: false,
+      status: 502,
+      code: 'PROVIDER_ERROR',
+      message: '服务端响应不是合法 JSON',
+    })
+  })
 })

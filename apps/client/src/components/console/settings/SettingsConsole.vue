@@ -42,7 +42,9 @@
               :disabled="knowledgeBases.length === 0"
               @change="load"
             >
-              <option v-if="knowledgeBases.length === 0" value="">暂无知识库</option>
+              <option v-if="knowledgeBases.length === 0" value="">
+                {{ kbListFailed ? '知识库读取失败' : '暂无知识库' }}
+              </option>
               <option v-for="kb in knowledgeBases" :key="kb.id" :value="kb.id">{{ kb.name }}</option>
             </select>
           </div>
@@ -75,7 +77,28 @@
       >
         <div class="min-w-0">
           <div
-            v-if="scope === 'kb' && loaded !== null && kbId === ''"
+            v-if="scope === 'kb' && kbListFailed"
+            class="mt-3 flex flex-wrap items-center gap-3 rounded-r2 border border-line2 bg-panel px-3.5 py-2.5 text-[12px] text-ink4"
+            role="status"
+          >
+            知识库列表读取失败，单库覆盖暂不可编辑。
+            <button
+              type="button"
+              class="ml-auto h-6 rounded-[5px] px-2.5 text-[12px] font-medium text-accent hover:bg-soft"
+              @click="retryKnowledgeBases"
+            >
+              重新读取
+            </button>
+            <button
+              type="button"
+              class="h-6 rounded-[5px] px-2.5 text-[12px] font-medium text-accent hover:bg-soft"
+              @click="onScopeChange('global')"
+            >
+              回到全局
+            </button>
+          </div>
+          <div
+            v-else-if="scope === 'kb' && loaded !== null && kbId === ''"
             class="mt-3 flex flex-wrap items-center gap-3 rounded-r2 border border-line2 bg-panel px-3.5 py-2.5 text-[12px] text-ink4"
             role="status"
           >
@@ -89,16 +112,16 @@
             </button>
           </div>
           <div
-            v-else-if="scope === 'kb' && loaded !== null"
+            v-else-if="kbOverride !== null"
             class="mt-3 flex flex-wrap items-center gap-3 rounded-r2 border border-[rgba(23,107,117,0.18)] bg-soft px-3.5 py-2.5 text-[12px] text-ink2"
             role="status"
           >
             <span>
-              正在编辑 <b class="font-semibold text-ink">{{ currentKbName }}</b> 的覆盖值 ·
+              正在编辑 <b class="font-semibold text-ink">{{ kbOverride.name }}</b> 的覆盖值 ·
               {{
-                overrideCount === 0
+                kbOverride.count === 0
                   ? '尚未覆盖任何项，改动并保存后只对此库生效'
-                  : `已覆盖 ${overrideCount} / ${RUNTIME_SETTING_FIELDS.length} 项，其余继承全局默认`
+                  : `已覆盖 ${kbOverride.count} / ${RUNTIME_SETTING_FIELDS.length} 项，其余继承全局默认`
               }}
             </span>
             <button
@@ -165,10 +188,10 @@
             v-else-if="scope === 'kb' && kbId === ''"
             class="rounded-r4 border border-line bg-panel px-5 py-10 text-center text-[12.5px] text-ink4"
           >
-            选择知识库后可编辑该库的覆盖值。
+            {{ kbListFailed ? '知识库列表读取失败，无法编辑单库覆盖。' : '选择知识库后可编辑该库的覆盖值。' }}
           </div>
 
-          <template v-else-if="loaded !== null">
+          <template v-else-if="loaded !== null && !(scope === 'kb' && kbListFailed)">
             <section
               v-for="group in RUNTIME_SETTING_GROUPS"
               v-show="activeGroup === group.id"
@@ -234,6 +257,7 @@ import {
   contextBudgetOf,
   type KnowledgeBaseSummary,
   type RuntimeSettingField,
+  type RuntimeSettingsScope,
   type RuntimeSettingsState,
   type RuntimeSettingsValues,
 } from '@kore/share-type'
@@ -249,18 +273,19 @@ import {
   diffSettings,
   dirtyGroups as dirtyGroupsOf,
   fromSettingsDraft,
+  isNumericField,
   overrideCountOf,
   scopeLabelOf,
   toSettingsDraft,
   type SettingsDraft,
-  type SettingsScope,
 } from './settings-model'
 
 const { push } = useToast()
 
-const scope = ref<SettingsScope>('global')
+const scope = ref<RuntimeSettingsScope>('global')
 const kbId = ref('')
 const knowledgeBases = ref<KnowledgeBaseSummary[]>([])
+const kbListFailed = ref(false)
 const loaded = ref<RuntimeSettingsState | null>(null)
 const draft = ref<SettingsDraft>(toSettingsDraft(DEFAULT_RUNTIME_SETTINGS))
 const loading = ref(true)
@@ -275,21 +300,26 @@ const draftValues = computed<RuntimeSettingsValues>(() => fromSettingsDraft(draf
 const changes = computed(() => diffSettings(savedValues.value, draftValues.value))
 const dirty = computed(() => changes.value.length > 0)
 const dirtyGroups = computed(() => dirtyGroupsOf(savedValues.value, draftValues.value))
-const indexDirty = computed(() =>
-  changes.value.some((change) => change.group === 'chunking' || change.group === 'provider'),
-)
+/** CFG-06：只有切块/解析字段变化才需要重建；检索权重与模型地址不影响索引。 */
+const indexDirty = computed(() => changes.value.some((change) => change.group === 'chunking'))
 const candidateLimit = computed(() => candidateLimitOf(draftValues.value))
 const contextBudget = computed(() => contextBudgetOf(draftValues.value))
-const overrideCount = computed(() => (loaded.value === null ? 0 : overrideCountOf(loaded.value)))
 const activeFieldCount = computed(
   () => RUNTIME_SETTING_FIELDS.filter((field) => field.effect === 'active').length,
 )
 const currentKbName = computed(
   () => knowledgeBases.value.find((kb) => kb.id === kbId.value)?.name ?? '未选择知识库',
 )
+/** 单库横幅只在「已选库且读到配置」时出现，计数与名称一起从真实 state 算。 */
+const kbOverride = computed(() => {
+  const state = loaded.value
+  if (state === null || scope.value !== 'kb' || kbId.value === '') return null
+  return { name: currentKbName.value, count: overrideCountOf(state) }
+})
 const targetLabel = computed(() => (scope.value === 'global' ? '全局默认' : currentKbName.value))
 const canSave = computed(() => scope.value === 'global' || kbId.value !== '')
 const headerSub = computed(() => {
+  if (scope.value === 'kb' && kbListFailed.value) return '单库覆盖 · 知识库列表读取失败'
   if (scope.value === 'kb' && kbId.value === '') return '单库覆盖 · 暂无知识库'
   if (loaded.value === null) return '配置端点不可达'
   const stamp =
@@ -319,12 +349,18 @@ async function load() {
 
 async function loadKnowledgeBases() {
   const result = await fetchKnowledgeBases()
+  kbListFailed.value = !result.ok
   knowledgeBases.value = result.knowledgeBases
   kbId.value = result.knowledgeBases[0]?.id ?? ''
 }
 
-async function onScopeChange(value: string | number) {
-  scope.value = value as SettingsScope
+async function retryKnowledgeBases() {
+  await loadKnowledgeBases()
+  if (scope.value === 'kb' && kbId.value !== '') await load()
+}
+
+async function onScopeChange(value: RuntimeSettingsScope) {
+  scope.value = value
   if (scope.value === 'kb' && kbId.value === '') await loadKnowledgeBases()
   await load()
 }
@@ -335,14 +371,12 @@ function setDraft(field: RuntimeSettingField, raw: string) {
 }
 
 function commitField(field: RuntimeSettingField, raw: string) {
-  if (field.type === 'text' || field.type === 'select') {
-    draft.value = { ...draft.value, [field.key]: raw.trim() }
-    return
-  }
-  draft.value = { ...draft.value, [field.key]: clampDraftValue(field, raw) }
+  const value = isNumericField(field) ? clampDraftValue(field, raw) : raw.trim()
+  draft.value = { ...draft.value, [field.key]: value }
 }
 
 function stepField(field: RuntimeSettingField, direction: 1 | -1) {
+  saved.value = false
   const current = Number(draft.value[field.key])
   const base = Number.isFinite(current) ? current : Number(field.defaultValue)
   commitField(field, String(base + direction * (field.step ?? 1)))
@@ -354,16 +388,15 @@ function toggleField(field: RuntimeSettingField) {
 }
 
 function resetDraft() {
-  const state = loaded.value
-  if (state === null) return
+  if (loaded.value === null) return
   saved.value = false
-  draft.value = toSettingsDraft(state.values)
+  draft.value = toSettingsDraft(DEFAULT_RUNTIME_SETTINGS)
 }
 
 function isOverridden(field: RuntimeSettingField): boolean {
   const state = loaded.value
   if (state === null || scope.value !== 'kb' || state.override === null) return false
-  return field.key in state.override && state.override[field.key] !== state.global[field.key]
+  return field.key in state.override
 }
 
 async function save() {

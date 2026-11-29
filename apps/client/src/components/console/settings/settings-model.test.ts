@@ -7,10 +7,10 @@ import {
   dirtyGroups,
   formatSettingValue,
   fromSettingsDraft,
+  isNumericField,
   overrideCountOf,
   scopeLabelOf,
   toSettingsDraft,
-  type SettingsScope,
 } from './settings-model'
 
 describe('SETTINGS-MODEL-001 作用域选项', () => {
@@ -20,10 +20,10 @@ describe('SETTINGS-MODEL-001 作用域选项', () => {
     expect(new Set(SCOPE_OPTIONS.map((option) => option.id)).size).toBe(2)
   })
 
-  it('scopeLabelOf 映射两个作用域文案，未知值回退全局默认', () => {
+  it('scopeLabelOf 与 SCOPE_OPTIONS 同源，两个作用域文案一一对应', () => {
     expect(scopeLabelOf('global')).toBe('全局默认')
     expect(scopeLabelOf('kb')).toBe('单库覆盖')
-    expect(scopeLabelOf('unknown' as SettingsScope)).toBe('全局默认')
+    for (const option of SCOPE_OPTIONS) expect(scopeLabelOf(option.id)).toBe(option.label)
   })
 })
 
@@ -72,12 +72,16 @@ describe('SETTINGS-MODEL-002 草稿与差异', () => {
 describe('SETTINGS-MODEL-003 数值收敛与展示', () => {
   it('整数越界夹紧、小数按 step 精度收敛，空值回落默认', () => {
     const topK = RUNTIME_SETTING_FIELD_MAP['retrieval.workspaceTopK']
+    if (!isNumericField(topK)) throw new Error('retrieval.workspaceTopK 必须是数值字段')
     expect(clampDraftValue(topK, '99')).toBe('12')
     expect(clampDraftValue(topK, '0')).toBe('1')
     expect(clampDraftValue(topK, '')).toBe('4')
 
     const bm25 = RUNTIME_SETTING_FIELD_MAP['retrieval.bm25Weight']
+    if (!isNumericField(bm25)) throw new Error('retrieval.bm25Weight 必须是数值字段')
     expect(clampDraftValue(bm25, '1.26')).toBe('1.3')
+
+    expect(isNumericField(RUNTIME_SETTING_FIELD_MAP['chunk.parser'])).toBe(false)
   })
 
   it('布尔与文本按字段类型展示', () => {
