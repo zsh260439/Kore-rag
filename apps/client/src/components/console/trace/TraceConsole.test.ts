@@ -485,6 +485,23 @@ describe('TRACE-EVAL-002 按评测 Case 定位 run', () => {
     wrapper.unmount()
   })
 
+  it('runId 精确命中同问题的旧 run，不按列表顺序选新 run', async () => {
+    const question = '同一问题出现了两次运行'
+    api.fetchRuns.mockResolvedValue({
+      ok: true,
+      runs: [run('run-new', question), run('run-eval', question)],
+      dropped: 0,
+    })
+    api.fetchRunDetail.mockResolvedValue({ ok: true, status: 'ok', payload: payload('run-eval') })
+
+    const wrapper = mountConsole({ evalContext: evalCase({ question, runId: 'run-eval' }) })
+    await flushPromises()
+
+    expect(api.fetchRunDetail).toHaveBeenCalledWith('run-eval')
+    expect(wrapper.find('[data-run-id="run-eval"]').attributes('aria-current')).toBe('true')
+    wrapper.unmount()
+  })
+
   it('没有匹配 run 时不退回无关 run，给出诚实空态', async () => {
     api.fetchRuns.mockResolvedValue({ ok: true, runs: [run('run-1', '第一问'), run('run-2', '第二问')], dropped: 0 })
     api.fetchRunDetail.mockResolvedValue({ ok: true, status: 'ok', payload: payload('run-1') })
@@ -540,6 +557,35 @@ describe('TRACE-EVAL-002 按评测 Case 定位 run', () => {
     expect(wrapper.text()).toContain('暂无运行记录')
     expect(wrapper.text()).not.toContain('从左侧选择一条运行')
     expect(wrapper.text()).not.toContain('左侧列表仍可查看其它运行')
+    wrapper.unmount()
+  })
+
+  it('runId 不在列表时不退回同问题 run，给出诚实空态', async () => {
+    const question = '同一问题出现了两次运行'
+    api.fetchRuns.mockResolvedValue({ ok: true, runs: [run('run-new', question)], dropped: 0 })
+    api.fetchRunDetail.mockResolvedValue({ ok: true, status: 'ok', payload: payload('run-new') })
+
+    const wrapper = mountConsole({ evalContext: evalCase({ question, runId: 'run-missing' }) })
+    await flushPromises()
+
+    expect(api.fetchRunDetail).not.toHaveBeenCalled()
+    expect(wrapper.text()).toContain('没有找到该评测 Case 对应的运行')
+    wrapper.unmount()
+  })
+
+  it('切换 Case 到不存在的 runId 时清掉旧详情，避免把旧 run 冒充新 Case', async () => {
+    api.fetchRuns.mockResolvedValue({ ok: true, runs: [run('run-1', '第一问')], dropped: 0 })
+    api.fetchRunDetail.mockResolvedValue({ ok: true, status: 'ok', payload: payload('run-1') })
+
+    const wrapper = mountConsole()
+    await flushPromises()
+    expect(api.fetchRunDetail).toHaveBeenCalledWith('run-1')
+
+    await wrapper.setProps({ evalContext: evalCase({ question: '第一问', runId: 'run-missing' }) })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('没有找到该评测 Case 对应的运行')
+    expect(wrapper.find('.tr-id').exists()).toBe(false)
     wrapper.unmount()
   })
 
@@ -870,8 +916,8 @@ describe('TRACE-UI-009 命中片段与证据原文', () => {
     wrapper.unmount()
   })
 
-  it('知识库入口未接入时禁用「在文档中打开」并说明原因', async () => {
-    const wrapper = mountConsole()
+  it('「在文档中打开」携带真实 chunk 定位并交给父级', async () => {
+    const wrapper = mountConsole({ canOpenDocument: true })
     await flushPromises()
     await wrapper.findAll('.hit-row')[1].trigger('click')
     await flushPromises()
@@ -880,9 +926,33 @@ describe('TRACE-UI-009 命中片段与证据原文', () => {
       (button) => button.textContent.trim() === '在文档中打开',
     ) as HTMLButtonElement | undefined
 
+    expect(open?.disabled).toBe(false)
+    open?.click()
+    await flushPromises()
+
+    expect(wrapper.emitted('openDocument')?.[0]?.[0]).toMatchObject({
+      documentId: 'doc-2',
+      chunkId: 'chunk-2',
+      revisionId: 'rev-1',
+      doc: '规格.docx',
+      page: 2,
+      section: '第 2 节',
+      text: '片段正文 2',
+    })
+    wrapper.unmount()
+  })
+
+  it('父级未接入文档入口时禁用按钮并说明原因，不留死按钮', async () => {
+    const wrapper = mountConsole()
+    await flushPromises()
+    await wrapper.findAll('.hit-row')[1].trigger('click')
+    await flushPromises()
+
+    const open = document.body.querySelector<HTMLButtonElement>('[data-trace-open-document]')
     expect(open?.disabled).toBe(true)
-    expect(open?.title).toContain('知识库模块接入')
-    expect(sheet()?.textContent).toContain('文档正文与分块操作由知识库模块提供')
+    expect(open?.title).toContain('集成层接入')
+    open?.click()
+    await flushPromises()
     expect(wrapper.emitted('openDocument')).toBeUndefined()
     wrapper.unmount()
   })
@@ -922,7 +992,7 @@ describe('TRACE-UI-009 命中片段与证据原文', () => {
         ],
       },
     })
-    const wrapper = mountConsole()
+    const wrapper = mountConsole({ canOpenDocument: true })
     await flushPromises()
     await wrapper.findAll('.hit-row')[0].trigger('click')
     await flushPromises()
@@ -932,6 +1002,13 @@ describe('TRACE-UI-009 命中片段与证据原文', () => {
     expect(text).toContain('document — · revision —')
     expect(document.body.querySelector('[data-trace-evidence-chunk]')?.textContent?.trim()).toBe('—')
     expect(text).not.toContain('命中')
+
+    const open = document.body.querySelector<HTMLButtonElement>('[data-trace-open-document]')
+    expect(open?.disabled).toBe(true)
+    expect(open?.title).toContain('缺少文档定位')
+    open?.click()
+    await flushPromises()
+    expect(wrapper.emitted('openDocument')).toBeUndefined()
     wrapper.unmount()
   })
 

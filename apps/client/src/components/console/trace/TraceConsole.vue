@@ -551,8 +551,10 @@
 
     <TraceEvidenceSheet
       :hit="selectedHit"
+      :can-open-document="canOpenDocument"
       @close="selectedHit = null"
       @copy="copyHit"
+      @open-document="openDocument"
     />
 
     <Teleport to="body">
@@ -616,13 +618,13 @@ import {
 
 type TraceSection = 'list' | 'detail'
 
-const props = defineProps<{ evalContext?: EvalCaseDetail | null }>()
-const emit = defineEmits<{ backToCase: [] }>()
+const props = defineProps<{ evalContext?: EvalCaseDetail | null; canOpenDocument?: boolean }>()
+const emit = defineEmits<{ backToCase: []; openDocument: [hit: HitRowModel] }>()
 
-const { detailId, open } = useModuleNav<TraceSection>('list')
+const { detailId, open, go } = useModuleNav<TraceSection>('list')
 const { push } = useToast()
 
-/** 带评测上下文但库里没有同问题 run：只在详情区提示，不锁死列表，也不退回无关 run 冒充。 */
+/** 带评测上下文但列表里没有该 Case 的 run：只在详情区提示，不锁死列表，也不退回无关 run 冒充。 */
 const evalRunMissing = computed(
   () => props.evalContext != null && detailId.value === null && rows.value.length > 0,
 )
@@ -762,7 +764,7 @@ async function loadRuns() {
   listLoading.value = false
   rows.value = result.ok ? sortRowsNewestFirst(result.runs.map(summarizeRow)) : []
   droppedRuns.value = result.dropped
-  const target = defaultTraceRunId(rows.value, props.evalContext?.question)
+  const target = defaultTraceRunId(rows.value, props.evalContext?.question, props.evalContext?.runId)
   if (detailId.value === null && target !== null) open('detail', target)
 }
 
@@ -869,13 +871,16 @@ watch(
   { immediate: true },
 )
 
-/** 评测上下文切换（进入 / 返回 / 换 Case）时按问题重新定位；列表未就绪时由 loadRuns 兜底。 */
+/** 评测上下文切换（进入 / 返回 / 换 Case）时按 runId 或问题重新定位；列表未就绪时由 loadRuns 兜底。 */
 watch(
-  () => props.evalContext?.question,
-  (question) => {
+  () => [props.evalContext?.runId, props.evalContext?.question] as const,
+  ([, question]) => {
     if (rows.value.length === 0) return
-    const target = defaultTraceRunId(rows.value, question)
-    if (target === null) return
+    const target = defaultTraceRunId(rows.value, question, props.evalContext?.runId)
+    if (target === null) {
+      if (props.evalContext) go('list')
+      return
+    }
     open('detail', target)
   },
 )
@@ -925,6 +930,11 @@ function selectSpan(key: string) {
 
 function openHit(row: HitRowModel) {
   selectedHit.value = row
+}
+
+function openDocument(row: HitRowModel) {
+  selectedHit.value = null
+  emit('openDocument', row)
 }
 
 async function copyHit(row: HitRowModel) {

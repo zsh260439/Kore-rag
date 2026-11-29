@@ -395,6 +395,7 @@ async function main() {
           copiedText: window.__traceCopied ?? null,
           copyToast: document.body.innerText.includes('片段已复制'),
           hasOpen: open !== undefined,
+          hasOpenData: open?.hasAttribute('data-trace-open-document') ?? false,
           openDisabled: open ? open.disabled : null,
           openTitle: open?.title ?? '',
           chunkChipText: sheet.querySelector('[data-trace-evidence-chunk]')?.textContent?.trim() ?? '',
@@ -700,14 +701,15 @@ async function main() {
     expected.normalizedText !== '' && evidenceFacts.sheetText.includes(expected.normalizedText),
     '证据原文正文与真实命中片段不一致',
   )
-  check(evidenceFacts.sheetText.includes('文档正文与分块操作由知识库模块提供'), '证据原文缺少文档入口待接入说明')
+  check(evidenceFacts.sheetText.includes('入口由集成层接入后按同一 revision / 页 / 章节定位'), '证据原文缺少文档入口集成说明')
   check(evidenceFacts.hasCopy === true && evidenceFacts.copyEnabled === true, '复制片段按钮缺失或被禁用')
   check(
     evidenceFacts.copiedText === expected.text && evidenceFacts.copyToast === true,
     '复制片段写入的正文与当前证据不一致，或缺少提示',
   )
-  check(evidenceFacts.hasOpen === true && evidenceFacts.openDisabled === true, '「在文档中打开」未按待接入状态禁用')
-  check(evidenceFacts.openTitle.includes('知识库模块接入'), `文档入口禁用原因缺失：${evidenceFacts.openTitle}`)
+  check(evidenceFacts.hasOpen === true && evidenceFacts.hasOpenData === true, '「在文档中打开」缺少 trace 集成标记')
+  check(evidenceFacts.openDisabled === true, '父级未接入文档入口时按钮不应可点')
+  check(evidenceFacts.openTitle.includes('集成层接入'), `文档入口禁用原因缺失：${evidenceFacts.openTitle}`)
   check(tipFacts !== null && tipFacts.visible === '1', 'span 浮层未显示')
   check(keyboardFacts.afterDown !== null && keyboardFacts.afterDown !== keyboardFacts.afterSecondDown, '时间线键盘导航未移动')
   check(keyboardFacts.focusedRun !== null, '列表键盘导航未聚焦到 run')
