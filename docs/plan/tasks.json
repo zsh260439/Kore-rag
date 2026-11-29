@@ -1438,6 +1438,33 @@
       "evidence": [],
       "blockedBy": null,
       "note": "审查报告落 docs/evidence/EVAL-REVIEW.md，问题返工后重跑验收"
+    },
+    {
+      "id": "T-44",
+      "title": "知识库列表排序稳定性加固（同时间戳按主键兜底）",
+      "stage": "P4",
+      "gate": "G-RAG-UI",
+      "ruleRefs": [
+        "SPEC §9.1",
+        "CODEGEN_RULES"
+      ],
+      "testIds": [
+        "KNOWLEDGE-ORDER-001",
+        "KNOWLEDGE-ORDER-002"
+      ],
+      "dependsOn": [],
+      "verify": [
+        {
+          "label": "test",
+          "command": "node node_modules/vitest/vitest.mjs run --reporter=dot apps/server/tests/knowledge.service.ordering.test.ts"
+        }
+      ],
+      "status": "done",
+      "evidence": [
+        "apps/server/tests/knowledge.service.ordering.test.ts"
+      ],
+      "blockedBy": null,
+      "note": "稳定性加固，不新增产品契约：created_at 相同时以 id 兜底，避免分页/刷新顺序抖动；文档未规定列表排序，故不写入 docs/migration"
     }
   ]
 }

@@ -8,6 +8,7 @@ CREATE SCHEMA kore_rag_test;
 CREATE TABLE kore_rag_test.knowledge_bases (
   id uuid PRIMARY KEY,
   name varchar(100) NOT NULL,
+  description varchar(500),
   status varchar(20) NOT NULL DEFAULT 'active',
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()

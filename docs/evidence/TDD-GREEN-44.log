@@ -1,0 +1,23 @@
+# TDD-GREEN-44 知识库列表排序稳定性（合并后验证）
+
+- 时间：2026-11-29 21:52
+- 基线提交：2278827
+- 命令：`.\node_modules\.bin\vitest.CMD run apps/server/tests/knowledge.service.ordering.test.ts --reporter=verbose`
+- 说明：本文件只记录合并后的真实 GREEN 输出。对应 RED 日志未随 knowledge lane 提交提供，这里不补造；如需完整 TDD 证据链，由该 lane 补交其 RED 原始输出。
+
+```
+
+ RUN  v2.1.9 C:/Users/123/Desktop/Kore-Rag-worktrees/integration
+
+ ✓ apps/server/tests/knowledge.service.ordering.test.ts > KNOWLEDGE-ORDER-001 列表排序稳定 > KB 列表在相同创建时间下用 id 兜底排序
+ ✓ apps/server/tests/knowledge.service.ordering.test.ts > KNOWLEDGE-ORDER-001 列表排序稳定 > 文档列表在相同创建时间下用 id 兜底排序
+ ✓ apps/server/tests/knowledge.service.ordering.test.ts > KNOWLEDGE-ORDER-001 列表排序稳定 > 回收站在相同删除时间下用 id 兜底排序
+ ✓ apps/server/tests/knowledge.service.ordering.test.ts > KNOWLEDGE-ORDER-001 列表排序稳定 > 索引版本在相同创建时间下用 id 兜底排序
+ ✓ apps/server/tests/knowledge.service.ordering.test.ts > KNOWLEDGE-ORDER-002 相同时间戳的行为级排序 > 数据库必须可用：行为级排序断言不得静默跳过
+ ✓ apps/server/tests/knowledge.service.ordering.test.ts > KNOWLEDGE-ORDER-002 相同时间戳的行为级排序 > KB / 文档 / 回收站在时间戳相同时按 id 稳定排序，不受插入顺序影响
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  21:52:07
+   Duration  377ms (transform 41ms, setup 0ms, collect 70ms, tests 71ms, environment 0ms, prepare 92ms)
+```
