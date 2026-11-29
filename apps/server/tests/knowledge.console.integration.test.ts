@@ -336,6 +336,75 @@ describe('Console 知识库端点（真实 kore 表计数）', () => {
     }
   })
 
+  it('KB 列表的最近更新取 KB / 文档 / 索引版本的最近活动时间', async () => {
+    if (!dbAvailable) return
+    const isolatedSchema = await createIsolatedSchema()
+    const withIndexId = randomUUID()
+    const withDeletedDocId = randomUUID()
+    const idleId = randomUUID()
+    const liveDocLaterId = randomUUID()
+    const selfLaterId = randomUUID()
+    try {
+      const isolatedService = new KnowledgeService({ pool, schema: isolatedSchema })
+      await pool.query(
+        `INSERT INTO ${isolatedSchema}.knowledge_bases
+           (id, name, status, created_at, updated_at)
+         VALUES ($1, '有索引', 'active', '2026-11-01T00:00:00Z', '2026-11-02T00:00:00Z'),
+                ($2, '有删除', 'active', '2026-11-01T00:00:00Z', '2026-11-02T00:00:00Z'),
+                ($3, '无活动', 'active', '2026-11-01T00:00:00Z', '2026-11-03T00:00:00Z'),
+                ($4, '文档更新', 'active', '2026-11-01T00:00:00Z', '2026-11-02T00:00:00Z'),
+                ($5, 'KB 更新', 'active', '2026-11-01T00:00:00Z', '2026-11-11T00:00:00Z')`,
+        [withIndexId, withDeletedDocId, idleId, liveDocLaterId, selfLaterId]
+      )
+      await pool.query(
+        `INSERT INTO ${isolatedSchema}.knowledge_documents
+           (id, knowledge_base_id, name, ext, status, deleted_at, created_at, updated_at)
+         VALUES ($1, $2, 'doc.md', 'md', 'indexed', NULL, '2026-11-04T00:00:00Z', '2026-11-05T00:00:00Z'),
+                ($3, $4, 'deleted.md', 'md', 'indexed', '2026-11-07T00:00:00Z', '2026-11-04T00:00:00Z', '2026-11-07T00:00:00Z'),
+                ($5, $6, 'live-later.md', 'md', 'indexed', NULL, '2026-11-08T00:00:00Z', '2026-11-10T00:00:00Z'),
+                ($7, $8, 'self-later.md', 'md', 'indexed', NULL, '2026-11-08T00:00:00Z', '2026-11-10T00:00:00Z'),
+                ($9, $6, 'live-older.md', 'md', 'indexed', NULL, '2026-11-03T00:00:00Z', '2026-11-04T00:00:00Z')`,
+        [
+          randomUUID(),
+          withIndexId,
+          randomUUID(),
+          withDeletedDocId,
+          randomUUID(),
+          liveDocLaterId,
+          randomUUID(),
+          selfLaterId,
+          randomUUID()
+        ]
+      )
+      await pool.query(
+        `INSERT INTO ${isolatedSchema}.index_versions (id, knowledge_base_id, label, created_at)
+         VALUES ($1, $2, 'v1', '2026-11-09T00:00:00Z'),
+                ($3, $4, 'v1', '2026-11-09T00:00:00Z'),
+                ($5, $6, 'v1', '2026-11-09T00:00:00Z'),
+                ($7, $2, 'v0', '2026-11-08T00:00:00Z')`,
+        [
+          randomUUID(),
+          withIndexId,
+          randomUUID(),
+          liveDocLaterId,
+          randomUUID(),
+          selfLaterId,
+          randomUUID()
+        ]
+      )
+
+      const kbs = await isolatedService.listKnowledgeBases()
+      // 五类来源各自胜出：索引版本、软删文档、无子项回退自身、活文档晚于索引版本、KB 自身晚于全部子项。
+      expect(kbs.find((kb) => kb.id === withIndexId)?.updatedAt).toBe('2026-11-09T00:00:00.000Z')
+      expect(kbs.find((kb) => kb.id === withDeletedDocId)?.updatedAt).toBe('2026-11-07T00:00:00.000Z')
+      expect(kbs.find((kb) => kb.id === idleId)?.updatedAt).toBe('2026-11-03T00:00:00.000Z')
+      expect(kbs.find((kb) => kb.id === liveDocLaterId)?.updatedAt).toBe('2026-11-10T00:00:00.000Z')
+      expect(kbs.find((kb) => kb.id === selfLaterId)?.updatedAt).toBe('2026-11-11T00:00:00.000Z')
+    } finally {
+      await dropIsolatedSchema(isolatedSchema)
+    }
+  })
+
   it('命中测试参数边界：空检索词 / 越界 topK 返回 400', async () => {
     const empty = await controller.search(SEED_KB, { query: '   ' })
     expect(empty.status).toBe(400)

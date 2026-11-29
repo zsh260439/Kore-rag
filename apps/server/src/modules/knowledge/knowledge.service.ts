@@ -73,10 +73,17 @@ export class KnowledgeService {
 
   async listKnowledgeBases(): Promise<KnowledgeBaseSummary[]> {
     const result = await this.deps.pool.query(
-      `SELECT id, name, description, status, created_at, updated_at
-         FROM ${this.kbTable}
-        WHERE status <> 'deleted'
-        ORDER BY created_at, id`
+      `SELECT kb.id, kb.name, kb.description, kb.status, kb.created_at,
+              GREATEST(
+                kb.updated_at,
+                (SELECT max(d.updated_at) FROM ${this.docTable} d
+                  WHERE d.knowledge_base_id = kb.id),
+                (SELECT max(iv.created_at) FROM ${this.ivTable} iv
+                  WHERE iv.knowledge_base_id = kb.id)
+              ) AS updated_at
+         FROM ${this.kbTable} kb
+        WHERE kb.status <> 'deleted'
+        ORDER BY kb.created_at, kb.id`
     )
     return (result.rows as Array<Record<string, unknown>>).map(mapKbSummary)
   }
