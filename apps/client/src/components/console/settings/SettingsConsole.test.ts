@@ -100,6 +100,15 @@ describe('SETTINGS-PAGE-001 字段渲染', () => {
     expect(wrapper.findAll('[data-setting-field]')).toHaveLength(0)
     expect(buttonByText(wrapper, '重新读取').exists()).toBe(true)
   })
+
+  it('从未发布时头部显示「尚未发布」，不伪造更新时间', async () => {
+    api.fetchSettings.mockResolvedValue(state({ version: 0, updatedAt: null }))
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('版本 v0')
+    expect(wrapper.text()).toContain('尚未发布')
+  })
 })
 
 describe('SETTINGS-PAGE-002 编辑与保存', () => {
@@ -169,6 +178,117 @@ describe('SETTINGS-PAGE-002 编辑与保存', () => {
 
     expect((input.element as HTMLInputElement).value).toBe('qwen3')
   })
+
+  it('布尔开关切换后计入 dirty，保存提交反转后的布尔值', async () => {
+    api.saveSettings.mockResolvedValue(
+      state({ version: 2, values: { ...DEFAULT_RUNTIME_SETTINGS, 'ocr.enabled': true } }),
+    )
+    const wrapper = await mountLoaded()
+    await wrapper.find('[data-setting-tab="chunking"]').trigger('click')
+
+    await wrapper.find('[data-setting-field="ocr.enabled"] [role="switch"]').trigger('click')
+    expect(wrapper.find('[data-setting-tab="chunking"]').attributes('data-dirty')).toBe('true')
+
+    await buttonByText(wrapper, '保存').trigger('click')
+    await flushPromises()
+    const [, values] = api.saveSettings.mock.calls[0]
+    expect(values['ocr.enabled']).toBe(true)
+  })
+
+  it('步进按钮按 step 加减，并在保存成功后改动时清掉「已保存」文案', async () => {
+    api.saveSettings.mockResolvedValue(
+      state({ version: 2, values: { ...DEFAULT_RUNTIME_SETTINGS, 'retrieval.workspaceTopK': 5 } }),
+    )
+    const wrapper = await mountLoaded()
+    const input = () =>
+      wrapper.find('[data-setting-input="retrieval.workspaceTopK"]').element as HTMLInputElement
+
+    await wrapper.find('[aria-label="增加 回答片段数"]').trigger('click')
+    expect(input().value).toBe('5')
+
+    await buttonByText(wrapper, '保存').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('已保存')
+
+    await wrapper.find('[aria-label="减少 回答片段数"]').trigger('click')
+    expect(input().value).toBe('4')
+    expect(wrapper.text()).not.toContain('已保存')
+  })
+
+  it('下拉切换解析器写入 draft，并计入索引重建提示', async () => {
+    const wrapper = await mountLoaded()
+    await wrapper.find('[data-setting-tab="chunking"]').trigger('click')
+
+    await wrapper
+      .find('[data-setting-input="chunk.parser"]')
+      .setValue('pdf')
+
+    expect(wrapper.text()).toContain('已改 · 需重建')
+    expect(wrapper.find('[data-setting-tab="chunking"]').attributes('data-dirty')).toBe('true')
+  })
+
+  it('CFG-06：只改回答片段数不触发索引重建提示', async () => {
+    const wrapper = await mountLoaded()
+
+    await wrapper.find('[data-setting-input="retrieval.workspaceTopK"]').setValue('6')
+
+    expect(wrapper.text()).toContain('未改动')
+    expect(wrapper.text()).not.toContain('已改 · 需重建')
+  })
+
+  it('CFG-06：只改 LLM 模型不触发索引重建提示', async () => {
+    const wrapper = await mountLoaded()
+    await wrapper.find('[data-setting-tab="provider"]').trigger('click')
+
+    await wrapper.find('[data-setting-input="llm.model"]').setValue('qwen3')
+
+    expect(wrapper.text()).not.toContain('已改 · 需重建')
+  })
+
+  it('知识库列表失败后点「重新读取」恢复配置区', async () => {
+    api.fetchKnowledgeBases
+      .mockResolvedValueOnce({ ok: false, knowledgeBases: [] })
+      .mockResolvedValueOnce({ ok: false, knowledgeBases: [] })
+      .mockResolvedValueOnce({
+        ok: true,
+        knowledgeBases: [
+          {
+            id: 'kb-1',
+            name: '冷链规范',
+            description: null,
+            status: 'active',
+            createdAt: '',
+            updatedAt: '',
+          },
+        ],
+      })
+    api.fetchSettings.mockResolvedValue(state())
+    const wrapper = mountPage()
+    await flushPromises()
+    await buttonByText(wrapper, '单库覆盖').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('知识库列表读取失败')
+
+    await buttonByText(wrapper, '重新读取').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).not.toContain('知识库列表读取失败')
+    expect(wrapper.findAll('[data-setting-field]')).toHaveLength(21)
+  })
+
+  it('读取中显示加载态，不提前渲染字段', async () => {
+    let release: (value: unknown) => void = () => {}
+    api.fetchSettings.mockReturnValue(new Promise((resolve) => (release = resolve)))
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('正在读取配置…')
+    expect(wrapper.findAll('[data-setting-field]')).toHaveLength(0)
+
+    release(state())
+    await flushPromises()
+    expect(wrapper.findAll('[data-setting-field]')).toHaveLength(21)
+  })
 })
 
 describe('SETTINGS-PAGE-003 作用域', () => {
@@ -195,9 +315,16 @@ describe('SETTINGS-PAGE-003 作用域', () => {
     expect(wrapper.text()).toContain('已覆盖 · 全局 markdown')
   })
 
-  it('恢复默认只重置 draft，保存前不落库', async () => {
-    const wrapper = await mountLoaded()
-    await wrapper.find('[data-setting-input="retrieval.workspaceTopK"]').setValue('6')
+  it('恢复默认回到字段默认值，而不是已发布值；保存前不落库', async () => {
+    api.fetchSettings.mockResolvedValue(
+      state({ version: 4, values: { ...DEFAULT_RUNTIME_SETTINGS, 'retrieval.workspaceTopK': 9 } }),
+    )
+    const wrapper = mountPage()
+    await flushPromises()
+    expect(
+      (wrapper.find('[data-setting-input="retrieval.workspaceTopK"]').element as HTMLInputElement)
+        .value,
+    ).toBe('9')
 
     await buttonByText(wrapper, '恢复默认').trigger('click')
     expect(
@@ -218,6 +345,29 @@ describe('SETTINGS-PAGE-003 作用域', () => {
     expect(api.fetchSettings).toHaveBeenCalledTimes(1)
     expect(wrapper.text()).toContain('还没有知识库')
     expect(buttonByText(wrapper, '保存').attributes('disabled')).toBeDefined()
+  })
+
+  it('知识库列表读取失败显示失败态，不把失败说成没有知识库', async () => {
+    api.fetchKnowledgeBases.mockResolvedValue({ ok: false, knowledgeBases: [] })
+    api.fetchSettings.mockResolvedValue(state())
+    const wrapper = mountPage()
+    await flushPromises()
+    await buttonByText(wrapper, '单库覆盖').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('知识库列表读取失败')
+    expect(wrapper.text()).not.toContain('还没有知识库')
+    expect(buttonByText(wrapper, '保存').attributes('disabled')).toBeDefined()
+  })
+
+  it('知识库列表失败不影响全局默认：21 项字段照常渲染', async () => {
+    api.fetchKnowledgeBases.mockResolvedValue({ ok: false, knowledgeBases: [] })
+    api.fetchSettings.mockResolvedValue(state())
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.findAll('[data-setting-field]')).toHaveLength(21)
+    expect(wrapper.text()).not.toContain('知识库列表读取失败')
   })
 
   it('未保存的编辑不改变已覆盖计数，保存后才更新', async () => {
