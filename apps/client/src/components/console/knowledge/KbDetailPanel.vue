@@ -339,6 +339,7 @@
       :kb-id="kbId"
       :document="selectedDocument"
       @close="selectedDocument = null"
+      @delete="askDeleteFromSheet"
     />
   </section>
 </template>
@@ -415,6 +416,11 @@ const { push } = useToast()
 
 function openDocument(id: string) {
   selectedDocument.value = documents.value.find((doc) => doc.id === id) ?? null
+}
+
+function askDeleteFromSheet(document: KnowledgeDocumentSummary) {
+  selectedDocument.value = null
+  removingDoc.value = { id: document.id, name: document.name }
 }
 
 const query = ref('')

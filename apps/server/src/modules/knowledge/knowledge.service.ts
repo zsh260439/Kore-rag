@@ -478,6 +478,20 @@ export class KnowledgeService {
     return this.deps.builder.buildIndex(kbId, documentIds)
   }
 
+  /** 切换当前索引版本：只改 KB 指针，历史 run 仍读各自 manifest。 */
+  async setCurrentIndexVersion(kbId: string, indexVersionId: string): Promise<void> {
+    await this.assertKbExists(kbId)
+    const result = await this.deps.pool.query(
+      `UPDATE ${this.kbTable}
+          SET current_index_version_id = $2, updated_at = now()
+        WHERE id = $1
+          AND EXISTS (SELECT 1 FROM ${this.ivTable} iv
+                       WHERE iv.id = $2 AND iv.knowledge_base_id = $1)`,
+      [kbId, indexVersionId]
+    )
+    if (result.rowCount === 0) throw new KnowledgeNotFoundError('索引版本不存在')
+  }
+
   private async assertKbExists(kbId: string): Promise<void> {
     const result = await this.deps.pool.query(`SELECT id FROM ${this.kbTable} WHERE id = $1 AND status <> 'deleted'`, [kbId])
     if (result.rows.length === 0) throw new KnowledgeNotFoundError()

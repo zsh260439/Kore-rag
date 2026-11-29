@@ -89,6 +89,20 @@ export function documentFileUrl(
   return `${resolveBaseUrl(baseUrl)}${path}${download ? '?download=1' : ''}`
 }
 
+/** POST /api/knowledge-bases/:kbId/index-versions/:ivId/current：切换当前索引版本。 */
+export function setCurrentIndexVersion(
+  kbId: string,
+  indexVersionId: string,
+  baseUrl?: string,
+): Promise<KnowledgeWriteResult<{ indexVersionId: string }>> {
+  return writeJson<{ indexVersionId: string }>(
+    `/api/knowledge-bases/${encodeURIComponent(kbId)}/index-versions/${encodeURIComponent(indexVersionId)}/current`,
+    'POST',
+    undefined,
+    baseUrl,
+  )
+}
+
 /** 服务端错误体：HTTP 非 2xx 时由后端按统一错误契约返回。 */
 interface ApiErrorBody {
   ok: false

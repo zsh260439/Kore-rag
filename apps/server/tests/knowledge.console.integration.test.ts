@@ -473,6 +473,12 @@ describe('Console 知识库端点（真实 kore 表计数）', () => {
       expect(
         (await isolatedController.documentChunks(kbId, docId, { cursor: 123 } as never)).status
       ).toBe(400)
+
+      // 回滚只切换指针；不存在的版本返回 404。
+      await isolatedService.setCurrentIndexVersion(kbId, staleIvId)
+      const rolled = await isolatedService.listKnowledgeBases()
+      expect(rolled.find((kb) => kb.id === kbId)?.currentIndexVersionId).toBe(staleIvId)
+      await expect(isolatedService.setCurrentIndexVersion(kbId, randomUUID())).rejects.toThrow()
     } finally {
       await dropIsolatedSchema(isolatedSchema)
     }

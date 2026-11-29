@@ -185,6 +185,16 @@ export class KnowledgeController {
     }
   }
 
+  /** POST /api/knowledge-bases/:kbId/index-versions/:ivId/current：切换当前索引版本。 */
+  async setCurrentIndexVersion(kbId: string, indexVersionId: string): Promise<HttpResponse> {
+    try {
+      await this.service.setCurrentIndexVersion(kbId, indexVersionId)
+      return { status: 200, body: { ok: true, indexVersionId }, contentType: 'application/json' }
+    } catch (error) {
+      return this.toHttp(error)
+    }
+  }
+
   /** POST /api/knowledge-bases/:kbId/search：命中测试，只读关键词通道。 */
   async search(kbId: string, body: KnowledgeSearchBody): Promise<HttpResponse> {
     const query = typeof body.query === 'string' ? body.query.trim() : ''
