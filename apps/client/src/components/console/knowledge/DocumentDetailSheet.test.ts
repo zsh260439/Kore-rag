@@ -4,8 +4,16 @@ import { flushPromises, mount } from '@vue/test-utils'
 import type { KnowledgeDocumentSummary } from '@kore/share-type'
 import DocumentDetailSheet from './DocumentDetailSheet.vue'
 
-const api = vi.hoisted(() => ({ fetchDocumentChunks: vi.fn() }))
-vi.mock('@/api/knowledge', () => ({ fetchDocumentChunks: api.fetchDocumentChunks }))
+const api = vi.hoisted(() => ({
+  fetchDocumentChunks: vi.fn(),
+  documentFileUrl: vi.fn((_kb: string, _doc: string, download: boolean) =>
+    `/api/file?download=${download}`,
+  ),
+}))
+vi.mock('@/api/knowledge', () => ({
+  fetchDocumentChunks: api.fetchDocumentChunks,
+  documentFileUrl: api.documentFileUrl,
+}))
 
 const document: KnowledgeDocumentSummary = {
   id: 'd1',
@@ -30,7 +38,10 @@ const firstPage = {
     fileType: 'md',
     fileSizeBytes: null,
     updatedAt: '2026-11-21T00:00:00.000Z',
-    contentHash: 'abc123'
+    contentHash: 'abc123',
+    fileAvailable: true,
+    sourceLabel: '本地',
+    knowledgeBaseName: '召回冒烟集 · 40 份文档'
   },
   chunks: [
     {
@@ -61,7 +72,10 @@ const secondPage = {
     fileType: 'md',
     fileSizeBytes: null,
     updatedAt: '2026-11-21T00:00:00.000Z',
-    contentHash: 'abc123'
+    contentHash: 'abc123',
+    fileAvailable: true,
+    sourceLabel: '本地',
+    knowledgeBaseName: '召回冒烟集 · 40 份文档'
   },
   chunks: [
     {
@@ -144,7 +158,10 @@ describe('DOCCHUNK-001 文档详情分块', () => {
         fileType: 'md',
         fileSizeBytes: null,
         updatedAt: '2026-11-21T00:00:00.000Z',
-        contentHash: null
+        contentHash: null,
+        fileAvailable: false,
+        sourceLabel: '本地',
+        knowledgeBaseName: '召回冒烟集 · 40 份文档'
       },
       chunks: []
     })
@@ -167,7 +184,9 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     expect(wrapper.text()).toContain('冷链规范.md')
     expect(wrapper.text()).toContain('内容指纹')
     expect(wrapper.text()).toContain('abc123')
-    expect(wrapper.get('.orig-text').text()).toContain('冷藏车厢保持 2-8 摄氏度')
+    expect(wrapper.text()).toContain('所属')
+    expect(wrapper.text()).toContain('召回冒烟集 · 40 份文档')
+    expect(wrapper.find('iframe').exists()).toBe(true)
   })
 
   it('加载更多失败保留已加载分块并提示原因', async () => {

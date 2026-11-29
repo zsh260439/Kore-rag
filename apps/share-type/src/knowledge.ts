@@ -167,5 +167,10 @@ export interface KnowledgeDocumentChunks {
     fileSizeBytes: number | null
     updatedAt: string
     contentHash: string | null
+    /** 原文件是否已落盘；false 时只能看解析文本，不给出下载链接。 */
+    fileAvailable: boolean
+    /** 来源与所属：对齐 Demo 文档信息卡的「来源 / 所属」两行。 */
+    sourceLabel: string
+    knowledgeBaseName: string
   }
 }

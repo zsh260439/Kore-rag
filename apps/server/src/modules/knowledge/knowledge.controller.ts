@@ -175,6 +175,16 @@ export class KnowledgeController {
     }
   }
 
+  /** GET /api/knowledge-bases/:kbId/documents/:docId/file：返回原文件定位，由 HTTP 适配器流式响应。 */
+  async documentFile(kbId: string, documentId: string): Promise<HttpResponse> {
+    try {
+      const file = await this.service.documentFile(kbId, documentId)
+      return { status: 200, body: file, contentType: 'application/json' }
+    } catch (error) {
+      return this.toHttp(error)
+    }
+  }
+
   /** POST /api/knowledge-bases/:kbId/search：命中测试，只读关键词通道。 */
   async search(kbId: string, body: KnowledgeSearchBody): Promise<HttpResponse> {
     const query = typeof body.query === 'string' ? body.query.trim() : ''

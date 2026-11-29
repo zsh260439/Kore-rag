@@ -1,4 +1,6 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
+import { createReadStream } from 'node:fs'
+import { extname } from 'node:path'
 import { API_ERROR, type AttachmentUploadBody, type RunUnsubscribe, type SendMessageBody } from '@kore/share-type'
 import type { ChatController, HttpResponse } from '../modules/chat/chat.controller.js'
 import type { KnowledgeController } from '../modules/knowledge/knowledge.controller.js'
@@ -12,6 +14,15 @@ const TERMINAL_EVENT_TYPES = new Set(['run.completed', 'run.failed', 'run.cancel
 const MAX_BODY_BYTES = 1024 * 1024
 const DEFAULT_ALLOWED_ORIGINS = ['http://localhost:5173', 'http://127.0.0.1:5173']
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+const CONTENT_TYPE_BY_EXT: Record<string, string> = {
+  '.pdf': 'application/pdf',
+  '.txt': 'text/plain; charset=utf-8',
+  '.md': 'text/markdown; charset=utf-8',
+  '.html': 'text/html; charset=utf-8',
+  '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+}
 
 const CONVERSATIONS_PATH = '/api/conversations'
 const CONVERSATION_MESSAGES = /^\/api\/conversations\/(?<conversationId>[^/]+)\/messages$/
@@ -33,6 +44,8 @@ const KB_DOCUMENT_RESTORE =
   /^\/api\/knowledge-bases\/(?<kbId>[^/]+)\/documents\/(?<documentId>[^/]+)\/restore$/
 const KB_DOCUMENT_CHUNKS =
   /^\/api\/knowledge-bases\/(?<kbId>[^/]+)\/documents\/(?<documentId>[^/]+)\/chunks$/
+const KB_DOCUMENT_FILE =
+  /^\/api\/knowledge-bases\/(?<kbId>[^/]+)\/documents\/(?<documentId>[^/]+)\/file$/
 const KB_INDEX_VERSIONS = /^\/api\/knowledge-bases\/(?<kbId>[^/]+)\/index-versions$/
 
 /**
@@ -175,8 +188,9 @@ async function dispatch(
     }
 
     if (knowledge !== undefined) {
-      const knowledgeRes = await dispatchKnowledge(knowledge, req, path)
+      const knowledgeRes = await dispatchKnowledge(knowledge, req, res, path, url)
       if (knowledgeRes !== undefined) return writeHttp(res, knowledgeRes)
+      if (res.headersSent) return
     }
 
     if (evalController !== undefined) {
@@ -216,7 +230,9 @@ async function dispatchSettings(
 async function dispatchKnowledge(
   knowledge: KnowledgeController,
   req: IncomingMessage,
-  path: string
+  res: ServerResponse,
+  path: string,
+  url: URL
 ): Promise<HttpResponse | undefined> {
   // 路径参数在本层统一校验一次：非法 UUID 直接 400，避免落到 SQL 的 ::uuid 转换变成 500。
   const segments = path.split('/').filter(Boolean)
@@ -295,6 +311,27 @@ async function dispatchKnowledge(
       documentChunksMatch.groups?.documentId ?? '',
       body as never
     )
+  }
+
+  const documentFileMatch = KB_DOCUMENT_FILE.exec(path)
+  if (req.method === 'GET' && documentFileMatch !== null) {
+    const result = await knowledge.documentFile(
+      documentFileMatch.groups?.kbId ?? '',
+      documentFileMatch.groups?.documentId ?? ''
+    )
+    if (result.status !== 200) return result
+    const file = result.body as { path: string; name: string }
+    const download = url.searchParams.get('download') === '1'
+    res.statusCode = 200
+    res.setHeader('Content-Type', CONTENT_TYPE_BY_EXT[extname(file.path).toLowerCase()] ?? 'application/octet-stream')
+    res.setHeader('X-Content-Type-Options', 'nosniff')
+    res.setHeader(
+      'Content-Disposition',
+      `${download ? 'attachment' : 'inline'}; filename*=UTF-8''${encodeURIComponent(file.name)}`
+    )
+    res.flushHeaders()
+    createReadStream(file.path).pipe(res)
+    return undefined
   }
 
   const indexMatch = KB_INDEX_VERSIONS.exec(path)

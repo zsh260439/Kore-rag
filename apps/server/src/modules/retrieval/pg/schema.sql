@@ -47,9 +47,14 @@ CREATE TABLE IF NOT EXISTS kore.knowledge_documents (
   status varchar(20) NOT NULL DEFAULT 'indexed',
   deleted_at timestamptz,
   active_revision_id uuid REFERENCES kore.knowledge_document_revisions(id),
+  source_path text,
+  size_bytes bigint,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+
+ALTER TABLE kore.knowledge_documents ADD COLUMN IF NOT EXISTS source_path text;
+ALTER TABLE kore.knowledge_documents ADD COLUMN IF NOT EXISTS size_bytes bigint;
 
 DO $$
 BEGIN
