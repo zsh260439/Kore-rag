@@ -8,10 +8,7 @@ import {
   formatPayload,
   formatStartedAt,
   nf,
-  statusLabelOf,
-  statusToneOf,
   msText,
-  type TraceDetailInput,
 } from './trace-model'
 import type {
   FunnelCellModel,
@@ -22,6 +19,7 @@ import type {
   MetricMotion,
   ShareSegment,
   TimelineSpanModel,
+  TraceDetailInput,
   TraceDetailModel,
 } from './trace-detail-types'
 import { buildInsp } from './trace-inspector'
@@ -58,8 +56,6 @@ function emptyDetail(runId: string, status: string | null): TraceDetailModel {
   return {
     runId,
     status,
-    statusLabel: statusLabelOf(status),
-    statusTone: statusToneOf(status),
     startedLabel: PLACEHOLDER,
     user: PLACEHOLDER,
     ws: PLACEHOLDER,
@@ -283,14 +279,25 @@ export function summarizeTraceDetail(runId: string, detail: TraceDetailInput): T
     },
   ]
 
-  /* 命中表：四列分数 BM25 / 向量 / RRF / CE。 */
+  /* 命中表：四列分数 BM25 / 向量 / RRF / CE。各列量纲不同（BM25 原始分可 >1、RRF 约 0.01），
+     条宽按本列最大值归一，避免整列被压成细线或溢出。 */
   const scoreLabels = ['BM25', '向量', 'RRF', 'CE'] as const
   const scoreKeys = ['bm25', 'vec', 'rrf', 'ce'] as const
+  const scoreMax = scoreKeys.map((key) =>
+    hitsRaw.reduce<number>((max, raw) => {
+      const value = asNumber(asRecord(raw)?.[key])
+      return value !== null && value > max ? value : max
+    }, 0)
+  )
   const hits: HitRowModel[] = hitsRaw.map((raw, index) => {
     const rec = asRecord(raw) ?? {}
     const scores: HitScoreModel[] = scoreKeys.map((key, si) => {
       const value = asNumber(rec[key])
-      return { label: scoreLabels[si], value, pct: value !== null ? Math.round(value * 100) : null }
+      return {
+        label: scoreLabels[si],
+        value,
+        pct: value !== null && scoreMax[si] > 0 ? Math.round((value / scoreMax[si]) * 100) : null,
+      }
     })
     return {
       n: asNumber(rec.n) ?? index + 1,
@@ -321,8 +328,6 @@ export function summarizeTraceDetail(runId: string, detail: TraceDetailInput): T
   return {
     runId,
     status,
-    statusLabel: statusLabelOf(status),
-    statusTone: statusToneOf(status),
     startedLabel: formatStartedAt(asString(trace.started)),
     user: asString(trace.user) ?? PLACEHOLDER,
     ws: asString(trace.ws) ?? PLACEHOLDER,

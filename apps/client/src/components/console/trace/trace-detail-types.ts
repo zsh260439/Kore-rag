@@ -1,5 +1,3 @@
-import type { StatusTone } from './trace-model'
-
 export interface MetricModel {
   key: string
   label: string
@@ -86,8 +84,6 @@ export interface InspSlot {
 export interface TraceDetailModel {
   runId: string
   status: string | null
-  statusLabel: string
-  statusTone: StatusTone
   startedLabel: string
   user: string
   ws: string
@@ -113,6 +109,12 @@ export interface TraceDetailModel {
   payloadText: string
   hasData: boolean
   error: { code: string; message: string; stage: string | null } | null
+}
+
+/** 详情入参形状：与 fetchRunDetail 返回结构对齐，纯逻辑不引用 api 层。 */
+export interface TraceDetailInput {
+  status: string | null
+  payload: Record<string, unknown> | null
 }
 
 export interface MetricMotion {

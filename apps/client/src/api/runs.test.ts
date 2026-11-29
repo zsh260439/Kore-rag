@@ -6,13 +6,13 @@ afterEach(() => vi.unstubAllGlobals())
 const run = {
   runId: 'run-1',
   conversationId: 'conv-1',
-  mode: 'dots',
+  mode: 'rag',
   think: false,
   processKind: 'template',
-  status: 'completed',
+  status: 'ok',
   query: '温度要求',
-  narrativeVersion: 1,
-  startedAt: 't1',
+  narrativeVersion: 'narrative-v1',
+  startedAt: '2026-11-26T10:00:00.000Z',
   model: 'deepseek',
 }
 
@@ -37,7 +37,42 @@ describe('RUN-API-001 run 列表', () => {
 
     const result = await fetchRuns()
 
-    expect(result).toEqual({ ok: false, runs: [] })
+    expect(result).toEqual({ ok: false, runs: [], dropped: 0 })
+  })
+
+  it('字段不合 RunSummary 契约的行被丢弃，不把脏数据带进页面', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      ok: true,
+      json: async () => ({
+        ok: true,
+        runs: [
+          run,
+          { ...run, runId: 'run-bad-mode', mode: 'dots' },
+          { ...run, runId: 'run-bad-status', status: 'completed' },
+          { ...run, runId: 'run-no-query', query: undefined },
+        ],
+      }),
+    })))
+
+    const result = await fetchRuns()
+
+    expect(result.ok).toBe(true)
+    expect(result.runs.map((row) => row.runId)).toEqual(['run-1'])
+    expect(result.dropped).toBe(3)
+  })
+
+  it('narrativeVersion / startedAt / model 缺失时按契约补 null', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      ok: true,
+      json: async () => ({
+        ok: true,
+        runs: [{ runId: 'run-1', conversationId: 'c', mode: 'rag', think: false, processKind: 'dots', status: 'run', query: 'q' }],
+      }),
+    })))
+
+    const [row] = (await fetchRuns()).runs
+
+    expect(row).toMatchObject({ narrativeVersion: null, startedAt: null, model: null })
   })
 })
 
@@ -45,13 +80,13 @@ describe('RUN-API-002 run 详情', () => {
   it('解析状态与 payload', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({
       ok: true,
-      json: async () => ({ ok: true, status: 'completed', payload: { trace: { runId: 'run-1' } } }),
+      json: async () => ({ ok: true, status: 'ok', payload: { trace: { runId: 'run-1' } } }),
     })))
 
     const result = await fetchRunDetail('run-1')
 
     expect(result.ok).toBe(true)
-    expect(result.status).toBe('completed')
+    expect(result.status).toBe('ok')
     expect(result.payload).toEqual({ trace: { runId: 'run-1' } })
   })
 
@@ -65,6 +100,24 @@ describe('RUN-API-002 run 详情', () => {
     const result = await fetchRunDetail('run-1')
 
     expect(result).toEqual({ ok: false, status: null, payload: null })
+  })
+
+  it('payload 非对象（数组 / 字符串）时按无负载处理，不把非对象塞进详情', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ ok: true, status: 'ok', payload: [1, 2, 3] }),
+    })))
+
+    expect((await fetchRunDetail('run-1')).payload).toBeNull()
+  })
+
+  it('status 不在 RunStatus 契约内时按无状态处理，与列表同一口径', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ ok: true, status: 'completed', payload: {} }),
+    })))
+
+    expect((await fetchRunDetail('run-1')).status).toBeNull()
   })
 })
 

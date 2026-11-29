@@ -1,4 +1,4 @@
-import { PLACEHOLDER, type TraceRow } from './trace-model'
+import type { TraceRow } from './trace-model'
 
 export type TraceFilterKey = 'all' | 'ok' | 'err' | 'run' | 'stopped'
 
@@ -96,18 +96,13 @@ export function filterRows(rows: TraceRow[], filter: TraceFilterKey, query: stri
   })
 }
 
-/** 列表主标题：优先真实问题；无问题文本退回 runId，不编造业务标题。 */
-export function traceTitleOf(row: TraceRow): string {
-  return row.query === PLACEHOLDER ? row.runId : row.query
-}
-
-/** 列表批处理标题：每行取真实问题，无问题时退回 runId。 */
-export function withTraceTitles(rows: TraceRow[]): TraceRow[] {
-  return rows.map((row) => ({ ...row, title: traceTitleOf(row) }))
-}
-
-/** 列表加载完成后的默认选中：有数据即选第一条，无数据保持未选中。 */
-export function defaultTraceRunId(rows: TraceRow[]): string | null {
-  return rows[0]?.runId ?? null
+/**
+ * 进入页面时的选中：无评测上下文时选第一条；带上下文时只认同问题的 run（Case 的问题即当次真实提问），
+ * 未命中返回 null——宁可不选，也不能把无关 run 当成该 Case 的运行。
+ */
+export function defaultTraceRunId(rows: TraceRow[], question?: string): string | null {
+  if (question === undefined) return rows[0]?.runId ?? null
+  const asked = question.trim()
+  return rows.find((row) => row.query === asked)?.runId ?? null
 }
 

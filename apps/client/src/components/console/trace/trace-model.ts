@@ -1,42 +1,21 @@
 import type { ExecutionMode, RunSummary } from '@kore/share-type'
 
-export type StatusTone = 'running' | 'success' | 'danger' | 'neutral'
-
 /** 列表行展示模型：派生文案与兜底占位，原始字段不伪造。 */
 export interface TraceRow {
   runId: string
   conversationId: string
   query: string
-  /** 列表主标题：真实问题；同题多 run 用第二行完整 runId 区分。 */
+  /** 列表主标题：真实问题；无问题文本退回 runId，同题多 run 用第二行完整 runId 区分。 */
   title: string
   modeLabel: string
   mode: ExecutionMode
   think: boolean
   status: string | null
-  statusLabel: string
-  statusTone: StatusTone
   model: string
-  startedAt: string
   /** 列表右侧时间：只保留 MM-DD HH:mm，完整时间在详情头。 */
   timeLabel: string
   /** 可检索的聚合文本：问题、runId、会话、模型、状态中文标签。 */
   searchText: string
-}
-
-/** 详情入参形状：与 fetchRunDetail 返回结构对齐，纯逻辑不引用 api 层。 */
-export interface TraceDetailInput {
-  status: string | null
-  payload: Record<string, unknown> | null
-}
-
-/** 详情展示模型：hasData 为 false 时 SFC 渲染诚实空态。 */
-export interface TraceDetail {
-  runId: string
-  status: string | null
-  statusLabel: string
-  statusTone: StatusTone
-  payloadText: string
-  hasData: boolean
 }
 
 export const PLACEHOLDER = '—'
@@ -46,6 +25,30 @@ const STATUS_LABELS: Record<string, string> = {
   ok: '完成',
   err: '失败',
   stopped: '已停止',
+}
+
+interface StatusStyle {
+  dot: string
+  chipLabel: string
+  chipClass: string
+}
+
+/** 状态 → 圆点 / 检查器 chip 的唯一映射，页面不再各写一套 switch。 */
+const STATUS_STYLES: Record<string, StatusStyle> = {
+  ok: { dot: 'bg-ok', chipLabel: 'ok', chipClass: 'bg-okbg text-ok' },
+  degraded: { dot: 'bg-warn', chipLabel: '降级', chipClass: 'bg-warnbg text-warn' },
+  err: { dot: 'bg-err', chipLabel: 'error', chipClass: 'bg-errbg text-err' },
+  error: { dot: 'bg-err', chipLabel: 'error', chipClass: 'bg-errbg text-err' },
+  run: { dot: 'bg-accent animate-[dotp_1.4s_infinite]', chipLabel: 'running', chipClass: 'bg-warnbg text-warn' },
+  running: { dot: 'bg-accent animate-[dotp_1.4s_infinite]', chipLabel: 'running', chipClass: 'bg-warnbg text-warn' },
+  stopped: { dot: 'bg-warn', chipLabel: PLACEHOLDER, chipClass: 'bg-tag text-ink4' },
+  skipped: { dot: 'bg-idle', chipLabel: 'skipped', chipClass: 'bg-tag text-ink4' },
+}
+
+const IDLE_STYLE: StatusStyle = { dot: 'bg-idle', chipLabel: PLACEHOLDER, chipClass: 'bg-tag text-ink4' }
+
+export function statusStyleOf(status: string | null): StatusStyle {
+  return status === null ? IDLE_STYLE : STATUS_STYLES[status] ?? IDLE_STYLE
 }
 
 export const STOP_LABELS: Record<string, string> = {
@@ -91,14 +94,6 @@ export function statusLabelOf(status: string | null): string {
   return STATUS_LABELS[status] ?? status
 }
 
-/** 状态语气：run/ok/err 分桶，stopped 与未知状态归入 neutral。 */
-export function statusToneOf(status: string | null): StatusTone {
-  if (status === 'run') return 'running'
-  if (status === 'ok') return 'success'
-  if (status === 'err') return 'danger'
-  return 'neutral'
-}
-
 /** 模式文案：rag / agentic 映射标签，其余兜底「—」。 */
 export function modeLabelOf(mode: string | null): string {
   if (mode === 'rag') return 'RAG'
@@ -112,26 +107,22 @@ export function formatPayload(payload: Record<string, unknown> | null): string {
   return JSON.stringify(payload, null, 2)
 }
 
-/** 列表行映射：query / model 空值兜底「—」，时间与状态走派生函数。 */
+/** 列表行映射：query / model 空值兜底「—」，标题与时间走派生函数。 */
 export function summarizeRow(summary: RunSummary): TraceRow {
   const query = summary.query.trim()
   const model = summary.model?.trim() ?? ''
   const queryText = query === '' ? PLACEHOLDER : query
-  const statusLabel = statusLabelOf(summary.status)
   const modeLabel = modeLabelOf(summary.mode)
   const row: TraceRow = {
     runId: summary.runId,
     conversationId: summary.conversationId,
     query: queryText,
-    title: queryText,
+    title: queryText === PLACEHOLDER ? summary.runId : queryText,
     modeLabel,
     mode: summary.mode,
     think: summary.think,
     status: summary.status,
-    statusLabel,
-    statusTone: statusToneOf(summary.status),
     model: model === '' ? PLACEHOLDER : model,
-    startedAt: formatStartedAt(summary.startedAt),
     timeLabel: shortStartedAt(summary.startedAt),
     searchText: '',
   }
@@ -140,22 +131,10 @@ export function summarizeRow(summary: RunSummary): TraceRow {
     row.runId,
     row.conversationId,
     row.model,
-    row.statusLabel,
+    statusLabelOf(summary.status),
     row.modeLabel,
   ].join(' ').toLowerCase()
   return row
-}
-
-/** 详情映射：status 或 payload 任一非空即视为有数据，二者皆空走空态。 */
-export function summarizeDetail(runId: string, detail: TraceDetailInput): TraceDetail {
-  return {
-    runId,
-    status: detail.status,
-    statusLabel: statusLabelOf(detail.status),
-    statusTone: statusToneOf(detail.status),
-    payloadText: formatPayload(detail.payload),
-    hasData: detail.status !== null || detail.payload !== null,
-  }
 }
 
 /* payload 读取工具：只在入口把 unknown 收窄一次，其余模块复用。 */

@@ -3,14 +3,15 @@
     <div
       v-if="evalContext"
       data-trace-eval-context
-      class="flex flex-wrap items-center gap-[9px] border-b border-line bg-soft px-5 py-2 text-[12.5px] text-ink2"
+      class="flex flex-wrap items-center gap-[9px] border-b border-line bg-soft px-6 py-[9px] text-[12px] text-ink3"
     >
-      <span>来自评测 Case <b class="eval-mono text-[12px] text-ink">{{ evalContext.id }}</b></span>
-      <span class="min-w-0 flex-1 truncate text-ink3">{{ evalContext.question }}</span>
-      <span class="eval-mono text-[12px] text-ink4">{{ evalContext.passed === false ? 'fail' : 'pass' }} · {{ evalContext.score === null ? '—' : evalContext.score.toFixed(1) }}</span>
+      <AppIcon name="i-chart" class="size-[13px] flex-none text-accent" />
+      <span>来自评测 Case <b class="font-mono text-[12px] font-medium text-ink">{{ evalContext.id }}</b></span>
+      <span class="min-w-0 truncate text-ink3">{{ evalContext.question }}</span>
+      <span class="font-mono text-[12px] tabular-nums text-ink3">{{ evalVerdict }}</span>
       <button
         type="button"
-        class="h-[26px] flex-none rounded-full border border-line bg-panel px-2.5 text-[11.5px] text-ink2 hover:bg-sunk"
+        class="ml-auto h-[26px] flex-none rounded-[999px] border border-line2 bg-panel px-3 text-[11.5px] text-ink2 hover:bg-sunk"
         @click="emit('backToCase')"
       >
         返回 Case 审查
@@ -50,6 +51,10 @@
       <div v-if="searchHint" class="search-hint flex items-center gap-2 border-b border-line px-2.5 py-1.5 text-[10.5px] text-ink4">
         <span class="min-w-0 truncate">{{ searchHint }}</span>
         <span class="ml-auto flex-none tabular-nums">{{ visibleRows.length }} / {{ rows.length }}</span>
+      </div>
+      <div v-if="droppedRuns > 0" class="flex items-center gap-1.5 border-b border-line px-2.5 py-1.5 text-[10.5px] text-warn">
+        <AppIcon name="i-alert" class="size-3 flex-none" />
+        <span>{{ droppedRuns }} 条运行字段不合法，已隐藏</span>
       </div>
 
       <div
@@ -115,7 +120,23 @@
         </select>
       </div>
       <div ref="mainRef" class="rd-main min-h-0 min-w-0 flex-1 overflow-auto px-[22px] pb-11" @scroll="onMainScroll">
-        <Empty v-if="detailId === null">
+        <div
+          v-if="evalRunMissing"
+          data-trace-eval-missing
+          class="mt-4 flex items-start gap-2 rounded-r2 border border-line bg-soft px-3 py-[9px] text-[12px] text-ink3"
+        >
+          <AppIcon name="i-alert" class="size-3.5 flex-none text-warn" />
+          <span>没有找到该评测 Case 对应的运行（无同问 run），左侧列表仍可查看其它运行。</span>
+        </div>
+
+        <Empty v-if="detailId === null && rows.length === 0">
+          <EmptyHeader>
+            <EmptyTitle>暂无运行记录</EmptyTitle>
+            <EmptyDescription>服务端当前没有返回任何运行，无法定位评测 Case 的链路</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+
+        <Empty v-else-if="detailId === null">
           <EmptyHeader>
             <EmptyTitle>从左侧选择一条运行</EmptyTitle>
             <EmptyDescription>选中后查看链路时间线、检索命中与回答明细</EmptyDescription>
@@ -570,9 +591,9 @@ import {
   jsonTokens,
   metricMotionOf,
   parseTraceQuery,
+  statusStyleOf,
   summarizeRow,
   summarizeTraceDetail,
-  withTraceTitles,
   type JsonTokenKind,
   type MetricModel,
   type TraceDetailModel,
@@ -583,13 +604,29 @@ import {
 
 type TraceSection = 'list' | 'detail'
 
-defineProps<{ evalContext?: EvalCaseDetail | null }>()
+const props = defineProps<{ evalContext?: EvalCaseDetail | null }>()
 const emit = defineEmits<{ backToCase: [] }>()
 
 const { detailId, open } = useModuleNav<TraceSection>('list')
 const { push } = useToast()
 
+/** 带评测上下文但库里没有同问题 run：只在详情区提示，不锁死列表，也不退回无关 run 冒充。 */
+const evalRunMissing = computed(
+  () => props.evalContext != null && detailId.value === null && rows.value.length > 0,
+)
+
+/** 来源条判定：未知判定显示「—」，不把 null 当 pass。 */
+const evalVerdict = computed(() => {
+  const context = props.evalContext
+  if (context === undefined || context === null) return ''
+  const verdict = context.passed === null ? PLACEHOLDER : context.passed ? 'pass' : 'fail'
+  const score = context.score === null ? PLACEHOLDER : context.score.toFixed(1)
+  return `${verdict} · ${score}`
+})
+
 const rows = ref<TraceRow[]>([])
+/** 服务端返回但不合契约、已隐藏的行数；不静默少数据。 */
+const droppedRuns = ref(0)
 const listLoading = ref(true)
 const rerunning = ref(false)
 const query = ref('')
@@ -635,19 +672,30 @@ const METRIC_DURATION = 480
 const SHARE_OPACITY = [0.92, 0.74, 0.58, 0.44, 0.32]
 
 const selectedSlot = computed(() => {
-  const slots = detail.value?.inspSlots ?? []
-  return slots.find((slot) => slot.key === selectedKey.value) ?? slots[0] ?? null
+  const model = detail.value
+  if (model === null) return null
+  return model.inspSlots.find((slot) => slot.key === selectedKey.value) ?? model.inspSlots[0] ?? null
 })
 
 const selectedIndex = computed(() => {
-  const slots = detail.value?.inspSlots ?? []
-  const index = slots.findIndex((slot) => slot.key === selectedKey.value)
+  const model = detail.value
+  if (model === null) return 0
+  const index = model.inspSlots.findIndex((slot) => slot.key === selectedKey.value)
   return index < 0 ? 0 : index
+})
+
+/** 顶层阶段总耗时：时间线刻度、占比条、检查器共用同一份求和。 */
+const stageTotalMs = computed(() => {
+  const model = detail.value
+  if (model === null) return 0
+  return model.stages
+    .filter((span) => span.level === 0)
+    .reduce((sum, span) => sum + (span.ms ?? 0), 0)
 })
 
 const costSegments = computed(() => {
   const top = (detail.value?.stages ?? []).filter((span) => span.level === 0)
-  const total = top.reduce((sum, span) => sum + (span.ms ?? 0), 0)
+  const total = stageTotalMs.value
   return top
     .filter((span) => (span.ms ?? 0) > 0)
     .map((span) => ({
@@ -661,9 +709,7 @@ const costSegments = computed(() => {
 const payloadTokens = computed(() => (selectedSlot.value ? jsonTokens(selectedSlot.value.insp.payloadText) : []))
 
 const timelineTicks = computed(() => {
-  const total = (detail.value?.stages ?? [])
-    .filter((span) => span.level === 0)
-    .reduce((sum, span) => sum + (span.ms ?? 0), 0)
+  const total = stageTotalMs.value
   if (total <= 0) return []
   return [0, 0.25, 0.5, 0.75, 1].map((ratio) => ({
     left: ratio * 100,
@@ -677,9 +723,7 @@ function showSpanTip(span: TimelineSpanModel, event: MouseEvent | FocusEvent) {
   const target = event.currentTarget as HTMLElement
   const track = target.querySelector('.tl-track') ?? target
   const box = track.getBoundingClientRect()
-  const total = (detail.value?.stages ?? [])
-    .filter((item) => item.level === 0)
-    .reduce((sum, item) => sum + (item.ms ?? 0), 0)
+  const total = stageTotalMs.value
   spanTip.value = {
     name: span.name,
     spanId: span.spanId ?? PLACEHOLDER,
@@ -703,9 +747,10 @@ function tickTransform(index: number, count: number): string {
 async function loadRuns() {
   const result = await fetchRuns()
   listLoading.value = false
-  rows.value = result.ok ? withTraceTitles(result.runs.map(summarizeRow)) : []
-  const first = defaultTraceRunId(rows.value)
-  if (detailId.value === null && first !== null) open('detail', first)
+  rows.value = result.ok ? result.runs.map(summarizeRow) : []
+  droppedRuns.value = result.dropped
+  const target = defaultTraceRunId(rows.value, props.evalContext?.question)
+  if (detailId.value === null && target !== null) open('detail', target)
 }
 
 async function loadDetail(id: string, silent = false) {
@@ -809,6 +854,17 @@ watch(
     void loadDetail(id)
   },
   { immediate: true },
+)
+
+/** 评测上下文切换（进入 / 返回 / 换 Case）时按问题重新定位；列表未就绪时由 loadRuns 兜底。 */
+watch(
+  () => props.evalContext?.question,
+  (question) => {
+    if (rows.value.length === 0) return
+    const target = defaultTraceRunId(rows.value, question)
+    if (target === null) return
+    open('detail', target)
+  },
 )
 
 async function measureHead() {
@@ -923,43 +979,12 @@ function navInsp(delta: number) {
 }
 
 function dotClass(status: string | null): string {
-  switch (status) {
-    case 'ok':
-      return 'bg-ok'
-    case 'degraded':
-      return 'bg-warn'
-    case 'err':
-    case 'error':
-      return 'bg-err'
-    case 'run':
-    case 'running':
-      return 'bg-accent animate-[dotp_1.4s_infinite]'
-    case 'stopped':
-      return 'bg-warn'
-    case 'skipped':
-      return 'bg-idle'
-    default:
-      return 'bg-idle'
-  }
+  return statusStyleOf(status).dot
 }
 
 function chipOf(status: string | null): { label: string; cls: string } {
-  switch (status) {
-    case 'ok':
-      return { label: 'ok', cls: 'bg-okbg text-ok' }
-    case 'degraded':
-      return { label: '降级', cls: 'bg-warnbg text-warn' }
-    case 'error':
-    case 'err':
-      return { label: 'error', cls: 'bg-errbg text-err' }
-    case 'running':
-    case 'run':
-      return { label: 'running', cls: 'bg-warnbg text-warn' }
-    case 'skipped':
-      return { label: 'skipped', cls: 'bg-tag text-ink4' }
-    default:
-      return { label: PLACEHOLDER, cls: 'bg-tag text-ink4' }
-  }
+  const style = statusStyleOf(status)
+  return { label: style.chipLabel, cls: style.chipClass }
 }
 
 function tokenClass(kind: JsonTokenKind): string {
