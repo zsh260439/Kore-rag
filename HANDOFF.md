@@ -104,6 +104,14 @@
 - `feat/eval-console` `075321c`（补强 T-43 审查遗留用例）随后由 `lane:promote` 一并合并（`--promote` 会先处理待合并 lane）；改动全部落在 eval 独占目录与 `docs/evidence/`。
 - 全量测试改为串行：`pg.retrieval` 等集成测试共用 PG schema，并行时 DDL/DELETE 竞争会造成整组偶发失败；`package.json` 的 `test` 已固定 `--no-file-parallelism`（见 environment-registry §6）。
 
+### 3.0.2 对话检索范围修复（2026-11-29 23:00）
+
+- 症状：对话任意提问都返回「当前知识库检索没有返回可用证据」，每条 run 的 `candidateCount=0`。
+- 根因：`chat.module.ts` 使用写死的示例库常量 `10000000-…` / `20000000-…`，而 `kore` schema 已被重新导入为两个新 KB（40 份医院规则集 `94155c26…`、500 份物流集 `bdbd8fd6…`），旧 ID 不存在。
+- 修复：启动时按 `knowledge_bases.current_index_version_id` 解析所有活跃库作为默认 `kbIds` / `indexVersions`；`KORE_KB_ID`、`KORE_INDEX_VERSION_ID` 与装配级配置仍可显式覆盖，常量仅兜底。对话当前没有库选择器，因此默认覆盖全部活跃库。
+- 证据：同一问题（医生停诊提前登记）修复前 `candidateCount=0`，修复后 `candidateCount=54 / kept=9 / cites=2`，回答带引用命中 `S02-社区医院门诊预约规则.pdf`。
+- 单测：`CHAT-SCOPE-001` 覆盖多库顺序映射、空库返回 null、SQL 不写死库 ID。
+
 仓库 `C:\Users\123\Desktop\kore-rag`（Windows 大小写不敏感，`Kore-Rag` 为同一目录），分支 `main`；最近提交（新→旧，均为中文说明）：
 
 ```
