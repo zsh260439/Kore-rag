@@ -111,7 +111,7 @@ describe('DOCCHUNK-001 文档详情分块', () => {
 
     expect(api.fetchDocumentChunks).toHaveBeenCalledWith('kb1', 'd1', null)
     expect(wrapper.text()).toContain('#1')
-    expect(wrapper.text()).toContain('p.2')
+    expect(wrapper.text()).toContain('页码 2')
     expect(wrapper.text()).toContain('冷藏车厢保持 2-8 摄氏度')
     expect(wrapper.text()).toContain('已显示 1 / 2 块')
   })
