@@ -225,4 +225,22 @@ describe('EVAL-CONSOLE-001 页头动作与估算', () => {
 
     expect(wrapper.findComponent(TasksStub).props('focusTaskId')).toBe('E-1041')
   })
+
+  it('创建 run 使用当前绑定并刷新任务与报告', async () => {
+    const wrapper = mountConsole()
+    await flushPromises()
+    await buttonByText(wrapper, '新建 run').trigger('click')
+    await buttonByText(wrapper, '创建 run').trigger('click')
+    await flushPromises()
+
+    expect(api.createEvalTask).toHaveBeenCalledWith({
+      configLabel: 'v3',
+      indexLabel: 'v7',
+      datasetLabel: 'v4',
+      presetId: ''
+    })
+    expect(api.refreshTasks).toHaveBeenCalledTimes(1)
+    expect(api.refreshReport).toHaveBeenCalledTimes(1)
+    expect(wrapper.findComponent(TasksStub).exists()).toBe(true)
+  })
 })

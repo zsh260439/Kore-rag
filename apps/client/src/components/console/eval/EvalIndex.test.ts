@@ -66,6 +66,7 @@ describe('EVAL-INDEX-001 索引弹窗真实口径', () => {
     expect(wrapper.text()).toMatch(/影响文档\s*—/)
     expect(wrapper.text()).toMatch(/预计耗时\s*—/)
     const button = wrapper.findAll('button').find((item) => item.text().includes('创建并设为当前'))
+    expect(button).toBeDefined()
     expect(button?.attributes('disabled')).toBeDefined()
     const inputs = wrapper.findAll('input')
     expect(inputs.map((item) => (item.element as HTMLInputElement).value)).toEqual(['', '', '0', '0', '0'])
@@ -81,6 +82,18 @@ describe('EVAL-INDEX-001 索引弹窗真实口径', () => {
     expect(wrapper.text()).toMatch(/预计 chunk\s*1284/)
     expect(wrapper.text()).toMatch(/预计费用\s*—/)
     const button = wrapper.findAll('button').find((item) => item.text().includes('创建并设为当前'))
+    expect(button).toBeDefined()
     expect(button?.attributes('disabled')).toBeUndefined()
+  })
+
+  it('当前参数非法时禁用创建', async () => {
+    const wrapper = mountPanel([version])
+    ;(wrapper.vm as unknown as { openRebuild: () => void }).openRebuild()
+    await flushPromises()
+
+    const dimensions = wrapper.findAll('input')[2]
+    await dimensions.setValue('0')
+    const button = wrapper.findAll('button').find((item) => item.text().includes('创建并设为当前'))
+    expect(button?.attributes('disabled')).toBeDefined()
   })
 })

@@ -233,15 +233,27 @@ describe('EVAL-SERVICE-001 评测台读模型', () => {
     expect(detail.stages.map((row) => row.name)).toEqual([
       '查询分析', '候选召回', '重排', '证据门禁', '生成', 'Judge'
     ])
-    // 阶段耗时为该 run 全部 case 的同名 span 均值，不再是「全局第一条 case」。
+    // 阶段耗时为该 run 全部 case 的同名 span 均值，逐段与 DB 聚合对账。
     const expected = await pool.query(
-      `SELECT avg(ms)::numeric(10, 2) AS ms
+      `SELECT name, avg(ms)::numeric(10, 2) AS ms
          FROM ${EVAL_TEST_SCHEMA}.eval_trace_spans
-        WHERE task_id = 'E-1041' AND name = '查询分析'`
+        WHERE task_id = 'E-1041'
+        GROUP BY name`
     )
-    expect(detail.stages[0].ms).toBeCloseTo(Number((expected.rows[0] as { ms: string }).ms), 2)
+    const expectedMs = new Map(
+      (expected.rows as Array<{ name: string; ms: string }>).map((row) => [
+        row.name,
+        Number(row.ms)
+      ])
+    )
+    for (const stage of detail.stages) {
+      expect(stage.ms).toBeCloseTo(expectedMs.get(stage.name) as number, 2)
+    }
+    const expectedTotal = [...expectedMs.values()].reduce((sum, ms) => sum + ms, 0)
+    expect(detail.stages.reduce((sum, row) => sum + row.ms, 0)).toBeCloseTo(expectedTotal, 2)
     expect(detail.stages[0].ms).not.toBe(110)
     expect(detail.stages[0]).toMatchObject({ doneCount: 30, totalCount: 30 })
+    expect(detail.bottleneck).toContain('生成')
 
     const running = await service.taskDetail('E-1042')
     expect(running.stages).toEqual([])

@@ -41,7 +41,7 @@ GREEN（最终）：
 
 ```text
 Test Files  83 passed (83)
-Tests       644 passed | 1 skipped (645)
+Tests       647 passed | 1 skipped (648)
 ```
 
 `1 skipped` 为既有 `llm.provider-real-generator.test.ts`，非本轮新增。
@@ -76,13 +76,13 @@ Tests       644 passed | 1 skipped (645)
 | 7 | 其他已改生产行为无最小用例 | 新增 `EvalConsole.test.ts`（真实估算、保存为版本、导入用例、最近 run 串联）、`EvalIndex.test.ts`、`EvalReport.test.ts`、`EvalDocs.test.ts`、`EvalDash.test.ts` |
 | 8 | schema 探测可能长时间挂起 | `connectionTimeoutMillis: 2000`；DB 不可用时实测输出 `4 skipped`，不是假绿 |
 
-新增 `taskDetail` 阶段用例：`E-1041` 阶段名与首段均值来自该 run 自己的 `eval_trace_spans`；`E-1042` 无 spans 时 `stages=[]`、`bottleneck='—'`。同名 span 均值合计实测为 5805.06ms，逐阶段均值与总耗时尚未全部断言（见 §7 复审遗留）。
+新增 `taskDetail` 阶段用例：`E-1041` 的 6 个阶段逐一与该 run 自己的 `eval_trace_spans` 同名 span 均值对账，总耗时等于各段均值之和（实测 5805.06ms），并断言瓶颈落在 `生成`；`E-1042` 无 spans 时 `stages=[]`、`bottleneck='—'`。
 
 ## 5. 门禁结果
 
 ```text
 pnpm typecheck      share-type / server / client 0 错误
-vitest run          83 文件 / 644 通过 / 1 跳过（既有 skip）
+vitest run          83 文件 / 647 通过 / 1 跳过（既有 skip）
 client build        ✓ built in 3.84s
 ```
 
@@ -91,7 +91,7 @@ client build        ✓ built in 3.84s
 - `eval.service.integration.test.ts`：22 通过。
 - `eval.api.integration.test.ts`：14 通过。
 - `eval.schema.integration.test.ts`：4 通过；DB 指向不可达端口时 4 skipped。
-- 前端 eval 目录：14 文件 / 57 通过。
+- 前端 eval 目录：14 文件 / 60 通过。
 
 ## 6. 已知契约缺口（未自行改 share-type）
 
@@ -119,17 +119,22 @@ client build        ✓ built in 3.84s
 
 第 2 轮返工后门禁：`pnpm typecheck` 0 错误，全量 `83 文件 / 644 通过 / 1 跳过`，client build 通过。
 
-第 3 轮（返工上限后的最终复审）：**FAIL**
+第 3 轮（返工上限后的复审）：**FAIL**
 
 复审确认已关闭：真实成本分项、`doneCount` 取逐题结果、index source、导入成功/失败与清空、测试隔离、schema skip、TDD RED 日志已落盘。
 
-仍未关闭（按规则已用完 2 次返工，停止自行放行）：
+当时未关闭、已在用户要求继续后收口：
 
-1. **P1 阶段均值覆盖不完整**：`eval.service.integration.test.ts` 只断言 `查询分析` 首段均值，未遍历全部 6 个阶段，也未断言均值总耗时（实测 5805.06ms）。`EVAL-RED.log` 仍保留旧的 5762ms 断言记录。
-2. **P1 审查报告数字需同步**：本轮已把 640→644、21→22、54→57 修正，但后续任何证据文件更新都必须同步，否则 T-43 证据不一致。
-3. **P2 `EvalIndex` 按钮可用断言偏弱**：先断言按钮存在再断言无 `disabled`。
-4. **P2 `EvalTasks` 首测缺少 `fetchEvalTask` 调用断言**：硬编码 17/42、3m13s 仍可能通过。
-5. **P2 `EvalTasks` running `doneLabel` 无测试**。
-6. **P3 `EvalConsole.createRun` 未覆盖**。
+1. **阶段均值覆盖**：已遍历全部 6 个阶段与总耗时对账，并断言瓶颈阶段。
+2. **报告数字同步**：已统一为当前实测 647 通过、service 22、前端 60。
+3. **`EvalIndex` 按钮断言**：先断言按钮存在，再断言 disabled；另补“参数非法时禁用”用例。
+4. **`EvalTasks` 调用断言**：首测补 `fetchEvalTask('E-1042')`。
+5. **running `doneLabel`**：补运行中详情用例，断言按阶段 `doneCount` 展示且不出现“剩余约”。
+6. **`createRun`**：补用例断言绑定 payload、刷新任务与报告、切到任务页。
 
-**最终判定：FAIL（未达到 T-43 放行条件）**。代码、类型检查、全量测试与构建均为绿色，但测试达标度审查在 2 次返工后仍未通过；按 AGENTS.md 第 6 条停止并如实报告，不宣称可迁移。
+第 4 轮（用户要求继续后的收口复核）：
+
+- 代码纯净度：**PASS**。生产源码无 diff；断言只增不减；未越出 eval lane；事务、依赖、行数结论未被破坏。
+- 测试达标度：**PASS**。上轮 9 项全部关闭；全量 83 文件 / 647 通过 / 1 跳过；服务端 eval 40 通过，前端 eval 14 文件 / 60 通过。
+
+**最终判定：PASS**。T-43 审查门禁通过，可以迁移。

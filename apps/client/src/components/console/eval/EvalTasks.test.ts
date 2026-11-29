@@ -95,6 +95,7 @@ describe('EVAL-TASKS-001 执行器与详情', () => {
     const wrapper = mountPanel({ tasks: [running] })
     await flushPromises()
 
+    expect(api.fetchEvalTask).toHaveBeenCalledWith('E-1042')
     expect(wrapper.text()).toContain('17 / 42 题')
     expect(wrapper.text()).toContain('已用 3m 13s')
   })
@@ -124,6 +125,17 @@ describe('EVAL-TASKS-001 执行器与详情', () => {
 
     expect(wrapper.text()).toMatch(/生成\s*—/)
     expect(wrapper.text()).not.toContain('0 / 0 题')
+  })
+
+  it('运行中详情按阶段已完成题数展示，不出现剩余分钟估算', async () => {
+    const wrapper = mountPanel({ tasks: [running] })
+    await flushPromises()
+    await wrapper.findAll('tr')[1].trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('阶段耗时')
+    expect(wrapper.text()).toContain('17 / 42 题')
+    expect(wrapper.text()).not.toContain('剩余约')
   })
 
   it('任务列表刷新后重新拉取执行器阶段数据', async () => {

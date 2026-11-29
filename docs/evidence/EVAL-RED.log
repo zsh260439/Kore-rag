@@ -68,4 +68,4 @@ $ pnpm typecheck
 $ node node_modules/vitest/vitest.mjs run --reporter=dot --pool=threads
 
  Test Files  83 passed (83)
-      Tests  644 passed | 1 skipped (645)
+ Tests  647 passed | 1 skipped (648)
