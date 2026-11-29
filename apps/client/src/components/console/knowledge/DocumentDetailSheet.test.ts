@@ -6,12 +6,14 @@ import DocumentDetailSheet from './DocumentDetailSheet.vue'
 
 const api = vi.hoisted(() => ({
   fetchDocumentChunks: vi.fn(),
+  fetchKbStats: vi.fn(async () => null),
   documentFileUrl: vi.fn((_kb: string, _doc: string, download: boolean) =>
     `/api/file?download=${download}`,
   ),
 }))
 vi.mock('@/api/knowledge', () => ({
   fetchDocumentChunks: api.fetchDocumentChunks,
+  fetchKbStats: api.fetchKbStats,
   documentFileUrl: api.documentFileUrl,
 }))
 

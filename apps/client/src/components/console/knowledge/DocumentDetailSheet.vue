@@ -40,10 +40,34 @@
         >
           原文档
         </button>
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="activeView === 'versions'"
+          :class="['dtab', { on: activeView === 'versions' }]"
+          @click="activeView = 'versions'"
+        >
+          版本<span class="n">{{ versions.length }}</span>
+        </button>
       </div>
 
       <div class="sheet-b">
-        <div v-if="activeView === 'original'" class="orig">
+        <div v-if="activeView === 'versions'" class="versions">
+          <div class="vh">索引版本 · 保留最近 5 个</div>
+          <div v-if="versions.length === 0" class="empty">
+            <b>暂无索引版本</b>
+            <p>该知识库还没有构建过索引</p>
+          </div>
+          <div v-for="version in versions" :key="version.id" class="vrow">
+            <div class="vmain">
+              <b>{{ version.label }}</b>
+              <span v-if="version.id === currentIvId" class="cur">当前</span>
+              <span class="vc">{{ version.chunkCount }} 个分块</span>
+            </div>
+            <div class="vsub">{{ formatDateTime(version.createdAt) }}</div>
+          </div>
+        </div>
+        <div v-else-if="activeView === 'original'" class="orig">
           <aside class="orig-meta">
             <div class="orig-head">
               <div>
@@ -67,6 +91,7 @@
               <b>正在加载原文档</b>
               <p>读取原文件与文档信息</p>
             </div>
+            <VueOfficeDocx v-else-if="isDocx" :src="fileUrl(false)" class="docx" />
             <iframe
               v-else-if="previewable"
               :src="fileUrl(false)"
@@ -80,7 +105,8 @@
             </div>
           </div>
         </div>
-        <div v-else-if="loading" class="empty">
+        <template v-else>
+        <div v-if="loading" class="empty">
           <b>正在加载分块</b>
           <p>读取当前索引版本下的真实分块</p>
         </div>
@@ -120,6 +146,7 @@
           </article>
           </div>
         </template>
+        </template>
       </div>
 
       <footer v-if="activeView === 'chunks'" class="sheet-f">
@@ -143,7 +170,9 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { KnowledgeDocumentChunk, KnowledgeDocumentSummary } from '@kore/share-type'
-import { documentFileUrl, fetchDocumentChunks } from '@/api/knowledge'
+import VueOfficeDocx from '@vue-office/docx/lib/v3/vue-office-docx.mjs'
+import '@vue-office/docx/lib/v3/index.css'
+import { documentFileUrl, fetchDocumentChunks, fetchKbStats } from '@/api/knowledge'
 import { formatCount, formatDateTime } from './kb-mappers'
 
 const props = defineProps<{
@@ -154,7 +183,9 @@ const emit = defineEmits<{ close: [] }>()
 
 const chunks = ref<KnowledgeDocumentChunk[]>([])
 const total = ref<number | null>(null)
-const activeView = ref<'chunks' | 'original'>('chunks')
+const activeView = ref<'chunks' | 'original' | 'versions'>('chunks')
+const versions = ref<Array<{ id: string; label: string; chunkCount: number; createdAt: string }>>([])
+const currentIvId = ref<string | null>(null)
 const originalText = ref('')
 const contentHash = ref<string | null>(null)
 const fileSizeLabel = ref('—')
@@ -171,6 +202,7 @@ const extLabel = computed(() => (props.document.ext ?? '—').toUpperCase())
 const previewable = computed(() =>
   ['pdf', 'txt', 'md', 'html'].includes((props.document.ext ?? '').toLowerCase())
 )
+const isDocx = computed(() => (props.document.ext ?? '').toLowerCase() === 'docx')
 const fileUrl = (download: boolean) =>
   documentFileUrl(props.kbId, props.document.id, download)
 const statusLabel = computed(() => {
@@ -202,6 +234,7 @@ async function load(cursor: string | null) {
   chunks.value = cursor === null ? result.chunks : [...chunks.value, ...result.chunks]
   total.value = result.totalChunks
   nextCursor.value = result.nextCursor
+  currentIvId.value = result.currentIndexVersionId
   originalText.value = result.originalText
   contentHash.value = result.documentFacts.contentHash
   fileAvailable.value = result.documentFacts.fileAvailable
@@ -217,6 +250,9 @@ function onKeydown(event: KeyboardEvent) {
 
 onMounted(() => {
   void load(null)
+  void fetchKbStats(props.kbId).then((stats) => {
+    versions.value = stats?.indexVersions ?? []
+  })
   window.addEventListener('keydown', onKeydown)
 })
 onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
@@ -239,6 +275,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   flex-direction: column;
   width: 1020px;
   max-width: calc(100vw - 48px);
+  height: min(86vh, 940px);
   max-height: min(86vh, 940px);
   background: var(--color-panel);
   border-radius: 14px;
@@ -434,6 +471,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   width: 100%;
   min-height: 100%;
   border: 0;
+  background: #fff;
+}
+
+.docx {
+  display: block;
+  width: 100%;
+  min-height: 800px;
   background: #fff;
 }
 
