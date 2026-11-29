@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Pool } from 'pg'
 import { randomUUID } from 'node:crypto'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DEFAULT_PG_URL, KORE_SCHEMA } from '../src/modules/retrieval/pg/kore-constants.js'
@@ -380,6 +380,61 @@ describe('Console 知识库端点（真实 kore 表计数）', () => {
       else process.env.KORE_SOURCE_ROOT = previousRoot
       rmSync(root, { recursive: true, force: true })
       await dropIsolatedSchema(isolatedSchema)
+    }
+  })
+
+  it('fileAvailable 以磁盘真实存在为准，路径在库里但文件被删则返回 false', async () => {
+    if (!dbAvailable) return
+    const root = mkdtempSync(join(tmpdir(), 'kore-src-'))
+    const previousRoot = process.env.KORE_SOURCE_ROOT
+    process.env.KORE_SOURCE_ROOT = root
+    const isolatedSchema = await createIsolatedSchema()
+    const kbId = randomUUID()
+    const docId = randomUUID()
+    const revId = randomUUID()
+    const ivId = randomUUID()
+    const filePath = join(root, 'a.md')
+    try {
+      writeFileSync(filePath, '正文')
+      const isolatedService = new KnowledgeService({ pool, schema: isolatedSchema })
+      await pool.query(
+        `INSERT INTO ${isolatedSchema}.knowledge_bases
+           (id, name, status, current_index_version_id)
+         VALUES ($1, '文件库', 'active', $2)`,
+        [kbId, ivId]
+      )
+      await pool.query(
+        `INSERT INTO ${isolatedSchema}.knowledge_documents
+           (id, knowledge_base_id, name, ext, status, active_revision_id, source_path)
+         VALUES ($1, $2, 'a.md', 'md', 'indexed', $3, $4)`,
+        [docId, kbId, revId, filePath]
+      )
+      await pool.query(
+        `INSERT INTO ${isolatedSchema}.knowledge_document_revisions (id, document_id, chunk_count)
+         VALUES ($1, $2, 0)`,
+        [revId, docId]
+      )
+      await pool.query(
+        `INSERT INTO ${isolatedSchema}.index_versions (id, knowledge_base_id, label) VALUES ($1, $2, 'v1')`,
+        [ivId, kbId]
+      )
+      await pool.query(
+        `INSERT INTO ${isolatedSchema}.index_version_items (index_version_id, document_id, revision_id)
+         VALUES ($1, $2, $3)`,
+        [ivId, docId, revId]
+      )
+
+      const withFile = await isolatedService.documentChunks(kbId, docId, null, 50)
+      expect(withFile.documentFacts.fileAvailable).toBe(true)
+
+      rmSync(filePath)
+      const withoutFile = await isolatedService.documentChunks(kbId, docId, null, 50)
+      expect(withoutFile.documentFacts.fileAvailable).toBe(false)
+    } finally {
+      if (previousRoot === undefined) delete process.env.KORE_SOURCE_ROOT
+      else process.env.KORE_SOURCE_ROOT = previousRoot
+      rmSync(root, { recursive: true, force: true })
+      await dropIsolatedKnowledgeSchema(pool, isolatedSchema)
     }
   })
 

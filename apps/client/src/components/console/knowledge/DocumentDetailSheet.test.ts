@@ -192,6 +192,7 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     expect(wrapper.text()).toContain('冷链规范.md')
     expect(wrapper.text()).toContain('内容指纹')
     expect(wrapper.text()).toContain('abc123')
+    expect(wrapper.text()).toContain('来源')
     expect(wrapper.text()).toContain('所属')
     expect(wrapper.text()).toContain('召回冒烟集 · 40 份文档')
     expect(wrapper.find('iframe').exists()).toBe(true)
@@ -244,7 +245,7 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     await flushPromises()
 
     await wrapper.findAll('button[role="tab"]')[2].trigger('click')
-    await wrapper.get('button.link').trigger('click')
+    await wrapper.get('button.rollback').trigger('click')
     await flushPromises()
 
     expect(api.setCurrentIndexVersion).toHaveBeenCalledWith('kb1', 'iv2')
@@ -265,7 +266,7 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     expect(wrapper.text()).toContain('内部错误')
   })
 
-  it('原文件未落盘时明确提示，不渲染预览', async () => {
+  it('原文件未落盘时用解析文本兜底预览，并明确标注不是原文件', async () => {
     api.fetchDocumentChunks.mockResolvedValueOnce({
       ...firstPage,
       documentFacts: { ...firstPage.documentFacts, fileAvailable: false, contentHash: null },
@@ -275,7 +276,9 @@ describe('DOCCHUNK-001 文档详情分块', () => {
 
     await wrapper.findAll('button[role="tab"]')[1].trigger('click')
     expect(wrapper.text()).toContain('原文件未落盘')
+    expect(wrapper.text()).toContain('冷藏车厢保持 2-8 摄氏度')
     expect(wrapper.find('iframe').exists()).toBe(false)
+    expect(wrapper.find('.dl').exists()).toBe(false)
   })
 
   it('查看弹窗展示超过摘要截断长度的完整内容', async () => {
@@ -287,7 +290,7 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     const wrapper = mountSheet()
     await flushPromises()
 
-    expect(wrapper.get('.tx').text()).toContain('结尾标记')
+    expect(wrapper.get('.preview').text()).toContain('结尾标记')
     await wrapper.get('.chunk').trigger('click')
     expect(wrapper.get('.cd-body').text()).toContain('结尾标记')
   })
@@ -324,9 +327,266 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     await flushPromises()
 
     await wrapper.findAll('button[role="tab"]')[2].trigger('click')
-    await wrapper.get('button.link').trigger('click')
+    await wrapper.get('button.rollback').trigger('click')
     await flushPromises()
 
     expect(wrapper.text()).toContain('版本不存在')
+  })
+
+  it('docx 原文档按文件类型走 docx 渲染器，不落到 iframe', async () => {
+    api.fetchDocumentChunks.mockResolvedValueOnce({
+      ...firstPage,
+      document: { ...document, name: '联调大纲.docx', ext: 'docx' },
+      documentFacts: { ...firstPage.documentFacts, fileName: '联调大纲.docx', fileType: 'docx' },
+    })
+    const wrapper = mount(DocumentDetailSheet, {
+      props: { kbId: 'kb1', document: { ...document, name: '联调大纲.docx', ext: 'docx' } },
+    })
+    await flushPromises()
+
+    await wrapper.findAll('button[role="tab"]')[1].trigger('click')
+    expect(wrapper.find('.docx-shell').exists()).toBe(true)
+    expect(wrapper.find('iframe').exists()).toBe(false)
+  })
+
+  it('分块与版本共用同一滚动主区，切换页签不换容器', async () => {
+    api.fetchDocumentChunks.mockResolvedValue(firstPage)
+    api.fetchKbStats.mockResolvedValue({ indexVersions: [] } as never)
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    const sheet = wrapper.get('.sheet').element
+    const main = wrapper.get('.doc-bd').element
+
+    await wrapper.findAll('button[role="tab"]')[2].trigger('click')
+    expect(wrapper.get('.doc-bd').element).toBe(main)
+    expect(wrapper.get('.sheet').element).toBe(sheet)
+  })
+
+  it('分块按原项目表格展示六列，行内点击可打开详情', async () => {
+    api.fetchDocumentChunks.mockResolvedValueOnce(firstPage)
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    const headers = wrapper.findAll('table.ctable thead th').map((th) => th.text())
+    expect(headers).toEqual(['Chunk', '内容摘要', '结构摘要', '字数', '约 Token', '操作'])
+
+    await wrapper.get('tbody tr.chunk').trigger('click')
+    expect(wrapper.get('.cd-body').text()).toContain('冷藏车厢保持 2-8 摄氏度')
+  })
+
+  it('结构摘要展示章节路径与块类型，缺失字段显示「—」', async () => {
+    api.fetchDocumentChunks.mockResolvedValueOnce(firstPage)
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    const cells = wrapper.findAll('tbody tr.chunk td')
+    expect(cells[2].text()).toContain('冷链规范 › 温控')
+    expect(cells[2].text()).toContain('paragraph')
+    expect(cells[4].text()).toBe('—')
+  })
+
+  it('章节缺失时结构路径只保留已有层级，token 无来源显示「—」', async () => {
+    api.fetchDocumentChunks.mockResolvedValueOnce(secondPage)
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    const cells = wrapper.findAll('tbody tr.chunk td')
+    expect(cells[2].get('.spath').text()).toBe('冷链规范')
+    expect(cells[2].findAll('.tag')).toHaveLength(1)
+    expect(cells[4].text()).toBe('—')
+  })
+
+  it('标题与章节都缺失时结构路径显示「—」，不编造占位', async () => {
+    api.fetchDocumentChunks.mockResolvedValueOnce({
+      ...firstPage,
+      chunks: [{ ...firstPage.chunks[0], primaryTitle: null, section: null, blockTypes: null }],
+    })
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    const cells = wrapper.findAll('tbody tr.chunk td')
+    expect(cells[2].get('.spath').text()).toBe('—')
+    expect(cells[2].findAll('.tag').map((tag) => tag.text())).toEqual(['eval'])
+  })
+
+  it('详情弹窗展示真实分块字段，不只展示正文', async () => {
+    api.fetchDocumentChunks.mockResolvedValueOnce(firstPage)
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    await wrapper.get('tbody tr.chunk').trigger('click')
+    const dialog = wrapper.get('.cdialog').text()
+    expect(dialog).toContain('#1')
+    expect(dialog).toContain('冷链规范 › 温控')
+    expect(dialog).toContain('paragraph')
+    expect(dialog).toContain('12')
+    expect(dialog).toContain('def456')
+    expect(dialog).toContain('eval')
+  })
+
+  it('版本页非当前版本提供回滚按钮，索引配置成对展示六项', async () => {
+    api.fetchDocumentChunks.mockResolvedValue(firstPage)
+    api.fetchKbStats.mockResolvedValue({
+      indexVersions: [
+        { id: 'iv1', label: 'v2', chunkCount: 2, createdAt: '2026-11-21T00:00:00.000Z' },
+        { id: 'iv2', label: 'v1', chunkCount: 1, createdAt: '2026-11-20T00:00:00.000Z' },
+      ],
+    } as never)
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    await wrapper.findAll('button[role="tab"]')[2].trigger('click')
+    expect(wrapper.findAll('.rev')).toHaveLength(2)
+    expect(wrapper.findAll('.rev .rollback')).toHaveLength(1)
+    const configKeys = wrapper.findAll('.pcfg .k').map((item) => item.text())
+    expect(configKeys).toEqual(['解析器', '分块策略', 'chunk_size', 'overlap', '向量模型', '距离度量'])
+  })
+
+  it('分块视图右侧栏包含文档、引用与命中、索引版本三组', async () => {
+    api.fetchDocumentChunks.mockResolvedValueOnce(firstPage)
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    const labels = wrapper.findAll('.doc-side .st').map((item) => item.text())
+    expect(labels).toEqual(['文档', '引用与命中', '索引版本'])
+    expect(wrapper.get('.doc-side').text()).toContain('所属')
+    expect(wrapper.get('.doc-side').text()).toContain('召回冒烟集 · 40 份文档')
+  })
+
+  it('底部操作在三个页签都可用，分块计数只在分块页显示', async () => {
+    api.fetchDocumentChunks.mockResolvedValueOnce(firstPage)
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('已显示 1 / 2 块')
+
+    await wrapper.findAll('button[role="tab"]')[1].trigger('click')
+    expect(wrapper.text()).toContain('删除')
+    expect(wrapper.text()).toContain('查看分块 JSON')
+    expect(wrapper.text()).not.toContain('已显示 1 / 2 块')
+
+    await wrapper.findAll('button[role="tab"]')[2].trigger('click')
+    expect(wrapper.text()).toContain('下载原文')
+    expect(wrapper.text()).toContain('删除')
+    expect(wrapper.text()).toContain('查看分块 JSON')
+    expect(wrapper.text()).not.toContain('已显示 1 / 2 块')
+    expect(wrapper.text()).toContain('索引配置')
+  })
+
+  it('版本页与分块页共用同一右侧栏', async () => {
+    api.fetchDocumentChunks.mockResolvedValue(firstPage)
+    api.fetchKbStats.mockResolvedValue({
+      indexVersions: [
+        { id: 'iv1', label: 'v2', chunkCount: 2, createdAt: '2026-11-21T00:00:00.000Z' },
+        { id: 'iv2', label: 'v1', chunkCount: 1, createdAt: '2026-11-20T00:00:00.000Z' },
+      ],
+    } as never)
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    const labelsBefore = wrapper.findAll('.doc-side .st').map((item) => item.text())
+    await wrapper.findAll('button[role="tab"]')[2].trigger('click')
+    const labelsAfter = wrapper.findAll('.doc-side .st').map((item) => item.text())
+
+    expect(labelsBefore).toEqual(['文档', '引用与命中', '索引版本'])
+    expect(labelsAfter).toEqual(labelsBefore)
+  })
+
+  it('版本按创建时间倒序展示，最新在前', async () => {
+    api.fetchDocumentChunks.mockResolvedValue(firstPage)
+    api.fetchKbStats.mockResolvedValue({
+      indexVersions: [
+        { id: 'iv0', label: 'v1', chunkCount: 1, createdAt: '2026-11-19T00:00:00.000Z' },
+        { id: 'iv1', label: 'v2', chunkCount: 2, createdAt: '2026-11-21T00:00:00.000Z' },
+      ],
+    } as never)
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    await wrapper.findAll('button[role="tab"]')[2].trigger('click')
+    const labels = wrapper.findAll('.rev .ri b').map((item) => item.text())
+    expect(labels[0]).toContain('v2')
+    expect(labels[1]).toContain('v1')
+  })
+
+  it('索引版本读取失败显示失败态而不是空态', async () => {
+    api.fetchDocumentChunks.mockResolvedValueOnce(firstPage)
+    api.fetchKbStats.mockResolvedValue(null)
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    await wrapper.findAll('button[role="tab"]')[2].trigger('click')
+    expect(wrapper.text()).toContain('索引版本加载失败')
+    expect(wrapper.text()).not.toContain('暂无索引版本')
+  })
+
+  it('回滚成功后当前徽标与回滚按钮随之移动', async () => {
+    // 回滚后服务端 current pointer 变化，重新拉分块返回新指针。
+    api.fetchDocumentChunks
+      .mockResolvedValueOnce(firstPage)
+      .mockResolvedValue({ ...firstPage, currentIndexVersionId: 'iv2' })
+    api.fetchKbStats.mockResolvedValue({
+      indexVersions: [
+        { id: 'iv1', label: 'v2', chunkCount: 2, createdAt: '2026-11-21T00:00:00.000Z' },
+        { id: 'iv2', label: 'v1', chunkCount: 1, createdAt: '2026-11-20T00:00:00.000Z' },
+      ],
+    } as never)
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    await wrapper.findAll('button[role="tab"]')[2].trigger('click')
+    expect(wrapper.findAll('.rev .cnt')).toHaveLength(1)
+    await wrapper.get('button.rollback').trigger('click')
+    await flushPromises()
+
+    expect(api.setCurrentIndexVersion).toHaveBeenCalledWith('kb1', 'iv2')
+    expect(api.fetchDocumentChunks).toHaveBeenLastCalledWith('kb1', 'd1', null)
+    const rows = wrapper.findAll('.rev')
+    expect(rows[0].find('.cnt').exists()).toBe(false)
+    expect(rows[1].find('.cnt').exists()).toBe(true)
+    expect(rows[0].find('button.rollback').exists()).toBe(true)
+    expect(rows[1].find('button.rollback').exists()).toBe(false)
+  })
+
+  it('docx 切走再切回原文档时重新等待渲染，不闪现半成品', async () => {
+    api.fetchDocumentChunks.mockResolvedValue({
+      ...firstPage,
+      document: { ...document, name: '联调大纲.docx', ext: 'docx' },
+      documentFacts: { ...firstPage.documentFacts, fileName: '联调大纲.docx', fileType: 'docx' },
+    })
+    const wrapper = mount(DocumentDetailSheet, {
+      props: { kbId: 'kb1', document: { ...document, name: '联调大纲.docx', ext: 'docx' } },
+    })
+    await flushPromises()
+
+    const tabs = wrapper.findAll('button[role="tab"]')
+    await tabs[1].trigger('click')
+    wrapper.findComponent({ name: 'VueOfficeDocx' }).vm.$emit('rendered')
+    await flushPromises()
+    expect(wrapper.get('.docx-shell').classes()).toContain('is-ready')
+
+    await tabs[0].trigger('click')
+    await tabs[1].trigger('click')
+    expect(wrapper.get('.docx-shell').classes()).not.toContain('is-ready')
+  })
+
+  it('docx 渲染完成前隐藏正文，rendered 后才显示', async () => {
+    api.fetchDocumentChunks.mockResolvedValueOnce({
+      ...firstPage,
+      document: { ...document, name: '联调大纲.docx', ext: 'docx' },
+      documentFacts: { ...firstPage.documentFacts, fileName: '联调大纲.docx', fileType: 'docx' },
+    })
+    const wrapper = mount(DocumentDetailSheet, {
+      props: { kbId: 'kb1', document: { ...document, name: '联调大纲.docx', ext: 'docx' } },
+    })
+    await flushPromises()
+
+    await wrapper.findAll('button[role="tab"]')[1].trigger('click')
+    expect(wrapper.get('.docx-shell').classes()).not.toContain('is-ready')
+
+    wrapper.findComponent({ name: 'VueOfficeDocx' }).vm.$emit('rendered')
+    await flushPromises()
+    expect(wrapper.get('.docx-shell').classes()).toContain('is-ready')
   })
 })
