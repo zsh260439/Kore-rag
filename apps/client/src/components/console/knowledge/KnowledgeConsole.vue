@@ -5,7 +5,7 @@
         v-if="detailId"
         :kb-id="detailId"
         :initial-document-id="targetDocumentId"
-        @back="back"
+        @back="onBack"
       />
       <KbListPanel v-else @open="onOpen" />
     </div>
@@ -27,7 +27,13 @@ const { detailId, open, back } = useModuleNav<KbSection>('list')
 const targetDocumentId = ref<string | null>(null)
 
 function onOpen(id: string) {
+  targetDocumentId.value = null
   open('docs', id)
+}
+
+function onBack() {
+  targetDocumentId.value = null
+  back()
 }
 
 watch(

@@ -8,7 +8,7 @@ import type {
 } from '@kore/share-type'
 import { iso, num, toDatasetVersionRow, type Row } from './eval-mappers.js'
 import { EvalRepo } from './eval-repo.js'
-import { EvalVersions } from './eval-versions.js'
+import { EvalVersionNotFoundError, EvalVersions } from './eval-versions.js'
 
 /** 数据集、用例导入与文档库；文档库直接读知识域表，不复制内容。 */
 export class EvalCatalog extends EvalRepo {
@@ -106,6 +106,8 @@ export class EvalCatalog extends EvalRepo {
         )
       }
     })
-    return (await this.datasets())[0]
+    const created = (await this.datasets()).find((row) => row.id === id)
+    if (created === undefined) throw new EvalVersionNotFoundError('数据集版本不存在')
+    return created
   }
 }

@@ -102,7 +102,9 @@ export class EvalVersions extends EvalRepo {
         [id, label, body.embedding, body.dimensions, body.chunkSize, body.overlap, body.splitter]
       )
     })
-    return (await this.indexVersions())[0]
+    const created = (await this.indexVersions()).find((row) => row.id === id)
+    if (created === undefined) throw new EvalVersionNotFoundError('索引版本不存在')
+    return created
   }
 
   async activateIndexVersion(id: string): Promise<EvalIndexVersionRow> {
