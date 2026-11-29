@@ -120,7 +120,16 @@ export class KnowledgeService {
     await this.assertKbExists(kbId)
     const result = await this.deps.pool.query(
       `SELECT d.id, d.knowledge_base_id, d.name, d.ext, d.status, d.created_at, d.updated_at,
-              (SELECT count(*)::int FROM ${this.chunkTable} c WHERE c.document_id = d.id) AS chunk_count
+              (SELECT count(*)::int
+                 FROM ${this.chunkTable} c
+                WHERE c.document_id = d.id
+                  AND c.revision_id = d.active_revision_id
+                  AND c.index_version_id = (
+                    SELECT iv.id FROM ${this.ivTable} iv
+                     WHERE iv.knowledge_base_id = d.knowledge_base_id
+                     ORDER BY iv.created_at DESC, iv.id DESC
+                     LIMIT 1
+                  )) AS chunk_count
          FROM ${this.docTable} d
         WHERE d.knowledge_base_id = $1 AND d.deleted_at IS NULL
         ORDER BY d.created_at`,
@@ -134,7 +143,16 @@ export class KnowledgeService {
     await this.assertKbExists(kbId)
     const result = await this.deps.pool.query(
       `SELECT d.id, d.knowledge_base_id, d.name, d.ext, d.status, d.deleted_at,
-              (SELECT count(*)::int FROM ${this.chunkTable} c WHERE c.document_id = d.id) AS chunk_count
+              (SELECT count(*)::int
+                 FROM ${this.chunkTable} c
+                WHERE c.document_id = d.id
+                  AND c.revision_id = d.active_revision_id
+                  AND c.index_version_id = (
+                    SELECT iv.id FROM ${this.ivTable} iv
+                     WHERE iv.knowledge_base_id = d.knowledge_base_id
+                     ORDER BY iv.created_at DESC, iv.id DESC
+                     LIMIT 1
+                  )) AS chunk_count
          FROM ${this.docTable} d
         WHERE d.knowledge_base_id = $1 AND d.deleted_at IS NOT NULL
         ORDER BY d.deleted_at DESC`,
@@ -186,7 +204,7 @@ export class KnowledgeService {
     if (this.deps.retrieval === undefined) throw new IndexBuilderPendingError('检索端口未接入')
     const ivResult = await this.deps.pool.query(
       `SELECT id FROM ${this.ivTable}
-        WHERE knowledge_base_id = $1 ORDER BY created_at DESC LIMIT 1`,
+        WHERE knowledge_base_id = $1 ORDER BY created_at DESC, id DESC LIMIT 1`,
       [kbId]
     )
     if (ivResult.rows.length === 0) return { query, hits: [] }
@@ -233,7 +251,7 @@ export class KnowledgeService {
     const [kb, docs, chunks, iv, buckets] = await Promise.all([
       this.countRow(this.kbTable, "status <> 'deleted'"),
       this.countRow(this.docTable, `deleted_at IS NULL AND ${liveKb}`),
-      this.countRow(this.chunkTable, liveKb),
+      this.activeManifestChunkCount(),
       this.countRow(this.ivTable, liveKb),
       this.statusBuckets(this.docTable, `deleted_at IS NULL AND ${liveKb}`)
     ])
@@ -252,12 +270,7 @@ export class KnowledgeService {
     const [documents, deleted, chunks, indexVersions] = await Promise.all([
       this.countRow(this.docTable, 'knowledge_base_id = $1 AND deleted_at IS NULL', [kbId]),
       this.countRow(this.docTable, 'knowledge_base_id = $1 AND deleted_at IS NOT NULL', [kbId]),
-      this.countRow(
-        this.chunkTable,
-        `knowledge_base_id = $1 AND document_id IN (
-           SELECT id FROM ${this.docTable} WHERE knowledge_base_id = $1 AND deleted_at IS NULL)`,
-        [kbId]
-      ),
+      this.activeManifestChunkCount('c.knowledge_base_id = $1', [kbId]),
       this.listIndexVersions(kbId)
     ])
     // 状态桶只统计未删除文档，否则软删除文档会把「就绪」计数虚高。
@@ -285,6 +298,31 @@ export class KnowledgeService {
 
   private async countRow(table: string, where: string, params: string[] = []): Promise<number> {
     const result = await this.deps.pool.query(`SELECT count(*)::int AS n FROM ${table} WHERE ${where}`, params)
+    return Number((result.rows[0] as Record<string, unknown>).n)
+  }
+
+  /**
+   * 当前 IndexVersion manifest 下的活跃片分数：只计未删除 KB / 文档、文档 active revision。
+   * 历史版本与历史 revision 不累计。
+   */
+  private async activeManifestChunkCount(where = 'TRUE', params: string[] = []): Promise<number> {
+    const result = await this.deps.pool.query(
+      `SELECT count(*)::int AS n
+         FROM ${this.chunkTable} c
+         JOIN ${this.docTable} d ON d.id = c.document_id
+         JOIN ${this.kbTable} kb ON kb.id = c.knowledge_base_id
+        WHERE kb.status <> 'deleted'
+          AND d.deleted_at IS NULL
+          AND c.revision_id = d.active_revision_id
+          AND c.index_version_id = (
+            SELECT iv.id FROM ${this.ivTable} iv
+             WHERE iv.knowledge_base_id = c.knowledge_base_id
+             ORDER BY iv.created_at DESC, iv.id DESC
+             LIMIT 1
+          )
+          AND ${where}`,
+      params
+    )
     return Number((result.rows[0] as Record<string, unknown>).n)
   }
 

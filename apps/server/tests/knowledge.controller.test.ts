@@ -30,6 +30,22 @@ describe('KNOWLEDGE-INPUT-001 知识库 / 文档名称长度边界', () => {
     expect(updateKnowledgeBase).toHaveBeenCalledWith('kb-1', { description: null })
   })
 
+  it('描述不是字符串时入口返回 400，不把 TypeError 漏成 500', async () => {
+    const createKnowledgeBase = vi.fn()
+    const updateKnowledgeBase = vi.fn()
+    const spied = new KnowledgeController({ createKnowledgeBase, updateKnowledgeBase } as unknown as KnowledgeService)
+
+    const created = await spied.createKb({ name: '库', description: 123 as never })
+    expect(created.status).toBe(400)
+    expect((created.body as { message: string }).message).toContain('字符串')
+    expect(createKnowledgeBase).not.toHaveBeenCalled()
+
+    const updated = await spied.updateKb('kb-1', { description: 123 as never })
+    expect(updated.status).toBe(400)
+    expect((updated.body as { message: string }).message).toContain('字符串')
+    expect(updateKnowledgeBase).not.toHaveBeenCalled()
+  })
+
   it('PATCH 空对象返回 400，不调用 service', async () => {
     const updateKnowledgeBase = vi.fn()
     const spied = new KnowledgeController({ updateKnowledgeBase } as unknown as KnowledgeService)
@@ -74,5 +90,22 @@ describe('KNOWLEDGE-INPUT-001 知识库 / 文档名称长度边界', () => {
     })
     expect(uploaded.status).toBe(400)
     expect((uploaded.body as { message: string }).message).toContain('255')
+  })
+
+  it('文档大小超过 50MB、负数或非数字时返回 400，不进入写库', async () => {
+    const uploadDocument = vi.fn()
+    const spied = new KnowledgeController({ uploadDocument } as unknown as KnowledgeService)
+
+    const tooBig = await spied.uploadDocument('kb-1', { name: 'a.pdf', sizeBytes: 50 * 1024 * 1024 + 1 })
+    expect(tooBig.status).toBe(400)
+    expect((tooBig.body as { message: string }).message).toContain('50MB')
+
+    const negative = await spied.uploadDocument('kb-1', { name: 'a.pdf', sizeBytes: -1 })
+    expect(negative.status).toBe(400)
+
+    const notNumber = await spied.uploadDocument('kb-1', { name: 'a.pdf', sizeBytes: '1' as never })
+    expect(notNumber.status).toBe(400)
+
+    expect(uploadDocument).not.toHaveBeenCalled()
   })
 })

@@ -20,7 +20,7 @@ export function createAIndexBuilder(deps: AIndexBuilderDeps): IndexBuilderPort {
     async buildIndex(kbId: string, documentIds: string[]): Promise<IndexBuildResult> {
       const ivResult = await deps.pool.query(
         `SELECT id, label FROM ${deps.schema}.index_versions
-          WHERE knowledge_base_id = $1 ORDER BY created_at DESC LIMIT 1`,
+          WHERE knowledge_base_id = $1 ORDER BY created_at DESC, id DESC LIMIT 1`,
         [kbId]
       )
       if (ivResult.rows.length === 0) {
@@ -55,7 +55,7 @@ export function createAIndexBuilder(deps: AIndexBuilderDeps): IndexBuilderPort {
         label: String(iv.label),
         documentCount: Number(counts.d),
         chunkCount: Number(counts.n),
-        status: build.embedded > 0 || build.total === 0 ? 'ready' : 'failed'
+        status: build.total === 0 || build.skipped === 0 ? 'ready' : 'failed'
       }
     }
   }

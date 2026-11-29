@@ -22,7 +22,18 @@
       </div>
     </div>
 
-    <div v-if="rows.length > 0" class="kbgrid">
+    <div v-if="loaded && !loadFailed && statsFailed" class="loadwarn">
+      <span>统计加载失败，概览与索引活动可能不完整</span>
+      <button type="button" @click="loadAll">重试</button>
+    </div>
+
+    <div v-if="loading" class="empty">
+      <div class="ei"><AppIcon name="i-clock" /></div>
+      <b>正在加载知识库</b>
+      <p>正在读取真实知识库与统计</p>
+    </div>
+
+    <div v-else-if="rows.length > 0" class="kbgrid">
       <article
         v-for="row in rows"
         :key="row.id"
@@ -53,14 +64,12 @@
         <div class="stats">
           <span><b>{{ formatCount(row.documentCount) }}</b> 文档</span>
           <span><b>{{ formatCount(row.chunkCount) }}</b> 分块</span>
-          <span>平均 <b>{{ formatCount(row.avgChunks) }}</b> 块/文档</span>
+          <span>平均 <b>—</b> 块/文档</span>
         </div>
         <div class="kbmeta">
           <span>更新 {{ row.updatedLabel }}</span>
           <i class="sep3"></i>
-          <span class="r">
-            {{ row.readyPercent === null ? '—' : `${row.readyPercent}% 就绪` }}
-          </span>
+          <span class="r">— 就绪</span>
         </div>
         <div class="acts">
           <button
@@ -129,7 +138,7 @@
           </span>
         </div>
       </div>
-      <div v-else-if="loaded" class="empty">
+      <div v-else-if="loaded && !loadFailed && !statsFailed && !loading" class="empty">
         <div class="ei"><AppIcon name="i-clock" /></div>
         <b>暂无索引活动</b>
         <p>文档索引构建与重建记录将显示在这里</p>
@@ -238,6 +247,8 @@ const statsById = ref<Partial<Record<string, KnowledgeBaseStats | null>>>({})
 const stats = ref<ConsoleStats | null>(null)
 const loaded = ref(false)
 const loadFailed = ref(false)
+const statsFailed = ref(false)
+const loading = ref(true)
 const busy = ref(false)
 
 interface EditorState {
@@ -251,8 +262,10 @@ const editor = ref<EditorState | null>(null)
 const removing = ref<{ id: string; name: string } | null>(null)
 
 async function loadAll() {
+  loading.value = true
   const [listResult, statsResult] = await Promise.all([fetchKnowledgeBases(), fetchConsoleStats()])
   loadFailed.value = !listResult.ok
+  statsFailed.value = !statsResult.ok || statsResult.stats === null
   list.value = listResult.knowledgeBases
   stats.value = statsResult.stats
   loaded.value = true
@@ -261,6 +274,8 @@ async function loadAll() {
     list.value.map(async (kb) => [kb.id, await fetchKbStats(kb.id)] as const),
   )
   statsById.value = Object.fromEntries(entries)
+  if (entries.some(([, stats]) => stats === null)) statsFailed.value = true
+  loading.value = false
 }
 
 onMounted(loadAll)
@@ -315,10 +330,13 @@ async function rebuildAll() {
   }
   busy.value = false
   const failed = results.filter((result) => !result.ok)
-  const built = results.filter((result) => result.ok)
-  built.forEach((result) => push(indexBuildNotice(result)))
+  const completed = results.filter((result) => result.ok)
+  completed.forEach((result) => push(indexBuildNotice(result)))
   failed.forEach((result) => push(writeFailureNotice(result)))
-  if (built.length > 0) await loadAll()
+  // 只有全部构建 ready 才刷新；失败/半成品刷新会让活动列表继续显示旧“已索引”。
+  if (completed.length === results.length && completed.every((result) => result.status === 'ready')) {
+    await loadAll()
+  }
 }
 
 const rows = computed(() => toKbRows(list.value, statsById.value))
@@ -866,6 +884,24 @@ const subtitle = computed(() => {
 .badge.err {
   background: var(--color-errbg);
   color: var(--color-err);
+}
+
+.loadwarn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+  border: 1px solid var(--color-warn-line);
+  border-radius: var(--radius-r2);
+  background: var(--color-warnbg);
+  color: var(--color-warn-ink);
+  font-size: 12px;
+}
+
+.loadwarn button {
+  margin-left: auto;
+  color: var(--color-accent);
+  font-weight: 500;
 }
 
 .empty {

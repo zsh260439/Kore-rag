@@ -18,6 +18,7 @@ export async function fetchConsoleStats(baseUrl?: string): Promise<ConsoleStatsR
     chunkCount === undefined ||
     indexVersionCount === undefined ||
     documents === undefined ||
+    documents === null ||
     generatedAt === undefined ||
     ![knowledgeBaseCount, documentCount, chunkCount, indexVersionCount].every(Number.isFinite) ||
     ![documents.indexed, documents.processing, documents.failed].every(Number.isFinite)

@@ -27,7 +27,7 @@ function stubPool(chunkCount: number, counts = { n: chunkCount, d: chunkCount > 
   return { pool: pool as unknown as Pool, queries }
 }
 
-function stubIndexBuilder(result = { total: 1, embedded: 1 }) {
+function stubIndexBuilder(result = { total: 1, embedded: 1, skipped: 0 }) {
   return {
     buildKnowledgeIndex: vi.fn(async () => result)
   } as unknown as KnowledgeIndexBuilder & { buildKnowledgeIndex: ReturnType<typeof vi.fn> }
@@ -65,6 +65,37 @@ describe('AINDEX-001 单文档重建透传 documentIds', () => {
       documentIds: []
     })
     expect(result.documentCount).toBe(2)
+    expect(result.status).toBe('ready')
+  })
+
+  it('部分嵌入时返回 failed，不把半成品标成 ready', async () => {
+    const { pool } = stubPool(3, { n: 3, d: 1 })
+    const indexBuilder = stubIndexBuilder({ total: 3, embedded: 2, skipped: 1 })
+    const port = createAIndexBuilder({ pool, schema: 'kore', indexBuilder })
+
+    const result = await port.buildIndex('kb-1', [])
+
+    expect(result.status).toBe('failed')
+  })
+
+  it('全部片段都跳过嵌入时返回 failed', async () => {
+    const { pool } = stubPool(3, { n: 3, d: 1 })
+    const indexBuilder = stubIndexBuilder({ total: 3, embedded: 0, skipped: 3 })
+    const port = createAIndexBuilder({ pool, schema: 'kore', indexBuilder })
+
+    const result = await port.buildIndex('kb-1', [])
+
+    expect(result.status).toBe('failed')
+  })
+
+  it('没有待嵌入片段时返回 ready，不把 no-op 当失败', async () => {
+    const { pool } = stubPool(0, { n: 0, d: 0 })
+    const indexBuilder = stubIndexBuilder({ total: 0, embedded: 0, skipped: 0 })
+    const port = createAIndexBuilder({ pool, schema: 'kore', indexBuilder })
+
+    const result = await port.buildIndex('kb-1', [])
+
+    expect(result.status).toBe('ready')
   })
 })
 

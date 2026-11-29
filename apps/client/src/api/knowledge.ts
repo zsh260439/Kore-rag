@@ -92,9 +92,9 @@ async function writeJson<T>(
   }
 
   // HTTP 响应是外部不可信边界：此处一次性归一化错误体，内部不再重复判空。
-  let raw: { ok?: boolean; code?: string; message?: string } & T
+  let raw: unknown
   try {
-    raw = (await response.json()) as { ok?: boolean; code?: string; message?: string } & T
+    raw = await response.json()
   } catch {
     return {
       ok: false,
@@ -104,12 +104,22 @@ async function writeJson<T>(
     }
   }
 
-  if (response.ok && raw.ok === true) return raw as { ok: true } & T
+  if (typeof raw !== 'object' || raw === null) {
+    return {
+      ok: false,
+      status: response.status,
+      code: 'PROVIDER_ERROR',
+      message: '服务端响应为空',
+    }
+  }
+
+  const payload = raw as { ok?: unknown; code?: unknown; message?: unknown } & T
+  if (response.ok && payload.ok === true) return payload as { ok: true } & T
   return {
     ok: false,
     status: response.status,
-    code: raw.code ?? 'PROVIDER_ERROR',
-    message: raw.message ?? '服务端未返回原因',
+    code: typeof payload.code === 'string' ? payload.code : 'PROVIDER_ERROR',
+    message: typeof payload.message === 'string' ? payload.message : '服务端未返回原因',
   }
 }
 

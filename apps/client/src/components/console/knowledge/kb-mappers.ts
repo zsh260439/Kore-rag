@@ -102,17 +102,9 @@ export interface KbRowModel {
   updatedLabel: string
   documentCount: number | null
   chunkCount: number | null
-  avgChunks: number | null
   readyCount: number | null
   processingCount: number | null
   failedCount: number | null
-  readyPercent: number | null
-}
-
-/** 平均分块：统计缺失或文档数为 0 时返回 null，不补 0。 */
-export function averageChunks(stats: KnowledgeBaseStats | null): number | null {
-  if (stats === null || stats.documentCount === 0) return null
-  return Math.round(stats.chunkCount / stats.documentCount)
 }
 
 /** KB 列表行：透传真实字段；可选注入单库统计，缺失时保持 null 由 UI 显示「—」。 */
@@ -125,11 +117,6 @@ export function toKbRows(
     const documentCount = stats?.documentCount ?? null
     const chunkCount = stats?.chunkCount ?? null
     const readyCount = stats?.documents.indexed ?? null
-    const avgChunks = averageChunks(stats)
-    const readyPercent =
-      stats === null || stats.documentCount === 0
-        ? null
-        : Math.round((stats.documents.indexed / stats.documentCount) * 100)
     return {
       id: item.id,
       name: item.name,
@@ -138,11 +125,9 @@ export function toKbRows(
       updatedLabel: formatDateTime(item.updatedAt),
       documentCount,
       chunkCount,
-      avgChunks,
       readyCount,
       processingCount: stats?.documents.processing ?? null,
       failedCount: stats?.documents.failed ?? null,
-      readyPercent,
     }
   })
 }
@@ -230,10 +215,10 @@ export function toDocTabs(stats: KnowledgeBaseStats | null): DocTabModel[] {
   ]
 }
 
-/** 页签过滤：就绪桶覆盖 indexed / ready，其余按状态精确匹配；全部不过滤。 */
+/** 页签过滤：就绪桶只匹配服务端真实状态 indexed，其余按状态精确匹配；全部不过滤。 */
 export function matchesTab(doc: Pick<DocRowModel, 'status'>, tab: DocTabKey): boolean {
   if (tab === 'all') return true
-  if (tab === 'ready') return doc.status === 'indexed' || doc.status === 'ready'
+  if (tab === 'ready') return doc.status === 'indexed'
   return doc.status === tab
 }
 
