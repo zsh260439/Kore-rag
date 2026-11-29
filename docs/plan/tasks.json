@@ -1434,10 +1434,12 @@
           "command": "pnpm --filter @kore/client build"
         }
       ],
-      "status": "pending",
-      "evidence": [],
+      "status": "done",
+      "evidence": [
+        "docs/evidence/EVAL-REVIEW.md"
+      ],
       "blockedBy": null,
-      "note": "审查报告落 docs/evidence/EVAL-REVIEW.md，问题返工后重跑验收"
+      "note": "冻结集接入、integration 回流与两项子 Agent 审查均 PASS"
     }
   ]
 }

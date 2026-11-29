@@ -3,7 +3,7 @@
 > 由 `docs/plan/tasks.json` 生成，**请勿手改**；改状态请走 `node_modules/.bin/tsx tools/tasks.ts`。
 > 规则正文唯一来源：`docs/migration/`。本表只记任务、门禁、证据与阻塞原因。
 
-完成 38 · 待执行 1 · 阻塞 4 · 失败 0 · 共 43
+完成 39 · 待执行 0 · 阻塞 4 · 失败 0 · 共 43
 
 | ID | 任务 | 阶段 | 门禁 | 依据 | 测试 ID | 状态 | 阻塞原因 | 证据 |
 |---|---|---|---|---|---|---|---|---|
@@ -49,4 +49,4 @@
 | T-40 | 配置版本/索引版本/Prompt 三页 1:1 还原（分组字段、dirty 提示、版本列表、三栏 Prompt） | P7 | G-EVAL | PRD §3.7-3.9 | EVAL-UI-003 | 完成 | — | apps/client/src/components/console/eval/EvalConfig.vue<br>apps/client/src/components/console/eval/EvalIndex.vue<br>apps/client/src/components/console/eval/EvalPrompt.vue |
 | T-41 | 数据集/文档库/用量账单/单价表四页 1:1 还原 | P7 | G-EVAL | PRD §3.10-3.13 | EVAL-UI-004 | 完成 | — | apps/client/src/components/console/eval/EvalDataset.vue<br>apps/client/src/components/console/eval/EvalDocs.vue<br>apps/client/src/components/console/eval/EvalCost.vue<br>apps/client/src/components/console/eval/EvalPrice.vue |
 | T-42 | 评测台 computed style 逐项比对与 CDP 验收 | P7 | G-EVAL | PRD §6<br>05 §1 | EVAL-UI-005 | 完成 | — | scripts/console-acceptance.mjs<br>scripts/eval-case-trace-check.mjs<br>docs/evidence/ui/browser-acceptance.json |
-| T-43 | 子 Agent 独立审查与返工（字段遗漏/错位/冗余代码/mock 数据） | P7 | G-EVAL | 07 §12<br>CODEGEN_RULES | — | 待执行 | — | — |
+| T-43 | 子 Agent 独立审查与返工（字段遗漏/错位/冗余代码/mock 数据） | P7 | G-EVAL | 07 §12<br>CODEGEN_RULES | — | 完成 | — | docs/evidence/EVAL-REVIEW.md |
