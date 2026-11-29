@@ -88,7 +88,7 @@
 ### 3.0 集成 lane 合并记录（2026-11-29 19:20）
 
 - 本轮合并 `feat/knowledge-console` 的 `5ca5dfe`（修复：知识库统计口径与失败态收敛，15 文件 / +711 −111），合并后 `pnpm verify` 绿。
-- 集成结果已 `--ff-only` 提升到 `main`；`integration-lane` 与 `main` 同在 `52ada63`。
+- 集成结果已 `--ff-only` 提升到 `main`；`integration-lane` 与 `main` 同在 `3bddd90`。
 - 全量验证：**77 文件 / 638 通过 / 1 跳过**，typecheck 三个包 0 错误。
 - 顺带修复 `scripts/lane-merge.mjs` 两个真实缺陷（见 §10）：`--promote` 在无待合并 lane 时提前退出、以及有待合并 lane 全部失败时误判成功。
 - 其余三个 lane（settings 11 / trace 15 / eval 24 个未提交改动）仍在开发中，未合并；`main` 工作区另有 8 个 `scripts/eval/` 未提交改动，与本轮提升文件不重叠，已保持原样。
