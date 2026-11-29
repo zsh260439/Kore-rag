@@ -147,14 +147,18 @@ export function createChatModule(config: ChatModuleConfig = {}) {
    * 常量只是兜底；实际库可能被重新导入（40 份冒烟集 / 500 份全量集），
    * 因此服务启动时按 `current_index_version_id` 指针解析一次，避免写死 ID 与库内数据脱节。
    */
-  let realKbId = config.pg?.kbId ?? (process.env.KORE_KB_ID?.trim() || KORE_KB_ID)
-  let realIndexVersionId =
-    config.pg?.indexVersionId ?? (process.env.KORE_INDEX_VERSION_ID?.trim() || KORE_INDEX_VERSION_ID)
-  const pinnedByConfig =
-    config.pg !== undefined ||
-    config.indexVersions !== undefined ||
-    Boolean(process.env.KORE_KB_ID?.trim()) ||
-    Boolean(process.env.KORE_INDEX_VERSION_ID?.trim())
+  const envKbId = process.env.KORE_KB_ID?.trim()
+  const envIndexVersionId = process.env.KORE_INDEX_VERSION_ID?.trim()
+  if ((envKbId === undefined) !== (envIndexVersionId === undefined)) {
+    throw new Error('KORE_KB_ID 与 KORE_INDEX_VERSION_ID 必须同时设置，否则会出现知识库与索引版本错配')
+  }
+
+  const pinnedKbId = config.pg?.kbId ?? envKbId
+  const pinnedIndexVersionId = config.pg?.indexVersionId ?? envIndexVersionId
+  const pinnedScope = pinnedKbId !== undefined && pinnedIndexVersionId !== undefined
+
+  let realKbId = pinnedKbId ?? KORE_KB_ID
+  const realIndexVersionId = pinnedIndexVersionId ?? KORE_INDEX_VERSION_ID
 
   const buildExecutor = (retrieval: RetrievalService, generator: AnswerGenerator) =>
     createRunsModule({
@@ -198,16 +202,15 @@ export function createChatModule(config: ChatModuleConfig = {}) {
   const init = async (): Promise<void> => {
     if (runtimeStore instanceof PgRuntimeStore) await runtimeStore.ensureSchema()
     if (settingsModule !== undefined) await settingsModule.service.ensureSchema()
-    if (fixtureMode || pinnedByConfig) return
+    if (fixtureMode || pinnedScope) return
 
     // 对话没有库选择器：默认覆盖所有活跃库，避免只命中其中一批语料。
     const scope = await resolveActiveKbScope(real.pool, knowledgeSchema)
     if (scope === null) return
 
     realKbId = scope.kbIds[0]
-    realIndexVersionId = scope.indexVersions[0]
     chatConfig.defaultKbIds = scope.kbIds
-    chatConfig.indexVersions = scope.indexVersions
+    if (config.indexVersions === undefined) chatConfig.indexVersions = scope.indexVersions
   }
 
   return {
