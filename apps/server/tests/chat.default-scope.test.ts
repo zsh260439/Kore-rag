@@ -53,17 +53,20 @@ describe('CHAT-SCOPE-001 对话默认检索范围', () => {
   it('没有符合条件的库时返回 null，由调用方保留常量兜底', async () => {
     const empty = `chat_scope_empty_${randomUUID().replace(/-/g, '')}`
     await pool.query(`CREATE SCHEMA ${empty}`)
-    await pool.query(`
-      CREATE TABLE ${empty}.knowledge_bases (
-        id uuid PRIMARY KEY,
-        status varchar(20) NOT NULL,
-        current_index_version_id uuid,
-        updated_at timestamptz NOT NULL
-      )
-    `)
+    try {
+      await pool.query(`
+        CREATE TABLE ${empty}.knowledge_bases (
+          id uuid PRIMARY KEY,
+          status varchar(20) NOT NULL,
+          current_index_version_id uuid,
+          updated_at timestamptz NOT NULL
+        )
+      `)
 
-    expect(await resolveActiveKbScope(pool, empty)).toBeNull()
-    await pool.query(`DROP SCHEMA ${empty} CASCADE`)
+      expect(await resolveActiveKbScope(pool, empty)).toBeNull()
+    } finally {
+      await pool.query(`DROP SCHEMA IF EXISTS ${empty} CASCADE`)
+    }
   })
 
   it('只设置一个库/索引版本环境变量时拒绝启动，避免半配置错配', () => {

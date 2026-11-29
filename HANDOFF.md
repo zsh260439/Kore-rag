@@ -110,7 +110,7 @@
 - 根因：`chat.module.ts` 使用写死的示例库常量 `10000000-…` / `20000000-…`，而 `kore` schema 已被重新导入为两个新 KB（40 份医院规则集 `94155c26…`、500 份物流集 `bdbd8fd6…`），旧 ID 不存在。
 - 修复：启动时按 `knowledge_bases.current_index_version_id` 解析所有活跃库作为默认 `kbIds` / `indexVersions`；`KORE_KB_ID`、`KORE_INDEX_VERSION_ID` 与装配级配置仍可显式覆盖，常量仅兜底。对话当前没有库选择器，因此默认覆盖全部活跃库。
 - 证据：同一问题（医生停诊提前登记）修复前 `candidateCount=0`，修复后 `candidateCount=54 / kept=9 / cites=2`，回答带引用命中 `S02-社区医院门诊预约规则.pdf`。
-- 单测：`CHAT-SCOPE-001` 覆盖多库顺序映射、空库返回 null、SQL 不写死库 ID。
+- 单测：`CHAT-SCOPE-001` 用临时 schema 真库断言「活跃库过滤 + `updated_at` 降序」，并覆盖空库返回 null、只设单个环境变量时拒绝启动。
 
 仓库 `C:\Users\123\Desktop\kore-rag`（Windows 大小写不敏感，`Kore-Rag` 为同一目录），分支 `main`；最近提交（新→旧，均为中文说明）：
 

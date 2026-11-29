@@ -155,7 +155,7 @@ export function createChatModule(config: ChatModuleConfig = {}) {
 
   const pinnedKbId = config.pg?.kbId ?? envKbId
   const pinnedIndexVersionId = config.pg?.indexVersionId ?? envIndexVersionId
-  const pinnedScope = pinnedKbId !== undefined && pinnedIndexVersionId !== undefined
+  const pinnedScope = pinnedKbId !== undefined
 
   let realKbId = pinnedKbId ?? KORE_KB_ID
   const realIndexVersionId = pinnedIndexVersionId ?? KORE_INDEX_VERSION_ID
