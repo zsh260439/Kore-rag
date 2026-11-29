@@ -190,6 +190,7 @@ describe('DOCCHUNK-001 文档详情分块', () => {
 
     expect(wrapper.text()).toContain('文件名称')
     expect(wrapper.text()).toContain('冷链规范.md')
+    expect(wrapper.text()).toContain('内容指纹')
     expect(wrapper.text()).toContain('abc123')
     expect(wrapper.text()).toContain('所属')
     expect(wrapper.text()).toContain('召回冒烟集 · 40 份文档')
@@ -249,5 +250,85 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     await flushPromises()
 
     expect(api.setCurrentIndexVersion).toHaveBeenCalledWith('kb1', 'iv2')
+  })
+
+  it('原文档在加载失败时显示失败原因，不误报未落盘', async () => {
+    api.fetchDocumentChunks.mockResolvedValueOnce({
+      ok: false,
+      status: 500,
+      code: 'INTERNAL',
+      message: '内部错误',
+    })
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    await wrapper.findAll('button[role="tab"]')[1].trigger('click')
+    expect(wrapper.text()).toContain('原文档加载失败')
+    expect(wrapper.text()).toContain('内部错误')
+  })
+
+  it('原文件未落盘时明确提示，不渲染预览', async () => {
+    api.fetchDocumentChunks.mockResolvedValueOnce({
+      ...firstPage,
+      documentFacts: { ...firstPage.documentFacts, fileAvailable: false, contentHash: null },
+    })
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    await wrapper.findAll('button[role="tab"]')[1].trigger('click')
+    expect(wrapper.text()).toContain('原文件未落盘')
+    expect(wrapper.find('iframe').exists()).toBe(false)
+  })
+
+  it('查看弹窗展示超过摘要截断长度的完整内容', async () => {
+    const longText = `开头${'甲'.repeat(200)}结尾标记`
+    api.fetchDocumentChunks.mockResolvedValueOnce({
+      ...firstPage,
+      chunks: [{ ...firstPage.chunks[0], content: longText }],
+    })
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    expect(wrapper.get('.preview').text()).not.toContain('结尾标记')
+    await wrapper.get('button.link').trigger('click')
+    expect(wrapper.get('.cd-body').text()).toContain('结尾标记')
+  })
+
+  it('分块 JSON 导出中途失败时不下载部分文件', async () => {
+    api.fetchDocumentChunks
+      .mockResolvedValueOnce(firstPage)
+      .mockResolvedValueOnce({ ok: false, status: 0, code: 'NETWORK_ERROR', message: '导出失败' })
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    const button = wrapper.findAll('button').find((item) => item.text() === '查看分块 JSON')
+    await button?.trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('导出失败')
+  })
+
+  it('回滚失败时在版本页显示原因', async () => {
+    api.fetchDocumentChunks.mockResolvedValue(firstPage)
+    api.fetchKbStats.mockResolvedValue({
+      indexVersions: [
+        { id: 'iv1', label: 'v2', chunkCount: 2, createdAt: '2026-11-21T00:00:00.000Z' },
+        { id: 'iv2', label: 'v1', chunkCount: 1, createdAt: '2026-11-20T00:00:00.000Z' },
+      ],
+    } as never)
+    api.setCurrentIndexVersion.mockResolvedValue({
+      ok: false,
+      status: 404,
+      code: 'NOT_FOUND',
+      message: '版本不存在',
+    } as never)
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    await wrapper.findAll('button[role="tab"]')[2].trigger('click')
+    await wrapper.get('button.link').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('版本不存在')
   })
 })

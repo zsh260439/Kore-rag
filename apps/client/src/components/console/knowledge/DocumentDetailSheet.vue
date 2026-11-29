@@ -106,7 +106,12 @@
             </dl>
           </aside>
           <div class="orig-viewer">
-            <div v-if="loading" class="empty">
+            <div v-if="failed" class="empty">
+              <b>原文档加载失败</b>
+              <p>{{ notice }}</p>
+              <button type="button" class="more" @click="load(null)">重试</button>
+            </div>
+            <div v-else-if="loading" class="empty">
               <b>正在加载原文档</b>
               <p>读取原文件与文档信息</p>
             </div>
