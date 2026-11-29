@@ -8,6 +8,7 @@ import type {
   EvalPromptRow,
   SaveEvalPromptBody
 } from '@kore/share-type'
+import { nextVersionLabel } from './eval-ids.js'
 import {
   iso,
   toConfigVersionRow,
@@ -187,10 +188,6 @@ export class EvalVersions extends EvalRepo {
   }
 
   async nextLabelFor(table: string): Promise<string> {
-    const result = await this.pool.query(
-      `SELECT max(CAST(substring(label from 2) AS integer)) AS n
-         FROM ${this.table(table)} WHERE label LIKE 'v%'`
-    )
-    return `v${Number((result.rows[0] as Row).n ?? 0) + 1}`
+    return nextVersionLabel(this.pool, this.table(table))
   }
 }

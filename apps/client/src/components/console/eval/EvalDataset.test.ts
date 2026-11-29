@@ -165,3 +165,26 @@ describe('EVAL-DATASET-001 导入用例', () => {
     expect(api.push).toHaveBeenCalledWith('name 不能为空，cases 不能为空')
   })
 })
+
+describe('EVAL-DATASET-002 真实字段占位', () => {
+  it('gold facts 未登记时显示 —，不显示 0 条', () => {
+    const wrapper = mount(EvalDataset, {
+      props: {
+        meta: pageMeta('dataset'),
+        datasets: [{ ...dataset, goldFactCount: 0 }]
+      }
+    })
+    expect(wrapper.text()).toMatch(/gold facts\s*—/)
+    expect(wrapper.text()).not.toMatch(/gold facts\s*0 条/)
+  })
+
+  it('gold facts 有值时显示真实条数', () => {
+    const wrapper = mount(EvalDataset, {
+      props: {
+        meta: pageMeta('dataset'),
+        datasets: [{ ...dataset, goldFactCount: 30 }]
+      }
+    })
+    expect(wrapper.text()).toMatch(/gold facts\s*30 条/)
+  })
+})

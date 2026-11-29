@@ -13,6 +13,7 @@ const api = vi.hoisted(() => ({
   push: vi.fn(),
   saveConfig: vi.fn(),
   openImport: vi.fn(),
+  selectCase: vi.fn(),
 }))
 
 const state = reactive({
@@ -159,6 +160,13 @@ const DashStub = defineComponent({
     return () => h('div')
   }
 })
+const CaseStub = defineComponent({
+  name: 'EvalCase',
+  setup(_, { expose }) {
+    expose({ select: api.selectCase })
+    return () => h('div')
+  }
+})
 
 function mountConsole() {
   return mount(EvalConsole, {
@@ -167,7 +175,8 @@ function mountConsole() {
         EvalConfig: ConfigStub,
         EvalDataset: DatasetStub,
         EvalTasks: TasksStub,
-        EvalDash: DashStub
+        EvalDash: DashStub,
+        EvalCase: CaseStub
       }
     }
   })
@@ -224,6 +233,14 @@ describe('EVAL-CONSOLE-001 页头动作与估算', () => {
     await flushPromises()
 
     expect(wrapper.findComponent(TasksStub).props('focusTaskId')).toBe('E-1041')
+  })
+
+  it('从链路返回 Case 时等组件挂载后再选中', async () => {
+    const wrapper = mountConsole()
+    await flushPromises()
+    await (wrapper.vm as unknown as { openCase: (id: string) => Promise<void> }).openCase('SMK-001')
+
+    expect(api.selectCase).toHaveBeenCalledWith('SMK-001')
   })
 
   it('创建 run 使用当前绑定并刷新任务与报告', async () => {

@@ -1,5 +1,5 @@
-import { createHash } from 'node:crypto'
 import type { Pool } from 'pg'
+import { stableId as idOf } from './eval-ids.js'
 import {
   SEED_ACTIVITIES,
   SEED_CASES,
@@ -16,13 +16,6 @@ import {
   SEED_TODOS,
   SEED_TRACES
 } from './eval-seed.js'
-
-/** 种子行 ID 由业务键派生，重复 seed 命中同一 uuid，保证幂等。 */
-function idOf(namespace: string, key: string): string {
-  const hex = createHash('sha1').update(`${namespace}:${key}`).digest('hex')
-  const variant = ((parseInt(hex[16], 16) & 0x3) | 0x8).toString(16)
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-5${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`
-}
 
 /** Demo 种子以 2026-11-19 为「今天」编写；写入时整体平移到调用方给定的今天，保留各自的时钟。 */
 const SEED_TODAY = '2026-11-19'
@@ -134,14 +127,15 @@ export async function seedDemoData(pool: Pool, schema: string, today = new Date(
       await pool.query(
         `INSERT INTO ${t('eval_cases')}
            (id, dataset_version_id, case_key, question, kind, answer, score, passed, why,
-            spans, evidence, sort_order)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'[]'::jsonb,$10::jsonb,$11)
+            spans, evidence, expected_behavior, sort_order)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'[]'::jsonb,$10::jsonb,$11,$12)
          ON CONFLICT (dataset_version_id, case_key) DO UPDATE SET question = EXCLUDED.question,
            kind = EXCLUDED.kind, answer = EXCLUDED.answer, score = EXCLUDED.score,
            passed = EXCLUDED.passed, why = EXCLUDED.why, evidence = EXCLUDED.evidence,
-           sort_order = EXCLUDED.sort_order`,
+           expected_behavior = EXCLUDED.expected_behavior, sort_order = EXCLUDED.sort_order`,
         [idOf('case', row.key), currentDatasetId, row.key, row.question, row.kind,
-          row.answer, row.score, row.passed, row.why, JSON.stringify(row.evidence), row.sortOrder]
+          row.answer, row.score, row.passed, row.why, JSON.stringify(row.evidence),
+          row.kind === 'refusal' ? 'refuse' : 'answer', row.sortOrder]
       )
     }
 
@@ -182,12 +176,13 @@ export async function seedDemoData(pool: Pool, schema: string, today = new Date(
 
     for (const row of SEED_CASES) {
       await pool.query(
-        `INSERT INTO ${t('eval_case_runs')} (id, task_id, case_id, status, score, passed, why)
-         VALUES ($1,'E-1041',$2,$3,$4,$5,$6)
-         ON CONFLICT (id) DO UPDATE SET status = EXCLUDED.status, score = EXCLUDED.score,
-           passed = EXCLUDED.passed, why = EXCLUDED.why`,
-        [idOf('cr', row.key), idOf('case', row.key), row.passed ? 'ok' : 'err',
-          row.score, row.passed, row.why]
+        `INSERT INTO ${t('eval_case_runs')}
+           (id, task_id, case_id, run_id, status, score, passed, why)
+         VALUES ($1,'E-1041',$2,$3,$4,$5,$6,$7)
+         ON CONFLICT (id) DO UPDATE SET run_id = EXCLUDED.run_id, status = EXCLUDED.status,
+           score = EXCLUDED.score, passed = EXCLUDED.passed, why = EXCLUDED.why`,
+        [idOf('cr', row.key), idOf('case', row.key), `tr-1041-${row.key.toLowerCase()}`,
+          row.passed ? 'ok' : 'err', row.score, row.passed, row.why]
       )
     }
 

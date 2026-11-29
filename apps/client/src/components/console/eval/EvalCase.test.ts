@@ -1,0 +1,52 @@
+// @vitest-environment happy-dom
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import EvalCase from './EvalCase.vue'
+import { pageMeta } from './eval-pages'
+
+const api = vi.hoisted(() => ({ fetchEvalCase: vi.fn() }))
+
+vi.mock('@/api/eval', () => ({ fetchEvalCase: api.fetchEvalCase }))
+
+const row = {
+  id: 'SMK-001',
+  question: '沉降报警值是多少？',
+  kind: 'fact' as const,
+  score: null,
+  passed: null
+}
+
+const detail = {
+  ...row,
+  answer: '报警值为 20 毫米。',
+  why: '',
+  datasetLabel: 'v1',
+  taskId: '',
+  runId: null,
+  spans: [],
+  evidence: []
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  api.fetchEvalCase.mockResolvedValue(detail)
+})
+
+describe('EVAL-CASE-001 未评测状态', () => {
+  it('passed=null 显示待判定，不伪装成成功', async () => {
+    const wrapper = mount(EvalCase, {
+      props: { meta: pageMeta('case'), cases: [row] }
+    })
+    await flushPromises()
+
+    expect(api.fetchEvalCase).toHaveBeenCalledWith('SMK-001')
+    expect(wrapper.text()).toContain('待判定')
+    expect(wrapper.text()).not.toContain('成功')
+    expect(wrapper.text()).not.toContain('在链路追踪中查看')
+    const rowButton = wrapper.findAll('aside button').find((item) => item.text().includes('SMK-001'))
+    expect(rowButton).toBeDefined()
+    expect(rowButton!.text()).not.toContain('失败')
+    expect(wrapper.text()).toContain('报警值为 20 毫米。')
+    expect(wrapper.text()).toContain('—')
+  })
+})

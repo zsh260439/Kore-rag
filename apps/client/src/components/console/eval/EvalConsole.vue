@@ -198,7 +198,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { ArrowLeft, Copy, Download, Play, Plus, RefreshCw } from 'lucide-vue-next'
 import type { EvalCaseDetail, EvalCaseRow } from '@kore/share-type'
 import { createEvalTask, fetchEvalCases } from '@/api/eval'
@@ -381,9 +381,11 @@ function openTask(id: string) {
   focusTaskId.value = id
 }
 
-function openCase(id: string) {
+async function openCase(id: string) {
   go('case')
-  void caseRef.value?.select(id)
+  // EvalCase 由 v-if 在下一帧才挂载；同一 tick 调 select 会因为 ref 还是 null 而失效。
+  await nextTick()
+  await caseRef.value?.select(id)
 }
 
 async function createRun() {

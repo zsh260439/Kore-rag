@@ -48,6 +48,15 @@ describe('EVAL-SERVICE-001 评测台读模型', () => {
     expect(after.length).toBe(before.length)
   })
 
+  it('Demo 拒答用例补齐 expected_behavior，不沿用表默认 answer', async () => {
+    const result = await pool.query(
+      `SELECT kind, expected_behavior FROM ${EVAL_TEST_SCHEMA}.eval_cases
+        WHERE kind = 'refusal'`
+    )
+    expect(result.rows.length).toBeGreaterThan(0)
+    expect(result.rows.every((row) => row.expected_behavior === 'refuse')).toBe(true)
+  })
+
   it('种子时间按传入的今天平移，保留各自的时分', async () => {
     await service.seedDemo(new Date(2026, 11, 3, 12, 0))
     const tasks = await service.listTasks()
@@ -98,6 +107,7 @@ describe('EVAL-SERVICE-001 评测台读模型', () => {
     expect(detail.spans).toHaveLength(6)
     expect(detail.evidence).toHaveLength(2)
     expect(detail.taskId).toBe('E-1041')
+    expect(detail.runId).toBe('tr-1041-q06')
   })
 
   it('配置状态：当前版本参数 + 3 个版本 + 3 个预设', async () => {
