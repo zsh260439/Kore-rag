@@ -301,11 +301,17 @@ export function summarizeTraceDetail(runId: string, detail: TraceDetailInput): T
     })
     return {
       n: asNumber(rec.n) ?? index + 1,
+      chunkId: asString(rec.chunkId) ?? PLACEHOLDER,
+      documentId: asString(rec.documentId) ?? PLACEHOLDER,
+      revisionId: asString(rec.revisionId) ?? PLACEHOLDER,
       doc: asString(rec.doc) ?? PLACEHOLDER,
       page: asNumber(rec.page),
       section: asString(rec.section),
+      text: asString(rec.text) ?? '',
+      matchedBy: asArray(rec.matchedBy).filter((item): item is string => typeof item === 'string'),
       kept: rec.kept === true,
       drop: asString(rec.drop),
+      score: asNumber(rec.ce) ?? asNumber(rec.rrf),
       scores,
     }
   })

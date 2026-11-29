@@ -48,11 +48,18 @@ export interface HitScoreModel {
 
 export interface HitRowModel {
   n: number
+  chunkId: string
+  documentId: string
+  revisionId: string
   doc: string
   page: number | null
   section: string | null
+  text: string
+  matchedBy: string[]
   kept: boolean
   drop: string | null
+  /** 证据原文头部展示的重排分：优先 CE，无 CE 用 RRF；都没有为 null。 */
+  score: number | null
   scores: HitScoreModel[]
 }
 

@@ -581,3 +581,20 @@ describe('TRACE-VIEW-013 JSON 语法分词', () => {
     expect(joined).toBe('{"limit": 50, "ok": true, "ratio": 0.86, "doc": "手册.pdf"}')
   })
 })
+
+describe('TRACE-VIEW-018 证据原文分数优先级', () => {
+  const withScores = (ce: number | null, rrf: number | null) => ({
+    ...fakePayload,
+    hits: [{ ...fakePayload.hits[0], ce, rrf }],
+  })
+
+  it('优先 CE；无 CE 用 RRF；都没有为 null', () => {
+    expect(summarizeTraceDetail('run-1', { status: 'ok', payload: withScores(0.91, 0.02) }).hits[0].score).toBe(0.91)
+    expect(summarizeTraceDetail('run-1', { status: 'ok', payload: withScores(null, 0.02) }).hits[0].score).toBe(0.02)
+    expect(summarizeTraceDetail('run-1', { status: 'ok', payload: withScores(null, null) }).hits[0].score).toBeNull()
+  })
+
+  it('CE 为 0 时不被 RRF 顶替', () => {
+    expect(summarizeTraceDetail('run-1', { status: 'ok', payload: withScores(0, 0.02) }).hits[0].score).toBe(0)
+  })
+})

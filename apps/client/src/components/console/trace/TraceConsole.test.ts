@@ -92,6 +92,31 @@ const payloadWithSubs = (runId: string) => ({
   ],
 })
 
+const hit = (n: number, kept: boolean) => ({
+  n,
+  chunkId: `chunk-${n}`,
+  documentId: `doc-${n}`,
+  revisionId: 'rev-1',
+  indexVersionId: 'idx-1',
+  doc: n === 1 ? '手册.pdf' : '规格.docx',
+  ext: 'pdf',
+  page: n,
+  section: `第 ${n} 节`,
+  text: `片段正文 ${n}`,
+  bm25: 0.9,
+  vec: 0.8,
+  rrf: 0.02,
+  ce: 0.7,
+  kept,
+  drop: kept ? null : 'low_score',
+  matchedBy: ['bm25'],
+})
+
+const payloadWithHits = (runId: string) => ({
+  ...payload(runId),
+  hits: [hit(1, true), hit(2, false)],
+})
+
 function mountConsole(props: Record<string, unknown> = {}) {
   return mount(TraceConsole, { attachTo: document.body, props })
 }
@@ -761,6 +786,172 @@ describe('TRACE-UI-008 减弱动效', () => {
     await flushPromises()
 
     expect(wrapper.findAll('.mx-i .v').map((node) => node.text())).toEqual(settled)
+    wrapper.unmount()
+  })
+})
+
+describe('TRACE-UI-009 命中片段与证据原文', () => {
+  beforeEach(() => {
+    api.fetchRuns.mockResolvedValue({ ok: true, runs: [run('run-1', '第一问')], dropped: 0 })
+    api.fetchRunDetail.mockResolvedValue({ ok: true, status: 'ok', payload: payloadWithHits('run-1') })
+  })
+
+  afterEach(() => {
+    vi.clearAllMocks()
+    vi.unstubAllGlobals()
+    document.body.innerHTML = ''
+  })
+
+  const sheet = () => document.body.querySelector('[data-trace-evidence]')
+
+  it('未保留片段有灰色底纹，保留片段没有', async () => {
+    const wrapper = mountConsole()
+    await flushPromises()
+
+    const rows = wrapper.findAll('.hit-row')
+    expect(rows[0].classes()).not.toContain('hit-off')
+    expect(rows[1].classes()).toContain('hit-off')
+    wrapper.unmount()
+  })
+
+  it('点击片段打开证据原文：真实文档、页码、定位与正文', async () => {
+    const wrapper = mountConsole()
+    await flushPromises()
+
+    await wrapper.findAll('.hit-row')[1].trigger('click')
+    await flushPromises()
+
+    const panel = sheet()
+    expect(panel).not.toBeNull()
+    const text = panel!.textContent?.replace(/\s+/g, ' ') ?? ''
+    expect(text).toContain('证据原文')
+    expect(text).toContain('规格.docx')
+    expect(text).toContain('第 2 页')
+    expect(text).toContain('第 2 节')
+    expect(text).toContain('chunk-2')
+    expect(text).toContain('revision rev-1')
+    expect(text).toContain('片段正文 2')
+    wrapper.unmount()
+  })
+
+  it('Enter / Space 也能打开证据原文', async () => {
+    const wrapper = mountConsole()
+    await flushPromises()
+
+    await wrapper.findAll('.hit-row')[0].trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+    expect(sheet()).not.toBeNull()
+
+    document.body.querySelector<HTMLElement>('[aria-label="关闭"]')?.click()
+    await flushPromises()
+    expect(sheet()).toBeNull()
+
+    await wrapper.findAll('.hit-row')[0].trigger('keydown', { key: ' ' })
+    await flushPromises()
+    expect(sheet()).not.toBeNull()
+    wrapper.unmount()
+  })
+
+  it('复制片段写入真实正文并提示', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', { clipboard: { writeText } })
+    const wrapper = mountConsole()
+    await flushPromises()
+    await wrapper.findAll('.hit-row')[0].trigger('click')
+    await flushPromises()
+
+    const copy = [...document.body.querySelectorAll('button')].find((button) => button.textContent.trim() === '复制片段')
+    copy?.click()
+    await flushPromises()
+
+    expect(writeText).toHaveBeenCalledWith('片段正文 1')
+    expect(api.push).toHaveBeenCalledWith('片段已复制')
+    wrapper.unmount()
+  })
+
+  it('知识库入口未接入时禁用「在文档中打开」并说明原因', async () => {
+    const wrapper = mountConsole()
+    await flushPromises()
+    await wrapper.findAll('.hit-row')[1].trigger('click')
+    await flushPromises()
+
+    const open = [...document.body.querySelectorAll('button')].find(
+      (button) => button.textContent.trim() === '在文档中打开',
+    ) as HTMLButtonElement | undefined
+
+    expect(open?.disabled).toBe(true)
+    expect(open?.title).toContain('知识库模块接入')
+    expect(sheet()?.textContent).toContain('文档正文与分块操作由知识库模块提供')
+    expect(wrapper.emitted('openDocument')).toBeUndefined()
+    wrapper.unmount()
+  })
+
+  it('剪贴板被拒绝时给出失败提示，不留下未处理异常', async () => {
+    const writeText = vi.fn().mockRejectedValue(new Error('denied'))
+    vi.stubGlobal('navigator', { clipboard: { writeText } })
+    const wrapper = mountConsole()
+    await flushPromises()
+    await wrapper.findAll('.hit-row')[0].trigger('click')
+    await flushPromises()
+
+    const copy = [...document.body.querySelectorAll('button')].find((button) => button.textContent.trim() === '复制片段')
+    copy?.click()
+    await flushPromises()
+
+    expect(api.push).toHaveBeenCalledWith('复制失败，请手动选择文本')
+    wrapper.unmount()
+  })
+
+  it('score / matchedBy / 文档标识缺失时显示「—」且不渲染命中标签', async () => {
+    api.fetchRunDetail.mockResolvedValue({
+      ok: true,
+      status: 'ok',
+      payload: {
+        ...payload('run-1'),
+        hits: [
+          {
+            ...hit(4, true),
+            ce: null,
+            rrf: null,
+            matchedBy: [],
+            documentId: '',
+            chunkId: '',
+            revisionId: '',
+          },
+        ],
+      },
+    })
+    const wrapper = mountConsole()
+    await flushPromises()
+    await wrapper.findAll('.hit-row')[0].trigger('click')
+    await flushPromises()
+
+    const text = sheet()?.textContent?.replace(/\s+/g, ' ') ?? ''
+    expect(text).toContain('score —')
+    expect(text).toContain('document — · revision —')
+    expect(document.body.querySelector('[data-trace-evidence-chunk]')?.textContent?.trim()).toBe('—')
+    expect(text).not.toContain('命中')
+    wrapper.unmount()
+  })
+
+  it('缺少正文、页码、章节时显示「—」，不编造', async () => {
+    api.fetchRunDetail.mockResolvedValue({
+      ok: true,
+      status: 'ok',
+      payload: {
+        ...payload('run-1'),
+        hits: [{ ...hit(3, false), page: null, section: null, text: '' }],
+      },
+    })
+    const wrapper = mountConsole()
+    await flushPromises()
+    await wrapper.findAll('.hit-row')[0].trigger('click')
+    await flushPromises()
+
+    const text = sheet()?.textContent?.replace(/\s+/g, ' ') ?? ''
+    expect(text).toContain('第 — 页')
+    expect(text).toContain('—')
+    expect(text).not.toContain('undefined')
     wrapper.unmount()
   })
 })
