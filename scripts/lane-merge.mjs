@@ -120,7 +120,7 @@ for (const lane of LANES) {
 
 if (pending.length === 0) {
   console.log('\n没有需要合并的 lane。')
-  process.exit(0)
+  if (!PROMOTE) process.exit(0)
 }
 
 console.log('')
@@ -177,13 +177,15 @@ if (DRY) {
   process.exit(0)
 }
 
-if (merged.length === 0) {
+if (merged.length === 0 && !PROMOTE) {
   console.log('本轮没有任何 lane 合并成功。')
   process.exit(1)
 }
 
-console.log(`已合并：${merged.join('、')}`)
-console.log(`integration-lane 现在在 ${git(['rev-parse', '--short', 'HEAD'], targetDir).out}`)
+if (merged.length > 0) {
+  console.log(`已合并：${merged.join('、')}`)
+  console.log(`integration-lane 现在在 ${git(['rev-parse', '--short', 'HEAD'], targetDir).out}`)
+}
 
 if (PROMOTE) {
   const mainDir = trees.get(MAIN)
@@ -191,10 +193,20 @@ if (PROMOTE) {
     bad(`找不到 ${MAIN} 的 worktree`)
     process.exit(1)
   }
-  if (git(['status', '--porcelain'], mainDir).out) {
-    bad('主工作区有未提交改动，未提升到 main')
+  const dirtyFiles = git(['status', '--porcelain'], mainDir)
+    .out.split(/\r?\n/)
+    .filter(Boolean)
+    .map((line) => line.slice(3).trim().replace(/^"|"$/g, ''))
+  const toApply = git(['diff', '--name-only', `${MAIN}..${TARGET}`], mainDir)
+    .out.split(/\r?\n/)
+    .filter(Boolean)
+  const blocked = dirtyFiles.filter((file) => toApply.includes(file))
+  if (blocked.length > 0) {
+    bad('主工作区有与本次提升重叠的未提交改动，未提升到 main：')
+    console.log(blocked.map((file) => `    ${file}`).join('\n'))
     process.exit(1)
   }
+  if (dirtyFiles.length > 0) info(`主工作区有 ${dirtyFiles.length} 个无关未提交改动，保持原样`)
   console.log('')
   console.log(`把 ${TARGET} 快进到 ${MAIN}`)
   const ff = spawnSync('git', ['merge', '--ff-only', TARGET], { cwd: mainDir, encoding: 'utf8' })
