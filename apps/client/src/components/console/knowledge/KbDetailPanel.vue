@@ -389,7 +389,7 @@ import {
   type DocTabKey,
 } from './kb-mappers'
 
-const props = defineProps<{ kbId: string }>()
+const props = defineProps<{ kbId: string; initialDocumentId?: string | null }>()
 const emit = defineEmits<{ back: [] }>()
 
 const stats = ref<KnowledgeBaseStats | null>(null)
@@ -436,6 +436,7 @@ async function load() {
   kbName.value = matched?.name ?? props.kbId
   loaded.value = true
   detailLoading.value = false
+  if (props.initialDocumentId) openDocument(props.initialDocumentId)
 }
 
 function openUpload() {

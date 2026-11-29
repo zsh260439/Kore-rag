@@ -329,6 +329,17 @@ export class KnowledgeService {
     }
   }
 
+  /** 按文档 ID 反查所属库；链路追踪的 hit 只有 documentId，没有 kbId。 */
+  async documentLocation(documentId: string): Promise<{ kbId: string; documentId: string }> {
+    const result = await this.deps.pool.query(
+      `SELECT id, knowledge_base_id FROM ${this.docTable} WHERE id = $1 AND deleted_at IS NULL`,
+      [documentId]
+    )
+    const row = result.rows[0] as Record<string, unknown> | undefined
+    if (row === undefined) throw new KnowledgeNotFoundError('文档不存在')
+    return { kbId: String(row.knowledge_base_id), documentId: String(row.id) }
+  }
+
   /** 原文件定位：只接受入库时记录的路径，且必须位于评测源文件根目录内。 */
   async documentFile(kbId: string, documentId: string): Promise<{ path: string; name: string }> {
     await this.assertKbExists(kbId)

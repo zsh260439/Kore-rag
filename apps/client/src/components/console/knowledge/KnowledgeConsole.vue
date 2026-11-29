@@ -1,13 +1,19 @@
 <template>
   <ModuleShell>
     <div :key="detailId ?? 'list'" class="kb-swap">
-      <KbDetailPanel v-if="detailId" :kb-id="detailId" @back="back" />
+      <KbDetailPanel
+        v-if="detailId"
+        :kb-id="detailId"
+        :initial-document-id="targetDocumentId"
+        @back="back"
+      />
       <KbListPanel v-else @open="onOpen" />
     </div>
   </ModuleShell>
 </template>
 
 <script setup lang="ts">
+import { ref, watch } from 'vue'
 import ModuleShell from '@/components/console/ModuleShell.vue'
 import { useModuleNav } from '@/modules/module-nav'
 import KbDetailPanel from './KbDetailPanel.vue'
@@ -15,11 +21,25 @@ import KbListPanel from './KbListPanel.vue'
 
 type KbSection = 'list' | 'docs'
 
+const props = defineProps<{ openTarget?: { kbId: string; documentId: string } | null }>()
+const emit = defineEmits<{ openConsumed: [] }>()
 const { detailId, open, back } = useModuleNav<KbSection>('list')
+const targetDocumentId = ref<string | null>(null)
 
 function onOpen(id: string) {
   open('docs', id)
 }
+
+watch(
+  () => props.openTarget,
+  (target) => {
+    if (!target) return
+    targetDocumentId.value = target.documentId
+    open('docs', target.kbId)
+    emit('openConsumed')
+  },
+  { immediate: true }
+)
 </script>
 
 <style scoped>

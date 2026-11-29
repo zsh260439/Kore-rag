@@ -185,6 +185,17 @@ export class KnowledgeController {
     }
   }
 
+  /** GET /api/knowledge/documents/:documentId/location：按文档反查所属库（链路追踪 → 知识库跳转）。 */
+  async documentLocation(documentId: string): Promise<HttpResponse> {
+    if (!UUID_RE.test(documentId)) return this.invalidInput('文档 ID 不合法')
+    try {
+      const location = await this.service.documentLocation(documentId)
+      return { status: 200, body: { ok: true, ...location }, contentType: 'application/json' }
+    } catch (error) {
+      return this.toHttp(error)
+    }
+  }
+
   /** POST /api/knowledge-bases/:kbId/index-versions/:ivId/current：切换当前索引版本。 */
   async setCurrentIndexVersion(kbId: string, indexVersionId: string): Promise<HttpResponse> {
     try {
