@@ -2,7 +2,6 @@ import type {
   EvalActivityRow,
   EvalCaseRow,
   EvalConfigVersionRow,
-  EvalCostDayRow,
   EvalDatasetVersionRow,
   EvalIndexVersionRow,
   EvalMetricVersionSummary,
@@ -178,13 +177,5 @@ export function toPriceRow(row: Row, usageLabel: string, monthCost: number | nul
     monthUsageLabel: usageLabel,
     monthCostCny: monthCost,
     updatedAt: iso(row.created_at)
-  }
-}
-
-export function toCostDayRow(row: Row): EvalCostDayRow {
-  return {
-    date: iso(row.day),
-    costCny: num(row.cost_cny),
-    complete: row.complete === true
   }
 }

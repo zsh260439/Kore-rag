@@ -32,19 +32,21 @@ describe('EVAL-REPORT-001 空值与失分口径', () => {
     expect(text).toContain('失败 — 题')
   })
 
-  it('均分低于 0.8 的题型判为失分项', () => {
+  it('只展示最低均分，不自行下失分结论', () => {
     const report = {
       ...base,
       types: base.types.map((row) =>
         row.kind === 'refusal' ? { ...row, averageScore: 0.6 } : row
       )
     }
-    expect(mountPanel(report).text()).toContain('拒答 是失分项')
+    const text = mountPanel(report).text()
+    expect(text).toContain('拒答 均分最低：0.60')
+    expect(text).not.toContain('失分项')
   })
 
-  it('全部题型均分达到 0.8 时输出均分达标，而不是逐题全部通过', () => {
+  it('没有服务端达标字段时不输出均分达标结论', () => {
     const text = mountPanel(base).text()
-    expect(text).toContain('各题型均分达标')
-    expect(text).not.toContain('各题型全部通过')
+    expect(text).toContain('均分最低：0.90')
+    expect(text).not.toContain('各题型均分达标')
   })
 })

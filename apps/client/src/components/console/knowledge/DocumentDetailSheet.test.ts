@@ -6,13 +6,17 @@ import DocumentDetailSheet from './DocumentDetailSheet.vue'
 
 const api = vi.hoisted(() => ({
   fetchDocumentChunks: vi.fn(),
+  fetchKbStats: vi.fn(async () => null),
   documentFileUrl: vi.fn((_kb: string, _doc: string, download: boolean) =>
     `/api/file?download=${download}`,
   ),
+  setCurrentIndexVersion: vi.fn(async () => ({ ok: true as const, indexVersionId: 'iv2' })),
 }))
 vi.mock('@/api/knowledge', () => ({
   fetchDocumentChunks: api.fetchDocumentChunks,
+  fetchKbStats: api.fetchKbStats,
   documentFileUrl: api.documentFileUrl,
+  setCurrentIndexVersion: api.setCurrentIndexVersion,
 }))
 
 const document: KnowledgeDocumentSummary = {
@@ -100,6 +104,10 @@ const mountSheet = () =>
 describe('DOCCHUNK-001 文档详情分块', () => {
   beforeEach(() => {
     api.fetchDocumentChunks.mockReset()
+    api.fetchKbStats.mockReset()
+    api.fetchKbStats.mockResolvedValue(null)
+    api.setCurrentIndexVersion.mockReset()
+    api.setCurrentIndexVersion.mockResolvedValue({ ok: true, indexVersionId: 'iv2' })
   })
 
   it('首屏渲染真实分块、页码与 token 未知显示「—」', async () => {
@@ -109,7 +117,7 @@ describe('DOCCHUNK-001 文档详情分块', () => {
 
     expect(api.fetchDocumentChunks).toHaveBeenCalledWith('kb1', 'd1', null)
     expect(wrapper.text()).toContain('#1')
-    expect(wrapper.text()).toContain('p.2')
+    expect(wrapper.text()).toContain('页码 2')
     expect(wrapper.text()).toContain('冷藏车厢保持 2-8 摄氏度')
     expect(wrapper.text()).toContain('已显示 1 / 2 块')
   })
@@ -211,5 +219,116 @@ describe('DOCCHUNK-001 文档详情分块', () => {
 
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
     expect(wrapper.emitted('close')).toHaveLength(1)
+  })
+
+  it('分块按原项目表格列展示，查看可展开完整内容', async () => {
+    api.fetchDocumentChunks.mockResolvedValueOnce(firstPage)
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    const headers = wrapper.findAll('th').map((th) => th.text())
+    expect(headers).toEqual(['Chunk', '内容摘要', '结构摘要', '字数', '约 Token', '操作'])
+
+    await wrapper.get('button.link').trigger('click')
+    expect(wrapper.get('.cd-body').text()).toContain('冷藏车厢保持 2-8 摄氏度')
+    expect(wrapper.text()).toContain('def456')
+  })
+
+  it('版本页可回滚到非当前版本', async () => {
+    api.fetchDocumentChunks.mockResolvedValue(firstPage)
+    api.fetchKbStats.mockResolvedValue({
+      indexVersions: [
+        { id: 'iv1', label: 'v2', chunkCount: 2, createdAt: '2026-11-21T00:00:00.000Z' },
+        { id: 'iv2', label: 'v1', chunkCount: 1, createdAt: '2026-11-20T00:00:00.000Z' },
+      ],
+    } as never)
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    await wrapper.findAll('button[role="tab"]')[2].trigger('click')
+    await wrapper.get('button.link').trigger('click')
+    await flushPromises()
+
+    expect(api.setCurrentIndexVersion).toHaveBeenCalledWith('kb1', 'iv2')
+  })
+
+  it('原文档在加载失败时显示失败原因，不误报未落盘', async () => {
+    api.fetchDocumentChunks.mockResolvedValueOnce({
+      ok: false,
+      status: 500,
+      code: 'INTERNAL',
+      message: '内部错误',
+    })
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    await wrapper.findAll('button[role="tab"]')[1].trigger('click')
+    expect(wrapper.text()).toContain('原文档加载失败')
+    expect(wrapper.text()).toContain('内部错误')
+  })
+
+  it('原文件未落盘时明确提示，不渲染预览', async () => {
+    api.fetchDocumentChunks.mockResolvedValueOnce({
+      ...firstPage,
+      documentFacts: { ...firstPage.documentFacts, fileAvailable: false, contentHash: null },
+    })
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    await wrapper.findAll('button[role="tab"]')[1].trigger('click')
+    expect(wrapper.text()).toContain('原文件未落盘')
+    expect(wrapper.find('iframe').exists()).toBe(false)
+  })
+
+  it('查看弹窗展示超过摘要截断长度的完整内容', async () => {
+    const longText = `开头${'甲'.repeat(200)}结尾标记`
+    api.fetchDocumentChunks.mockResolvedValueOnce({
+      ...firstPage,
+      chunks: [{ ...firstPage.chunks[0], content: longText }],
+    })
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    expect(wrapper.get('.preview').text()).not.toContain('结尾标记')
+    await wrapper.get('button.link').trigger('click')
+    expect(wrapper.get('.cd-body').text()).toContain('结尾标记')
+  })
+
+  it('分块 JSON 导出中途失败时不下载部分文件', async () => {
+    api.fetchDocumentChunks
+      .mockResolvedValueOnce(firstPage)
+      .mockResolvedValueOnce({ ok: false, status: 0, code: 'NETWORK_ERROR', message: '导出失败' })
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    const button = wrapper.findAll('button').find((item) => item.text() === '查看分块 JSON')
+    await button?.trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('导出失败')
+  })
+
+  it('回滚失败时在版本页显示原因', async () => {
+    api.fetchDocumentChunks.mockResolvedValue(firstPage)
+    api.fetchKbStats.mockResolvedValue({
+      indexVersions: [
+        { id: 'iv1', label: 'v2', chunkCount: 2, createdAt: '2026-11-21T00:00:00.000Z' },
+        { id: 'iv2', label: 'v1', chunkCount: 1, createdAt: '2026-11-20T00:00:00.000Z' },
+      ],
+    } as never)
+    api.setCurrentIndexVersion.mockResolvedValue({
+      ok: false,
+      status: 404,
+      code: 'NOT_FOUND',
+      message: '版本不存在',
+    } as never)
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    await wrapper.findAll('button[role="tab"]')[2].trigger('click')
+    await wrapper.get('button.link').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('版本不存在')
   })
 })

@@ -328,6 +328,8 @@ export interface EvalCaseDetail extends EvalCaseRow {
   taskId: string
   /** 评测执行时对应的链路 run；未执行或历史种子无关联时为 null。 */
   runId: string | null
+  /** 当前 answer 字段是数据集参考答案，还是模型生成的回答。 */
+  answerKind: 'ground_truth' | 'answer'
   spans: EvalCaseSpan[]
   evidence: EvalCaseEvidence[]
 }

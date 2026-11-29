@@ -47,6 +47,8 @@ const KB_DOCUMENT_CHUNKS =
 const KB_DOCUMENT_FILE =
   /^\/api\/knowledge-bases\/(?<kbId>[^/]+)\/documents\/(?<documentId>[^/]+)\/file$/
 const KB_INDEX_VERSIONS = /^\/api\/knowledge-bases\/(?<kbId>[^/]+)\/index-versions$/
+const KB_INDEX_VERSION_CURRENT =
+  /^\/api\/knowledge-bases\/(?<kbId>[^/]+)\/index-versions\/(?<ivId>[^/]+)\/current$/
 
 /**
  * HTTP 适配器：把 node:http 请求路由到控制器方法，负责请求体解析与响应序列化。
@@ -330,7 +332,7 @@ async function dispatchKnowledge(
       `${download ? 'attachment' : 'inline'}; filename*=UTF-8''${encodeURIComponent(file.name)}`
     )
     res.flushHeaders()
-    createReadStream(file.path).pipe(res)
+    createReadStream(file.path).on('error', () => res.destroy()).pipe(res)
     return undefined
   }
 
@@ -339,6 +341,14 @@ async function dispatchKnowledge(
     const body = await readBody(req)
     if (body === undefined) return writeBadRequest('请求体不是合法 JSON')
     return knowledge.buildIndex(indexMatch.groups?.kbId ?? '', body as never)
+  }
+
+  const indexCurrentMatch = KB_INDEX_VERSION_CURRENT.exec(path)
+  if (req.method === 'POST' && indexCurrentMatch !== null) {
+    return knowledge.setCurrentIndexVersion(
+      indexCurrentMatch.groups?.kbId ?? '',
+      indexCurrentMatch.groups?.ivId ?? ''
+    )
   }
 
   const itemMatch = KB_ITEM.exec(path)

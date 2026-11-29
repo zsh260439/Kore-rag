@@ -40,10 +40,53 @@
         >
           原文档
         </button>
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="activeView === 'versions'"
+          :class="['dtab', { on: activeView === 'versions' }]"
+          @click="activeView = 'versions'"
+        >
+          版本<span class="n">{{ versions.length }}</span>
+        </button>
       </div>
 
       <div class="sheet-b">
-        <div v-if="activeView === 'original'" class="orig">
+        <div v-if="activeView === 'versions'" class="versions">
+          <div class="vh">索引版本 · 保留最近 5 个</div>
+          <div v-if="versions.length === 0" class="empty">
+            <b>暂无索引版本</b>
+            <p>该知识库还没有构建过索引</p>
+          </div>
+          <div v-for="version in versions" :key="version.id" class="vrow">
+            <div class="vmain">
+              <b>{{ version.label }}</b>
+              <span v-if="version.id === currentIvId" class="cur">当前</span>
+              <span class="vc">{{ version.chunkCount }} 个分块</span>
+            </div>
+            <div class="vsub">{{ formatDateTime(version.createdAt) }}</div>
+            <button
+              v-if="version.id !== currentIvId"
+              type="button"
+              class="link"
+              :disabled="rollingBack"
+              @click="rollback(version.id)"
+            >
+              回滚
+            </button>
+          </div>
+          <div class="vconfig">
+            <h4>索引配置</h4>
+            <div class="kv"><span>解析器</span><b>—</b></div>
+            <div class="kv"><span>分块策略</span><b>—</b></div>
+            <div class="kv"><span>chunk_size</span><b>—</b></div>
+            <div class="kv"><span>overlap</span><b>—</b></div>
+            <div class="kv"><span>向量模型</span><b>—</b></div>
+            <div class="kv"><span>距离度量</span><b>cosine</b></div>
+          </div>
+          <p v-if="notice" class="err">{{ notice }}</p>
+        </div>
+        <div v-else-if="activeView === 'original'" class="orig">
           <aside class="orig-meta">
             <div class="orig-head">
               <div>
@@ -63,12 +106,18 @@
             </dl>
           </aside>
           <div class="orig-viewer">
-            <div v-if="loading" class="empty">
+            <div v-if="failed" class="empty">
+              <b>原文档加载失败</b>
+              <p>{{ notice }}</p>
+              <button type="button" class="more" @click="load(null)">重试</button>
+            </div>
+            <div v-else-if="loading" class="empty">
               <b>正在加载原文档</b>
               <p>读取原文件与文档信息</p>
             </div>
+            <VueOfficeDocx v-else-if="isDocx && fileAvailable" :src="fileUrl(false)" class="docx" />
             <iframe
-              v-else-if="previewable"
+              v-else-if="previewable && fileAvailable"
               :src="fileUrl(false)"
               :title="`${document.name} 原文预览`"
             ></iframe>
@@ -80,7 +129,8 @@
             </div>
           </div>
         </div>
-        <div v-else-if="loading" class="empty">
+        <template v-else>
+        <div v-if="loading" class="empty">
           <b>正在加载分块</b>
           <p>读取当前索引版本下的真实分块</p>
         </div>
@@ -100,29 +150,92 @@
             <div><span>来源</span><b>{{ sourceLabel }}</b></div>
             <div><span>更新</span><b>{{ formatDateTime(document.updatedAt) }}</b></div>
           </div>
-          <div class="chunkgrid">
-          <article v-for="chunk in chunks" :key="chunk.id" class="chunk">
-            <div class="ci">
-              <b>#{{ chunk.sequence + 1 }}</b>
-              <span>{{ chunk.page === null ? 'p.—' : `p.${chunk.page}` }}</span>
-              <span>·</span>
-              <span>{{ chunk.charCount }} 字</span>
-              <span>·</span>
-              <span>{{ chunk.tokenCount === null ? '—' : `${chunk.tokenCount} tokens` }}</span>
-            </div>
-            <p v-if="chunk.primaryTitle" class="title">{{ chunk.primaryTitle }}</p>
-            <p v-if="chunk.section" class="sec">{{ chunk.section }}</p>
-            <div class="tx">{{ chunk.content }}</div>
-            <div class="foot">
-              <span v-if="chunk.blockTypes">{{ chunk.blockTypes }}</span>
-              <span v-if="chunk.contentHash" :title="chunk.contentHash">{{ chunk.contentHash.slice(0, 12) }}</span>
-            </div>
-          </article>
+          <div class="chunks-layout">
+            <table class="ctable">
+              <thead>
+                <tr>
+                  <th class="w-chunk">Chunk</th>
+                  <th>内容摘要</th>
+                  <th>结构摘要</th>
+                  <th class="w-num">字数</th>
+                  <th class="w-num">约 Token</th>
+                  <th class="w-act">操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="chunk in chunks" :key="chunk.id">
+                  <td class="mono">#{{ chunk.sequence + 1 }}</td>
+                  <td class="preview">{{ chunk.content.slice(0, 180) }}</td>
+                  <td>
+                    <div v-if="chunk.primaryTitle" class="spath">{{ chunk.primaryTitle }}</div>
+                    <div v-if="chunk.section" class="spath">{{ chunk.section }}</div>
+                    <div class="smeta">
+                      <span>页码 {{ chunk.page ?? '—' }}</span>
+                      <span v-if="chunk.blockTypes">{{ chunk.blockTypes }}</span>
+                    </div>
+                  </td>
+                  <td class="num">{{ chunk.charCount }}</td>
+                  <td class="num">{{ chunk.tokenCount === null ? '—' : `≈${chunk.tokenCount}` }}</td>
+                  <td class="act"><button type="button" class="link" @click="inspected = chunk">查看</button></td>
+                </tr>
+              </tbody>
+            </table>
+            <aside class="side">
+              <section>
+                <h4>文档</h4>
+                <div class="kv"><span>状态</span><b>{{ statusLabel }}</b></div>
+                <div class="kv"><span>分块</span><b>{{ formatCount(total) }}</b></div>
+                <div class="kv"><span>来源</span><b>{{ sourceLabel }}</b></div>
+                <div class="kv"><span>大小</span><b>{{ fileSizeLabel }}</b></div>
+                <div class="kv"><span>更新</span><b>{{ formatDateTime(document.updatedAt) }}</b></div>
+                <div class="kv"><span>所属</span><b>{{ kbName }}</b></div>
+              </section>
+              <section>
+                <h4>引用与命中</h4>
+                <div class="kv"><span>近 7 天引用</span><b>—</b></div>
+                <div class="kv"><span>命中测试</span><b>—</b></div>
+                <div class="kv"><span>平均相似度</span><b>—</b></div>
+              </section>
+              <section>
+                <h4>索引版本</h4>
+                <div v-for="version in versions" :key="version.id" class="kv">
+                  <span>{{ version.label }}</span><b>{{ version.chunkCount }} 块</b>
+                </div>
+                <div v-if="versions.length === 0" class="kv"><span>—</span></div>
+              </section>
+            </aside>
           </div>
+          <div v-if="inspected" class="cdialog">
+            <div class="cd-head">
+              <b>#{{ inspected.sequence + 1 }}</b>
+              <button type="button" class="x" @click="inspected = null">×</button>
+            </div>
+            <div class="cd-meta">
+              <span>页码 {{ inspected.page ?? '—' }}</span>
+              <span>{{ inspected.charCount }} 字</span>
+              <span>{{ inspected.tokenCount === null ? 'Token —' : `≈${inspected.tokenCount} tokens` }}</span>
+              <span v-if="inspected.blockTypes">{{ inspected.blockTypes }}</span>
+              <span v-if="inspected.contentHash" :title="inspected.contentHash">
+                {{ inspected.contentHash.slice(0, 12) }}
+              </span>
+            </div>
+            <div v-if="inspected.primaryTitle || inspected.section" class="cd-path">
+              {{ [inspected.primaryTitle, inspected.section].filter(Boolean).join(' › ') }}
+            </div>
+            <pre class="cd-body">{{ inspected.content }}</pre>
+          </div>
+        </template>
         </template>
       </div>
 
       <footer v-if="activeView === 'chunks'" class="sheet-f">
+        <div class="left">
+          <a v-if="fileAvailable" :href="fileUrl(true)" class="footlink" download>下载原文</a>
+          <button type="button" class="footlink" @click="emit('delete', document)">删除</button>
+          <button type="button" class="footlink" :disabled="exporting" @click="exportChunksJson">
+            查看分块 JSON
+          </button>
+        </div>
         <span class="count">已显示 {{ chunks.length }} / {{ formatCount(total) }} 块</span>
         <span v-if="notice && chunks.length > 0" class="err">{{ notice }}</span>
         <button
@@ -143,18 +256,27 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { KnowledgeDocumentChunk, KnowledgeDocumentSummary } from '@kore/share-type'
-import { documentFileUrl, fetchDocumentChunks } from '@/api/knowledge'
+import VueOfficeDocx from '@vue-office/docx/lib/v3/vue-office-docx.mjs'
+import '@vue-office/docx/lib/v3/index.css'
+import {
+  documentFileUrl,
+  fetchDocumentChunks,
+  fetchKbStats,
+  setCurrentIndexVersion,
+} from '@/api/knowledge'
 import { formatCount, formatDateTime } from './kb-mappers'
 
 const props = defineProps<{
   kbId: string
   document: KnowledgeDocumentSummary
 }>()
-const emit = defineEmits<{ close: [] }>()
+const emit = defineEmits<{ close: []; delete: [document: KnowledgeDocumentSummary] }>()
 
 const chunks = ref<KnowledgeDocumentChunk[]>([])
 const total = ref<number | null>(null)
-const activeView = ref<'chunks' | 'original'>('chunks')
+const activeView = ref<'chunks' | 'original' | 'versions'>('chunks')
+const versions = ref<Array<{ id: string; label: string; chunkCount: number; createdAt: string }>>([])
+const currentIvId = ref<string | null>(null)
 const originalText = ref('')
 const contentHash = ref<string | null>(null)
 const fileSizeLabel = ref('—')
@@ -166,11 +288,15 @@ const loading = ref(true)
 const loadingMore = ref(false)
 const failed = ref(false)
 const notice = ref('')
+const inspected = ref<KnowledgeDocumentChunk | null>(null)
+const exporting = ref(false)
+const rollingBack = ref(false)
 
 const extLabel = computed(() => (props.document.ext ?? '—').toUpperCase())
 const previewable = computed(() =>
   ['pdf', 'txt', 'md', 'html'].includes((props.document.ext ?? '').toLowerCase())
 )
+const isDocx = computed(() => (props.document.ext ?? '').toLowerCase() === 'docx')
 const fileUrl = (download: boolean) =>
   documentFileUrl(props.kbId, props.document.id, download)
 const statusLabel = computed(() => {
@@ -202,6 +328,7 @@ async function load(cursor: string | null) {
   chunks.value = cursor === null ? result.chunks : [...chunks.value, ...result.chunks]
   total.value = result.totalChunks
   nextCursor.value = result.nextCursor
+  currentIvId.value = result.currentIndexVersionId
   originalText.value = result.originalText
   contentHash.value = result.documentFacts.contentHash
   fileAvailable.value = result.documentFacts.fileAvailable
@@ -211,12 +338,55 @@ async function load(cursor: string | null) {
     result.documentFacts.fileSizeBytes === null ? '—' : `${result.documentFacts.fileSizeBytes} B`
 }
 
+async function rollback(indexVersionId: string) {
+  rollingBack.value = true
+  const result = await setCurrentIndexVersion(props.kbId, indexVersionId)
+  rollingBack.value = false
+  if (!result.ok) {
+    notice.value = result.message
+    return
+  }
+  currentIvId.value = indexVersionId
+  const stats = await fetchKbStats(props.kbId)
+  versions.value = stats?.indexVersions ?? []
+  await load(null)
+}
+
+async function exportChunksJson() {
+  exporting.value = true
+  const all: KnowledgeDocumentChunk[] = []
+  let cursor: string | null = null
+  let aborted = false
+  do {
+    const page = await fetchDocumentChunks(props.kbId, props.document.id, cursor, 100)
+    if (!page.ok) {
+      notice.value = page.message
+      aborted = true
+      break
+    }
+    all.push(...page.chunks)
+    cursor = page.nextCursor
+  } while (cursor !== null)
+  exporting.value = false
+  if (aborted || all.length === 0) return
+  const blob = new Blob([JSON.stringify(all, null, 2)], { type: 'application/json' })
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = `${props.document.name}.chunks.json`
+  anchor.click()
+  URL.revokeObjectURL(url)
+}
+
 function onKeydown(event: KeyboardEvent) {
   if (event.key === 'Escape') emit('close')
 }
 
 onMounted(() => {
   void load(null)
+  void fetchKbStats(props.kbId).then((stats) => {
+    versions.value = stats?.indexVersions ?? []
+  })
   window.addEventListener('keydown', onKeydown)
 })
 onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
@@ -239,6 +409,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   flex-direction: column;
   width: 1020px;
   max-width: calc(100vw - 48px);
+  height: min(86vh, 940px);
   max-height: min(86vh, 940px);
   background: var(--color-panel);
   border-radius: 14px;
@@ -437,6 +608,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   background: #fff;
 }
 
+.docx {
+  display: block;
+  width: 100%;
+  min-height: 800px;
+  background: #fff;
+}
+
 .unsupported {
   display: grid;
   min-height: 320px;
@@ -605,6 +783,148 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 
 .empty .more {
   margin-top: 14px;
+}
+
+.chunks-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 220px;
+  gap: 16px;
+  align-items: start;
+}
+
+.ctable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.ctable th {
+  padding: 8px;
+  border-bottom: 1px solid var(--color-line);
+  background: var(--color-subhead, #fbfbfc);
+  color: var(--color-ink4);
+  font-weight: 500;
+  text-align: left;
+}
+
+.ctable td {
+  padding: 9px 8px;
+  border-bottom: 1px solid var(--color-line);
+  color: var(--color-ink2);
+  vertical-align: top;
+}
+
+.ctable .w-chunk { width: 62px; }
+.ctable .w-num { width: 74px; text-align: right; }
+.ctable .w-act { width: 54px; }
+
+.preview {
+  display: -webkit-box;
+  overflow: hidden;
+  line-height: 1.6;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.spath {
+  font-size: 11.5px;
+  color: var(--color-ink4);
+}
+
+.smeta {
+  display: flex;
+  gap: 8px;
+  font-size: 10.5px;
+  color: var(--color-ink4);
+}
+
+.num {
+  text-align: right;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-variant-numeric: tabular-nums;
+}
+
+.link {
+  color: var(--color-accent);
+  font-size: 12px;
+}
+
+.side section {
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-r2);
+}
+
+.side h4 {
+  margin-bottom: 6px;
+  font-size: 11px;
+  color: var(--color-ink4);
+}
+
+.kv {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 0;
+  font-size: 12px;
+}
+
+.kv span { color: var(--color-ink4); }
+.kv b { font-weight: 500; color: var(--color-ink2); }
+
+.cdialog {
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-r2);
+}
+
+.cd-head {
+  display: flex;
+  justify-content: space-between;
+}
+
+.cd-meta {
+  display: flex;
+  gap: 10px;
+  margin: 6px 0;
+  font-size: 11px;
+  color: var(--color-ink4);
+}
+
+.cd-body {
+  max-height: 240px;
+  overflow: auto;
+  font-size: 12px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+
+.sheet-f .left {
+  display: flex;
+  gap: 10px;
+}
+
+.footlink {
+  font-size: 12px;
+  color: var(--color-accent);
+}
+
+.vconfig {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-line);
+}
+
+.vconfig h4 {
+  margin-bottom: 6px;
+  font-size: 11px;
+  color: var(--color-ink4);
+}
+
+.vrow .link {
+  margin-top: 4px;
 }
 
 @media (max-width: 720px) {

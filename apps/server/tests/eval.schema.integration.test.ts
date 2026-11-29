@@ -109,6 +109,7 @@ describe.skipIf(!dbAvailable)('EVAL-SCHEMA-001 评测域建表', () => {
       'config_label',
       'index_label',
       'dataset_label',
+      'preset_id',
       'pass_rate',
       'p95_seconds',
       'cost_cny',

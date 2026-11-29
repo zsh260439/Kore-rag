@@ -33,7 +33,7 @@ const version = {
   documentCount: 30,
   chunkCount: 1284,
   storageBytes: 1_932_735_283,
-  status: 'ok' as const,
+  status: 'ok' as 'ok' | 'dirty' | 'err',
   current: true,
   createdAt: '2026-11-19T15:58:00+08:00'
 }
@@ -64,7 +64,7 @@ describe('EVAL-INDEX-001 索引弹窗真实口径', () => {
 
     expect(wrapper.text()).toMatch(/存储\s*—/)
     expect(wrapper.text()).toMatch(/影响文档\s*—/)
-    expect(wrapper.text()).toMatch(/预计耗时\s*—/)
+    expect(wrapper.text()).toMatch(/耗时\s*—/)
     const button = wrapper.findAll('button').find((item) => item.text().includes('创建并设为当前'))
     expect(button).toBeDefined()
     expect(button?.attributes('disabled')).toBeDefined()
@@ -79,8 +79,8 @@ describe('EVAL-INDEX-001 索引弹窗真实口径', () => {
 
     expect(wrapper.text()).toMatch(/存储\s*1\.8 GB/)
     expect(wrapper.text()).toMatch(/影响文档\s*30 篇/)
-    expect(wrapper.text()).toMatch(/预计 chunk\s*1284/)
-    expect(wrapper.text()).toMatch(/预计费用\s*—/)
+    expect(wrapper.text()).toMatch(/当前 chunk\s*1284/)
+    expect(wrapper.text()).toMatch(/费用\s*—/)
     const button = wrapper.findAll('button').find((item) => item.text().includes('创建并设为当前'))
     expect(button).toBeDefined()
     expect(button?.attributes('disabled')).toBeUndefined()
@@ -95,5 +95,16 @@ describe('EVAL-INDEX-001 索引弹窗真实口径', () => {
     await dimensions.setValue('0')
     const button = wrapper.findAll('button').find((item) => item.text().includes('创建并设为当前'))
     expect(button?.attributes('disabled')).toBeDefined()
+  })
+
+  it('dirty 索引不展示 0 规模，避免把未构建当成 0 篇/0 chunk', async () => {
+    const wrapper = mountPanel([{ ...version, status: 'dirty', documentCount: 0, chunkCount: 0, storageBytes: 0 }])
+    ;(wrapper.vm as unknown as { openRebuild: () => void }).openRebuild()
+    await flushPromises()
+
+    const text = wrapper.text()
+    expect(text).toMatch(/存储\s*—/)
+    expect(text).toMatch(/影响文档\s*—/)
+    expect(text).toMatch(/当前 chunk\s*—/)
   })
 })

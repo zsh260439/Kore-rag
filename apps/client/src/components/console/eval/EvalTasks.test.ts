@@ -27,7 +27,7 @@ vi.mock('./eval-store', () => ({ refreshTasks: api.refreshTasks }))
 const running = {
   id: 'E-1042',
   status: 'running' as const,
-  progress: 50,
+  progress: 40,
   configLabel: 'v3',
   indexLabel: 'v7',
   datasetLabel: 'v4',

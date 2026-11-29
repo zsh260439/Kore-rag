@@ -23,6 +23,7 @@ const detail = {
   datasetLabel: 'v1',
   taskId: '',
   runId: null,
+  answerKind: 'answer' as const,
   spans: [],
   evidence: []
 }
@@ -43,6 +44,9 @@ describe('EVAL-CASE-001 未评测状态', () => {
     expect(wrapper.text()).toContain('待判定')
     expect(wrapper.text()).not.toContain('成功')
     expect(wrapper.text()).not.toContain('在链路追踪中查看')
+    expect(wrapper.text()).toContain('当前 Case 没有返回检索证据')
+    expect(wrapper.text()).not.toContain('拒答类用例按策略直接拒答')
+    expect(wrapper.text()).toContain('模型回答')
     const rowButton = wrapper.findAll('aside button').find((item) => item.text().includes('SMK-001'))
     expect(rowButton).toBeDefined()
     expect(rowButton!.text()).not.toContain('失败')

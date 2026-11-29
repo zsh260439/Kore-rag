@@ -75,7 +75,8 @@
           <button type="button" class="inline-flex items-center gap-1 text-[12px] text-accent" @click="emit('openCase', row.caseId)">看链路 <ArrowRight :size="13" /></button>
         </div>
       </div>
-      <EvalEmpty v-else title="没有失分 case" description="当前 run 的逐题结果全部通过" />
+      <EvalEmpty v-else-if="report === null" :title="meta.emptyTitle" :description="meta.emptyDescription" />
+      <EvalEmpty v-else title="没有失败 case" description="当前 run 没有失败记录；未判定 case 不算通过" />
     </section>
 
     <div class="mt-4 flex items-center justify-between text-[12.5px] text-ink4">
@@ -105,7 +106,7 @@ const worstText = computed(() => {
   const scored = rows.filter((row) => row.averageScore !== null)
   const worst = scored.sort((left, right) => (left.averageScore as number) - (right.averageScore as number))[0]
   if (worst === undefined) return '—'
-  return (worst.averageScore as number) < 0.8 ? `${worst.label} 是失分项` : '各题型均分达标'
+  return `${worst.label} 均分最低：${(worst.averageScore as number).toFixed(2)}`
 })
 
 async function exportMarkdown() {

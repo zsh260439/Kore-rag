@@ -6,7 +6,7 @@
         :key="item.id"
         class="flex gap-3 border-b border-line py-[11px]"
       >
-        <div class="eval-mono w-11 flex-none pt-0.5 text-[12px] text-ink4">{{ shortTime(item.occurredAt) }}</div>
+        <div class="eval-mono w-16 flex-none pt-0.5 text-[12px] text-ink4">{{ formatEvalTime(item.occurredAt, new Date()) }}</div>
         <div class="text-[13px] text-ink2">
           {{ item.message }}
           <span class="text-ink4">· {{ item.kind }}</span>
@@ -20,13 +20,8 @@
 <script setup lang="ts">
 import type { EvalActivityRow } from '@kore/share-type'
 import EvalEmpty from './shared/EvalEmpty.vue'
+import { formatEvalTime } from './shared/eval-time'
 import type { EvalPageMeta } from './eval-pages'
 
 defineProps<{ meta: EvalPageMeta; activities: EvalActivityRow[] }>()
-
-/** Demo 活动流只显示时分（16:02），不做相对日期换算。 */
-function shortTime(iso: string): string {
-  const date = new Date(iso)
-  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
-}
 </script>

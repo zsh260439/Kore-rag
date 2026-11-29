@@ -19,7 +19,7 @@ export class EvalReports extends EvalRepo {
     )
     if (task.rows.length === 0) throw new EvalTaskNotFoundError()
     const row = task.rows[0] as Row
-    const cases = await this.casesForDataset(String(row.dataset_label))
+    const cases = await this.runCases(taskId)
     const scored = cases.filter((item) => item.score !== null)
     const buckets = [0, 0, 0, 0, 0]
     for (const item of scored) {
@@ -39,7 +39,15 @@ export class EvalReports extends EvalRepo {
             : graded.reduce((sum, item) => sum + (item.score as number), 0) / graded.length
       }
     })
-    const failures = await this.failureRows(taskId)
+    const failures = cases
+      .filter((item) => item.passed === false)
+      .sort((left, right) => Number(left.score ?? 0) - Number(right.score ?? 0))
+      .map((item) => ({
+        caseId: String(item.case_key),
+        question: String(item.question),
+        score: nullableNum(item.score),
+        why: String(item.why)
+      }))
     return {
       taskId,
       configLabel: String(row.config_label),
@@ -61,13 +69,14 @@ export class EvalReports extends EvalRepo {
   }
 
   async cases(passed?: boolean): Promise<EvalCaseRow[]> {
-    const rows = await this.casesForDataset(await this.currentDatasetLabel())
-    return passed === undefined ? rows : rows.filter((row) => row.passed === passed)
+    const rows = await this.latestRunCases(await this.currentDatasetLabel())
+    const mapped = rows.map(toCaseRow)
+    return passed === undefined ? mapped : mapped.filter((row) => row.passed === passed)
   }
 
   async caseDetail(caseKey: string): Promise<EvalCaseDetail> {
     const result = await this.pool.query(
-      `SELECT c.*, d.label AS dataset_label
+      `SELECT c.*, d.label AS dataset_label, d.source AS dataset_source
          FROM ${this.table('eval_cases')} c
          JOIN ${this.table('eval_dataset_versions')} d ON d.id = c.dataset_version_id
         WHERE c.case_key = $1
@@ -76,22 +85,33 @@ export class EvalReports extends EvalRepo {
     )
     if (result.rows.length === 0) throw new EvalVersionNotFoundError('Case 不存在')
     const row = result.rows[0] as Row
-    const spans = await this.pool.query(
-      `SELECT name, ms, note, input, output, tokens
-         FROM ${this.table('eval_trace_spans')} WHERE case_key = $1 ORDER BY sort_order`,
-      [caseKey]
-    )
     const task = await this.pool.query(
-      `SELECT task_id, run_id FROM ${this.table('eval_case_runs')}
-        WHERE case_id = $1 ORDER BY task_id DESC LIMIT 1`,
+      `SELECT r.task_id, r.run_id, r.score, r.passed, r.why
+         FROM ${this.table('eval_case_runs')} r
+         JOIN ${this.table('eval_tasks')} t ON t.id = r.task_id
+        WHERE r.case_id = $1
+        ORDER BY t.started_at DESC, r.task_id DESC LIMIT 1`,
       [String(row.id)]
     )
     const run = task.rows[0] as Row | undefined
+    const spans = run === undefined
+      ? { rows: [] as Row[] }
+      : await this.pool.query(
+        `SELECT name, ms, note, input, output, tokens
+           FROM ${this.table('eval_trace_spans')}
+          WHERE case_key = $1 AND task_id = $2 ORDER BY sort_order`,
+        [caseKey, String(run.task_id)]
+      )
     return {
       ...toCaseRow(row),
+      score: run === undefined ? null : nullableNum(run.score),
+      passed: run === undefined || run.passed === null ? null : run.passed === true,
       answer: String(row.answer),
-      why: String(row.why),
+      why: run === undefined ? '' : String(run.why),
       datasetLabel: String(row.dataset_label),
+      answerKind: String(row.dataset_source).startsWith('docs/eval/frozen/')
+        ? 'ground_truth'
+        : 'answer',
       taskId: run === undefined ? '' : String(run.task_id),
       runId: run === undefined || run.run_id === null || run.run_id === '' ? null : String(run.run_id),
       spans: (spans.rows as Row[]).map((item) => ({
@@ -113,32 +133,40 @@ export class EvalReports extends EvalRepo {
     return result.rows.length === 0 ? '' : String((result.rows[0] as Row).label)
   }
 
-  private async casesForDataset(label: string): Promise<EvalCaseRow[]> {
+  private async runCases(taskId: string): Promise<Row[]> {
     const result = await this.pool.query(
-      `SELECT c.* FROM ${this.table('eval_cases')} c
-         JOIN ${this.table('eval_dataset_versions')} d ON d.id = c.dataset_version_id
-        WHERE d.label = $1 ORDER BY c.sort_order`,
-      [label]
-    )
-    return (result.rows as Row[]).map(toCaseRow)
-  }
-
-  private async failureRows(
-    taskId: string
-  ): Promise<Array<{ caseId: string; question: string; score: number | null; why: string }>> {
-    const result = await this.pool.query(
-      `SELECT c.case_key, c.question, r.score, r.why
+      `SELECT c.case_key, c.question, c.kind, r.score, r.passed, r.why
          FROM ${this.table('eval_case_runs')} r
          JOIN ${this.table('eval_cases')} c ON c.id = r.case_id
-        WHERE r.task_id = $1 AND r.passed = false
-        ORDER BY r.score ASC`,
+        WHERE r.task_id = $1 ORDER BY c.sort_order`,
       [taskId]
     )
-    return (result.rows as Row[]).map((row) => ({
-      caseId: String(row.case_key),
-      question: String(row.question),
-      score: nullableNum(row.score),
-      why: String(row.why)
+    return (result.rows as Row[]).map((item) => ({
+      ...item,
+      score: nullableNum(item.score),
+      passed: item.passed === null ? null : item.passed === true
     }))
+  }
+
+  private async latestRunCases(label: string): Promise<Row[]> {
+    const result = await this.pool.query(
+      `SELECT c.case_key, c.question, c.kind, r.score, r.passed
+         FROM ${this.table('eval_cases')} c
+         JOIN ${this.table('eval_dataset_versions')} d ON d.id = c.dataset_version_id
+         LEFT JOIN ${this.table('eval_case_runs')} r
+           ON r.case_id = c.id
+          AND r.task_id = (
+            SELECT t.id FROM ${this.table('eval_tasks')} t
+             WHERE t.dataset_label = $1
+               AND EXISTS (
+                 SELECT 1 FROM ${this.table('eval_case_runs')} rr WHERE rr.task_id = t.id
+               )
+             ORDER BY t.started_at DESC LIMIT 1
+          )
+        WHERE d.label = $1
+        ORDER BY c.sort_order`,
+      [label]
+    )
+    return result.rows as Row[]
   }
 }

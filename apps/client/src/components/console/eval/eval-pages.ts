@@ -16,7 +16,6 @@ export interface EvalPageAction {
     | 'copyIndexParams'
     | 'rebuildIndex'
     | 'syncDocs'
-    | 'uploadDocs'
     | 'goTasks'
     | 'goConfig'
     | 'goReport'
@@ -115,7 +114,7 @@ export const PAGE_META: Record<EvalPageId, EvalPageMeta> = {
   },
   docs: {
     title: '文档库',
-    actions: [{ kind: 'outline', label: '同步', act: 'syncDocs' }, { kind: 'primary', label: '上传', act: 'uploadDocs' }],
+    actions: [{ kind: 'outline', label: '刷新', act: 'syncDocs' }],
     source: 'knowledge',
     emptyTitle: '暂无文档',
     emptyDescription: '知识库端点未返回文档'
@@ -129,7 +128,7 @@ export const PAGE_META: Record<EvalPageId, EvalPageMeta> = {
   },
   price: {
     title: '单价表',
-    actions: [{ kind: 'outline', label: '同步单价', act: 'syncPrices' }],
+    actions: [{ kind: 'outline', label: '刷新单价', act: 'syncPrices' }],
     source: 'live',
     emptyTitle: '暂无单价版本',
     emptyDescription: '登记 PriceVersion 后用于成本预估与对账'

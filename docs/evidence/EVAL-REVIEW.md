@@ -4,6 +4,8 @@
 分支：`feat/eval-console`
 审查方式：两名独立子 agent 只读审查（代码纯净度 / 测试达标度），主会话按审查结论返工并复跑门禁。
 
+> 文中 §2/§5 的 647 等数字是早期轮次快照；最终门禁与全模块真实数据结论以 §9 的 87 文件 / 683 通过为准。
+
 ## 1. 本轮范围
 
 | 类别 | 文件 |
@@ -135,7 +137,7 @@ client build        ✓ built in 3.84s
 第 4 轮（用户要求继续后的收口复核）：
 
 - 代码纯净度：**PASS**。断言只增不减；未越出 eval lane；事务、依赖、行数结论未被破坏。
-- 测试达标度：**PASS**。上轮 9 项全部关闭；当轮全量 85 文件 / 673 通过 / 1 跳过。
+- 测试达标度：**PASS**。上轮 9 项全部关闭；最终全量 87 文件 / 683 通过 / 1 跳过。
 
 **最终判定：PASS**。T-43 审查门禁通过，可以迁移。
 
@@ -168,8 +170,56 @@ client build        ✓ built in 3.84s
 
 ```text
 pnpm typecheck      share-type / server / client 0 错误
-vitest run          85 文件 / 673 通过 / 1 跳过（既有 skip）
+vitest run          87 文件 / 683 通过 / 1 跳过（既有 skip）
 client build        ✓ built
 ```
 
 TDD 证据：`EVAL-RED.log` 的 RED 4（空数组）、RED 5（corpus 结构）、RED 6（哈希变化未重置评分）均为真实断言失败；RED 6 为临时回退实现的回归 RED，已在日志中标注。其余冻结行为未伪造首次 RED。
+
+## 9. 全模块真实数据收口（第 6 轮）
+
+范围：13 页的前端读模型、评测报告/Case、任务列表、成本与单价、文档库、配置/索引/Prompt/数据集动作。
+
+后端改为事实源：
+
+- 报告分桶、题型均分、失败归因与 Case 详情改读 `eval_case_runs`，按 `task_id` 关联；`eval_cases.score/passed/why` 不再参与报告。
+- 成本月度汇总、成本构成、日成本与单价月用量改读 `eval_usage_records`；`forecast` 无预测来源时为 `null`。
+- 任务列表的 `progress`、通过率、p95、成本分别由 case_runs 计数、case_runs 聚合、trace span 分位值、usage 求和计算；`taskDetail.cost.total` 同步为 usage 三项之和。
+- `preset_id` 已落 `eval_tasks`，详情绑定显示真实预设名；`seedDemo` 增加 `NODE_ENV=test` / `KORE_EVAL_SEED_DEMO=1` 守卫。
+- 文档库 chunk 总数过滤软删除文档，状态映射区分 `indexed / processing / failed`。
+
+前端改为诚实展示：
+
+- 移除 Prompt「假数据」徽标、配置「上限 10」、前端预计耗时/成本推导、假上传/同步、按分数排序、0.8 失分结论、dirty 索引的 0 规模。
+- 无成本/无运行/无失败时显示 `—` 或空态；Case 的 `answerKind` 区分「参考答案 / 模型回答」；未判定 Case 不能显示成 pass。
+
+真实 lane 库核验（`kore_eval_lane`）：
+
+```text
+eval_dataset_versions  2  （v1 冻结冒烟集 40，v2 冻结全量集 500）
+eval_cases             540（当前 smoke 40，score/passed 全为 null）
+eval_tasks             0
+eval_metric_versions   0
+eval_config_versions   0
+eval_index_versions    0
+eval_prompt_templates  0
+eval_price_versions    0
+eval_cost_days         0
+```
+
+对应接口 smoke：overview `vpass=null / monthCost=0`，cases 为 40 条未判定冻结题，config/index/prompts/prices/todos/activities 为空，docs 为空列表，costSummary 全空；没有 seed 指标被当作事实返回。
+
+第 6 轮子 agent 复审：
+
+- 代码纯净度：**PASS**。上轮 3 个阻塞项（stage 误写“已完成”、progress 与真实题数冲突、answer 语义混用）全部关闭；`preset_id` 通路真实。
+- 测试达标度：**PASS**。成本 breakdown、任务 p95/cost、报告 buckets/types/failures、空 run、空 usage、EvalCost 空态、EvalIndex dirty 均有断言；RED 9 记录成本旧实现回退的真实失败。
+
+最终门禁：
+
+```text
+pnpm typecheck      0 错误
+vitest run          87 文件 / 683 通过 / 1 跳过
+client build        ✓ built
+```
+
+剩余 P3：`eval_tasks.stage` 仍是 seed/执行器上报字段；`cases` 按当前数据集找最新 run；`syncPrices` 实际为刷新；`monthCostCny` 无 usage 时为 0（既有 number 契约）。均不阻塞本轮真实数据对接。

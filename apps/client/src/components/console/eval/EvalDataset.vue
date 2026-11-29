@@ -105,7 +105,7 @@ const importBody = ref('')
 const current = computed(() => props.datasets.find((row) => row.current) ?? null)
 
 const currentRows = computed(() => [
-  { label: '来源', value: current.value?.source ?? '—' },
+  { label: '来源', value: current.value?.source || '—' },
   {
     label: 'gold facts',
     value:
@@ -113,7 +113,7 @@ const currentRows = computed(() => [
         ? '—'
         : `${current.value.goldFactCount} 条`
   },
-  { label: '判分方式', value: current.value?.judgeMethod ?? '—' }
+  { label: '判分方式', value: current.value?.judgeMethod || '—' }
 ])
 
 function shortDateTime(iso: string): string {

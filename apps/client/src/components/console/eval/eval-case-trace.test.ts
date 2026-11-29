@@ -42,6 +42,7 @@ const detail = {
   datasetLabel: 'v1',
   taskId: 'E-1041',
   runId: 'tr-1041-q01',
+  answerKind: 'answer' as const,
   spans: [],
   evidence: []
 }

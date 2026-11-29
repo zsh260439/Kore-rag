@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { existsSync } from 'node:fs'
+import { statSync } from 'node:fs'
 import { resolve, sep } from 'node:path'
 import type { Pool } from 'pg'
 import type { RetrievalPort } from '../retrieval/retrieval.types.js'
@@ -345,7 +345,13 @@ export class KnowledgeService {
     if (path !== root && !path.startsWith(root + sep)) {
       throw new KnowledgeNotFoundError('原文件路径不合法')
     }
-    if (!existsSync(path)) throw new KnowledgeNotFoundError('原文件不存在')
+    let stat
+    try {
+      stat = statSync(path)
+    } catch {
+      throw new KnowledgeNotFoundError('原文件不存在')
+    }
+    if (!stat.isFile()) throw new KnowledgeNotFoundError('原文件不存在')
     return { path, name: String(row.name) }
   }
 
@@ -476,6 +482,20 @@ export class KnowledgeService {
     await this.assertKbExists(kbId)
     if (this.deps.builder === undefined) throw new IndexBuilderPendingError()
     return this.deps.builder.buildIndex(kbId, documentIds)
+  }
+
+  /** 切换当前索引版本：只改 KB 指针，历史 run 仍读各自 manifest。 */
+  async setCurrentIndexVersion(kbId: string, indexVersionId: string): Promise<void> {
+    await this.assertKbExists(kbId)
+    const result = await this.deps.pool.query(
+      `UPDATE ${this.kbTable}
+          SET current_index_version_id = $2, updated_at = now()
+        WHERE id = $1
+          AND EXISTS (SELECT 1 FROM ${this.ivTable} iv
+                       WHERE iv.id = $2 AND iv.knowledge_base_id = $1)`,
+      [kbId, indexVersionId]
+    )
+    if (result.rowCount === 0) throw new KnowledgeNotFoundError('索引版本不存在')
   }
 
   private async assertKbExists(kbId: string): Promise<void> {

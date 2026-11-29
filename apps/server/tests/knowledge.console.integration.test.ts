@@ -1,6 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Pool } from 'pg'
 import { randomUUID } from 'node:crypto'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { DEFAULT_PG_URL, KORE_SCHEMA } from '../src/modules/retrieval/pg/kore-constants.js'
 import { KnowledgeService, KnowledgeNotFoundError, IndexBuilderPendingError } from '../src/modules/knowledge/knowledge.service.js'
 import { KnowledgeController } from '../src/modules/knowledge/knowledge.controller.js'
@@ -338,6 +341,48 @@ describe('Console 知识库端点（真实 kore 表计数）', () => {
     }
   })
 
+  it('原文件只允许根目录内的普通文件', async () => {
+    if (!dbAvailable) return
+    const root = mkdtempSync(join(tmpdir(), 'kore-src-'))
+    const previousRoot = process.env.KORE_SOURCE_ROOT
+    process.env.KORE_SOURCE_ROOT = root
+    const isolatedSchema = await createIsolatedSchema()
+    const kbId = randomUUID()
+    const docId = randomUUID()
+    try {
+      const isolatedService = new KnowledgeService({ pool, schema: isolatedSchema })
+      await pool.query(
+        `INSERT INTO ${isolatedSchema}.knowledge_bases (id, name, status) VALUES ($1, '文件库', 'active')`,
+        [kbId]
+      )
+      await pool.query(
+        `INSERT INTO ${isolatedSchema}.knowledge_documents
+           (id, knowledge_base_id, name, ext, status, source_path)
+         VALUES ($1, $2, 'a.md', 'md', 'indexed', $3)`,
+        [docId, kbId, root]
+      )
+      // 目录不是普通文件
+      await expect(isolatedService.documentFile(kbId, docId)).rejects.toThrow()
+      await pool.query(
+        `UPDATE ${isolatedSchema}.knowledge_documents SET source_path = $2 WHERE id = $1`,
+        [docId, join(root, 'missing.pdf')]
+      )
+      // 根目录内但文件不存在
+      await expect(isolatedService.documentFile(kbId, docId)).rejects.toThrow()
+      // 根目录外一律拒绝
+      await pool.query(
+        `UPDATE ${isolatedSchema}.knowledge_documents SET source_path = $2 WHERE id = $1`,
+        [docId, join(root, '..', 'outside.pdf')]
+      )
+      await expect(isolatedService.documentFile(kbId, docId)).rejects.toThrow()
+    } finally {
+      if (previousRoot === undefined) delete process.env.KORE_SOURCE_ROOT
+      else process.env.KORE_SOURCE_ROOT = previousRoot
+      rmSync(root, { recursive: true, force: true })
+      await dropIsolatedSchema(isolatedSchema)
+    }
+  })
+
   it('平均分块与就绪率只按 ready 文档计算，processing 文档只进分母', async () => {
     if (!dbAvailable) return
     const isolatedSchema = await createIsolatedSchema()
@@ -473,6 +518,12 @@ describe('Console 知识库端点（真实 kore 表计数）', () => {
       expect(
         (await isolatedController.documentChunks(kbId, docId, { cursor: 123 } as never)).status
       ).toBe(400)
+
+      // 回滚只切换指针；不存在的版本返回 404。
+      await isolatedService.setCurrentIndexVersion(kbId, staleIvId)
+      const rolled = await isolatedService.listKnowledgeBases()
+      expect(rolled.find((kb) => kb.id === kbId)?.currentIndexVersionId).toBe(staleIvId)
+      await expect(isolatedService.setCurrentIndexVersion(kbId, randomUUID())).rejects.toThrow()
     } finally {
       await dropIsolatedSchema(isolatedSchema)
     }
