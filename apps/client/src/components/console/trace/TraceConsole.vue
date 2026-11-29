@@ -7,7 +7,7 @@
     >
       <span>来自评测 Case <b class="eval-mono text-[12px] text-ink">{{ evalContext.id }}</b></span>
       <span class="min-w-0 flex-1 truncate text-ink3">{{ evalContext.question }}</span>
-      <span class="eval-mono text-[12px] text-ink4">{{ evalContext.passed === false ? 'fail' : 'pass' }} · {{ evalContext.score === null ? '—' : evalContext.score.toFixed(1) }}</span>
+      <span class="eval-mono text-[12px] text-ink4">{{ evalContext.passed === null ? '待判定' : evalContext.passed ? 'pass' : 'fail' }} · {{ evalContext.score === null ? '—' : evalContext.score.toFixed(1) }}</span>
       <button
         type="button"
         class="h-[26px] flex-none rounded-full border border-line bg-panel px-2.5 text-[11.5px] text-ink2 hover:bg-sunk"

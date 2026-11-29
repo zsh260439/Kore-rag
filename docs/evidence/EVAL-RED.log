@@ -112,3 +112,15 @@ AssertionError: expected { score: '1.00', passed: true, …(2) } to deeply equal
 
 原因：哈希变化只删了 `eval_case_runs`，`eval_cases.score/passed/why` 仍保留旧评测结果。
 恢复重置实现后同一命令 GREEN。
+
+## RED 7：链路来源条把未判定 Case 显示成 pass（实现前）
+
+$ node node_modules/vitest/vitest.mjs run apps/client/src/components/console/eval/eval-case-trace.test.ts --reporter=verbose --pool=threads
+
+FAIL  ... > 链路追踪挂载后显示评测来源条
+AssertionError: expected '来自评测 Case SMK-001沉降报警值是多少？pass · — 返回…' to contain '待判定'
+Expected: "待判定"
+Received: "来自评测 Case SMK-001沉降报警值是多少？pass · — 返回 Case 审查"
+
+原因：来源条只区分 `passed === false` 与其它值，`passed === null` 落入 `pass`。
+修复后同一命令 GREEN：`Tests 2 passed (2)`。

@@ -161,7 +161,7 @@ client build        ✓ built in 3.84s
 
 - 代码纯净度：**PASS**。无阻塞项；`nextVersionLabel`、`withTransaction`、`stableId` 均已单份复用；`eval-frozen.ts` 业务语句 249 行。
 - 测试达标度：**PASS**。full 行级映射、失败快照、schema 类型/默认值/升级、哈希变化清理、corpus 非法结构、空数组、无落库断言均通过。
-- 非阻塞提醒：`TraceConsole` 对 `passed=null` 仍显示 `pass`，属 trace lane 潜伏问题；eval 路径已在 `runId` 为空时不渲染入口，当前不可达。
+- 后续修复：`TraceConsole` 的 `passed=null` 已改为显示 `待判定`，来源条测试直接断言，不再存在未判定显示 pass 的路径。
 
 门禁结果：
 

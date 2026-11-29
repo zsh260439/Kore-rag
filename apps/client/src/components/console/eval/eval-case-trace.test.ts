@@ -85,6 +85,8 @@ describe('EVAL-CASE-002 Case 到链路追踪的真实跳转', () => {
     expect(banner.text()).toContain('来自评测 Case')
     expect(banner.text()).toContain('SMK-001')
     expect(banner.text()).toContain('沉降报警值是多少？')
+    expect(banner.text()).toContain('待判定')
+    expect(banner.text()).not.toContain('pass')
     wrapper.unmount()
   })
 })
