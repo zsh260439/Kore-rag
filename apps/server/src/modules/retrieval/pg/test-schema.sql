@@ -8,7 +8,9 @@ CREATE SCHEMA kore_rag_test;
 CREATE TABLE kore_rag_test.knowledge_bases (
   id uuid PRIMARY KEY,
   name varchar(100) NOT NULL,
+  description varchar(500),
   status varchar(20) NOT NULL DEFAULT 'active',
+  current_index_version_id uuid,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
@@ -44,6 +46,13 @@ CREATE TABLE kore_rag_test.index_versions (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
+CREATE TABLE kore_rag_test.index_version_items (
+  index_version_id uuid NOT NULL REFERENCES kore_rag_test.index_versions(id),
+  document_id uuid NOT NULL REFERENCES kore_rag_test.knowledge_documents(id),
+  revision_id uuid NOT NULL REFERENCES kore_rag_test.knowledge_document_revisions(id),
+  PRIMARY KEY (index_version_id, document_id)
+);
+
 CREATE TABLE kore_rag_test.knowledge_chunks (
   id uuid PRIMARY KEY,
   document_id uuid NOT NULL REFERENCES kore_rag_test.knowledge_documents(id),
@@ -55,6 +64,7 @@ CREATE TABLE kore_rag_test.knowledge_chunks (
   page integer,
   section_path text,
   content text NOT NULL,
+  sequence integer NOT NULL DEFAULT 0,
   document_role varchar(50),
   tags jsonb NOT NULL DEFAULT '[]'::jsonb,
   bm25_score double precision,

@@ -18,10 +18,17 @@ export interface AIndexBuilderDeps {
 export function createAIndexBuilder(deps: AIndexBuilderDeps): IndexBuilderPort {
   return {
     async buildIndex(kbId: string, documentIds: string[]): Promise<IndexBuildResult> {
-      const ivResult = await deps.pool.query(
-        `SELECT id, label FROM ${deps.schema}.index_versions
-          WHERE knowledge_base_id = $1 ORDER BY created_at DESC, id DESC LIMIT 1`,
+      const pointerResult = await deps.pool.query(
+        `SELECT current_index_version_id FROM ${deps.schema}.knowledge_bases WHERE id = $1`,
         [kbId]
+      )
+      const pointer = (pointerResult.rows[0] as Record<string, unknown> | undefined)?.current_index_version_id
+      const ivResult = await deps.pool.query(
+        pointer === null || pointer === undefined
+          ? `SELECT id, label FROM ${deps.schema}.index_versions
+              WHERE knowledge_base_id = $1 ORDER BY created_at DESC, id DESC LIMIT 1`
+          : `SELECT id, label FROM ${deps.schema}.index_versions WHERE id = $1`,
+        [pointer === null || pointer === undefined ? kbId : String(pointer)]
       )
       if (ivResult.rows.length === 0) {
         throw new IndexBuilderPendingError('该 KB 尚无索引版本；文档解析 / 切块与 manifest 管线待检索分区接入')
@@ -49,13 +56,43 @@ export function createAIndexBuilder(deps: AIndexBuilderDeps): IndexBuilderPort {
         [kbId, indexVersionId, documentIds]
       )
       const counts = countResult.rows[0] as Record<string, unknown>
+      const ready = build.total === 0 || build.skipped === 0
+
+      // 只有整批成功才写不可变 manifest 并切换 current；半批失败保留旧指针。
+      if (ready) {
+        const client = await deps.pool.connect()
+        try {
+          await client.query('BEGIN')
+          await client.query(
+            `INSERT INTO ${deps.schema}.index_version_items (index_version_id, document_id, revision_id)
+             SELECT DISTINCT c.index_version_id, c.document_id, c.revision_id
+               FROM ${deps.schema}.knowledge_chunks c
+              WHERE c.knowledge_base_id = $1 AND c.index_version_id = $2
+                AND (cardinality($3::uuid[]) = 0 OR c.document_id = ANY($3::uuid[]))
+             ON CONFLICT DO NOTHING`,
+            [kbId, indexVersionId, documentIds]
+          )
+          await client.query(
+            `UPDATE ${deps.schema}.knowledge_bases
+                SET current_index_version_id = $2, updated_at = now()
+              WHERE id = $1`,
+            [kbId, indexVersionId]
+          )
+          await client.query('COMMIT')
+        } catch (error) {
+          await client.query('ROLLBACK')
+          throw error
+        } finally {
+          client.release()
+        }
+      }
 
       return {
         indexVersionId,
         label: String(iv.label),
         documentCount: Number(counts.d),
         chunkCount: Number(counts.n),
-        status: build.total === 0 || build.skipped === 0 ? 'ready' : 'failed'
+        status: ready ? 'ready' : 'failed'
       }
     }
   }

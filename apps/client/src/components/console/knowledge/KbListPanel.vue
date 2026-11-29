@@ -64,12 +64,12 @@
         <div class="stats">
           <span><b>{{ formatCount(row.documentCount) }}</b> 文档</span>
           <span><b>{{ formatCount(row.chunkCount) }}</b> 分块</span>
-          <span>平均 <b>—</b> 块/文档</span>
+          <span>平均 <b>{{ formatCount(row.averageChunks) }}</b> 块/文档</span>
         </div>
         <div class="kbmeta">
           <span>更新 {{ row.updatedLabel }}</span>
           <i class="sep3"></i>
-          <span class="r">— 就绪</span>
+          <span class="r">{{ formatPercent(row.readyPercent) }} 就绪</span>
         </div>
         <div class="acts">
           <button
@@ -241,6 +241,10 @@ import {
 
 const emit = defineEmits<{ open: [id: string] }>()
 const { push } = useToast()
+
+function formatPercent(value: number | null): string {
+  return value === null ? '—' : `${value}%`
+}
 
 const list = ref<KnowledgeBaseSummary[]>([])
 const statsById = ref<Partial<Record<string, KnowledgeBaseStats | null>>>({})

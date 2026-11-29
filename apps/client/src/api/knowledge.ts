@@ -3,6 +3,7 @@ import type {
   IndexBuildResult,
   KnowledgeBaseStats,
   KnowledgeBaseSummary,
+  KnowledgeDocumentChunks,
   KnowledgeDocumentSummary,
   KnowledgeSearchBody,
   KnowledgeSearchResult,
@@ -59,6 +60,22 @@ export async function fetchKbDetail(kbId: string, baseUrl?: string): Promise<KbD
       ? (docsRaw.documents as KnowledgeDocumentSummary[])
       : [],
   }
+}
+
+/** POST /api/knowledge-bases/:kbId/documents/:docId/chunks：当前 manifest 分块游标分页。 */
+export function fetchDocumentChunks(
+  kbId: string,
+  documentId: string,
+  cursor: string | null = null,
+  limit = 24,
+  baseUrl?: string,
+): Promise<KnowledgeWriteResult<KnowledgeDocumentChunks>> {
+  return writeJson<KnowledgeDocumentChunks>(
+    `/api/knowledge-bases/${encodeURIComponent(kbId)}/documents/${encodeURIComponent(documentId)}/chunks`,
+    'POST',
+    { cursor, limit },
+    baseUrl,
+  )
 }
 
 /** 服务端错误体：HTTP 非 2xx 时由后端按统一错误契约返回。 */

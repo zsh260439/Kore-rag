@@ -2,6 +2,7 @@ import { API_ERROR } from '@kore/share-type'
 import type {
   BuildIndexVersionBody,
   CreateKnowledgeBaseBody,
+  KnowledgeDocumentChunksBody,
   KnowledgeSearchBody,
   UpdateKnowledgeBaseBody,
   UploadDocumentBody
@@ -136,6 +137,39 @@ export class KnowledgeController {
     try {
       await this.service.restoreDocument(kbId, documentId)
       return { status: 200, body: { ok: true, documentId, restored: true }, contentType: 'application/json' }
+    } catch (error) {
+      return this.toHttp(error)
+    }
+  }
+
+  /** POST /api/knowledge-bases/:kbId/documents/:docId/chunks：当前 manifest 的分块游标分页。 */
+  async documentChunks(
+    kbId: string,
+    documentId: string,
+    body: KnowledgeDocumentChunksBody
+  ): Promise<HttpResponse> {
+    if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+      return this.invalidInput('请求体不合法')
+    }
+    const limit = body.limit ?? 24
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+      return this.invalidInput('limit 必须是 1-100 的整数')
+    }
+    if (body.cursor !== undefined && body.cursor !== null && typeof body.cursor !== 'string') {
+      return this.invalidInput('cursor 不合法')
+    }
+    const cursor = body.cursor ?? null
+    let parsed: { sequence: number; id: string } | null = null
+    if (cursor !== null) {
+      const [sequence, id] = cursor.split(':')
+      if (!/^\d+$/.test(sequence ?? '') || !UUID_RE.test(id ?? '')) {
+        return this.invalidInput('cursor 不合法')
+      }
+      parsed = { sequence: Number(sequence), id }
+    }
+    try {
+      const page = await this.service.documentChunks(kbId, documentId, parsed, limit)
+      return { status: 200, body: { ok: true, ...page }, contentType: 'application/json' }
     } catch (error) {
       return this.toHttp(error)
     }

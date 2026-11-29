@@ -112,8 +112,12 @@
             <div
               v-for="entry in virtualRows"
               :key="entry.data.id"
-              class="doc-row"
+              class="doc-row doc-open"
               role="row"
+              tabindex="0"
+              :aria-label="`打开文档 ${entry.data.name}`"
+              @click="openDocument(entry.data.id)"
+              @keydown.enter.self="openDocument(entry.data.id)"
             >
               <div class="cb" role="cell">
                 <input
@@ -329,6 +333,13 @@
         </DialogFooter>
       </DialogContent>
     </Dialog>
+
+    <DocumentDetailSheet
+      v-if="selectedDocument"
+      :kb-id="kbId"
+      :document="selectedDocument"
+      @close="selectedDocument = null"
+    />
   </section>
 </template>
 
@@ -352,6 +363,7 @@ import {
   searchKb,
 } from '@/api/knowledge'
 import AppIcon from '@/components/ui/AppIcon.vue'
+import DocumentDetailSheet from './DocumentDetailSheet.vue'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -398,7 +410,12 @@ const searchQuery = ref('')
 const searchHits = ref<KnowledgeSearchHit[]>([])
 const searchBusy = ref(false)
 const searchNotice = ref('')
+const selectedDocument = ref<KnowledgeDocumentSummary | null>(null)
 const { push } = useToast()
+
+function openDocument(id: string) {
+  selectedDocument.value = documents.value.find((doc) => doc.id === id) ?? null
+}
 
 const query = ref('')
 const activeTab = ref<DocTabKey>('all')
@@ -896,6 +913,15 @@ function extLabel(ext: string): string {
 
 .doc-row:hover {
   background: #f7f6f1;
+}
+
+.doc-open {
+  cursor: pointer;
+}
+
+.doc-open:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
 }
 
 .doc-row .num {

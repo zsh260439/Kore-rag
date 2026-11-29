@@ -39,6 +39,8 @@ const detailStats: KnowledgeBaseStats = {
   indexVersionCount: 2,
   documents: { indexed: 12, processing: 0, failed: 0, deleted: 1 },
   indexVersions: [],
+  averageChunks: 7.3,
+  readyPercent: 100,
 }
 
 describe('KBCONSOLE-001 概览统计卡映射', () => {
@@ -119,6 +121,7 @@ const kbSummary: KnowledgeBaseSummary = {
   name: '示例知识库',
   description: '冷链与仓储规范',
   status: 'active',
+  currentIndexVersionId: 'iv-1',
   createdAt: '2026-11-20T09:00:00.000Z',
   updatedAt: '2026-11-26T10:00:00.000Z',
 }
@@ -136,8 +139,8 @@ describe('KBCONSOLE-005 KB 列表行映射', () => {
     expect(row.status).toBe('active')
     expect(row.updatedLabel).not.toBe('—')
     expect(row.documentCount).toBeNull()
-    expect(row).not.toHaveProperty('avgChunks')
-    expect(row).not.toHaveProperty('readyPercent')
+    expect(row.averageChunks).toBeNull()
+    expect(row.readyPercent).toBeNull()
   })
 
   it('注入单库统计后只补真实文档 / 分块，不生成前端指标', () => {
@@ -145,8 +148,9 @@ describe('KBCONSOLE-005 KB 列表行映射', () => {
     expect(row.documentCount).toBe(12)
     expect(row.chunkCount).toBe(88)
     expect(row.readyCount).toBe(12)
-    expect(row).not.toHaveProperty('avgChunks')
-    expect(row).not.toHaveProperty('readyPercent')
+    // 直接透传后端值（7.3 / 100），而不是用 88/12 在本地重算。
+    expect(row.averageChunks).toBe(7.3)
+    expect(row.readyPercent).toBe(100)
   })
 })
 

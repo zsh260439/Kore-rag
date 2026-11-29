@@ -19,6 +19,9 @@ function recordingPool() {
       if (sql.includes('count(*)::int AS n')) {
         return { rows: [{ n: 0 }] }
       }
+      if (sql.includes('AS docs')) {
+        return { rows: [{ docs: 0, chunks: 0 }] }
+      }
       return { rows: [] }
     }
   }

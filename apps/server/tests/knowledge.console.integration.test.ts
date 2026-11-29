@@ -321,6 +321,8 @@ describe('Console 知识库端点（真实 kore 表计数）', () => {
       expect(stats.chunkCount).toBe(2)
       expect(stats.indexVersionCount).toBe(2)
       expect(stats.documents).toMatchObject({ indexed: 2, deleted: 1 })
+      expect(stats.averageChunks).toBe(1)
+      expect(stats.readyPercent).toBe(100)
 
       const docs = await isolatedService.listDocuments(kbId)
       // a.md 早一小时创建：既断言按创建时间升序，也不依赖随机 UUID 兜底顺序。
@@ -331,6 +333,146 @@ describe('Console 知识库端点（真实 kore 表计数）', () => {
       const trash = await isolatedService.listTrash(kbId)
       expect(trash.map((doc) => doc.name)).toEqual(['deleted.md'])
       expect(trash.find((doc) => doc.name === 'deleted.md')?.chunkCount).toBe(1)
+    } finally {
+      await dropIsolatedSchema(isolatedSchema)
+    }
+  })
+
+  it('平均分块与就绪率只按 ready 文档计算，processing 文档只进分母', async () => {
+    if (!dbAvailable) return
+    const isolatedSchema = await createIsolatedSchema()
+    const kbId = randomUUID()
+    const readyDoc = randomUUID()
+    const processingDoc = randomUUID()
+    const revId = randomUUID()
+    const ivId = randomUUID()
+    try {
+      const isolatedService = new KnowledgeService({ pool, schema: isolatedSchema })
+      await pool.query(
+        `INSERT INTO ${isolatedSchema}.knowledge_bases (id, name, status, current_index_version_id)
+         VALUES ($1, '指标库', 'active', $2)`,
+        [kbId, ivId]
+      )
+      await pool.query(
+        `INSERT INTO ${isolatedSchema}.knowledge_documents
+           (id, knowledge_base_id, name, ext, status)
+         VALUES ($1, $3, 'ready.md', 'md', 'indexed'),
+                ($2, $3, 'processing.md', 'md', 'processing')`,
+        [readyDoc, processingDoc, kbId]
+      )
+      await pool.query(
+        `INSERT INTO ${isolatedSchema}.knowledge_document_revisions (id, document_id, chunk_count)
+         VALUES ($1, $2, 2)`,
+        [revId, readyDoc]
+      )
+      await pool.query(
+        `UPDATE ${isolatedSchema}.knowledge_documents SET active_revision_id = $2 WHERE id = $1`,
+        [readyDoc, revId]
+      )
+      await pool.query(
+        `INSERT INTO ${isolatedSchema}.index_versions (id, knowledge_base_id, label) VALUES ($1, $2, 'v1')`,
+        [ivId, kbId]
+      )
+      await pool.query(
+        `INSERT INTO ${isolatedSchema}.index_version_items (index_version_id, document_id, revision_id)
+         VALUES ($1, $2, $3)`,
+        [ivId, readyDoc, revId]
+      )
+      for (const sequence of [0, 1]) {
+        await pool.query(
+          `INSERT INTO ${isolatedSchema}.knowledge_chunks
+             (id, document_id, revision_id, index_version_id, knowledge_base_id, content, sequence)
+           VALUES ($1, $2, $3, $4, $5, '片段', $6)`,
+          [randomUUID(), readyDoc, revId, ivId, kbId, sequence]
+        )
+      }
+
+      const stats = await isolatedService.knowledgeBaseStats(kbId)
+      // 2 块只来自 1 个 ready 文档；2 个 active 文档里 1 个 ready → 50%。
+      expect(stats.averageChunks).toBe(2)
+      expect(stats.readyPercent).toBe(50)
+    } finally {
+      await dropIsolatedSchema(isolatedSchema)
+    }
+  })
+
+  it('文档详情分块按 sequence 游标分页，不重复不遗漏', async () => {
+    if (!dbAvailable) return
+    const isolatedSchema = await createIsolatedSchema()
+    const kbId = randomUUID()
+    const docId = randomUUID()
+    const revId = randomUUID()
+    const currentIvId = randomUUID()
+    const staleIvId = randomUUID()
+    const chunkIds = [
+      '00000000-0000-4000-8000-000000000001',
+      '00000000-0000-4000-8000-000000000002',
+      randomUUID(),
+      randomUUID()
+    ]
+    try {
+      const isolatedService = new KnowledgeService({ pool, schema: isolatedSchema })
+      await pool.query(
+        `INSERT INTO ${isolatedSchema}.knowledge_bases
+           (id, name, status, current_index_version_id)
+         VALUES ($1, '分块分页库', 'active', $2)`,
+        [kbId, currentIvId]
+      )
+      await pool.query(
+        `INSERT INTO ${isolatedSchema}.knowledge_documents
+           (id, knowledge_base_id, name, ext, status, active_revision_id)
+         VALUES ($1, $2, 'paging.md', 'md', 'indexed', $3)`,
+        [docId, kbId, revId]
+      )
+      await pool.query(
+        `INSERT INTO ${isolatedSchema}.knowledge_document_revisions (id, document_id, chunk_count)
+         VALUES ($1, $2, 3)`,
+        [revId, docId]
+      )
+      await pool.query(
+        `INSERT INTO ${isolatedSchema}.index_versions (id, knowledge_base_id, label)
+         VALUES ($1, $3, 'v1'), ($2, $3, 'v0')`,
+        [currentIvId, staleIvId, kbId]
+      )
+      await pool.query(
+        `INSERT INTO ${isolatedSchema}.index_version_items (index_version_id, document_id, revision_id)
+         VALUES ($1, $3, $4), ($2, $3, $4)`,
+        [currentIvId, staleIvId, docId, revId]
+      )
+      // 两个分块同为 sequence 0，靠 id 决定先后；第三块在旧版本里，必须被 current pointer 排除。
+      const sequences = [0, 0, 1]
+      for (const [index, chunkId] of chunkIds.slice(0, 3).entries()) {
+        await pool.query(
+          `INSERT INTO ${isolatedSchema}.knowledge_chunks
+             (id, document_id, revision_id, index_version_id, knowledge_base_id, content, sequence)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+          [chunkId, docId, revId, currentIvId, kbId, `第 ${index + 1} 块`, sequences[index]]
+        )
+      }
+      await pool.query(
+        `INSERT INTO ${isolatedSchema}.knowledge_chunks
+           (id, document_id, revision_id, index_version_id, knowledge_base_id, content, sequence)
+         VALUES ($1, $2, $3, $4, $5, '旧版本片段', 0)`,
+        [chunkIds[3], docId, revId, staleIvId, kbId]
+      )
+
+      const first = await isolatedService.documentChunks(kbId, docId, null, 2)
+      expect(first.totalChunks).toBe(3)
+      expect(first.chunks.map((chunk) => chunk.id)).toEqual([chunkIds[0], chunkIds[1]])
+      expect(first.chunks[0]?.tokenCount).toBeNull()
+      expect(first.nextCursor).not.toBeNull()
+
+      const [sequence, id] = String(first.nextCursor).split(':')
+      const second = await isolatedService.documentChunks(kbId, docId, { sequence: Number(sequence), id }, 2)
+      expect(second.chunks.map((chunk) => chunk.id)).toEqual([chunkIds[2]])
+      expect(second.nextCursor).toBeNull()
+
+      // 入口边界：null body 与非字符串 cursor 返回 400，而不是落到 SQL 变 500。
+      const isolatedController = new KnowledgeController(isolatedService)
+      expect((await isolatedController.documentChunks(kbId, docId, null as never)).status).toBe(400)
+      expect(
+        (await isolatedController.documentChunks(kbId, docId, { cursor: 123 } as never)).status
+      ).toBe(400)
     } finally {
       await dropIsolatedSchema(isolatedSchema)
     }
