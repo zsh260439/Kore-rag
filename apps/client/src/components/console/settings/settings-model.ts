@@ -1,8 +1,11 @@
-/**
- * 设置模块展示元数据与纯函数。
- * 当前后端尚未提供配置端点，这里只承载作用域选项与诚实空态文案，
- * 不携带任何参数值、默认值或统计数据；接入真实配置后再扩展字段模型。
- */
+import {
+  RUNTIME_SETTING_FIELDS,
+  countRuntimeOverrides,
+  type RuntimeSettingField,
+  type RuntimeSettingValue,
+  type RuntimeSettingsState,
+  type RuntimeSettingsValues,
+} from '@kore/share-type'
 
 export type SettingsScope = 'global' | 'kb'
 
@@ -17,31 +20,82 @@ export const SCOPE_OPTIONS: ScopeOption[] = [
   { id: 'kb', label: '单库覆盖' },
 ]
 
-/** 字段区诚实空态文案；无后端配置时不渲染任何演示参数。 */
-export const SETTINGS_EMPTY = {
-  title: '暂无可配置项',
-  description: '接入真实配置端点后，可在此管理检索、索引与模型参数。',
-}
-
-export type AsideCardId = 'preview' | 'changes' | 'scope'
-
-export interface AsideCardMeta {
-  id: AsideCardId
-  title: string
-  /** 卡片标题右侧的等宽小字（基准 .sa-h .r）；无则不渲染。 */
-  hint: string | null
-  /** 无数据时的空态文案（基准 .sa-empty）；生效范围卡片走真实行，留空。 */
-  empty: string | null
-}
-
-/** 右侧联动预览三卡：预览 / 本次改动 / 生效范围。 */
-export const ASIDE_CARDS: AsideCardMeta[] = [
-  { id: 'preview', title: '联动预览', hint: '随输入重算', empty: '暂无参数可预览' },
-  { id: 'changes', title: '本次改动', hint: '0 项', empty: '还没有改动' },
-  { id: 'scope', title: '生效范围', hint: null, empty: null },
-]
-
 /** 作用域 id → 中文文案；未知值回退全局默认，不编造标签。 */
 export function scopeLabelOf(scope: SettingsScope): string {
   return SCOPE_OPTIONS.find((option) => option.id === scope)?.label ?? SCOPE_OPTIONS[0].label
 }
+
+export type SettingsDraft = Record<string, string | boolean>
+
+export interface SettingChange {
+  key: string
+  label: string
+  group: string
+  before: RuntimeSettingValue
+  after: RuntimeSettingValue
+}
+
+/** 统一展示：布尔按开关语义，空文本按「本地默认」显示，不编造值。 */
+export function formatSettingValue(value: RuntimeSettingValue): string {
+  if (typeof value === 'boolean') return value ? '开启' : '关闭'
+  if (value === '') return '本地默认'
+  return String(value)
+}
+
+export function toSettingsDraft(values: RuntimeSettingsValues): SettingsDraft {
+  return Object.fromEntries(
+    RUNTIME_SETTING_FIELDS.map((field) => {
+      const value = values[field.key]
+      return [field.key, typeof value === 'boolean' ? value : String(value)]
+    }),
+  )
+}
+
+export function fromSettingsDraft(draft: SettingsDraft): RuntimeSettingsValues {
+  return Object.fromEntries(
+    RUNTIME_SETTING_FIELDS.map((field) => {
+      const value = draft[field.key]
+      if (field.type === 'bool') return [field.key, value === true]
+      if (field.type === 'text' || field.type === 'select') {
+        return [field.key, String(value ?? field.defaultValue).trim()]
+      }
+      return [field.key, Number(clampDraftValue(field, String(value ?? '')))]
+    }),
+  )
+}
+
+export function clampDraftValue(field: RuntimeSettingField, raw: string): string {
+  const text = raw.trim()
+  if (text === '') return String(field.defaultValue)
+  const numeric = Number(text)
+  if (!Number.isFinite(numeric)) return String(field.defaultValue)
+
+  const bounded = Math.min(Math.max(numeric, field.min ?? numeric), field.max ?? numeric)
+  if (field.type === 'int') return String(Math.round(bounded))
+  const decimals = field.step === undefined ? 2 : String(field.step).split('.')[1]?.length ?? 0
+  return String(Number(bounded.toFixed(decimals)))
+}
+
+export function diffSettings(
+  base: RuntimeSettingsValues,
+  next: RuntimeSettingsValues,
+): SettingChange[] {
+  return RUNTIME_SETTING_FIELDS.filter((field) => base[field.key] !== next[field.key]).map(
+    (field) => ({
+      key: field.key,
+      label: field.label,
+      group: field.group,
+      before: base[field.key],
+      after: next[field.key],
+    }),
+  )
+}
+
+export function dirtyGroups(base: RuntimeSettingsValues, next: RuntimeSettingsValues): string[] {
+  return [...new Set(diffSettings(base, next).map((change) => change.group))]
+}
+
+export function overrideCountOf(state: RuntimeSettingsState): number {
+  return countRuntimeOverrides(state.global, state.override)
+}
+

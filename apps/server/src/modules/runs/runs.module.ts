@@ -9,6 +9,7 @@ export interface RunsModuleDeps {
   planner: Planner
   rewrite: (query: string) => string | null
   config: RagRunDeps['config']
+  configProvider?: RagRunDeps['configProvider']
   now: () => string
   nowMs: () => number
   onEvent?: RagRunDeps['onEvent']

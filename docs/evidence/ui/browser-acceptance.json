@@ -1,7 +1,11 @@
 {
-  "capturedAt": "2026-11-26T08:12:24.949Z",
+  "capturedAt": "2026-11-29T08:21:57.221Z",
   "frontendUrl": "http://localhost:5173",
   "backendUrl": "http://localhost:3101",
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
   "scope": "知识库 / 链路追踪 / 评测台 / 设置 四模块样式返工集成验收（基准 koreai-app.html）",
   "result": "pass",
   "runtimeExceptions": [],
@@ -12,21 +16,205 @@
       "funnel": 4
     },
     "kbDocs": {
-      "rows": 30,
-      "tabs": 4
+      "rows": 17,
+      "tabs": 4,
+      "virtual": true
     },
+    "kbTabSelected": true,
     "traceList": {
-      "rows": 78
+      "rows": 20
     },
     "traceDetail": {
       "hasInsp": true,
-      "preLength": 299
+      "preLength": 295
     },
     "evalPages": [
-      "总览",
-      "评测",
-      "配置",
-      "数据集"
+      "总览/概览",
+      "总览/活动",
+      "总览/待办",
+      "评测/任务队列",
+      "评测/报告",
+      "评测/Case 审查",
+      "配置/配置版本",
+      "配置/索引版本",
+      "配置/Prompt 管理",
+      "数据集/数据集",
+      "数据集/文档库",
+      "成本/用量与账单",
+      "成本/单价表"
+    ],
+    "evalLayout": [
+      {
+        "page": "总览/概览",
+        "h1": "概览",
+        "tab": "概览",
+        "wrapWidth": 1080,
+        "h1Font": "24px/30px/650",
+        "sidebar": 226,
+        "bg": "rgb(250, 249, 246)",
+        "buttons": [
+          "新建 run"
+        ],
+        "empty": false
+      },
+      {
+        "page": "总览/活动",
+        "h1": "活动",
+        "tab": "活动",
+        "wrapWidth": 1080,
+        "h1Font": "24px/30px/650",
+        "sidebar": 226,
+        "bg": "rgb(250, 249, 246)",
+        "buttons": [],
+        "empty": false
+      },
+      {
+        "page": "总览/待办",
+        "h1": "待办",
+        "tab": "待办",
+        "wrapWidth": 1080,
+        "h1Font": "24px/30px/650",
+        "sidebar": 226,
+        "bg": "rgb(250, 249, 246)",
+        "buttons": [
+          "打开配置"
+        ],
+        "empty": false
+      },
+      {
+        "page": "评测/任务队列",
+        "h1": "任务队列",
+        "tab": "任务队列",
+        "wrapWidth": 1080,
+        "h1Font": "24px/30px/650",
+        "sidebar": 226,
+        "bg": "rgb(250, 249, 246)",
+        "buttons": [
+          "查看报告",
+          "新建 run"
+        ],
+        "empty": false
+      },
+      {
+        "page": "评测/报告",
+        "h1": "报告",
+        "tab": "报告",
+        "wrapWidth": 1080,
+        "h1Font": "24px/30px/650",
+        "sidebar": 226,
+        "bg": "rgb(250, 249, 246)",
+        "buttons": [
+          "切换 run",
+          "导出"
+        ],
+        "empty": false
+      },
+      {
+        "page": "评测/Case 审查",
+        "h1": "Case 审查",
+        "tab": "Case 审查",
+        "wrapWidth": 1080,
+        "h1Font": "24px/30px/650",
+        "sidebar": 226,
+        "bg": "rgb(250, 249, 246)",
+        "buttons": [],
+        "empty": true
+      },
+      {
+        "page": "配置/配置版本",
+        "h1": "配置版本",
+        "tab": "配置版本",
+        "wrapWidth": 1080,
+        "h1Font": "24px/30px/650",
+        "sidebar": 226,
+        "bg": "rgb(250, 249, 246)",
+        "buttons": [
+          "保存为版本",
+          "新建 run"
+        ],
+        "empty": false
+      },
+      {
+        "page": "配置/索引版本",
+        "h1": "索引版本",
+        "tab": "索引版本",
+        "wrapWidth": 1080,
+        "h1Font": "24px/30px/650",
+        "sidebar": 226,
+        "bg": "rgb(250, 249, 246)",
+        "buttons": [
+          "复制参数",
+          "重建索引"
+        ],
+        "empty": false
+      },
+      {
+        "page": "配置/Prompt 管理",
+        "h1": "Prompt 管理",
+        "tab": "Prompt 管理",
+        "wrapWidth": 1080,
+        "h1Font": "24px/30px/650",
+        "sidebar": 226,
+        "bg": "rgb(250, 249, 246)",
+        "buttons": [
+          "复制",
+          "保存"
+        ],
+        "empty": false
+      },
+      {
+        "page": "数据集/数据集",
+        "h1": "数据集",
+        "tab": "数据集",
+        "wrapWidth": 1080,
+        "h1Font": "24px/30px/650",
+        "sidebar": 226,
+        "bg": "rgb(250, 249, 246)",
+        "buttons": [
+          "导入用例"
+        ],
+        "empty": false
+      },
+      {
+        "page": "数据集/文档库",
+        "h1": "文档库",
+        "tab": "文档库",
+        "wrapWidth": 1080,
+        "h1Font": "24px/30px/650",
+        "sidebar": 226,
+        "bg": "rgb(250, 249, 246)",
+        "buttons": [
+          "同步",
+          "上传"
+        ],
+        "empty": false
+      },
+      {
+        "page": "成本/用量与账单",
+        "h1": "用量与账单",
+        "tab": "用量与账单",
+        "wrapWidth": 1080,
+        "h1Font": "24px/30px/650",
+        "sidebar": 226,
+        "bg": "rgb(250, 249, 246)",
+        "buttons": [
+          "导出"
+        ],
+        "empty": false
+      },
+      {
+        "page": "成本/单价表",
+        "h1": "单价表",
+        "tab": "单价表",
+        "wrapWidth": 1080,
+        "h1Font": "24px/30px/650",
+        "sidebar": 226,
+        "bg": "rgb(250, 249, 246)",
+        "buttons": [
+          "同步单价"
+        ],
+        "empty": false
+      }
     ],
     "settingsScopeSwitched": true
   },
@@ -36,9 +224,18 @@
     "console-accept-trace-list.png",
     "console-accept-trace-detail.png",
     "console-accept-eval-dash.png",
+    "console-accept-eval-activity.png",
+    "console-accept-eval-todo.png",
     "console-accept-eval-tasks.png",
+    "console-accept-eval-report.png",
+    "console-accept-eval-case.png",
     "console-accept-eval-config.png",
+    "console-accept-eval-index.png",
+    "console-accept-eval-prompt.png",
     "console-accept-eval-dataset.png",
+    "console-accept-eval-docs.png",
+    "console-accept-eval-cost.png",
+    "console-accept-eval-price.png",
     "console-accept-set.png"
   ]
 }

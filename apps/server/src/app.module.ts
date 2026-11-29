@@ -16,6 +16,8 @@ export function createAppModule(config: ChatModuleConfig = {}) {
     pool: chat.pool,
     store: chat.store,
     knowledge: chat.knowledge,
+    eval: chat.eval,
+    settings: chat.settings,
     init: chat.init
   }
 }

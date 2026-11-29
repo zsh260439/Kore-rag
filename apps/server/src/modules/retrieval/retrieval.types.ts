@@ -123,6 +123,8 @@ export interface RetrievalConfig {
   lowScoreThreshold: number | null
   ceEnabled: boolean
   targetChars: number
+  /** 查询分析/改写开关；关闭时执行器不调用 rewrite。 */
+  queryAnalysisEnabled: boolean
 }
 
 export type PlanRoute = 'direct' | 'knowledge' | 'web' | 'mixed'

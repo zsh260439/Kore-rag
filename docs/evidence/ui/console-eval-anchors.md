@@ -92,3 +92,11 @@
 - `vue-tsc`：`console/eval/` 目录 0 报错。
 - CDP：进入评测台 → 总览/评测/配置/数据集四页切换 → 返回对话，`Runtime.exceptionThrown` 0 条，console error 0 条；返回后主导航恢复（`inChat=true`，`evalGone=true`）。
 - 截图：`console-eval-dash.png`、`console-eval-tasks.png`、`console-eval-config.png`、`console-eval-dataset.png`（1416x774）。
+
+## 9. 2026-11-29 两级导航与真实取数（本轮）
+
+- 结构：左侧 5 组一级导航（总览 / 评测 / 配置 / 数据集 / 成本），内容区顶部为组内二级页签，共 13 页；与基准 `TOP`/`NAV` 的映射一致（`dash:3`、`tasks:3`、`config:3`、`dataset:2`、`cost:2`）。
+- 实测（CDP，1440×900）：13 页均可切换，`h1` 与激活页签一致；`Runtime.exceptionThrown` 0 条。
+- 真实数据：文档库 30 行、副标题 `30 篇 · 30 chunks · 索引 kore-v1`；索引版本 1 行（`kore-v1`，当前 / 就绪，30 文档 / 30 chunks），副标题 `当前 kore-v1 · 30 篇文档 · 30 chunks`。
+- 截图：`console-eval-docs.png`、`console-eval-index.png`、`console-eval-dash-2.png`、`console-eval-report.png`、`console-eval-config-2.png`、`console-eval-todo.png`、`console-accept-eval-cost.png`。
+- 空态口径不变：活动 / 待办 / 报告 / Case / Prompt / 数据集 / 用量 / 单价均无端点，保持诚实空态与禁用动作；不渲染 Demo 假行、假成本或假分数。

@@ -1,0 +1,34 @@
+
+ RUN  v2.1.9 C:/Users/123/Desktop/Kore-Rag
+
+ ✓ apps/client/src/components/console/eval/eval-nav.test.ts > EVAL-NAV-001 两级导航结构 > 左侧一级导航按基准顺序为 总览/评测/配置/数据集/成本
+ ✓ apps/client/src/components/console/eval/eval-nav.test.ts > EVAL-NAV-001 两级导航结构 > 一级导航 id 唯一，且每组的子页至少一项
+ ✓ apps/client/src/components/console/eval/eval-nav.test.ts > EVAL-NAV-001 两级导航结构 > 二级页签按基准顺序铺开 13 个页面
+ ✓ apps/client/src/components/console/eval/eval-nav.test.ts > EVAL-NAV-001 两级导航结构 > 每个页面归属唯一的组，且 groupOf/pageById 互相一致
+ ✓ apps/client/src/components/console/eval/eval-nav.test.ts > EVAL-NAV-001 两级导航结构 > 页面 id 联合类型覆盖全部页面，未知 id 无兜底分支
+ ✓ apps/client/src/components/console/eval/eval-pages.test.ts > EVAL-PAGES-001 页面元数据覆盖 > 13 个页面均有元数据，且标题与导航标签一致
+ ✓ apps/client/src/components/console/eval/eval-pages.test.ts > EVAL-PAGES-001 页面元数据覆盖 > 页面标题按基准取值
+ ✓ apps/client/src/components/console/eval/eval-pages.test.ts > EVAL-PAGES-002 页头动作与真实数据声明 > 每个页面至多一个主按钮，且动作文案非空
+ ✓ apps/client/src/components/console/eval/eval-pages.test.ts > EVAL-PAGES-002 页头动作与真实数据声明 > 只有接真实知识域端点的 文档库/索引版本 声明为真实数据源
+ ✓ apps/client/src/components/console/eval/eval-pages.test.ts > EVAL-PAGES-002 页头动作与真实数据声明 > 无真实端点的页面给出诚实空态标题与说明
+ ✓ apps/client/src/components/console/eval/eval-shell.test.ts > EVAL-SHELL-001 两级导航与独立壳 > 左侧一级导航来自 EVAL_GROUPS，二级页签来自当前组
+ ✓ apps/client/src/components/console/eval/eval-shell.test.ts > EVAL-SHELL-001 两级导航与独立壳 > 一级导航点击切换到该组首个子页，组内页签切换页面
+ ✓ apps/client/src/components/console/eval/eval-shell.test.ts > EVAL-SHELL-001 两级导航与独立壳 > 页头标题取自当前页面元数据，主区域可收缩
+ ✓ apps/client/src/components/console/eval/eval-shell.test.ts > EVAL-SHELL-001 两级导航与独立壳 > 保留返回对话入口
+ ✓ apps/client/src/components/console/eval/eval-data.test.ts > EVAL-DATA-001 文档库真实映射 > 文档行保留真实名称/片段数，未索引状态映射为文案
+ ✓ apps/client/src/components/console/eval/eval-data.test.ts > EVAL-DATA-001 文档库真实映射 > 片段总数与已索引文档数来自真实字段，不做估算
+ ✓ apps/client/src/components/console/eval/eval-data.test.ts > EVAL-DATA-001 文档库真实映射 > 空文档列表不补假行
+ ✓ apps/client/src/components/console/eval/eval-data.test.ts > EVAL-DATA-002 索引版本真实映射 > 索引版本按创建时间倒序，当前项标记为最新一版
+ ✓ apps/client/src/components/console/eval/eval-data.test.ts > EVAL-DATA-002 索引版本真实映射 > 空索引版本列表返回空数组
+ ✓ apps/client/src/components/console/eval/eval-data.test.ts > EVAL-DATA-003 页头副标题由真实数据派生 > 文档库副标题给出真实篇数、分块数与当前索引
+ ✓ apps/client/src/components/console/eval/eval-data.test.ts > EVAL-DATA-003 页头副标题由真实数据派生 > 索引版本副标题给出当前索引、文档数与分块数
+ ✓ apps/client/src/components/console/eval/eval-data.test.ts > EVAL-DATA-003 页头副标题由真实数据派生 > 无索引版本时不伪造版本名，显示 —
+ ✓ apps/client/src/api/eval-knowledge.test.ts > EVAL-KNOWLEDGE-001 文档库与索引版本真实取数 > 选中第一个 KB 后并行取统计与文档，返回真实名称与片段数
+ ✓ apps/client/src/api/eval-knowledge.test.ts > EVAL-KNOWLEDGE-001 文档库与索引版本真实取数 > 没有 KB 时返回空结果，不伪造数据
+ ✓ apps/client/src/api/eval-knowledge.test.ts > EVAL-KNOWLEDGE-001 文档库与索引版本真实取数 > 端点不可达时返回空结果而非抛出
+
+ Test Files  5 passed (5)
+      Tests  25 passed (25)
+   Start at  14:38:45
+   Duration  311ms (transform 126ms, setup 0ms, collect 180ms, tests 29ms, environment 1ms, prepare 409ms)
+

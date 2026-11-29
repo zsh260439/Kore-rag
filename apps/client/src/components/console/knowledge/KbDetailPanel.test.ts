@@ -1,0 +1,342 @@
+// @vitest-environment happy-dom
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import { computed } from 'vue'
+import KbDetailPanel from './KbDetailPanel.vue'
+
+const api = vi.hoisted(() => ({
+  fetchKbDetail: vi.fn(),
+  fetchKnowledgeBases: vi.fn(),
+  registerDocument: vi.fn(),
+  buildKbIndex: vi.fn(),
+  deleteDocument: vi.fn(),
+  fetchKbTrash: vi.fn(),
+  restoreDocument: vi.fn(),
+  searchKb: vi.fn(),
+  push: vi.fn(),
+}))
+
+vi.mock('@/api/knowledge', () => ({
+  fetchKbDetail: api.fetchKbDetail,
+  fetchKnowledgeBases: api.fetchKnowledgeBases,
+  registerDocument: api.registerDocument,
+  buildKbIndex: api.buildKbIndex,
+  deleteDocument: api.deleteDocument,
+  fetchKbTrash: api.fetchKbTrash,
+  restoreDocument: api.restoreDocument,
+  searchKb: api.searchKb,
+}))
+vi.mock('@/composables/use-toast', () => ({ useToast: () => ({ push: api.push }) }))
+vi.mock('@/components/ui/AppIcon.vue', () => ({ default: { template: '<i />' } }))
+vi.mock('@/components/ui/button', () => ({
+  Button: { template: '<button v-bind="$attrs"><slot /></button>' },
+}))
+vi.mock('@/components/ui/dialog', () => ({
+  Dialog: { props: ['open'], template: '<div v-if="open"><slot /></div>' },
+  DialogContent: { template: '<div><slot /></div>' },
+  DialogHeader: { template: '<div><slot /></div>' },
+  DialogTitle: { template: '<div><slot /></div>' },
+  DialogDescription: { template: '<div><slot /></div>' },
+  DialogFooter: { template: '<div><slot /></div>' },
+}))
+vi.mock('@/components/ui/input', () => ({
+  Input: {
+    props: ['modelValue'],
+    emits: ['update:modelValue'],
+    template:
+      '<input v-bind="$attrs" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
+  },
+}))
+vi.mock('@vueuse/core', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@vueuse/core')>()
+  return {
+    ...actual,
+    useVirtualList: (list: { value: unknown[] }) => ({
+      list: computed(() => list.value.map((data, index) => ({ index, data }))),
+      containerProps: {},
+      wrapperProps: {},
+      scrollTo: () => undefined,
+    }),
+  }
+})
+
+const stats = {
+  kbId: 'kb-1',
+  documentCount: 1,
+  chunkCount: 2,
+  indexVersionCount: 1,
+  documents: { indexed: 1, processing: 0, failed: 0, deleted: 0 },
+  indexVersions: [],
+}
+
+const document = {
+  id: 'doc-1',
+  knowledgeBaseId: 'kb-1',
+  name: '手册.pdf',
+  ext: 'pdf',
+  status: 'indexed',
+  chunkCount: 2,
+  createdAt: '2026-11-20T09:00:00.000Z',
+  updatedAt: '2026-11-26T10:00:00.000Z',
+}
+
+function mountPanel() {
+  return mount(KbDetailPanel, {
+    props: { kbId: 'kb-1' },
+  })
+}
+
+function buttonByText(wrapper: ReturnType<typeof mountPanel>, text: string) {
+  const buttons = wrapper.findAll('button')
+  // 只按精确文案匹配：页头「检索参数」也包含「检索」，用 includes 会误命中禁用按钮。
+  const button = buttons.find((item) => item.text().trim() === text)
+  if (button === undefined) throw new Error(`未找到按钮：${text}`)
+  return button
+}
+
+async function pickFile(wrapper: ReturnType<typeof mountPanel>) {
+  const input = wrapper.find('input[type="file"]')
+  Object.defineProperty(input.element, 'files', {
+    value: [new File(['x'], 'a.pdf')],
+    configurable: true,
+  })
+  await input.trigger('change')
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  api.fetchKbDetail.mockResolvedValue({ ok: true, stats, documents: [document] })
+  api.fetchKnowledgeBases.mockResolvedValue({
+    ok: true,
+    knowledgeBases: [
+      {
+        id: 'kb-1',
+        name: '库一',
+        description: null,
+        status: 'active',
+        createdAt: '2026-11-20T09:00:00.000Z',
+        updatedAt: '2026-11-26T10:00:00.000Z',
+      },
+    ],
+  })
+  api.fetchKbTrash.mockResolvedValue({ ok: true, documents: [] })
+})
+
+describe('KBDETAIL-001 登记文档', () => {
+  it('失败时保留弹窗并提示，不刷新详情', async () => {
+    api.registerDocument.mockResolvedValue({
+      ok: false,
+      status: 500,
+      code: 'PROVIDER_ERROR',
+      message: '内部错误',
+    })
+    const wrapper = mountPanel()
+    await flushPromises()
+
+    await buttonByText(wrapper, '添加文档').trigger('click')
+    await pickFile(wrapper)
+    await buttonByText(wrapper, '登记').trigger('click')
+    await flushPromises()
+
+    expect(api.registerDocument).toHaveBeenCalledWith('kb-1', 'a.pdf', 1)
+    expect(api.fetchKbDetail).toHaveBeenCalledTimes(1)
+    expect(api.push).toHaveBeenCalledWith('操作失败：内部错误')
+    expect(wrapper.findAll('button').some((item) => item.text().includes('登记'))).toBe(true)
+  })
+
+  it('成功后关闭弹窗并重新拉取详情', async () => {
+    api.registerDocument.mockResolvedValue({
+      ok: true,
+      document: { ...document, id: 'doc-2', name: 'a.pdf' },
+    })
+    const wrapper = mountPanel()
+    await flushPromises()
+
+    await buttonByText(wrapper, '添加文档').trigger('click')
+    await pickFile(wrapper)
+    await buttonByText(wrapper, '登记').trigger('click')
+    await flushPromises()
+
+    expect(api.fetchKbDetail).toHaveBeenCalledTimes(2)
+    expect(api.push).toHaveBeenCalledWith('已登记文档元数据')
+    expect(wrapper.findAll('button').some((item) => item.text().includes('登记'))).toBe(false)
+  })
+})
+
+describe('KBDETAIL-002 统计缺失', () => {
+  it('页签计数显示「—」而不是 0', async () => {
+    api.fetchKbDetail.mockResolvedValue({ ok: false, stats: null, documents: [] })
+    const wrapper = mountPanel()
+    await flushPromises()
+
+    const tabs = wrapper.findAll('.tab').map((item) => item.text().replace(/\s+/g, ''))
+    expect(tabs).toEqual(['全部—', '就绪—', '处理中—', '失败—'])
+  })
+})
+
+describe('KBDETAIL-003 文档删除与回收站', () => {
+  it('删除文档失败时保留确认框并提示，不刷新详情', async () => {
+    api.deleteDocument.mockResolvedValue({
+      ok: false,
+      status: 404,
+      code: 'NOT_FOUND',
+      message: '文档不存在或已删除',
+    })
+    const wrapper = mountPanel()
+    await flushPromises()
+
+    await wrapper.find('[aria-label="删除 手册.pdf"]').trigger('click')
+    await buttonByText(wrapper, '移入回收站').trigger('click')
+    await flushPromises()
+
+    expect(api.deleteDocument).toHaveBeenCalledWith('kb-1', 'doc-1')
+    expect(api.push).toHaveBeenCalledWith('操作失败：文档不存在或已删除')
+    expect(api.fetchKbDetail).toHaveBeenCalledTimes(1)
+  })
+
+  it('删除成功后刷新详情并提示', async () => {
+    api.deleteDocument.mockResolvedValue({ ok: true, documentId: 'doc-1', deleted: true })
+    const wrapper = mountPanel()
+    await flushPromises()
+
+    await wrapper.find('[aria-label="删除 手册.pdf"]').trigger('click')
+    await buttonByText(wrapper, '移入回收站').trigger('click')
+    await flushPromises()
+
+    expect(api.fetchKbDetail).toHaveBeenCalledTimes(2)
+    expect(api.push).toHaveBeenCalledWith('已移入回收站')
+  })
+
+  it('回收站展示真实删除时间，恢复后同时刷新详情与回收站', async () => {
+    api.fetchKbTrash.mockResolvedValue({
+      ok: true,
+      documents: [
+        {
+          id: 'doc-9',
+          knowledgeBaseId: 'kb-1',
+          name: '旧规范.md',
+          ext: 'md',
+          status: 'indexed',
+          chunkCount: 4,
+          deletedAt: '2026-11-28T02:00:00.000Z',
+        },
+      ],
+    })
+    api.restoreDocument.mockResolvedValue({ ok: true, documentId: 'doc-9', restored: true })
+    const wrapper = mountPanel()
+    await flushPromises()
+
+    await buttonByText(wrapper, '回收站').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('旧规范.md')
+    expect(wrapper.text()).toContain('4 块')
+
+    await buttonByText(wrapper, '恢复').trigger('click')
+    await flushPromises()
+
+    expect(api.restoreDocument).toHaveBeenCalledWith('kb-1', 'doc-9')
+    expect(api.fetchKbTrash).toHaveBeenCalledTimes(2)
+    expect(api.fetchKbDetail).toHaveBeenCalledTimes(2)
+  })
+
+  it('恢复失败时提示服务端原因，不刷新详情', async () => {
+    api.fetchKbTrash.mockResolvedValue({
+      ok: true,
+      documents: [
+        {
+          id: 'doc-9',
+          knowledgeBaseId: 'kb-1',
+          name: '旧规范.md',
+          ext: 'md',
+          status: 'indexed',
+          chunkCount: 4,
+          deletedAt: '2026-11-28T02:00:00.000Z',
+        },
+      ],
+    })
+    api.restoreDocument.mockResolvedValue({
+      ok: false,
+      status: 404,
+      code: 'NOT_FOUND',
+      message: '回收站中不存在该文档',
+    })
+    const wrapper = mountPanel()
+    await flushPromises()
+
+    await buttonByText(wrapper, '回收站').trigger('click')
+    await flushPromises()
+    await buttonByText(wrapper, '恢复').trigger('click')
+    await flushPromises()
+
+    expect(api.push).toHaveBeenCalledWith('操作失败：回收站中不存在该文档')
+    expect(api.fetchKbDetail).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('KBDETAIL-004 命中测试与单文档重建', () => {
+  it('命中测试展示真实分数与片段，未命中不伪造结果', async () => {
+    api.searchKb.mockResolvedValue({
+      ok: true,
+      query: '温控',
+      hits: [
+        {
+          chunkId: 'c-1',
+          documentId: 'doc-1',
+          documentName: '手册.pdf',
+          section: '温控',
+          page: 3,
+          content: '冷藏车厢温度应保持在 2-8 摄氏度',
+          bm25Score: 0.75,
+        },
+      ],
+    })
+    const wrapper = mountPanel()
+    await flushPromises()
+
+    await buttonByText(wrapper, '命中测试').trigger('click')
+    await wrapper.find('[aria-label="命中测试检索词"]').setValue('温控')
+    await buttonByText(wrapper, '检索').trigger('click')
+    await flushPromises()
+
+    expect(api.searchKb).toHaveBeenCalledWith('kb-1', { query: '温控', topK: 10 })
+    expect(wrapper.text()).toContain('BM25 0.750')
+    expect(wrapper.text()).toContain('冷藏车厢温度应保持在 2-8 摄氏度')
+  })
+
+  it('命中测试未接入时透传服务端原因，不显示空成功', async () => {
+    api.searchKb.mockResolvedValue({
+      ok: false,
+      status: 501,
+      code: 'INDEX_BUILD_PENDING',
+      message: '检索端口未接入',
+    })
+    const wrapper = mountPanel()
+    await flushPromises()
+
+    await buttonByText(wrapper, '命中测试').trigger('click')
+    await wrapper.find('[aria-label="命中测试检索词"]').setValue('温控')
+    await buttonByText(wrapper, '检索').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('索引构建未开放：检索端口未接入')
+  })
+
+  it('单文档重建只提交该文档 ID', async () => {
+    api.buildKbIndex.mockResolvedValue({
+      ok: true,
+      indexVersionId: 'iv-1',
+      label: 'kore-v1',
+      documentCount: 1,
+      chunkCount: 2,
+      status: 'ready',
+    })
+    const wrapper = mountPanel()
+    await flushPromises()
+
+    await wrapper.find('[aria-label="重建 手册.pdf 索引"]').trigger('click')
+    await flushPromises()
+
+    expect(api.buildKbIndex).toHaveBeenCalledWith('kb-1', { documentIds: ['doc-1'] })
+    expect(api.push).toHaveBeenCalledWith('索引 kore-v1 已构建：1 个文档 / 2 个分块')
+  })
+})

@@ -44,6 +44,9 @@
   --color-code-key: #8d3f6d; /* JSON 语法着色 key */
   --color-code-str: #38764a; /* JSON 语法着色 string */
   --color-code-lit: #9a6400; /* JSON 语法着色 literal */
+  --color-tip: #1c1f26; /* trace #tlTip 浮层底 */
+  --color-tipmuted: #b9bfca; /* trace #tlTip 次要文字 */
+  --color-tiplink: #9dbaf8; /* trace #tlTip span id */
   --color-okbg: rgb(43 122 106 / 0.1); /* 基准 --ok-bg */
   --color-warnbg: rgb(184 135 58 / 0.12); /* 基准 --warn-bg，eval .notice 底 */
   --color-errbg: rgb(179 64 42 / 0.08); /* 基准 --err-bg */
@@ -63,6 +66,7 @@
   --shadow-sh3: 0 12px 32px rgb(28 39 51 / 0.12);
   --shadow-sticky: 0 8px 14px -12px rgb(16 24 40 / 0.22); /* trace .mx.sticky 下投影 */
   --shadow-head: 0 6px 14px -12px rgb(16 24 40 / 0.3); /* trace .tr-head 滚动后下投影 */
+  --shadow-tip: 0 10px 28px -8px rgb(0 0 0 / 0.45); /* trace #tlTip 浮层投影 */
   --shadow-card: 0 1px 2px rgb(16 24 40 / 0.035); /* settings .scard 字段卡片阴影（基准实测） */
   --shadow-composer: 0 1px 2px rgb(32 42 48 / 0.04), 0 12px 28px -24px rgb(32 42 48 / 0.35);
 

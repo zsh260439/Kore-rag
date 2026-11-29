@@ -76,6 +76,7 @@ function hashPlan(
     config.lowScoreThreshold ?? 'null',
     config.ceEnabled,
     config.targetChars,
+    config.queryAnalysisEnabled,
     input.requirements.map((requirement) => `${requirement.id}:${requirement.terms.join('|')}`).join(';')
   ].join('::')
 

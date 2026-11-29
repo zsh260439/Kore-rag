@@ -92,4 +92,28 @@ describe('A 分区索引构建器', () => {
     expect(result.embedded).toBe(0)
     expect(result.skipped).toBe(1)
   })
+
+  it('单文档重建：documentIds 进 SQL 参数，缺失时按全库处理', async () => {
+    const withDocs = stubPool([{ id: 'c1', content: '第一段' }])
+    const builder = new KnowledgeIndexBuilder({
+      pool: withDocs.pool,
+      schema: 'kore',
+      port: createNullEmbeddingPort()
+    })
+    await builder.buildKnowledgeIndex({ ...OPTIONS, documentIds: ['d-1', 'd-2'] })
+
+    const pending = withDocs.queries[0]
+    expect(pending.sql).toContain('document_id = ANY($4::uuid[])')
+    expect(pending.params).toEqual(['kb-1', 'idx-1', true, ['d-1', 'd-2']])
+
+    const all = stubPool([{ id: 'c1', content: '第一段' }])
+    await new KnowledgeIndexBuilder({
+      pool: all.pool,
+      schema: 'kore',
+      port: createNullEmbeddingPort()
+    }).buildKnowledgeIndex(OPTIONS)
+
+    // 缺省走空数组，cardinality = 0 分支覆盖全库，不会被误当成「无匹配」。
+    expect(all.queries[0].params[3]).toEqual([])
+  })
 })

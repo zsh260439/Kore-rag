@@ -10,7 +10,9 @@ export const API_ERROR = {
   cancelled: 'CANCELLED',
   runNotFound: 'RUN_NOT_FOUND',
   notFound: 'NOT_FOUND',
-  indexBuildPending: 'INDEX_BUILD_PENDING'
+  indexBuildPending: 'INDEX_BUILD_PENDING',
+  payloadTooLarge: 'PAYLOAD_TOO_LARGE',
+  unsupportedMediaType: 'UNSUPPORTED_MEDIA_TYPE'
 } as const
 
 export type ApiErrorCode = (typeof API_ERROR)[keyof typeof API_ERROR]

@@ -6,16 +6,21 @@ import type {
   KnowledgeDocumentSummary,
 } from '@kore/share-type'
 import {
+  averageChunks,
   formatCount,
+  formatDocDate,
   formatDateTime,
-  formatGeneratedAt,
+  formatShortDateTime,
+  indexBuildNotice,
   matchesTab,
   statusLabel,
   statusTone,
   toDocRows,
   toDocTabs,
+  toIndexActivities,
   toKbRows,
   toOverviewCards,
+  writeFailureNotice,
   type DocTabKey,
 } from './kb-mappers'
 
@@ -84,13 +89,15 @@ describe('KBCONSOLE-003 计数与时间展示兜底', () => {
     expect(formatDateTime(null)).toBe('—')
     expect(formatDateTime('')).toBe('—')
     expect(formatDateTime('not-a-date')).toBe('—')
-    expect(formatDateTime('2026-11-26T10:00:00.000Z')).not.toBe('—')
+    expect(formatDateTime('2026-11-26T10:00:00.000Z')).toMatch(
+      /^\d{4}\/\d{1,2}\/\d{1,2} \d{2}:\d{2}:\d{2}$/,
+    )
   })
 
-  it('formatGeneratedAt：无时间戳时返回不可用文案，不编造更新时间', () => {
-    expect(formatGeneratedAt(null)).toBe('统计暂不可用')
-    expect(formatGeneratedAt('')).toBe('统计暂不可用')
-    expect(formatGeneratedAt('2026-11-26T10:00:00.000Z')).toContain('更新于')
+  it('formatShortDateTime：输出 MM-DD HH:mm，空值与非法时间显示「—」', () => {
+    expect(formatShortDateTime(null)).toBe('—')
+    expect(formatShortDateTime('not-a-date')).toBe('—')
+    expect(formatShortDateTime('2026-11-26T10:00:00.000Z')).toMatch(/^11-26 \d{2}:\d{2}$/)
   })
 })
 
@@ -111,6 +118,7 @@ describe('KBCONSOLE-004 状态文案派生', () => {
 const kbSummary: KnowledgeBaseSummary = {
   id: 'kb-1',
   name: '示例知识库',
+  description: '冷链与仓储规范',
   status: 'active',
   createdAt: '2026-11-20T09:00:00.000Z',
   updatedAt: '2026-11-26T10:00:00.000Z',
@@ -125,9 +133,28 @@ describe('KBCONSOLE-005 KB 列表行映射', () => {
     const [row] = toKbRows([kbSummary])
     expect(row.id).toBe('kb-1')
     expect(row.name).toBe('示例知识库')
+    expect(row.description).toBe('冷链与仓储规范')
     expect(row.status).toBe('active')
-    expect(row.statusLabel).toBe('启用')
     expect(row.updatedLabel).not.toBe('—')
+    expect(row.documentCount).toBeNull()
+    expect(row.readyPercent).toBeNull()
+  })
+
+  it('注入单库统计后补真实文档 / 分块 / 就绪率', () => {
+    const [row] = toKbRows([kbSummary], { 'kb-1': detailStats })
+    expect(row.documentCount).toBe(12)
+    expect(row.chunkCount).toBe(88)
+    expect(row.avgChunks).toBe(7)
+    expect(row.readyCount).toBe(12)
+    expect(row.readyPercent).toBe(100)
+  })
+
+  it('文档数为 0 时平均分块与就绪率为 null，不补 0', () => {
+    const [row] = toKbRows([kbSummary], {
+      'kb-1': { ...detailStats, documentCount: 0, chunkCount: 0, documents: { indexed: 0, processing: 0, failed: 0, deleted: 0 } },
+    })
+    expect(row.avgChunks).toBeNull()
+    expect(row.readyPercent).toBeNull()
   })
 })
 
@@ -161,15 +188,32 @@ describe('KBCONSOLE-006 文档列表行映射', () => {
     const [row] = toDocRows([{ ...docSummary, ext: null }])
     expect(row.ext).toBe('—')
   })
+
+  it('更新列用 MM-DD 紧凑格式，避免长日期挤成两行', () => {
+    expect(formatDocDate('2026-11-24T01:48:36.000Z')).toBe('11-24')
+    expect(formatDocDate(null)).toBe('—')
+    expect(formatDocDate('not-a-date')).toBe('—')
+  })
+})
+
+describe('KBCONSOLE-011 平均分块', () => {
+  it('统计缺失或 0 文档时返回 null', () => {
+    expect(averageChunks(null)).toBeNull()
+    expect(averageChunks({ ...detailStats, documentCount: 0, chunkCount: 0 })).toBeNull()
+  })
+
+  it('有文档时四舍五入到整数', () => {
+    expect(averageChunks({ ...detailStats, documentCount: 3, chunkCount: 10 })).toBe(3)
+  })
 })
 
 describe('KBCONSOLE-007 文档状态页签计数', () => {
-  it('stats 为 null 时四个页签计数全部为 0', () => {
+  it('stats 为 null 时四个页签计数为 null（UI 显示「—」，不补 0）', () => {
     expect(toDocTabs(null)).toEqual([
-      { key: 'all', label: '全部', count: 0 },
-      { key: 'ready', label: '就绪', count: 0 },
-      { key: 'processing', label: '处理中', count: 0 },
-      { key: 'failed', label: '失败', count: 0 },
+      { key: 'all', label: '全部', count: null },
+      { key: 'ready', label: '就绪', count: null },
+      { key: 'processing', label: '处理中', count: null },
+      { key: 'failed', label: '失败', count: null },
     ])
   })
 
@@ -200,5 +244,73 @@ describe('KBCONSOLE-008 页签过滤判定', () => {
 
   it('全部页签不过滤任何状态', () => {
     expect(matchesTab({ ...docSummary, status: 'dirty' }, 'all')).toBe(true)
+  })
+})
+
+describe('KBCONSOLE-009 索引活动聚合', () => {
+  const versionStats: KnowledgeBaseStats = {
+    ...detailStats,
+    indexVersions: [
+      {
+        id: 'iv-1',
+        label: 'kore-v1',
+        createdAt: '2026-11-26T10:00:00.000Z',
+        documentCount: 12,
+        chunkCount: 88,
+        status: 'ready',
+      },
+      {
+        id: 'iv-0',
+        label: 'kore-v0',
+        createdAt: '2026-11-25T10:00:00.000Z',
+        documentCount: 10,
+        chunkCount: 70,
+        status: 'dirty',
+      },
+    ],
+  }
+
+  it('按真实 indexVersions 聚合，按创建时间倒序', () => {
+    const rows = toIndexActivities([kbSummary], { 'kb-1': versionStats })
+    expect(rows.map((row) => row.id)).toEqual(['iv-1', 'iv-0'])
+    expect(rows[0]).toMatchObject({
+      kbName: '示例知识库',
+      label: 'kore-v1',
+      chunkCount: 88,
+      statusLabel: '已索引',
+      tone: 'ok',
+    })
+    expect(rows[1].statusLabel).toBe('待索引')
+  })
+
+  it('没有统计或没有索引版本时返回空数组', () => {
+    expect(toIndexActivities([kbSummary], {})).toEqual([])
+    expect(toIndexActivities([kbSummary], { 'kb-1': { ...detailStats, indexVersions: [] } })).toEqual([])
+  })
+})
+
+describe('KBCONSOLE-010 写操作反馈文案', () => {
+  it('构建成功按真实计数回读文案，不夸大为全库完成', () => {
+    expect(indexBuildNotice({ label: 'kore-v1', documentCount: 30, chunkCount: 30, status: 'ready' })).toBe(
+      '索引 kore-v1 已构建：30 个文档 / 30 个分块',
+    )
+  })
+
+  it('构建状态 failed 时如实提示失败，不返回成功文案', () => {
+    expect(indexBuildNotice({ label: 'kore-v1', documentCount: 3, chunkCount: 0, status: 'failed' })).toBe(
+      '索引 kore-v1 构建未完成：3 个文档 / 0 个分块',
+    )
+  })
+
+  it('INDEX_BUILD_PENDING 提示原样透出，并说明未提交', () => {
+    expect(
+      writeFailureNotice({ code: 'INDEX_BUILD_PENDING', message: '该 KB 尚无索引版本' }),
+    ).toBe('索引构建未开放：该 KB 尚无索引版本')
+  })
+
+  it('其他失败保留服务端 message，不吞掉原因', () => {
+    expect(writeFailureNotice({ code: 'NOT_FOUND', message: '知识库或文档不存在' })).toBe(
+      '操作失败：知识库或文档不存在',
+    )
   })
 })

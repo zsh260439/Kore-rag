@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { DEFAULT_PG_URL, KORE_SCHEMA } from '../src/modules/retrieval/pg/kore-constants.js'
 import { KnowledgeService, KnowledgeNotFoundError, IndexBuilderPendingError } from '../src/modules/knowledge/knowledge.service.js'
 import { KnowledgeController } from '../src/modules/knowledge/knowledge.controller.js'
+import type { ChunkRow, RetrievalPort } from '../src/modules/retrieval/retrieval.types.js'
 
 const CONNECTION_STRING = process.env.KORE_PG_URL ?? DEFAULT_PG_URL
 const SEED_KB = `9${randomUUID().slice(1)}`
@@ -12,6 +13,37 @@ let pool: Pool
 let dbAvailable = false
 let service: KnowledgeService
 let controller: KnowledgeController
+let lastBm25Query: { kbIds: string[]; indexVersions: string[]; limit: number } | null = null
+
+/** 命中测试只验证接线与 scope 透传，分数来自端口返回值，不在服务层二次计算。 */
+function createStubRetrievalPort(): RetrievalPort {
+  const row: ChunkRow = {
+    chunkId: 'c-1',
+    documentId: 'd-1',
+    revisionId: 'r-1',
+    indexVersionId: 'iv-1',
+    knowledgeBaseId: 'kb-1',
+    documentName: '冷链规范.md',
+    ext: 'md',
+    page: 3,
+    section: '温控',
+    content: '冷藏车厢温度应保持在 2-8 摄氏度',
+    documentRole: null,
+    tags: [],
+    bm25Score: 0.75,
+    vectorDistance: null,
+    deletedAt: null
+  }
+  return {
+    async bm25(query) {
+      lastBm25Query = { kbIds: query.kbIds, indexVersions: query.indexVersions, limit: query.limit }
+      return [row]
+    },
+    async vector() {
+      return []
+    }
+  }
+}
 
 async function rawCounts(): Promise<{ kb: number; docs: number; chunks: number; ivs: number }> {
   const result = await pool.query(
@@ -35,10 +67,15 @@ describe('Console 知识库端点（真实 kore 表计数）', () => {
       dbAvailable = false
       return
     }
-    service = new KnowledgeService({ pool, schema: KORE_SCHEMA })
+    service = new KnowledgeService({ pool, schema: KORE_SCHEMA, retrieval: createStubRetrievalPort() })
     controller = new KnowledgeController(service)
     await pool.query(`DELETE FROM ${KORE_SCHEMA}.knowledge_documents WHERE knowledge_base_id = $1`, [SEED_KB])
     await pool.query(`DELETE FROM ${KORE_SCHEMA}.knowledge_bases WHERE id = $1`, [SEED_KB])
+  })
+
+  it('数据库必须可用：集成断言不得静默跳过', () => {
+    // 库不可用时整套集成会全绿，等于没有测试；这里显式失败。
+    expect(dbAvailable).toBe(true)
   })
 
   afterAll(async () => {
@@ -72,15 +109,20 @@ describe('Console 知识库端点（真实 kore 表计数）', () => {
   it('KB CRUD + 文档列表 / 上传：种子 KB 往返真实落库，空库计数为 0', async () => {
     if (!dbAvailable) return
 
-    const created = await controller.createKb({ name: '测试种子知识库' })
+    const created = await controller.createKb({ name: '测试种子知识库', description: '种子库描述' })
     expect(created.status).toBe(201)
-    const createdBody = created.body as { knowledgeBase: { id: string; name: string } }
+    const createdBody = created.body as {
+      knowledgeBase: { id: string; name: string; description: string | null }
+    }
+    expect(createdBody.knowledgeBase.description).toBe('种子库描述')
     // 用固定种子 ID 便于清理：直接在服务层改名以对齐种子 ID
     await pool.query(`UPDATE ${KORE_SCHEMA}.knowledge_bases SET id = $2 WHERE id = $1`, [createdBody.knowledgeBase.id, SEED_KB])
 
     const list = await controller.listKbs()
-    const listBody = list.body as { knowledgeBases: Array<{ id: string; name: string }> }
-    expect(listBody.knowledgeBases.some((item) => item.id === SEED_KB)).toBe(true)
+    const listBody = list.body as {
+      knowledgeBases: Array<{ id: string; name: string; description: string | null }>
+    }
+    expect(listBody.knowledgeBases.find((item) => item.id === SEED_KB)?.description).toBe('种子库描述')
 
     const emptyStats = await controller.kbStats(SEED_KB)
     expect(emptyStats.status).toBe(200)
@@ -104,10 +146,18 @@ describe('Console 知识库端点（真实 kore 表计数）', () => {
     expect(docsBody.documents).toHaveLength(1)
     expect(docsBody.documents[0]).toMatchObject({ name: '冷链规范.md', status: 'dirty', chunkCount: 0 })
 
-    const renamed = await controller.renameKb(SEED_KB, { name: '测试种子知识库-改名' })
+    const renamed = await controller.updateKb(SEED_KB, {
+      name: '测试种子知识库-改名',
+      description: '改后的描述'
+    })
     expect(renamed.status).toBe(200)
-    const renamedBody = renamed.body as { knowledgeBase: { name: string } }
+    const renamedBody = renamed.body as { knowledgeBase: { name: string; description: string | null } }
     expect(renamedBody.knowledgeBase.name).toBe('测试种子知识库-改名')
+    expect(renamedBody.knowledgeBase.description).toBe('改后的描述')
+
+    // 只改名称时描述保持不变，避免 PATCH 部分字段覆盖整行。
+    const onlyName = await controller.updateKb(SEED_KB, { name: '只改名' })
+    expect((onlyName.body as { knowledgeBase: { description: string | null } }).knowledgeBase.description).toBe('改后的描述')
 
     const removed = await controller.deleteKb(SEED_KB)
     expect(removed.status).toBe(200)
@@ -127,6 +177,108 @@ describe('Console 知识库端点（真实 kore 表计数）', () => {
       await expect(service.buildIndex(pendingKb, [])).rejects.toBeInstanceOf(IndexBuilderPendingError)
     } finally {
       await pool.query(`DELETE FROM ${KORE_SCHEMA}.knowledge_bases WHERE id = $1`, [pendingKb])
+    }
+  })
+
+  it('文档软删除 / 回收站 / 恢复，以及命中测试复用检索端口', async () => {
+    if (!dbAvailable) return
+    const created = await controller.createKb({ name: '回收站测试库' })
+    const kbId = (created.body as { knowledgeBase: { id: string } }).knowledgeBase.id
+    try {
+      const uploaded = await controller.uploadDocument(kbId, { name: '温控规范.md', sizeBytes: 512 })
+      const documentId = (uploaded.body as { document: { id: string } }).document.id
+
+      const removed = await controller.deleteDocument(kbId, documentId)
+      expect(removed.status).toBe(200)
+
+      const active = await controller.listDocuments(kbId)
+      expect((active.body as { documents: unknown[] }).documents).toEqual([])
+
+      const trash = await controller.listTrash(kbId)
+      const trashDocs = (trash.body as { documents: Array<{ id: string; name: string; deletedAt: string }> }).documents
+      expect(trashDocs.map((doc) => doc.id)).toEqual([documentId])
+      expect(trashDocs[0].deletedAt).not.toBe('')
+
+      // 重复删除已删除文档：诚实 404，不静默成功。
+      const twice = await controller.deleteDocument(kbId, documentId)
+      expect(twice.status).toBe(404)
+
+      const restored = await controller.restoreDocument(kbId, documentId)
+      expect(restored.status).toBe(200)
+      expect(restored.body).toMatchObject({ documentId, restored: true })
+      expect((await controller.listTrash(kbId)).body).toMatchObject({ documents: [] })
+      const back = await controller.listDocuments(kbId)
+      expect((back.body as { documents: Array<{ id: string }> }).documents.map((doc) => doc.id)).toEqual([
+        documentId
+      ])
+
+      // 恢复一个仍 active 的文档：诚实 404，不静默成功。
+      expect((await controller.restoreDocument(kbId, documentId)).status).toBe(404)
+      // 恢复不存在的文档：404。
+      expect((await controller.restoreDocument(kbId, randomUUID())).status).toBe(404)
+
+      // 无索引版本时命中测试返回空命中，不伪造分数。
+      const emptySearch = await controller.search(kbId, { query: '温控' })
+      expect(emptySearch.status).toBe(200)
+      expect((emptySearch.body as { hits: unknown[] }).hits).toEqual([])
+
+      const ivId = randomUUID()
+      await pool.query(
+        `INSERT INTO ${KORE_SCHEMA}.index_versions (id, knowledge_base_id, label) VALUES ($1, $2, 'v-test')`,
+        [ivId, kbId]
+      )
+      const searched = await controller.search(kbId, { query: '温控', topK: 5 })
+      expect(searched.status).toBe(200)
+      const hits = (searched.body as { hits: Array<Record<string, unknown>> }).hits
+      expect(hits).toEqual([
+        {
+          chunkId: 'c-1',
+          documentId: 'd-1',
+          documentName: '冷链规范.md',
+          section: '温控',
+          page: 3,
+          content: '冷藏车厢温度应保持在 2-8 摄氏度',
+          bm25Score: 0.75
+        }
+      ])
+      // scope 必须带当前 KB 与最近索引版本，否则跨库串味。
+      expect(lastBm25Query).toMatchObject({ kbIds: [kbId], indexVersions: [ivId], limit: 5 })
+    } finally {
+      await pool.query(
+        `DELETE FROM ${KORE_SCHEMA}.knowledge_chunks WHERE knowledge_base_id = $1`,
+        [kbId]
+      )
+      await pool.query(
+        `DELETE FROM ${KORE_SCHEMA}.index_versions WHERE knowledge_base_id = $1`,
+        [kbId]
+      )
+      await pool.query(`DELETE FROM ${KORE_SCHEMA}.knowledge_documents WHERE knowledge_base_id = $1`, [kbId])
+      await pool.query(`DELETE FROM ${KORE_SCHEMA}.knowledge_bases WHERE id = $1`, [kbId])
+    }
+  })
+
+  it('命中测试参数边界：空检索词 / 越界 topK 返回 400', async () => {
+    const empty = await controller.search(SEED_KB, { query: '   ' })
+    expect(empty.status).toBe(400)
+    const tooBig = await controller.search(SEED_KB, { query: '温控', topK: 51 })
+    expect(tooBig.status).toBe(400)
+    const zero = await controller.search(SEED_KB, { query: '温控', topK: 0 })
+    expect(zero.status).toBe(400)
+    const fraction = await controller.search(SEED_KB, { query: '温控', topK: 2.5 })
+    expect(fraction.status).toBe(400)
+  })
+
+  it('检索端口未注入时命中测试返回 501 INDEX_BUILD_PENDING，不伪造空命中', async () => {
+    if (!dbAvailable) return
+    const created = await controller.createKb({ name: '未接检索端口库' })
+    const kbId = (created.body as { knowledgeBase: { id: string } }).knowledgeBase.id
+    try {
+      const bare = new KnowledgeController(new KnowledgeService({ pool, schema: KORE_SCHEMA }))
+      const res = await bare.search(kbId, { query: '温控' })
+      expect(res.status).toBe(501)
+      expect((res.body as { code: string }).code).toBe('INDEX_BUILD_PENDING')
+    } finally {
+      await pool.query(`DELETE FROM ${KORE_SCHEMA}.knowledge_bases WHERE id = $1`, [kbId])
     }
   })
 })

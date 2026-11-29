@@ -15,3 +15,13 @@ apps/client/dist/
 .run/
 .edge-debug-profile/
 .claude/
+
+# 评测集生成物：由 scripts/eval/build-frozen-docs.mjs 重建，不入库
+docs/eval/frozen/
+
+# 临时调试脚本与探针
+tmp-*
+.tmp-*
+_probe*
+scripts/_dbg-*
+scripts/_close-tabs.mjs

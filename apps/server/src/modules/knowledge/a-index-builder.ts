@@ -1,10 +1,7 @@
 import type { Pool } from 'pg'
 import type { KnowledgeIndexBuilder } from '../retrieval/pg/index-builder.js'
-import {
-  IndexBuilderPendingError,
-  type IndexBuildResult,
-  type IndexBuilderPort
-} from './knowledge.service.js'
+import type { IndexBuildResult } from '@kore/share-type'
+import { IndexBuilderPendingError, type IndexBuilderPort } from './knowledge.service.js'
 
 export interface AIndexBuilderDeps {
   pool: Pool
@@ -15,12 +12,12 @@ export interface AIndexBuilderDeps {
 
 /**
  * A 分区索引构建端口适配：复用 KB 当前索引版本跑向量补齐构建，真实计数回读自 kore 表。
- * 缺口（如实标注）：新建 IndexVersion manifest、文档解析 / 切块按 documentIds 过滤
- * 尚未由 A 公开 API 暴露；该 KB 无索引版本时诚实抛待接，不伪造构建成功。
+ * 缺口（如实标注）：新建 IndexVersion manifest、文档解析 / 切块尚未由 A 公开 API 暴露；
+ * 该 KB 无索引版本、或单文档重建时该文档尚无片段，均诚实抛待接，不伪造构建成功。
  */
 export function createAIndexBuilder(deps: AIndexBuilderDeps): IndexBuilderPort {
   return {
-    async buildIndex(kbId: string, _documentIds: string[]): Promise<IndexBuildResult> {
+    async buildIndex(kbId: string, documentIds: string[]): Promise<IndexBuildResult> {
       const ivResult = await deps.pool.query(
         `SELECT id, label FROM ${deps.schema}.index_versions
           WHERE knowledge_base_id = $1 ORDER BY created_at DESC LIMIT 1`,
@@ -32,12 +29,24 @@ export function createAIndexBuilder(deps: AIndexBuilderDeps): IndexBuilderPort {
       const iv = ivResult.rows[0] as Record<string, unknown>
       const indexVersionId = String(iv.id)
 
-      const build = await deps.indexBuilder.buildKnowledgeIndex({ kbId, indexVersionId })
+      if (documentIds.length > 0) {
+        const chunkResult = await deps.pool.query(
+          `SELECT count(*)::int AS n FROM ${deps.schema}.knowledge_chunks
+            WHERE knowledge_base_id = $1 AND index_version_id = $2 AND document_id = ANY($3::uuid[])`,
+          [kbId, indexVersionId, documentIds]
+        )
+        if (Number((chunkResult.rows[0] as Record<string, unknown>).n) === 0) {
+          throw new IndexBuilderPendingError('该文档尚无片段；文档解析 / 切块管线待检索分区接入')
+        }
+      }
+
+      const build = await deps.indexBuilder.buildKnowledgeIndex({ kbId, indexVersionId, documentIds })
       const countResult = await deps.pool.query(
         `SELECT count(*)::int AS n, count(DISTINCT document_id)::int AS d
            FROM ${deps.schema}.knowledge_chunks
-          WHERE knowledge_base_id = $1 AND index_version_id = $2`,
-        [kbId, indexVersionId]
+          WHERE knowledge_base_id = $1 AND index_version_id = $2
+            AND (cardinality($3::uuid[]) = 0 OR document_id = ANY($3::uuid[]))`,
+        [kbId, indexVersionId, documentIds]
       )
       const counts = countResult.rows[0] as Record<string, unknown>
 

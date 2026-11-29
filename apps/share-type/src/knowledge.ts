@@ -7,6 +7,7 @@
 export interface KnowledgeBaseSummary {
   id: string
   name: string
+  description: string | null
   status: string
   createdAt: string
   updatedAt: string
@@ -57,11 +58,13 @@ export interface KnowledgeDocumentSummary {
 /** POST /api/knowledge-bases 请求体。 */
 export interface CreateKnowledgeBaseBody {
   name: string
+  description?: string
 }
 
-/** PATCH /api/knowledge-bases/:kbId 请求体（仅允许改名）。 */
+/** PATCH /api/knowledge-bases/:kbId 请求体：允许改名与改描述。 */
 export interface UpdateKnowledgeBaseBody {
-  name: string
+  name?: string
+  description?: string | null
 }
 
 /** POST /api/knowledge-bases/:kbId/documents 请求体：本期只登记元数据，文件内容不落盘、不解析。 */
@@ -74,4 +77,46 @@ export interface UploadDocumentBody {
 export interface BuildIndexVersionBody {
   label?: string
   documentIds?: string[]
+}
+
+/** POST /api/knowledge-bases/:kbId/index-versions 响应体：构建端口回读的真实计数。 */
+export interface IndexBuildResult {
+  indexVersionId: string
+  label: string
+  documentCount: number
+  chunkCount: number
+  status: 'ready' | 'failed'
+}
+
+/** 回收站文档行：软删除后的文档，保留删除时间用于恢复。 */
+export interface KnowledgeTrashDocument {
+  id: string
+  knowledgeBaseId: string
+  name: string
+  ext: string | null
+  status: string
+  chunkCount: number
+  deletedAt: string
+}
+
+/** POST /api/knowledge-bases/:kbId/search 请求体：命中测试只读，不写入任何状态。 */
+export interface KnowledgeSearchBody {
+  query: string
+  topK?: number
+}
+
+/** 命中测试结果：只含真实命中的片段与分数，未命中时 hits 为空数组。 */
+export interface KnowledgeSearchHit {
+  chunkId: string
+  documentId: string
+  documentName: string
+  section: string | null
+  page: number | null
+  content: string
+  bm25Score: number
+}
+
+export interface KnowledgeSearchResult {
+  query: string
+  hits: KnowledgeSearchHit[]
 }

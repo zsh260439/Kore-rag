@@ -51,6 +51,8 @@ export interface RagRunDeps {
   planner: Planner
   rewrite: (query: string) => string | null
   config: RetrievalConfig
+  /** 每次 run 读取当前发布配置；缺省用装配时的 config。 */
+  configProvider?: () => Promise<RetrievalConfig>
   now: () => string
   nowMs: () => number
   /** 事件挂点：writer.emit 即逐条回调（live 广播 / 持久化），不在终态批量回灌。 */
@@ -136,7 +138,10 @@ export class RagRunExecutor {
       narrativeVersion: snapshot.narrativeVersion
     })
 
-    const { plan, rewritten } = this.prepare(ctx)
+    const activeConfig = this.deps.configProvider
+      ? await this.deps.configProvider()
+      : this.deps.config
+    const { plan, rewritten } = this.prepare(ctx, activeConfig)
 
     try {
       if (plan.route === 'knowledge' && !signal.aborted) {
@@ -162,21 +167,28 @@ export class RagRunExecutor {
     return this.finish(ctx, plan, rewritten, state)
   }
 
-  private prepare(ctx: RunContext): { plan: FixedRetrievalPlan; rewritten: string | null } {
+  private prepare(
+    ctx: RunContext,
+    config: RetrievalConfig
+  ): { plan: FixedRetrievalPlan; rewritten: string | null } {
     const { snapshot, writer } = ctx
     const prepareSpan = this.beginStage(ctx, 'prepare_run', 'runs', { kbIds: snapshot.kbIds })
     this.endStage(ctx, prepareSpan, 'ok', { mode: snapshot.mode, processKind: ctx.kind })
 
-    const rewritten = snapshot.rewrite ? this.deps.rewrite(snapshot.query) : null
-    const rewriteStatus: RunSpan['status'] = snapshot.rewrite
+    const rewriteEnabled = snapshot.rewrite && config.queryAnalysisEnabled
+    const rewritten = rewriteEnabled ? this.deps.rewrite(snapshot.query) : null
+    const rewriteStatus: RunSpan['status'] = rewriteEnabled
       ? rewritten === null
         ? 'skipped'
         : 'ok'
       : 'skipped'
-    const rewriteSpan = this.beginStage(ctx, 'rewrite_query', 'query', { enabled: snapshot.rewrite })
-    this.endStage(ctx, rewriteSpan, rewriteStatus, { rewritten, reason: snapshot.rewrite ? null : 'disabled' })
+    const rewriteSpan = this.beginStage(ctx, 'rewrite_query', 'query', { enabled: rewriteEnabled })
+    this.endStage(ctx, rewriteSpan, rewriteStatus, {
+      rewritten,
+      reason: rewriteEnabled ? null : 'disabled'
+    })
 
-    const plan = this.deps.planner(this.toPlanInput(snapshot, ctx.started), rewritten)
+    const plan = this.deps.planner(this.toPlanInput(snapshot, ctx.started, config), rewritten)
     writer.emit('route.decided', {
       planId: plan.planId,
       route: plan.route,
@@ -409,7 +421,7 @@ export class RagRunExecutor {
     ctx.writer.emit('stage.completed', { span: span.span, name: span.name, status, ms: span.ms, output })
   }
 
-  private toPlanInput(snapshot: RunSnapshot, createdAt: string): PlanInput {
+  private toPlanInput(snapshot: RunSnapshot, createdAt: string, config: RetrievalConfig): PlanInput {
     return {
       query: snapshot.query,
       kbIds: snapshot.kbIds,
@@ -417,7 +429,7 @@ export class RagRunExecutor {
       indexVersions: snapshot.indexVersions,
       web: snapshot.web,
       rewrite: snapshot.rewrite,
-      config: this.deps.config,
+      config,
       requirements: [],
       createdAt
     }

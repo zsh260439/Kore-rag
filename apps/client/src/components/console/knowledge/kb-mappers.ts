@@ -76,34 +76,113 @@ export function formatDateTime(value: string | null | undefined): string {
   return time.toLocaleString('zh-CN', { hour12: false })
 }
 
-/** 聚合统计更新时间：无来源时间戳时诚实标注暂不可用。 */
-export function formatGeneratedAt(iso: string | null | undefined): string {
-  if (!iso) return '统计暂不可用'
-  const text = formatDateTime(iso)
-  return text === '—' ? '统计暂不可用' : `更新于 ${text}`
+/** 紧凑时间：索引活动行使用 MM-DD HH:mm，空值/非法时间兜底「—」。 */
+export function formatShortDateTime(value: string | null | undefined): string {
+  if (!value) return '—'
+  const time = new Date(value)
+  if (Number.isNaN(time.getTime())) return '—'
+  const pad = (part: number) => String(part).padStart(2, '0')
+  return `${pad(time.getMonth() + 1)}-${pad(time.getDate())} ${pad(time.getHours())}:${pad(time.getMinutes())}`
+}
+
+/** 文档更新列：对齐 Demo 的 MM-DD 紧凑日期，空值/非法时间兜底「—」。 */
+export function formatDocDate(value: string | null | undefined): string {
+  if (!value) return '—'
+  const time = new Date(value)
+  if (Number.isNaN(time.getTime())) return '—'
+  const pad = (part: number) => String(part).padStart(2, '0')
+  return `${pad(time.getMonth() + 1)}-${pad(time.getDate())}`
 }
 
 export interface KbRowModel {
   id: string
   name: string
+  description: string | null
   status: string
-  statusLabel: string
-  createdAt: string
-  updatedAt: string
   updatedLabel: string
+  documentCount: number | null
+  chunkCount: number | null
+  avgChunks: number | null
+  readyCount: number | null
+  processingCount: number | null
+  failedCount: number | null
+  readyPercent: number | null
 }
 
-/** KB 列表行：透传真实字段，派生状态文案与更新时间。 */
-export function toKbRows(list: KnowledgeBaseSummary[]): KbRowModel[] {
-  return list.map((item) => ({
-    id: item.id,
-    name: item.name,
-    status: item.status,
-    statusLabel: statusLabel(item.status),
-    createdAt: item.createdAt,
-    updatedAt: item.updatedAt,
-    updatedLabel: formatDateTime(item.updatedAt),
-  }))
+/** 平均分块：统计缺失或文档数为 0 时返回 null，不补 0。 */
+export function averageChunks(stats: KnowledgeBaseStats | null): number | null {
+  if (stats === null || stats.documentCount === 0) return null
+  return Math.round(stats.chunkCount / stats.documentCount)
+}
+
+/** KB 列表行：透传真实字段；可选注入单库统计，缺失时保持 null 由 UI 显示「—」。 */
+export function toKbRows(
+  list: KnowledgeBaseSummary[],
+  statsById: Partial<Record<string, KnowledgeBaseStats | null>> = {},
+): KbRowModel[] {
+  return list.map((item) => {
+    const stats = statsById[item.id] ?? null
+    const documentCount = stats?.documentCount ?? null
+    const chunkCount = stats?.chunkCount ?? null
+    const readyCount = stats?.documents.indexed ?? null
+    const avgChunks = averageChunks(stats)
+    const readyPercent =
+      stats === null || stats.documentCount === 0
+        ? null
+        : Math.round((stats.documents.indexed / stats.documentCount) * 100)
+    return {
+      id: item.id,
+      name: item.name,
+      description: item.description,
+      status: item.status,
+      updatedLabel: formatDateTime(item.updatedAt),
+      documentCount,
+      chunkCount,
+      avgChunks,
+      readyCount,
+      processingCount: stats?.documents.processing ?? null,
+      failedCount: stats?.documents.failed ?? null,
+      readyPercent,
+    }
+  })
+}
+
+export interface IndexActivityModel {
+  id: string
+  kbName: string
+  label: string
+  chunkCount: number
+  statusLabel: string
+  tone: StatusTone
+  createdAt: string
+  timeLabel: string
+}
+
+const INDEX_STATUS_LABELS: Record<string, string> = {
+  ready: '已索引',
+  dirty: '待索引',
+  failed: '失败',
+}
+
+/** 索引活动：按各 KB 的真实 indexVersions 聚合，按创建时间倒序；无版本时返回空数组。 */
+export function toIndexActivities(
+  list: KnowledgeBaseSummary[],
+  statsById: Partial<Record<string, KnowledgeBaseStats | null>>,
+): IndexActivityModel[] {
+  return list
+    .flatMap((kb) =>
+      (statsById[kb.id]?.indexVersions ?? []).map((version) => ({
+        id: version.id,
+        kbName: kb.name,
+        label: version.label,
+        chunkCount: version.chunkCount,
+        statusLabel: INDEX_STATUS_LABELS[version.status],
+        tone: statusTone(version.status),
+        createdAt: version.createdAt,
+        timeLabel: formatShortDateTime(version.createdAt),
+      })),
+    )
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
 }
 
 export interface DocRowModel {
@@ -113,6 +192,7 @@ export interface DocRowModel {
   status: string
   statusLabel: string
   chunkCount: number
+  dateLabel: string
   updatedLabel: string
 }
 
@@ -125,6 +205,7 @@ export function toDocRows(documents: KnowledgeDocumentSummary[]): DocRowModel[] 
     status: doc.status,
     statusLabel: statusLabel(doc.status),
     chunkCount: doc.chunkCount,
+    dateLabel: formatDocDate(doc.updatedAt),
     updatedLabel: formatDateTime(doc.updatedAt),
   }))
 }
@@ -135,17 +216,17 @@ export type DocTabKey = 'all' | 'ready' | 'processing' | 'failed'
 export interface DocTabModel {
   key: DocTabKey
   label: string
-  count: number
+  count: number | null
 }
 
 /** 文档页签计数：全部取文档总数，其余按真实状态分桶。 */
 export function toDocTabs(stats: KnowledgeBaseStats | null): DocTabModel[] {
   const buckets = stats?.documents
   return [
-    { key: 'all', label: '全部', count: stats?.documentCount ?? 0 },
-    { key: 'ready', label: '就绪', count: buckets?.indexed ?? 0 },
-    { key: 'processing', label: '处理中', count: buckets?.processing ?? 0 },
-    { key: 'failed', label: '失败', count: buckets?.failed ?? 0 },
+    { key: 'all', label: '全部', count: stats?.documentCount ?? null },
+    { key: 'ready', label: '就绪', count: buckets?.indexed ?? null },
+    { key: 'processing', label: '处理中', count: buckets?.processing ?? null },
+    { key: 'failed', label: '失败', count: buckets?.failed ?? null },
   ]
 }
 
@@ -154,4 +235,21 @@ export function matchesTab(doc: Pick<DocRowModel, 'status'>, tab: DocTabKey): bo
   if (tab === 'all') return true
   if (tab === 'ready') return doc.status === 'indexed' || doc.status === 'ready'
   return doc.status === tab
+}
+
+/** 构建结果提示：用服务端回读的真实计数描述本次构建，status 非 ready 不写成成功。 */
+export function indexBuildNotice(result: {
+  label: string
+  documentCount: number
+  chunkCount: number
+  status: string
+}): string {
+  const outcome = result.status === 'ready' ? '已构建' : '构建未完成'
+  return `索引 ${result.label} ${outcome}：${result.documentCount} 个文档 / ${result.chunkCount} 个分块`
+}
+
+/** 写操作失败提示：INDEX_BUILD_PENDING 说明构建未开放，其余保留服务端原因。 */
+export function writeFailureNotice(error: { code: string; message: string }): string {
+  if (error.code === 'INDEX_BUILD_PENDING') return `索引构建未开放：${error.message}`
+  return `操作失败：${error.message}`
 }

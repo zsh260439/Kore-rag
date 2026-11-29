@@ -54,7 +54,8 @@ export {
   KnowledgeNotFoundError,
   IndexBuilderPendingError
 } from './modules/knowledge/knowledge.service.js'
-export type { IndexBuilderPort, IndexBuildResult } from './modules/knowledge/knowledge.service.js'
+export type { IndexBuilderPort } from './modules/knowledge/knowledge.service.js'
+export type { IndexBuildResult } from '@kore/share-type'
 
 export { createAppModule } from './app.module.js'
 export { createHttpServer } from './bootstrap/http.adapter.js'

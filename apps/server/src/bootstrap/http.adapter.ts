@@ -2,12 +2,16 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { API_ERROR, type AttachmentUploadBody, type RunUnsubscribe, type SendMessageBody } from '@kore/share-type'
 import type { ChatController, HttpResponse } from '../modules/chat/chat.controller.js'
 import type { KnowledgeController } from '../modules/knowledge/knowledge.controller.js'
+import type { EvalController } from '../modules/eval/eval.controller.js'
+import type { SettingsController } from '../modules/settings/settings.controller.js'
 import type { RunTracker } from '../modules/runs/run-tracker.js'
 import type { ChatSource } from '../modules/chat/chat.types.js'
 
 const TERMINAL_EVENT_TYPES = new Set(['run.completed', 'run.failed', 'run.cancelled'])
 
 const MAX_BODY_BYTES = 1024 * 1024
+const DEFAULT_ALLOWED_ORIGINS = ['http://localhost:5173', 'http://127.0.0.1:5173']
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 const CONVERSATIONS_PATH = '/api/conversations'
 const CONVERSATION_MESSAGES = /^\/api\/conversations\/(?<conversationId>[^/]+)\/messages$/
@@ -22,6 +26,11 @@ const KB_LIST_PATH = '/api/knowledge-bases'
 const KB_ITEM = /^\/api\/knowledge-bases\/(?<kbId>[^/]+)$/
 const KB_STATS = /^\/api\/knowledge-bases\/(?<kbId>[^/]+)\/stats$/
 const KB_DOCUMENTS = /^\/api\/knowledge-bases\/(?<kbId>[^/]+)\/documents$/
+const KB_TRASH = /^\/api\/knowledge-bases\/(?<kbId>[^/]+)\/trash$/
+const KB_SEARCH = /^\/api\/knowledge-bases\/(?<kbId>[^/]+)\/search$/
+const KB_DOCUMENT_ITEM = /^\/api\/knowledge-bases\/(?<kbId>[^/]+)\/documents\/(?<documentId>[^/]+)$/
+const KB_DOCUMENT_RESTORE =
+  /^\/api\/knowledge-bases\/(?<kbId>[^/]+)\/documents\/(?<documentId>[^/]+)\/restore$/
 const KB_INDEX_VERSIONS = /^\/api\/knowledge-bases\/(?<kbId>[^/]+)\/index-versions$/
 
 /**
@@ -32,19 +41,45 @@ const KB_INDEX_VERSIONS = /^\/api\/knowledge-bases\/(?<kbId>[^/]+)\/index-versio
 export function createHttpServer(
   controller: ChatController,
   knowledge?: KnowledgeController,
-  tracker?: RunTracker
+  tracker?: RunTracker,
+  evalController?: EvalController,
+  settingsController?: SettingsController
 ): Server {
   return createServer((req, res) => {
     // 本地开发跨域：前端 5173 → 后端 3101，允许预检与 JSON/幂等键头。
-    res.setHeader('Access-Control-Allow-Origin', '*')
-    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PATCH,DELETE,OPTIONS')
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Idempotency-Key')
+    const configuredOrigins = (process.env.KORE_CORS_ORIGINS ?? '')
+      .split(',')
+      .map((origin) => origin.trim())
+      .filter(Boolean)
+    const allowedOrigins = configuredOrigins.length > 0 ? configuredOrigins : DEFAULT_ALLOWED_ORIGINS
+    const requestOrigin = req.headers.origin
+    // DNS rebinding 会让恶意域名同源命中本机端口，CORS 完全不介入；
+    // 因此先校验 Host，只接受回环地址。
+    if (!isLoopbackHost(req.headers.host)) {
+      writeError(res, 421, API_ERROR.invalidInput, 'Host 不被允许')
+      return
+    }
+    // DELETE/PATCH 等写方法属 CORS 简单请求，不触发预检；只认白名单 Origin。
+    if (req.method !== 'GET' && req.method !== 'HEAD' && req.method !== 'OPTIONS') {
+      if (requestOrigin !== undefined && !allowedOrigins.includes(requestOrigin)) {
+        writeError(res, 403, API_ERROR.invalidInput, 'Origin 不被允许')
+        return
+      }
+    }
+    if (typeof requestOrigin === 'string' && allowedOrigins.includes(requestOrigin)) {
+      res.setHeader('Access-Control-Allow-Origin', requestOrigin)
+      res.setHeader('Vary', 'Origin')
+      res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS')
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Idempotency-Key')
+    }
     if (req.method === 'OPTIONS') {
       res.statusCode = 204
       res.end()
       return
     }
-    void dispatch(controller, knowledge, tracker, req, res)
+    void dispatch(controller, knowledge, tracker, evalController, settingsController, req, res).catch(() => {
+      if (!res.headersSent) writeError(res, 500, API_ERROR.providerError, '内部错误')
+    })
   })
 }
 
@@ -52,11 +87,30 @@ async function dispatch(
   controller: ChatController,
   knowledge: KnowledgeController | undefined,
   tracker: RunTracker | undefined,
+  evalController: EvalController | undefined,
+  settingsController: SettingsController | undefined,
   req: IncomingMessage,
   res: ServerResponse
 ): Promise<void> {
-  const url = new URL(req.url ?? '/', 'http://localhost')
+  let url: URL
+  try {
+    url = new URL(req.url ?? '/', 'http://localhost')
+  } catch {
+    return writeError(res, 400, API_ERROR.invalidInput, '请求地址不合法')
+  }
   const path = url.pathname
+  const contentLength = Number(req.headers['content-length'] ?? 0)
+  if (contentLength > MAX_BODY_BYTES) {
+    return writeError(res, 413, API_ERROR.payloadTooLarge, '请求体超过 1MB 上限')
+  }
+  // 写接口必须是 application/json：否则跨站页面可用 text/plain 等简单请求
+  // 绕过 CORS 预检，直接触发真实检索与 LLM 计费。
+  if (
+    (req.method === 'POST' || req.method === 'PUT') &&
+    !isJsonContentType(req.headers['content-type'])
+  ) {
+    return writeError(res, 415, API_ERROR.unsupportedMediaType, '写接口只接受 application/json')
+  }
 
   try {
     if (req.method === 'POST' && CONVERSATION_MESSAGES.test(path)) {
@@ -123,10 +177,38 @@ async function dispatch(
       if (knowledgeRes !== undefined) return writeHttp(res, knowledgeRes)
     }
 
+    if (evalController !== undefined) {
+      const evalRes = await dispatchEval(evalController, req, path, url)
+      if (evalRes !== undefined) return writeHttp(res, evalRes)
+    }
+
+    if (settingsController !== undefined) {
+      const settingsRes = await dispatchSettings(settingsController, req, path, url)
+      if (settingsRes !== undefined) return writeHttp(res, settingsRes)
+    }
+
     writeError(res, 404, API_ERROR.notFound, '路由不存在')
   } catch {
     writeError(res, 500, API_ERROR.providerError, '内部错误')
   }
+}
+
+/** 设置路由：GET /api/settings?kbId= 读取；PUT /api/settings 发布。 */
+async function dispatchSettings(
+  settings: SettingsController,
+  req: IncomingMessage,
+  path: string,
+  url: URL
+): Promise<HttpResponse | undefined> {
+  if (path !== '/api/settings') return undefined
+  const kbId = url.searchParams.get('kbId') ?? undefined
+  if (req.method === 'GET') return settings.read(kbId)
+  if (req.method === 'PUT') {
+    const body = await readBody(req)
+    if (body === undefined) return writeBadRequest('请求体不是合法 JSON')
+    return settings.publish(kbId, body as { values: Record<string, unknown> })
+  }
+  return undefined
 }
 
 async function dispatchKnowledge(
@@ -134,6 +216,17 @@ async function dispatchKnowledge(
   req: IncomingMessage,
   path: string
 ): Promise<HttpResponse | undefined> {
+  // 路径参数在本层统一校验一次：非法 UUID 直接 400，避免落到 SQL 的 ::uuid 转换变成 500。
+  const segments = path.split('/').filter(Boolean)
+  if (segments[1] === 'knowledge-bases') {
+    if (segments[2] !== undefined && !UUID_RE.test(segments[2])) {
+      return writeBadRequest('知识库 ID 不合法')
+    }
+    if (segments[4] !== undefined && !UUID_RE.test(segments[4])) {
+      return writeBadRequest('文档 ID 不合法')
+    }
+  }
+
   if (req.method === 'GET' && path === CONSOLE_STATS_PATH) {
     return knowledge.consoleStats()
   }
@@ -163,6 +256,34 @@ async function dispatchKnowledge(
     return knowledge.uploadDocument(documentsMatch.groups?.kbId ?? '', body as never)
   }
 
+  const trashMatch = KB_TRASH.exec(path)
+  if (req.method === 'GET' && trashMatch !== null) {
+    return knowledge.listTrash(trashMatch.groups?.kbId ?? '')
+  }
+
+  const searchMatch = KB_SEARCH.exec(path)
+  if (req.method === 'POST' && searchMatch !== null) {
+    const body = await readBody(req)
+    if (body === undefined) return writeBadRequest('请求体不是合法 JSON')
+    return knowledge.search(searchMatch.groups?.kbId ?? '', body as never)
+  }
+
+  const documentItemMatch = KB_DOCUMENT_ITEM.exec(path)
+  if (req.method === 'DELETE' && documentItemMatch !== null) {
+    return knowledge.deleteDocument(
+      documentItemMatch.groups?.kbId ?? '',
+      documentItemMatch.groups?.documentId ?? ''
+    )
+  }
+
+  const documentRestoreMatch = KB_DOCUMENT_RESTORE.exec(path)
+  if (req.method === 'POST' && documentRestoreMatch !== null) {
+    return knowledge.restoreDocument(
+      documentRestoreMatch.groups?.kbId ?? '',
+      documentRestoreMatch.groups?.documentId ?? ''
+    )
+  }
+
   const indexMatch = KB_INDEX_VERSIONS.exec(path)
   if (req.method === 'POST' && indexMatch !== null) {
     const body = await readBody(req)
@@ -176,11 +297,136 @@ async function dispatchKnowledge(
     if (req.method === 'PATCH') {
       const body = await readBody(req)
       if (body === undefined) return writeBadRequest('请求体不是合法 JSON')
-      return knowledge.renameKb(kbId, body as never)
+      return knowledge.updateKb(kbId, body as never)
     }
     if (req.method === 'DELETE') {
       return knowledge.deleteKb(kbId)
     }
+  }
+
+  return undefined
+}
+
+async function dispatchEval(
+  evalController: EvalController,
+  req: IncomingMessage,
+  path: string,
+  url: URL
+): Promise<HttpResponse | undefined> {
+  if (!path.startsWith('/api/eval')) return undefined
+  const rest = path.slice('/api/eval'.length).replace(/^\/$/, '')
+  const segments = rest.split('/').filter(Boolean)
+  const method = req.method ?? 'GET'
+
+  if (segments.length === 0) return undefined
+  const [head, second, third] = segments
+
+  if (head === 'overview' && method === 'GET' && segments.length === 1) {
+    return evalController.overview()
+  }
+  if (head === 'activities' && method === 'GET' && segments.length === 1) {
+    return evalController.activities()
+  }
+  if (head === 'todos' && method === 'GET' && segments.length === 1) {
+    return evalController.todos()
+  }
+  if (head === 'report' && method === 'GET' && segments.length === 1) {
+    return evalController.report(url.searchParams.get('taskId') ?? undefined)
+  }
+  if (head === 'cost' && method === 'GET' && segments.length === 1) {
+    return evalController.cost()
+  }
+  if (head === 'docs' && method === 'GET' && segments.length === 1) {
+    return evalController.docs()
+  }
+
+  if (head === 'metric-versions') {
+    if (method === 'GET' && segments.length === 1) return evalController.metricVersions()
+    if (method === 'GET' && second !== undefined) return evalController.metricVersion(second)
+  }
+
+  if (head === 'tasks') {
+    if (method === 'GET' && segments.length === 1) {
+      return evalController.tasks(url.searchParams.get('status') ?? undefined)
+    }
+    if (method === 'POST' && segments.length === 1) {
+      const body = await readBody(req)
+      if (body === undefined) return writeBadRequest('请求体不是合法 JSON')
+      return evalController.createTask(body as never)
+    }
+    if (second !== undefined && method === 'GET' && third === undefined) {
+      return evalController.taskDetail(second)
+    }
+    if (second !== undefined && method === 'DELETE' && third === undefined) {
+      return evalController.deleteTask(second)
+    }
+    if (second !== undefined && method === 'POST' && third === 'cancel') {
+      return evalController.cancelTask(second)
+    }
+    if (second !== undefined && method === 'POST' && third === 'resume') {
+      return evalController.resumeTask(second)
+    }
+  }
+
+  if (head === 'cases') {
+    if (method === 'GET' && segments.length === 1) {
+      return evalController.cases(url.searchParams.get('pass') ?? undefined)
+    }
+    if (second !== undefined && method === 'GET') return evalController.caseDetail(second)
+  }
+
+  if (head === 'config') {
+    if (method === 'GET' && segments.length === 1) return evalController.config()
+    if (method === 'PUT' && second === 'draft') {
+      const body = await readBody(req)
+      if (body === undefined) return writeBadRequest('请求体不是合法 JSON')
+      return evalController.saveConfig(body as never)
+    }
+    if (method === 'POST' && second === 'rollback') {
+      const body = await readBody(req)
+      if (body === undefined) return writeBadRequest('请求体不是合法 JSON')
+      return evalController.rollbackConfig(body as never)
+    }
+  }
+
+  if (head === 'index-versions') {
+    if (method === 'GET' && segments.length === 1) return evalController.indexVersions()
+    if (method === 'POST' && segments.length === 1) {
+      const body = await readBody(req)
+      if (body === undefined) return writeBadRequest('请求体不是合法 JSON')
+      return evalController.createIndexVersion(body as never)
+    }
+    if (second !== undefined && method === 'POST' && third === 'activate') {
+      return evalController.activateIndexVersion(second)
+    }
+  }
+
+  if (head === 'prompts') {
+    if (method === 'GET' && segments.length === 1) return evalController.prompts()
+    if (second !== undefined && method === 'PUT') {
+      const body = await readBody(req)
+      if (body === undefined) return writeBadRequest('请求体不是合法 JSON')
+      return evalController.savePrompt(second, body as never)
+    }
+    if (second !== undefined && method === 'POST' && third === 'rollback') {
+      const body = await readBody(req)
+      if (body === undefined) return writeBadRequest('请求体不是合法 JSON')
+      return evalController.rollbackPrompt(second, body as never)
+    }
+  }
+
+  if (head === 'datasets') {
+    if (method === 'GET' && segments.length === 1) return evalController.datasets()
+    if (method === 'POST' && second === 'import') {
+      const body = await readBody(req)
+      if (body === undefined) return writeBadRequest('请求体不是合法 JSON')
+      return evalController.importCases(body as never)
+    }
+  }
+
+  if (head === 'prices') {
+    if (method === 'GET' && segments.length === 1) return evalController.prices()
+    if (method === 'POST' && second === 'sync') return evalController.syncPrices()
   }
 
   return undefined
@@ -198,6 +444,24 @@ function writeBadRequest(message: string): HttpResponse {
 function readSource(req: IncomingMessage): ChatSource | undefined {
   const raw = new URL(req.url ?? '/', 'http://localhost').searchParams.get('source')
   return raw === 'fixture' || raw === 'real' ? raw : undefined
+}
+
+/** 写接口只认 JSON（允许带 charset 参数），其余一律 415。 */
+function isJsonContentType(header: string | undefined): boolean {
+  return header?.split(';')[0].trim().toLowerCase() === 'application/json'
+}
+
+/** 只接受回环 Host，挡住 DNS rebinding 把恶意域名解析到 127.0.0.1 的同源路径。 */
+function isLoopbackHost(header: string | undefined): boolean {
+  if (header === undefined) return false
+  // URL 解析能正确剥掉端口并保留 IPv6 的方括号形式，避免 split(':') 把 `[::1]` 切成 `[`。
+  let host: string
+  try {
+    host = new URL(`http://${header}`).hostname.toLowerCase()
+  } catch {
+    return false
+  }
+  return host === 'localhost' || host === '127.0.0.1' || host === '[::1]'
 }
 
 async function readBody(req: IncomingMessage): Promise<Record<string, unknown> | undefined> {

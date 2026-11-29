@@ -38,13 +38,15 @@ describe('D-32 模块自治布局守卫', () => {
     expect(existsSync(join(modulesDir, LLM_MODULE, 'llm.service.ts'))).toBe(true)
   })
 
-  it('run 模块 internal 私有依赖不外泄到模块外部', () => {
-    const runsDir = join(modulesDir, 'runs')
-    const offenders = collectTsFiles(modulesDir).flatMap((file) =>
-      importSpecifiers(readFileSync(file, 'utf8'))
-        .filter((specifier) => /internal\//.test(specifier) && !file.startsWith(runsDir))
+  it('各模块 internal 私有依赖不外泄到所属模块之外', () => {
+    // 规则本意：internal 只属于自己模块。此前只硬编码 runs，新增模块会误报。
+    const offenders = collectTsFiles(modulesDir).flatMap((file) => {
+      const owner = file.slice(modulesDir.length + 1).split(/[\\/]/)[0]
+      const ownerDir = join(modulesDir, owner)
+      return importSpecifiers(readFileSync(file, 'utf8'))
+        .filter((specifier) => /internal\//.test(specifier) && !file.startsWith(ownerDir))
         .map((specifier) => `${file} → ${specifier}`)
-    )
+    })
 
     expect(offenders).toEqual([])
   })

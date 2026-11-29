@@ -11,6 +11,6 @@ export default defineConfig({
       '@kore/share-type': fileURLToPath(new URL('../share-type/src/index.ts', import.meta.url))
     }
   },
-  server: { port: 5173, strictPort: true },
-  preview: { port: 4173, strictPort: true }
+  server: { port: Number(process.env.VITE_PORT ?? 5173), strictPort: true },
+  preview: { port: Number(process.env.VITE_PREVIEW_PORT ?? 4173), strictPort: true }
 })

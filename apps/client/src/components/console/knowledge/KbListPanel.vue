@@ -6,7 +6,7 @@
         <div class="ph-sub">{{ subtitle }}</div>
       </div>
       <div class="ph-r">
-        <button type="button" class="btn primary">
+        <button type="button" class="btn primary" @click="openEditor(null)">
           <AppIcon name="i-plus" />
           <span>新建知识库</span>
         </button>
@@ -41,21 +41,57 @@
           <span class="kbic"><AppIcon name="i-kb" /></span>
           <h3>{{ row.name }}</h3>
         </div>
-        <div class="kbmix"><i class="idle" style="flex:1"></i></div>
+        <div class="desc" :class="{ muted: !row.description }">
+          {{ row.description ?? '暂无描述' }}
+        </div>
+        <div class="kbmix">
+          <i v-if="row.readyCount" class="ok" :style="{ flex: row.readyCount }"></i>
+          <i v-if="row.processingCount" class="prog" :style="{ flex: row.processingCount }"></i>
+          <i v-if="row.failedCount" class="err" :style="{ flex: row.failedCount }"></i>
+          <i v-if="row.documentCount === 0" class="idle" style="flex: 1"></i>
+        </div>
+        <div class="stats">
+          <span><b>{{ formatCount(row.documentCount) }}</b> 文档</span>
+          <span><b>{{ formatCount(row.chunkCount) }}</b> 分块</span>
+          <span>平均 <b>{{ formatCount(row.avgChunks) }}</b> 块/文档</span>
+        </div>
         <div class="kbmeta">
           <span>更新 {{ row.updatedLabel }}</span>
           <i class="sep3"></i>
-          <span class="r">{{ row.statusLabel }}</span>
+          <span class="r">
+            {{ row.readyPercent === null ? '—' : `${row.readyPercent}% 就绪` }}
+          </span>
         </div>
         <div class="acts">
-          <button type="button" class="abtn" data-tip="编辑" aria-label="编辑知识库" @click.stop>
+          <button
+            type="button"
+            class="abtn"
+            title="编辑"
+            aria-label="编辑知识库"
+            :disabled="busy"
+            @click.stop="openEditor(row)"
+          >
             <AppIcon name="i-edit" />
           </button>
-          <button type="button" class="abtn" data-tip="删除" aria-label="删除知识库" @click.stop>
+          <button
+            type="button"
+            class="abtn"
+            title="删除"
+            aria-label="删除知识库"
+            :disabled="busy"
+            @click.stop="askRemove(row)"
+          >
             <AppIcon name="i-trash" />
           </button>
         </div>
       </article>
+    </div>
+
+    <div v-else-if="loadFailed" class="empty">
+      <div class="ei"><AppIcon name="i-alert" /></div>
+      <b>知识库加载失败</b>
+      <p>无法读取知识库列表，请重试</p>
+      <button type="button" class="btn sm" @click="loadAll">重试</button>
     </div>
 
     <div v-else-if="loaded" class="empty">
@@ -67,51 +103,232 @@
     <section class="subs" aria-label="索引活动">
       <div class="subs-h">
         <h3>索引活动</h3>
-        <span class="note">最近 0 条 · 按更新时间倒序</span>
+        <span class="note">最近 {{ activities.length }} 条 · 按创建时间倒序</span>
         <div class="r">
-          <button type="button" class="btn sm">
+          <button type="button" class="btn sm" :disabled="busy || rows.length === 0" @click="rebuildAll">
             <AppIcon name="i-sync" />
             <span>全部重建</span>
           </button>
         </div>
       </div>
-      <div class="empty">
+      <div v-if="activities.length > 0" class="act-list">
+        <div class="act-h">
+          <span>时间</span>
+          <span>知识库</span>
+          <span>索引版本</span>
+          <span>分块</span>
+          <span>结果</span>
+        </div>
+        <div v-for="activity in activities" :key="activity.id" class="act">
+          <span class="tm">{{ activity.timeLabel }}</span>
+          <span class="kb" :title="activity.kbName">{{ activity.kbName }}</span>
+          <span class="nm">{{ activity.label }}</span>
+          <span class="rs">{{ formatCount(activity.chunkCount) }} 块</span>
+          <span class="st">
+            <span class="badge" :class="activity.tone"><i class="b"></i>{{ activity.statusLabel }}</span>
+          </span>
+        </div>
+      </div>
+      <div v-else-if="loaded" class="empty">
         <div class="ei"><AppIcon name="i-clock" /></div>
         <b>暂无索引活动</b>
         <p>文档索引构建与重建记录将显示在这里</p>
       </div>
     </section>
+
+    <Dialog :open="editor !== null" @update:open="(open: boolean) => { if (!open) editor = null }">
+      <DialogContent v-if="editor" class="w-[min(420px,calc(100vw-32px))] gap-0 rounded-r4 border-line bg-panel p-0 shadow-sh3">
+        <DialogHeader class="gap-1 px-[18px] pb-3 pt-4">
+          <DialogTitle class="text-[15px] font-semibold text-ink">
+            {{ editor.mode === 'create' ? '新建知识库' : '编辑知识库' }}
+          </DialogTitle>
+          <DialogDescription class="text-[12px] text-ink4">
+            {{ editor.mode === 'create' ? '创建后可登记文档并建立索引' : '可修改名称与描述' }}
+          </DialogDescription>
+        </DialogHeader>
+        <div class="px-[18px] pb-4">
+          <label class="mb-1.5 block text-[11.5px] text-ink3" for="kb-name">名称</label>
+          <Input
+            id="kb-name"
+            v-model="editor.name"
+            class="h-9 rounded-r2 border-line bg-panel text-[13px] shadow-none focus-visible:border-accent focus-visible:ring-accent/20"
+            placeholder="知识库名称"
+            @keydown.enter="submitEditor"
+          />
+          <label class="mb-1.5 mt-3 block text-[11.5px] text-ink3" for="kb-desc">
+            描述<span class="ml-1 text-ink4">（选填，最多 500 字）</span>
+          </label>
+          <textarea
+            id="kb-desc"
+            v-model="editor.description"
+            class="block h-[76px] w-full resize-none rounded-r2 border border-line bg-panel px-3 py-2 text-[13px] text-ink outline-none focus:border-accent"
+            placeholder="这个知识库收录什么内容、给谁用"
+            maxlength="500"
+          ></textarea>
+        </div>
+        <DialogFooter class="gap-2 border-t border-line px-[18px] py-3">
+          <Button variant="outline" size="sm" @click="editor = null">取消</Button>
+          <Button
+            variant="default"
+            size="sm"
+            :disabled="busy || !editor.name.trim() || editor.description.length > 500"
+            @click="submitEditor"
+          >
+            {{ editor.mode === 'create' ? '创建' : '保存' }}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+
+    <Dialog :open="removing !== null" @update:open="(open: boolean) => { if (!open) removing = null }">
+      <DialogContent v-if="removing" class="w-[min(400px,calc(100vw-32px))] gap-0 rounded-r4 border-line bg-panel p-0 shadow-sh3">
+        <DialogHeader class="gap-1 px-[18px] pb-3 pt-4">
+          <DialogTitle class="text-[15px] font-semibold text-ink">删除知识库</DialogTitle>
+          <DialogDescription class="text-[12px] text-ink4">
+            「{{ removing.name }}」将被软删除，其文档与索引记录不再出现在列表。
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter class="gap-2 border-t border-line px-[18px] py-3">
+          <Button variant="outline" size="sm" @click="removing = null">取消</Button>
+          <Button variant="destructive" size="sm" :disabled="busy" @click="confirmRemove">删除</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   </section>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import type { KnowledgeBaseSummary } from '@kore/share-type'
-import { fetchKnowledgeBases } from '@/api/knowledge'
-import { fetchConsoleStats, type ConsoleStats } from '@/api/kb-stats'
+import type { ConsoleStats, KnowledgeBaseStats, KnowledgeBaseSummary } from '@kore/share-type'
+import {
+  buildKbIndex,
+  createKnowledgeBase,
+  deleteKnowledgeBase,
+  fetchKbStats,
+  fetchKnowledgeBases,
+  updateKnowledgeBase,
+} from '@/api/knowledge'
+import { fetchConsoleStats } from '@/api/kb-stats'
 import AppIcon from '@/components/ui/AppIcon.vue'
-import { formatCount, toKbRows, toOverviewCards } from './kb-mappers'
+import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { useToast } from '@/composables/use-toast'
+import {
+  formatCount,
+  indexBuildNotice,
+  toIndexActivities,
+  toKbRows,
+  toOverviewCards,
+  writeFailureNotice,
+} from './kb-mappers'
 
 const emit = defineEmits<{ open: [id: string] }>()
+const { push } = useToast()
 
 const list = ref<KnowledgeBaseSummary[]>([])
+const statsById = ref<Partial<Record<string, KnowledgeBaseStats | null>>>({})
 const stats = ref<ConsoleStats | null>(null)
 const loaded = ref(false)
+const loadFailed = ref(false)
+const busy = ref(false)
 
-onMounted(async () => {
+interface EditorState {
+  mode: 'create' | 'edit'
+  kbId: string | null
+  name: string
+  description: string
+}
+
+const editor = ref<EditorState | null>(null)
+const removing = ref<{ id: string; name: string } | null>(null)
+
+async function loadAll() {
   const [listResult, statsResult] = await Promise.all([fetchKnowledgeBases(), fetchConsoleStats()])
+  loadFailed.value = !listResult.ok
   list.value = listResult.knowledgeBases
   stats.value = statsResult.stats
   loaded.value = true
-})
 
-const rows = computed(() => toKbRows(list.value))
+  const entries = await Promise.all(
+    list.value.map(async (kb) => [kb.id, await fetchKbStats(kb.id)] as const),
+  )
+  statsById.value = Object.fromEntries(entries)
+}
+
+onMounted(loadAll)
+
+function openEditor(row: { id: string; name: string; description: string | null } | null) {
+  editor.value = row
+    ? { mode: 'edit', kbId: row.id, name: row.name, description: row.description ?? '' }
+    : { mode: 'create', kbId: null, name: '', description: '' }
+}
+
+async function submitEditor() {
+  if (editor.value === null) return
+  busy.value = true
+  const description = editor.value.description.trim()
+  const result = editor.value.kbId
+    ? await updateKnowledgeBase(editor.value.kbId, { name: editor.value.name, description })
+    : await createKnowledgeBase(editor.value.name, description)
+  busy.value = false
+  if (!result.ok) {
+    push(writeFailureNotice(result))
+    return
+  }
+  editor.value = null
+  push('已保存知识库')
+  await loadAll()
+}
+
+function askRemove(row: { id: string; name: string }) {
+  removing.value = { id: row.id, name: row.name }
+}
+
+async function confirmRemove() {
+  if (removing.value === null) return
+  busy.value = true
+  const result = await deleteKnowledgeBase(removing.value.id)
+  busy.value = false
+  if (!result.ok) {
+    push(writeFailureNotice(result))
+    return
+  }
+  removing.value = null
+  push('已删除知识库')
+  await loadAll()
+}
+
+async function rebuildAll() {
+  busy.value = true
+  // 串行触发，避免 KB 数量大时瞬间并发打满后端构建队列。
+  const results = []
+  for (const kb of list.value) {
+    results.push(await buildKbIndex(kb.id))
+  }
+  busy.value = false
+  const failed = results.filter((result) => !result.ok)
+  const built = results.filter((result) => result.ok)
+  built.forEach((result) => push(indexBuildNotice(result)))
+  failed.forEach((result) => push(writeFailureNotice(result)))
+  if (built.length > 0) await loadAll()
+}
+
+const rows = computed(() => toKbRows(list.value, statsById.value))
+const activities = computed(() => toIndexActivities(list.value, statsById.value))
 const cards = computed(() => toOverviewCards(stats.value))
 
 const subtitle = computed(() => {
-  const kb = formatCount(stats.value?.knowledgeBaseCount ?? null)
-  const doc = formatCount(stats.value?.documentCount ?? null)
-  const chunk = formatCount(stats.value?.chunkCount ?? null)
+  const kb = formatCount(stats.value?.knowledgeBaseCount)
+  const doc = formatCount(stats.value?.documentCount)
+  const chunk = formatCount(stats.value?.chunkCount)
   return `${kb} 个知识库 · ${doc} 个文档 · ${chunk} 个分块`
 })
 </script>
@@ -196,6 +413,17 @@ const subtitle = computed(() => {
   line-height: 18px;
 }
 
+.btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.btn:disabled:hover {
+  border-color: var(--color-line2);
+  background: var(--color-panel);
+  color: var(--color-ink2);
+}
+
 .funnel {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -245,7 +473,7 @@ const subtitle = computed(() => {
 
 .kbgrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
   gap: 14px;
 }
 
@@ -259,6 +487,19 @@ const subtitle = computed(() => {
   cursor: pointer;
   transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s;
   overflow: hidden;
+  animation: kb-card-in 0.42s cubic-bezier(0.25, 1, 0.5, 1) both;
+}
+
+.kbc:nth-child(2) {
+  animation-delay: 0.04s;
+}
+
+.kbc:nth-child(3) {
+  animation-delay: 0.08s;
+}
+
+.kbc:nth-child(4) {
+  animation-delay: 0.12s;
 }
 
 .kbc:hover {
@@ -325,6 +566,21 @@ const subtitle = computed(() => {
   color: var(--color-ink);
 }
 
+.desc {
+  margin-top: 7px;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--color-ink3);
+}
+
+.desc.muted {
+  color: var(--color-ink4);
+}
+
 .kbmix {
   display: flex;
   gap: 2px;
@@ -340,8 +596,53 @@ const subtitle = computed(() => {
   border-radius: 2px;
 }
 
+.kbmix i.ok {
+  background: var(--color-accent);
+}
+
+.kbmix i.prog {
+  background: var(--color-accent);
+  opacity: 0.45;
+}
+
+.kbmix i.err {
+  background: var(--color-err);
+}
+
 .kbmix i.idle {
   background: var(--color-line2);
+}
+
+.stats {
+  display: flex;
+  gap: 14px;
+  margin-top: 10px;
+  font-size: 11.5px;
+  line-height: 17.25px;
+  color: var(--color-ink3);
+  font-variant-numeric: tabular-nums;
+}
+
+.stats > span {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding-right: 12px;
+  border-right: 1px solid var(--color-line);
+  white-space: nowrap;
+}
+
+.stats > span:last-child {
+  padding-right: 0;
+  border-right: 0;
+}
+
+.stats b {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--color-ink2);
 }
 
 .kbmeta {
@@ -386,6 +687,8 @@ const subtitle = computed(() => {
   height: 26px;
   border-radius: var(--radius-r1);
   color: var(--color-ink4);
+  opacity: 0;
+  transition: opacity 0.16s, background 0.16s, color 0.16s;
 }
 
 .abtn svg {
@@ -396,6 +699,26 @@ const subtitle = computed(() => {
 .abtn:hover {
   background: var(--color-hover2);
   color: var(--color-ink);
+}
+
+.kbc:hover .abtn,
+.kbc:focus-within .abtn {
+  opacity: 1;
+}
+
+.abtn:disabled {
+  cursor: not-allowed;
+}
+
+@keyframes kb-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .subs {
@@ -429,6 +752,120 @@ const subtitle = computed(() => {
   align-items: center;
   gap: 6px;
   margin-left: auto;
+}
+
+.act-h,
+.act {
+  display: grid;
+  /* 列宽对齐 koreai-app.html 1440×900 实测（64/124/自适应/86/92）。 */
+  grid-template-columns: 64px 124px minmax(0, 1fr) 86px 92px;
+  gap: 12px;
+  align-items: center;
+}
+
+.act-h {
+  padding: 0 2px 8px;
+  border-bottom: 1px solid var(--color-line);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-ink4);
+}
+
+.act-h span:nth-child(4),
+.act-h span:nth-child(5) {
+  text-align: right;
+}
+
+.act {
+  height: 41px;
+  padding: 0 2px;
+  border-top: 1px solid var(--color-line);
+  font-size: 12.5px;
+  color: var(--color-ink2);
+  transition: background 0.16s;
+}
+
+.act:last-child {
+  border-bottom: 1px solid var(--color-line);
+}
+
+.act:hover {
+  background: #f7f6f1;
+}
+
+.act .tm {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--color-ink4);
+  white-space: nowrap;
+}
+
+.act .kb {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+  color: var(--color-ink3);
+}
+
+.act .nm {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+  color: var(--color-ink);
+}
+
+.act .rs {
+  text-align: right;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--color-ink4);
+}
+
+.act .st {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--color-sunk);
+  color: var(--color-ink3);
+  font-size: 11px;
+  line-height: 16.5px;
+  white-space: nowrap;
+}
+
+.badge .b {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.badge.ok {
+  background: var(--color-okbg);
+  color: var(--color-ok);
+}
+
+.badge.prog {
+  background: var(--color-soft);
+  color: var(--color-accent);
+}
+
+.badge.err {
+  background: var(--color-errbg);
+  color: var(--color-err);
 }
 
 .empty {

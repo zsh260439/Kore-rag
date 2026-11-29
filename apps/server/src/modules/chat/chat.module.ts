@@ -19,6 +19,9 @@ import { PgRuntimeStore } from './persistence/pg-runtime-store.js'
 import type { RuntimeStore } from './persistence/runtime-store.js'
 import { createKnowledgeModule } from '../knowledge/knowledge.module.js'
 import { createAIndexBuilder } from '../knowledge/a-index-builder.js'
+import { createEvalModule } from '../eval/eval.module.js'
+import { createSettingsModule } from '../settings/settings.module.js'
+import { toRetrievalConfig } from '../settings/internal/to-retrieval-config.js'
 import {
   DEFAULT_PG_URL,
   KORE_INDEX_VERSION_ID,
@@ -98,8 +101,18 @@ export function createChatModule(config: ChatModuleConfig = {}) {
     : createKnowledgeModule({
         pool: real.pool,
         schema: knowledgeSchema,
-        builder: createAIndexBuilder({ pool: real.pool, schema: knowledgeSchema, indexBuilder: real.indexBuilder })
+        builder: createAIndexBuilder({ pool: real.pool, schema: knowledgeSchema, indexBuilder: real.indexBuilder }),
+        retrieval: real.port
       })
+  const evalModule = fixtureMode
+    ? undefined
+    : createEvalModule({ pool: real.pool, schema: knowledgeSchema })
+  const settingsModule = fixtureMode
+    ? undefined
+    : createSettingsModule({ pool: real.pool, schema: knowledgeSchema })
+
+  const realKbId = config.pg?.kbId ?? KORE_KB_ID
+  const realIndexVersionId = config.pg?.indexVersionId ?? KORE_INDEX_VERSION_ID
 
   const buildExecutor = (retrieval: RetrievalService, generator: AnswerGenerator) =>
     createRunsModule({
@@ -108,6 +121,10 @@ export function createChatModule(config: ChatModuleConfig = {}) {
       planner: (input, rewritten) => query.service.plan(input, rewritten),
       rewrite: (value) => query.service.rewrite(value),
       config: { ...DEFAULT_RETRIEVAL_CONFIG, ...config.retrievalConfig },
+      configProvider:
+        settingsModule === undefined
+          ? undefined
+          : async () => toRetrievalConfig((await settingsModule.service.readState(realKbId)).values),
       now,
       nowMs,
       onEvent: (event) => chatService.tracker.publish(event)
@@ -117,9 +134,6 @@ export function createChatModule(config: ChatModuleConfig = {}) {
     fixture: buildExecutor(fixtureRetrieval, fixtureGenerator),
     real: buildExecutor(realRetrieval, realGenerator)
   }
-
-  const realKbId = config.pg?.kbId ?? KORE_KB_ID
-  const realIndexVersionId = config.pg?.indexVersionId ?? KORE_INDEX_VERSION_ID
 
   const controller = new ChatController({
     executors,
@@ -139,6 +153,7 @@ export function createChatModule(config: ChatModuleConfig = {}) {
 
   const init = async (): Promise<void> => {
     if (runtimeStore instanceof PgRuntimeStore) await runtimeStore.ensureSchema()
+    if (settingsModule !== undefined) await settingsModule.service.ensureSchema()
   }
 
   return {
@@ -152,6 +167,8 @@ export function createChatModule(config: ChatModuleConfig = {}) {
     executors,
     store: runtimeStore,
     knowledge,
+    eval: evalModule,
+    settings: settingsModule,
     init
   }
 }

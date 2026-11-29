@@ -9,8 +9,8 @@
           <span class="kb-name">{{ kbName }}</span>
         </h1>
         <div class="ph-sub">
-          <span>{{ formatCount(stats?.documentCount ?? null) }}</span> 个文档 ·
-          <span>{{ formatCount(stats?.chunkCount ?? null) }}</span> 个分块 · 索引
+          <span>{{ formatCount(stats?.documentCount) }}</span> 个文档 ·
+          <span>{{ formatCount(stats?.chunkCount) }}</span> 个分块 · 索引
           <span>{{ indexVer }}</span>
         </div>
       </div>
@@ -19,20 +19,36 @@
           <AppIcon name="i-search" />
           <input v-model="query" type="text" placeholder="搜索文档" aria-label="搜索文档" />
         </div>
-        <button type="button" class="btn">
+        <button
+          type="button"
+          class="btn"
+          aria-label="打开回收站"
+          @click="openTrash"
+        >
           <AppIcon name="i-trash" />
           <span>回收站</span>
-          <span class="cnt">0</span>
+          <span v-if="trashCount !== 0" class="cnt">{{ formatCount(trashCount) }}</span>
         </button>
-        <button type="button" class="btn">
+        <button
+          type="button"
+          class="btn"
+          disabled
+          title="检索参数由设置模块管理，本页未开放编辑"
+          aria-label="检索参数（未开放）"
+        >
           <AppIcon name="i-gear" />
           <span>检索参数</span>
         </button>
-        <button type="button" class="btn">
+        <button
+          type="button"
+          class="btn"
+          aria-label="打开命中测试"
+          @click="openSearch"
+        >
           <AppIcon name="i-act" />
           <span>命中测试</span>
         </button>
-        <button type="button" class="btn primary">
+        <button type="button" class="btn primary" :disabled="busy" @click="openUpload">
           <AppIcon name="i-plus" />
           <span>添加文档</span>
         </button>
@@ -50,64 +66,101 @@
         :class="{ on: activeTab === tab.key }"
         @click="activeTab = tab.key"
       >
-        {{ tab.label }}<span>{{ tab.count }}</span>
+        {{ tab.label }}<span>{{ formatCount(tab.count) }}</span>
       </button>
     </div>
 
+    <div v-if="detailFailed" class="loadwarn">
+      <span>部分数据加载失败，展示内容可能不完整</span>
+      <button type="button" @click="load">重试</button>
+    </div>
+
     <div class="tblwrap">
-      <table class="tbl">
-        <thead>
-          <tr>
-            <th class="cb">
-              <input type="checkbox" aria-label="全选" :checked="allChecked" @change="toggleAll" />
-            </th>
-            <th>文档</th>
-            <th class="num">分块</th>
-            <th class="num">字数</th>
-            <th>来源</th>
-            <th>状态</th>
-            <th class="num">近 7 天命中</th>
-            <th class="num">更新</th>
-            <th class="acts2"></th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="doc in filtered" :key="doc.id" :class="{ sel: selected.has(doc.id) }">
-            <td class="cb">
-              <input
-                type="checkbox"
-                :checked="selected.has(doc.id)"
-                :aria-label="`选择 ${doc.name}`"
-                @change="toggleOne(doc.id)"
-              />
-            </td>
-            <td>
-              <div class="docn">
-                <span class="ext" :class="extClass(doc.ext)">{{ extLabel(doc.ext) }}</span>
-                <span class="nm">{{ doc.name }}</span>
+      <div class="doc-table" role="table" aria-label="文档列表">
+        <div class="doc-head" role="row">
+          <div class="cb" role="columnheader">
+            <input
+              type="checkbox"
+              aria-label="全选（批量操作未开放）"
+              title="批量操作未开放"
+              disabled
+            />
+          </div>
+          <div role="columnheader">文档</div>
+          <div class="num" role="columnheader">分块</div>
+          <div class="num" role="columnheader">字数</div>
+          <div role="columnheader">来源</div>
+          <div role="columnheader">状态</div>
+          <div class="num" role="columnheader">近 7 天命中</div>
+          <div class="num" role="columnheader">更新</div>
+          <div class="acts2" role="columnheader"></div>
+        </div>
+
+        <div
+          v-bind="containerProps"
+          class="doc-scroll"
+          :style="{ height: `${docViewHeight}px` }"
+          role="rowgroup"
+        >
+          <div v-bind="wrapperProps">
+            <div
+              v-for="entry in virtualRows"
+              :key="entry.data.id"
+              class="doc-row"
+              role="row"
+            >
+              <div class="cb" role="cell">
+                <input
+                  type="checkbox"
+                  :aria-label="`选择 ${entry.data.name}（批量操作未开放）`"
+                  title="批量操作未开放"
+                  disabled
+                />
               </div>
-            </td>
-            <td class="num">{{ doc.chunkCount.toLocaleString() }}</td>
-            <td class="num"><span class="dash">—</span></td>
-            <td class="src">—</td>
-            <td>
-              <span :class="badgeClass(doc.status)"><i class="b"></i>{{ doc.statusLabel }}</span>
-            </td>
-            <td class="num"><span class="dash">—</span></td>
-            <td class="num">{{ doc.updatedLabel }}</td>
-            <td class="acts2">
-              <div class="rowact">
-                <button type="button" class="abtn" data-tip="重建索引" aria-label="重建索引">
-                  <AppIcon name="i-sync" />
-                </button>
-                <button type="button" class="abtn" data-tip="删除" aria-label="删除文档">
-                  <AppIcon name="i-trash" />
-                </button>
+              <div role="cell">
+                <div class="docn">
+                  <span class="ext" :class="extClass(entry.data.ext)">{{ extLabel(entry.data.ext) }}</span>
+                  <span class="nm">{{ entry.data.name }}</span>
+                </div>
               </div>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+              <div class="num" role="cell">{{ entry.data.chunkCount.toLocaleString() }}</div>
+              <div class="num" role="cell"><span class="dash">—</span></div>
+              <div class="src" role="cell">—</div>
+              <div role="cell">
+                <span :class="['badge', statusTone(entry.data.status)]"><i class="b"></i>{{ entry.data.statusLabel }}</span>
+              </div>
+              <div class="num" role="cell"><span class="dash">—</span></div>
+              <div class="num" role="cell" :title="entry.data.updatedLabel">
+                {{ entry.data.dateLabel }}
+              </div>
+              <div class="acts2" role="cell">
+                <div class="rowact">
+                  <button
+                    type="button"
+                    class="abtn"
+                    title="重建该文档索引"
+                    :aria-label="`重建 ${entry.data.name} 索引`"
+                    :disabled="busy"
+                    @click.stop="rebuildDocument(entry.data.id)"
+                  >
+                    <AppIcon name="i-sync" />
+                  </button>
+                  <button
+                    type="button"
+                    class="abtn"
+                    title="移入回收站"
+                    :aria-label="`删除 ${entry.data.name}`"
+                    :disabled="busy"
+                    @click.stop="askDeleteDocument(entry.data)"
+                  >
+                    <AppIcon name="i-trash" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
       <div v-if="loaded && filtered.length === 0" class="empty">
         <div class="ei"><AppIcon name="i-search" /></div>
         <b>没有匹配的文档</b>
@@ -119,8 +172,8 @@
       <div class="dcard">
         <div class="dc-h">
           <h4>分块大小分布</h4>
-          <span class="n">{{ formatCount(stats?.chunkCount ?? null) }} 块</span>
-          <span class="r">平均 {{ avgChunks }} 块/文档</span>
+          <span class="n">{{ formatCount(stats?.chunkCount) }} 块</span>
+          <span class="r">平均 {{ formatCount(avgChunks) }} 块/文档</span>
         </div>
         <div class="empty panel-empty">
           <div class="ei"><AppIcon name="i-chart" /></div>
@@ -132,34 +185,181 @@
         <div class="dc-h">
           <h4>近 7 天命中最多</h4>
           <span class="n">按引用次数</span>
-          <span class="r">共 {{ formatCount(stats?.documentCount ?? null) }} 个文档</span>
+          <span class="r">共 {{ formatCount(stats?.documentCount) }} 个文档</span>
         </div>
         <div class="wlist">
-          <div class="wli"><span class="nm idle-text">还没有就绪的文档</span></div>
+          <div class="wli"><span class="nm idle-text">命中统计暂未开放</span></div>
         </div>
         <div class="dc-h panel-dc-h">
           <h4>检索参数</h4>
-          <span class="r">去设置改</span>
+          <span class="r">由设置管理</span>
         </div>
         <div class="wlist">
           <div class="wli"><span class="nm idle-text">检索参数由设置模块统一管理</span></div>
         </div>
       </div>
     </div>
+
+    <Dialog :open="uploading" @update:open="(open: boolean) => { if (!open) uploading = false }">
+      <DialogContent class="w-[min(420px,calc(100vw-32px))] gap-0 rounded-r4 border-line bg-panel p-0 shadow-sh3">
+        <DialogHeader class="gap-1 px-[18px] pb-3 pt-4">
+          <DialogTitle class="text-[15px] font-semibold text-ink">添加文档</DialogTitle>
+          <DialogDescription class="text-[12px] text-ink4">
+            本期只登记文件名，大小仅用于上限校验，内容与大小均不落盘
+          </DialogDescription>
+        </DialogHeader>
+        <div class="px-[18px] pb-4">
+          <label class="mb-1.5 block text-[11.5px] text-ink3" for="doc-file">选择文件</label>
+          <input
+            id="doc-file"
+            type="file"
+            class="block w-full cursor-pointer rounded-r2 border border-line bg-panel px-3 py-2 text-[12.5px] text-ink3 file:mr-3 file:rounded-r1 file:border-0 file:bg-sunk file:px-2 file:py-1 file:text-[12px] file:text-ink2"
+            @change="onFilePick"
+          />
+          <p v-if="uploadFile" class="mt-2 font-mono text-[11px] text-ink4">
+            {{ uploadFile.name }} · {{ formatBytes(uploadFile.size) }}
+          </p>
+          <p v-else class="mt-2 text-[11px] text-ink4">仅登记文件名，内容与大小不落盘</p>
+        </div>
+        <DialogFooter class="gap-2 border-t border-line px-[18px] py-3">
+          <Button variant="outline" size="sm" @click="uploading = false">取消</Button>
+          <Button size="sm" :disabled="busy || !uploadFile" @click="submitUpload">登记</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+
+    <Dialog :open="searching" @update:open="(open: boolean) => { if (!open) searching = false }">
+      <DialogContent class="w-[min(560px,calc(100vw-32px))] gap-0 rounded-r4 border-line bg-panel p-0 shadow-sh3">
+        <DialogHeader class="gap-1 px-[18px] pb-3 pt-4">
+          <DialogTitle class="text-[15px] font-semibold text-ink">命中测试</DialogTitle>
+          <DialogDescription class="text-[12px] text-ink4">
+            只跑关键词通道并读取最近索引版本，不写入任何状态
+          </DialogDescription>
+        </DialogHeader>
+        <div class="px-[18px] pb-3">
+          <div class="flex items-center gap-2">
+            <Input
+              v-model="searchQuery"
+              class="h-9 flex-1 rounded-r2 border-line bg-panel text-[13px] shadow-none"
+              placeholder="输入检索词"
+              aria-label="命中测试检索词"
+              @keydown.enter="runSearch"
+            />
+            <Button size="sm" :disabled="searchBusy || !searchQuery.trim()" @click="runSearch">
+              检索
+            </Button>
+          </div>
+          <p v-if="searchNotice" class="mt-2 text-[11.5px] text-ink4">{{ searchNotice }}</p>
+        </div>
+        <div v-if="searchHits.length > 0" class="max-h-[320px] overflow-y-auto border-t border-line">
+          <div v-for="hit in searchHits" :key="hit.chunkId" class="border-b border-line px-[18px] py-3">
+            <div class="flex items-baseline gap-2 text-[11.5px] text-ink4">
+              <span class="truncate text-ink2">{{ hit.documentName }}</span>
+              <span v-if="hit.section" class="truncate">{{ hit.section }}</span>
+              <span v-if="hit.page !== null">P{{ hit.page }}</span>
+              <span class="ml-auto font-mono">BM25 {{ hit.bm25Score.toFixed(3) }}</span>
+            </div>
+            <p class="mt-1 line-clamp-3 text-[12.5px] leading-[1.7] text-ink3">{{ hit.content }}</p>
+          </div>
+        </div>
+        <DialogFooter class="gap-2 border-t border-line px-[18px] py-3">
+          <Button variant="outline" size="sm" @click="searching = false">关闭</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+
+    <Dialog :open="trashOpen" @update:open="(open: boolean) => { if (!open) trashOpen = false }">
+      <DialogContent class="w-[min(560px,calc(100vw-32px))] gap-0 rounded-r4 border-line bg-panel p-0 shadow-sh3">
+        <DialogHeader class="gap-1 px-[18px] pb-3 pt-4">
+          <DialogTitle class="text-[15px] font-semibold text-ink">回收站</DialogTitle>
+          <DialogDescription class="text-[12px] text-ink4">
+            删除为软删除，恢复后文档与其分块重新参与检索
+          </DialogDescription>
+        </DialogHeader>
+        <div v-if="trashDocuments.length > 0" class="max-h-[320px] overflow-y-auto border-t border-line">
+          <div
+            v-for="doc in trashDocuments"
+            :key="doc.id"
+            class="flex items-center gap-3 border-b border-line px-[18px] py-2.5"
+          >
+            <div class="min-w-0 flex-1">
+              <div class="truncate text-[12.5px] text-ink2">{{ doc.name }}</div>
+              <div class="mt-0.5 font-mono text-[10.5px] text-ink4">
+                {{ doc.chunkCount }} 块 · 删除于 {{ formatDateTime(doc.deletedAt) }}
+              </div>
+            </div>
+            <Button size="sm" variant="outline" :disabled="busy" @click="restore(doc.id)">恢复</Button>
+          </div>
+        </div>
+        <div v-else class="border-t border-line px-[18px] py-6 text-center text-[12.5px] text-ink4">
+          回收站为空
+        </div>
+        <DialogFooter class="gap-2 border-t border-line px-[18px] py-3">
+          <Button variant="outline" size="sm" @click="trashOpen = false">关闭</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+
+    <Dialog :open="removingDoc !== null" @update:open="(open: boolean) => { if (!open) removingDoc = null }">
+      <DialogContent v-if="removingDoc" class="w-[min(400px,calc(100vw-32px))] gap-0 rounded-r4 border-line bg-panel p-0 shadow-sh3">
+        <DialogHeader class="gap-1 px-[18px] pb-3 pt-4">
+          <DialogTitle class="text-[15px] font-semibold text-ink">移入回收站</DialogTitle>
+          <DialogDescription class="text-[12px] text-ink4">
+            「{{ removingDoc.name }}」将不再参与检索，可在回收站恢复。
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter class="gap-2 border-t border-line px-[18px] py-3">
+          <Button variant="outline" size="sm" @click="removingDoc = null">取消</Button>
+          <Button variant="destructive" size="sm" :disabled="busy" @click="confirmDeleteDocument">
+            移入回收站
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   </section>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import type { KnowledgeBaseStats, KnowledgeDocumentSummary } from '@kore/share-type'
-import { fetchKbDetail, fetchKnowledgeBases } from '@/api/knowledge'
-import AppIcon from '@/components/ui/AppIcon.vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { useVirtualList } from '@vueuse/core'
+import type {
+  KnowledgeBaseStats,
+  KnowledgeDocumentSummary,
+  KnowledgeSearchHit,
+  KnowledgeTrashDocument,
+} from '@kore/share-type'
 import {
+  buildKbIndex,
+  deleteDocument,
+  fetchKbDetail,
+  fetchKbTrash,
+  fetchKnowledgeBases,
+  registerDocument,
+  restoreDocument,
+  searchKb,
+} from '@/api/knowledge'
+import AppIcon from '@/components/ui/AppIcon.vue'
+import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { useToast } from '@/composables/use-toast'
+import {
+  averageChunks,
   formatCount,
+  formatDateTime,
+  indexBuildNotice,
   matchesTab,
   statusTone,
   toDocRows,
   toDocTabs,
+  writeFailureNotice,
   type DocRowModel,
   type DocTabKey,
 } from './kb-mappers'
@@ -171,22 +371,133 @@ const stats = ref<KnowledgeBaseStats | null>(null)
 const documents = ref<KnowledgeDocumentSummary[]>([])
 const kbName = ref(props.kbId)
 const loaded = ref(false)
+const detailFailed = ref(false)
+const busy = ref(false)
+const uploading = ref(false)
+const uploadFile = ref<File | null>(null)
+const removingDoc = ref<{ id: string; name: string } | null>(null)
+const trashOpen = ref(false)
+const trashDocuments = ref<KnowledgeTrashDocument[]>([])
+const searching = ref(false)
+const searchQuery = ref('')
+const searchHits = ref<KnowledgeSearchHit[]>([])
+const searchBusy = ref(false)
+const searchNotice = ref('')
+const { push } = useToast()
 
 const query = ref('')
 const activeTab = ref<DocTabKey>('all')
-const selected = ref<Set<string>>(new Set())
 
 async function load() {
   const [detail, listResult] = await Promise.all([fetchKbDetail(props.kbId), fetchKnowledgeBases()])
+  detailFailed.value = !detail.ok
   stats.value = detail.stats
   documents.value = detail.documents
   const matched = listResult.knowledgeBases.find((kb) => kb.id === props.kbId)
   kbName.value = matched?.name ?? props.kbId
-  selected.value = new Set()
   loaded.value = true
 }
 
-watch(() => props.kbId, load, { immediate: true })
+function openUpload() {
+  uploadFile.value = null
+  uploading.value = true
+}
+
+function onFilePick(event: Event) {
+  uploadFile.value = (event.target as HTMLInputElement).files?.[0] ?? null
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`
+}
+
+async function submitUpload() {
+  if (uploadFile.value === null) return
+  busy.value = true
+  const result = await registerDocument(props.kbId, uploadFile.value.name, uploadFile.value.size)
+  busy.value = false
+  if (!result.ok) {
+    push(writeFailureNotice(result))
+    return
+  }
+  uploading.value = false
+  push('已登记文档元数据')
+  await load()
+}
+
+function askDeleteDocument(row: { id: string; name: string }) {
+  removingDoc.value = { id: row.id, name: row.name }
+}
+
+async function confirmDeleteDocument() {
+  if (removingDoc.value === null) return
+  busy.value = true
+  const result = await deleteDocument(props.kbId, removingDoc.value.id)
+  busy.value = false
+  if (!result.ok) {
+    push(writeFailureNotice(result))
+    return
+  }
+  removingDoc.value = null
+  push('已移入回收站')
+  await load()
+}
+
+async function openTrash() {
+  trashOpen.value = true
+  const result = await fetchKbTrash(props.kbId)
+  trashDocuments.value = result.documents
+  if (!result.ok) push('回收站加载失败，请重试')
+}
+
+async function restore(documentId: string) {
+  busy.value = true
+  const result = await restoreDocument(props.kbId, documentId)
+  busy.value = false
+  if (!result.ok) {
+    push(writeFailureNotice(result))
+    return
+  }
+  push('已恢复文档')
+  await Promise.all([load(), openTrash()])
+}
+
+async function rebuildDocument(documentId: string) {
+  busy.value = true
+  const result = await buildKbIndex(props.kbId, { documentIds: [documentId] })
+  busy.value = false
+  if (!result.ok) {
+    push(writeFailureNotice(result))
+    return
+  }
+  push(indexBuildNotice(result))
+  await load()
+}
+
+function openSearch() {
+  searching.value = true
+  searchNotice.value = ''
+  searchHits.value = []
+}
+
+async function runSearch() {
+  const query = searchQuery.value.trim()
+  if (!query) return
+  searchBusy.value = true
+  const result = await searchKb(props.kbId, { query, topK: 10 })
+  searchBusy.value = false
+  if (!result.ok) {
+    searchNotice.value = writeFailureNotice(result)
+    searchHits.value = []
+    return
+  }
+  searchHits.value = result.hits
+  searchNotice.value = result.hits.length === 0 ? '该关键词在当前索引版本下没有命中' : ''
+}
+
+onMounted(load)
 
 const tabs = computed(() => toDocTabs(stats.value))
 const docRows = computed<DocRowModel[]>(() => toDocRows(documents.value))
@@ -199,25 +510,25 @@ const filtered = computed(() => {
   })
 })
 
-const docCount = computed(() => stats.value?.documentCount ?? 0)
-const chunkCount = computed(() => stats.value?.chunkCount ?? 0)
-const indexVer = computed(() => formatCount(stats.value?.indexVersionCount ?? null))
-const avgChunks = computed(() =>
-  docCount.value ? Math.round(chunkCount.value / docCount.value) : 0,
+const DOC_ROW_HEIGHT = 48
+const DOC_VIEWPORT_MAX = 520
+const { list: virtualRows, containerProps, wrapperProps, scrollTo } = useVirtualList(filtered, {
+  itemHeight: DOC_ROW_HEIGHT,
+  overscan: 6,
+})
+// 视口高度取整行倍数，避免滚动区底部出现被裁掉一半的行。
+const DOC_VIEWPORT_ROWS = Math.floor(DOC_VIEWPORT_MAX / DOC_ROW_HEIGHT)
+const docViewHeight = computed(() =>
+  Math.min(filtered.value.length * DOC_ROW_HEIGHT, DOC_VIEWPORT_ROWS * DOC_ROW_HEIGHT),
 )
 
-const allChecked = filtered.value.length > 0 && filtered.value.every((doc) => selected.value.has(doc.id))
+watch(filtered, () => {
+  void nextTick(() => scrollTo(0))
+})
 
-function toggleOne(id: string) {
-  const next = new Set(selected.value)
-  if (next.has(id)) next.delete(id)
-  else next.add(id)
-  selected.value = next
-}
-
-function toggleAll() {
-  selected.value = allChecked ? new Set() : new Set(filtered.value.map((doc) => doc.id))
-}
+const indexVer = computed(() => formatCount(stats.value?.indexVersionCount))
+const trashCount = computed(() => stats.value?.documents.deleted ?? null)
+const avgChunks = computed(() => averageChunks(stats.value))
 
 function extClass(ext: string): string {
   if (ext === 'md') return 'md'
@@ -229,9 +540,6 @@ function extLabel(ext: string): string {
   return ext === '—' ? '—' : ext.toUpperCase()
 }
 
-function badgeClass(status: string): string {
-  return `badge ${statusTone(status)}`
-}
 </script>
 
 <style scoped>
@@ -251,6 +559,10 @@ function badgeClass(status: string): string {
   justify-content: space-between;
   gap: 20px;
   margin-bottom: 20px;
+}
+
+.ph > div:first-child {
+  min-width: 0;
 }
 
 .ph h1 {
@@ -289,6 +601,9 @@ function badgeClass(status: string): string {
   font-weight: 650;
   line-height: 30px;
   color: var(--color-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ph-sub {
@@ -305,7 +620,8 @@ function badgeClass(status: string): string {
   display: flex;
   align-items: center;
   gap: 6px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  flex: none;
   min-width: 0;
   padding-bottom: 2px;
 }
@@ -316,7 +632,7 @@ function badgeClass(status: string): string {
   gap: 6px;
   height: 31px;
   padding: 0 12px;
-  border: 1px solid var(--color-line2);
+  border: 1px solid var(--color-line);
   border-radius: var(--radius-r2);
   background: var(--color-panel);
   font-size: 12.5px;
@@ -335,6 +651,17 @@ function badgeClass(status: string): string {
   border-color: var(--color-accent);
   background: var(--color-accent);
   color: var(--color-panel);
+}
+
+.btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.btn:disabled:hover {
+  border-color: var(--color-line2);
+  background: var(--color-panel);
+  color: var(--color-ink2);
 }
 
 .cnt {
@@ -363,9 +690,18 @@ function badgeClass(status: string): string {
   width: 220px;
   height: 31px;
   padding: 0 12px;
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-line2);
   border-radius: 999px;
   background: var(--color-panel);
+}
+
+.ssearch.lg:hover {
+  border-color: var(--color-line3);
+}
+
+.ssearch.lg:focus-within {
+  border-color: rgba(23, 107, 117, 0.45);
+  box-shadow: 0 0 0 3px rgb(23 107 117 / 0.07);
 }
 
 .ssearch svg {
@@ -381,6 +717,14 @@ function badgeClass(status: string): string {
   background: transparent;
   font-size: 12.5px;
   color: var(--color-ink);
+  outline: none;
+  box-shadow: none;
+}
+
+.ssearch input:focus,
+.ssearch input:focus-visible {
+  outline: none;
+  box-shadow: none;
 }
 
 .ssearch input::placeholder {
@@ -393,6 +737,24 @@ function badgeClass(status: string): string {
   gap: 2px;
   height: 35px;
   border-bottom: 1px solid var(--color-line);
+}
+
+.loadwarn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+  border: 1px solid var(--color-warn-line);
+  border-radius: var(--radius-r2);
+  background: var(--color-warnbg);
+  color: var(--color-warn-ink);
+  font-size: 12px;
+}
+
+.loadwarn button {
+  margin-left: auto;
+  color: var(--color-accent);
+  font-weight: 500;
 }
 
 .tab {
@@ -440,21 +802,26 @@ function badgeClass(status: string): string {
 }
 
 .tblwrap {
-  overflow: auto;
+  overflow-x: auto;
+  overflow-y: hidden;
   border: 1px solid var(--color-line);
   border-top: 0;
   border-radius: 0 0 var(--radius-r4) var(--radius-r4);
   background: var(--color-panel);
 }
 
-.tbl {
+.doc-table {
+  /* 列宽对齐 koreai-app.html 1440×900 实测（36/自适应/65/90/100/109/127/75/81）。 */
+  --doc-cols: 36px minmax(180px, 1fr) 65px 90px 100px 109px 127px 75px 81px;
   width: 100%;
-  border-collapse: collapse;
+  min-width: 760px;
   font-size: 13px;
 }
 
-.tbl th {
-  padding: 0 12px;
+.doc-head {
+  display: grid;
+  grid-template-columns: var(--doc-cols);
+  align-items: center;
   height: 38px;
   border-bottom: 1px solid var(--color-line);
   background: var(--color-sunk);
@@ -464,43 +831,52 @@ function badgeClass(status: string): string {
   line-height: 1;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  text-align: left;
   white-space: nowrap;
   color: var(--color-ink4);
 }
 
-.tbl th.num {
+.doc-head > div {
+  min-width: 0;
+  padding: 0 12px;
+}
+
+.doc-head .num {
+  text-align: right;
   font-size: 12px;
   color: var(--color-ink3);
 }
 
-.tbl th.cb {
-  width: 36px;
+.doc-head .cb {
   padding-left: 12px;
   padding-right: 0;
 }
 
-.tbl td {
-  padding: 0 12px;
+.doc-scroll {
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+}
+
+.doc-row {
+  display: grid;
+  grid-template-columns: var(--doc-cols);
+  align-items: center;
+  box-sizing: border-box;
   height: 48px;
   border-bottom: 1px solid var(--color-line);
   color: var(--color-ink2);
-  vertical-align: middle;
+  transition: background 0.14s;
 }
 
-.tbl tr:last-child td {
-  border-bottom: 0;
+.doc-row > div {
+  min-width: 0;
+  padding: 0 12px;
 }
 
-.tbl tbody tr:hover {
+.doc-row:hover {
   background: #f7f6f1;
 }
 
-.tbl tbody tr.sel {
-  background: var(--color-soft);
-}
-
-.tbl td.num {
+.doc-row .num {
   text-align: right;
   font-family: var(--font-mono);
   font-size: 12px;
@@ -509,13 +885,13 @@ function badgeClass(status: string): string {
   font-variant-numeric: tabular-nums;
 }
 
-.tbl td.cb {
-  width: 36px;
+.doc-row .cb {
   padding-left: 12px;
   padding-right: 0;
 }
 
-.tbl input[type='checkbox'] {
+.doc-head input[type='checkbox'],
+.doc-row input[type='checkbox'] {
   width: 13px;
   height: 13px;
   accent-color: var(--color-accent);
@@ -614,7 +990,6 @@ function badgeClass(status: string): string {
 }
 
 .acts2 {
-  width: 74px;
   text-align: right;
 }
 
@@ -626,8 +1001,8 @@ function badgeClass(status: string): string {
   transition: opacity 0.16s;
 }
 
-tr:hover .rowact,
-tr:focus-within .rowact {
+.doc-row:hover .rowact,
+.doc-row:focus-within .rowact {
   opacity: 1;
 }
 
@@ -650,6 +1025,16 @@ tr:focus-within .rowact {
   color: var(--color-ink);
 }
 
+.abtn:disabled {
+  cursor: not-allowed;
+  opacity: 0.3;
+}
+
+.abtn:disabled:hover {
+  background: transparent;
+  color: var(--color-ink4);
+}
+
 .dgrid {
   display: grid;
   grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
@@ -660,7 +1045,7 @@ tr:focus-within .rowact {
 .dcard {
   padding: 13px 15px 15px;
   border: 1px solid var(--color-line);
-  border-radius: var(--radius-r2);
+  border-radius: var(--radius-r4);
   background: var(--color-panel);
 }
 

@@ -17,6 +17,7 @@
   "devDependencies": {
     "@kore/server": "workspace:*",
     "@kore/share-type": "workspace:*",
+    "@vitejs/plugin-vue": "^5.2.4",
     "tsx": "^4.19.2",
     "typescript": "^5.6.3",
     "vitest": "^2.1.8"

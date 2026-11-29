@@ -154,7 +154,53 @@ describe('RAG-010 队列', () => {
     queue.complete(dispatched.queueId)
 
     expect(queue.dispatchNext('conv-1')?.queueId).toBe(second.queueId)
-    expect(queue.list('conv-1').map((item) => item.snapshot.query)).toEqual(['第一问', '第二问'])
+    expect(queue.list('conv-1').map((item) => item.snapshot.query)).toEqual(['第二问'])
+  })
+
+  it('终态项从队列移除，长期运行不累积已完成 run', () => {
+    const clock = createClock()
+    const queue = new RunQueue({ now: () => clock.now(), idFactory: () => 'q-leak' })
+    const queued = queue.enqueue({
+      conversationId: 'conv-1',
+      query: '一次性问题',
+      options: { mode: 'rag', think: false, web: false, rewrite: false },
+      source: 'fixture',
+      kbIds: ['kb-1'],
+      configVersion: 3,
+      indexVersions: ['idx-7'],
+      promptVersion: 'prompt-v1'
+    })
+
+    queue.dispatchNext('conv-1')
+    queue.complete(queued.queueId)
+
+    expect(queue.list('conv-1')).toEqual([])
+    expect(queue.hasActive('conv-1')).toBe(false)
+  })
+
+  it('出队后新入队仍排在等待项之后，不因 position 复用而插队', () => {
+    const clock = createClock()
+    let sequence = 0
+    const queue = new RunQueue({ now: () => clock.now(), idFactory: () => `q${(sequence += 1)}` })
+    const input = (query: string) => ({
+      conversationId: 'conv-1',
+      query,
+      options: { mode: 'rag' as const, think: false, web: false, rewrite: false },
+      source: 'fixture' as const,
+      kbIds: ['kb-1'],
+      configVersion: 3,
+      indexVersions: ['idx-7'],
+      promptVersion: 'prompt-v1'
+    })
+
+    const first = queue.enqueue(input('第一问'))
+    const second = queue.enqueue(input('第二问'))
+    queue.dispatchNext('conv-1')
+    queue.complete(first.queueId)
+    const third = queue.enqueue(input('第三问'))
+
+    expect(queue.list('conv-1').map((item) => item.snapshot.query)).toEqual(['第二问', '第三问'])
+    expect(third.position).toBeGreaterThan(second.position)
   })
 
   it('插话只入队并标记下一轮，不抢占活跃 run', () => {
@@ -188,6 +234,28 @@ describe('RAG-010 队列', () => {
     expect(queue.hasActive('conv-1')).toBe(true)
     expect(running.snapshot.query).toBe('正在跑的问题')
     expect(queue.dispatchNext('conv-1')).toBeNull()
+  })
+
+  it('默认 runId 跨实例唯一：进程重启后不会复用旧主键', () => {
+    const clock = createClock()
+    const before = new RunQueue({ now: () => clock.now() })
+    const after = new RunQueue({ now: () => clock.now() })
+    const input = {
+      conversationId: 'conv-1',
+      query: '重启前后各一问',
+      options: { mode: 'rag' as const, think: false, web: false, rewrite: false },
+      source: 'fixture' as const,
+      kbIds: ['kb-1'],
+      configVersion: 3,
+      indexVersions: ['idx-7'],
+      promptVersion: 'prompt-v1'
+    }
+
+    const first = before.enqueue(input)
+    const second = after.enqueue(input)
+
+    expect(first.snapshot.runId).not.toBe(second.snapshot.runId)
+    expect(first.snapshot.runId).toMatch(/^run-queue-[0-9a-f-]{36}$/)
   })
 })
 

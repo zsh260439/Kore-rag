@@ -1,61 +1,77 @@
 <template>
-  <div class="mt-6 grid grid-cols-[minmax(0,1.62fr)_minmax(300px,0.9fr)] gap-[30px]">
-    <section class="rounded-r4 border border-line bg-panel px-[14px] pt-[13px] pb-[9px]" aria-label="数据集版本">
-      <div class="overflow-auto">
-        <table class="w-full">
+  <div class="grid grid-cols-[minmax(0,1.62fr)_minmax(0,0.9fr)] gap-[30px]">
+    <section class="border-t-0 pt-0">
+      <div :class="TABLE_WRAP">
+        <table :class="TABLE">
           <thead>
-            <tr class="eval-mono text-[10px] leading-4 text-ink4">
-              <th class="h-[34px] border-b border-line bg-sunk px-3 text-left font-medium">版本</th>
-              <th class="h-[34px] border-b border-line bg-sunk px-3 text-left font-medium">名称</th>
-              <th class="h-[34px] border-b border-line bg-sunk px-3 text-right font-medium">题数</th>
-              <th class="h-[34px] border-b border-line bg-sunk px-3 text-left font-medium">类型分布</th>
-              <th class="h-[34px] border-b border-line bg-sunk px-3 text-left font-medium">更新时间</th>
+            <tr :class="THEAD_ROW">
+              <th :class="TH">版本</th>
+              <th :class="TH">名称</th>
+              <th :class="TH_RIGHT">题数</th>
+              <th :class="TH">类型分布</th>
+              <th :class="TH">更新时间</th>
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td colspan="5" class="px-3 py-10 text-center">
-                <div class="grid place-items-center gap-1.5">
-                  <b class="text-[13px] font-semibold text-ink">{{ meta.emptyTitle }}</b>
-                  <span class="text-[12.5px] text-ink4">{{ meta.emptyDescription }}</span>
-                </div>
+            <tr v-for="row in datasets" :key="row.id" class="transition-colors hover:bg-sunk" :class="row.current ? 'bg-soft' : ''">
+              <td :class="`${TD} eval-mono text-[13px]`">
+                {{ row.label }}
+                <span v-if="row.current" class="ml-1.5 inline-flex h-5 items-center rounded-[3px] border border-[rgba(23,107,117,.28)] bg-soft px-[7px] text-[12px] text-accent">当前</span>
+              </td>
+              <td :class="TD">{{ row.name }}</td>
+              <td :class="TD_RIGHT">{{ row.caseCount }}</td>
+              <td :class="`${TD} text-[12.5px] text-ink4`">事实 {{ row.factCount }} · 多跳 {{ row.multiCount }} · 拒答 {{ row.refusalCount }}</td>
+              <td :class="`${TD} eval-mono text-[12.5px] text-ink4`">{{ shortDateTime(row.createdAt) }}</td>
+            </tr>
+            <tr v-if="datasets.length === 0">
+              <td colspan="5" class="px-[11px]">
+                <EvalEmpty :title="meta.emptyTitle" :description="meta.emptyDescription" />
               </td>
             </tr>
           </tbody>
         </table>
       </div>
-      <div class="flex items-center justify-between px-3 pt-[9px] text-[12.5px] text-ink4">
-        <span>共 0 个版本</span>
-        <span>语料尚未登记</span>
+      <div :class="FOOT_ROW">
+        <span>共 {{ datasets.length }} 个版本</span>
+        <span>语料 scripts/eval-corpus-30</span>
       </div>
     </section>
 
-    <aside class="h-fit rounded-r4 border border-line bg-panel px-[14px] pt-[13px] pb-[9px]" aria-label="数据集信息">
-      <div class="mb-3 flex items-baseline justify-between gap-3">
-        <h2 class="text-[13px] font-[650] text-ink">当前数据集</h2>
-        <span class="eval-mono text-[10px] leading-[10px] text-ink4">v—</span>
+    <aside class="border-t-0 pt-0">
+      <div class="mb-2 flex items-baseline justify-between gap-3">
+        <h2 class="text-[13.5px] font-semibold text-ink">当前数据集</h2>
+        <span class="eval-mono text-[10px] text-ink4">{{ current?.label ?? '—' }}</span>
       </div>
-      <div class="grid grid-cols-[128px_1fr]" aria-label="数据集元信息">
-        <div class="eval-mono border-b border-line py-[7px] text-[11px] text-ink4">来源</div>
-        <div class="border-b border-line py-[7px] text-[13px] text-ink2">—</div>
-        <div class="eval-mono border-b border-line py-[7px] text-[11px] text-ink4">gold facts</div>
-        <div class="border-b border-line py-[7px] text-[13px] text-ink2">—</div>
-        <div class="eval-mono py-[7px] text-[11px] text-ink4">判分方式</div>
-        <div class="py-[7px] text-[13px] text-ink2">—</div>
+      <div class="grid grid-cols-[128px_1fr] border-t border-line">
+        <div v-for="item in currentRows" :key="item.label" class="contents">
+          <div class="border-b border-[#eff1f5] py-[7px] text-[12px] text-ink4">{{ item.label }}</div>
+          <div class="eval-mono border-b border-[#eff1f5] py-[7px] text-[12.5px] text-ink2">{{ item.value }}</div>
+        </div>
       </div>
     </aside>
   </div>
 </template>
 
 <script setup lang="ts">
-import type { EvalSectionMeta } from './sections'
+import { computed } from 'vue'
+import type { EvalDatasetVersionRow } from '@kore/share-type'
+import EvalEmpty from './shared/EvalEmpty.vue'
+import { FOOT_ROW, TABLE, TABLE_WRAP, TD, TD_RIGHT, TH, TH_RIGHT, THEAD_ROW } from './shared/eval-table'
+import type { EvalPageMeta } from './eval-pages'
 
-defineProps<{ meta: EvalSectionMeta }>()
-</script>
+const props = defineProps<{ meta: EvalPageMeta; datasets: EvalDatasetVersionRow[] }>()
 
-<style scoped>
-/* 基准 #kc-root 实测等宽字体栈，继承自外壳 --eval-mono；仅评测域使用。 */
-.eval-mono {
-  font-family: var(--eval-mono);
+const current = computed(() => props.datasets.find((row) => row.current) ?? null)
+
+const currentRows = computed(() => [
+  { label: '来源', value: current.value?.source ?? '—' },
+  { label: 'gold facts', value: current.value === null ? '—' : `${current.value.goldFactCount} 条` },
+  { label: '判分方式', value: current.value?.judgeMethod ?? '—' }
+])
+
+function shortDateTime(iso: string): string {
+  const date = new Date(iso)
+  const pad = (value: number) => String(value).padStart(2, '0')
+  return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
-</style>
+</script>

@@ -22,16 +22,20 @@
       @touch="touchActive"
     />
     <KnowledgeConsole v-else-if="view === 'kb'" />
-    <TraceConsole v-else-if="view === 'trace'" />
+    <TraceConsole
+      v-else-if="view === 'trace'"
+      :eval-context="evalContext"
+      @back-to-case="backToCase"
+    />
     <SettingsConsole v-else-if="view === 'set'" />
-    <EvalConsole v-else @exit="go('chat')" />
+    <EvalConsole v-else ref="evalRef" @exit="go('chat')" @open-trace="openTraceFromCase" />
 
     <AppToast />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, inject, provide } from 'vue'
+import { computed, inject, nextTick, provide, ref } from 'vue'
 import ChatPage from './components/chat/ChatPage.vue'
 import AppSidebar from './components/layout/AppSidebar.vue'
 import EvalConsole from './components/console/eval/EvalConsole.vue'
@@ -39,6 +43,7 @@ import KnowledgeConsole from './components/console/knowledge/KnowledgeConsole.vu
 import SettingsConsole from './components/console/settings/SettingsConsole.vue'
 import TraceConsole from './components/console/trace/TraceConsole.vue'
 import AppToast from './components/ui/AppToast.vue'
+import type { EvalCaseDetail } from '@kore/share-type'
 import { useSidebar } from './composables/use-sidebar'
 import { useToast } from './composables/use-toast'
 import type { ThreadMessage } from './types/thread'
@@ -56,6 +61,25 @@ const gridClass = computed(() => {
 
 const { push } = useToast()
 provide('toastPush', push)
+
+/** 评测 Case → 链路追踪的上下文：只带真实 case 字段，runId 由链路页按 taskId 解析。 */
+const evalContext = ref<EvalCaseDetail | null>(null)
+const evalRef = ref<InstanceType<typeof EvalConsole> | null>(null)
+
+function openTraceFromCase(detail: EvalCaseDetail) {
+  evalContext.value = detail
+  go('trace')
+}
+
+async function backToCase() {
+  const detail = evalContext.value
+  evalContext.value = null
+  go('eval')
+  if (detail === null) return
+  // EvalConsole 在切回时才重新挂载，等一帧再定位到原 case。
+  await nextTick()
+  evalRef.value?.openCase(detail.id)
+}
 
 active.value.messages.push(...inject<ThreadMessage[]>('demoSeed', []))
 </script>

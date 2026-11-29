@@ -2,6 +2,7 @@ import { API_ERROR } from '@kore/share-type'
 import type {
   BuildIndexVersionBody,
   CreateKnowledgeBaseBody,
+  KnowledgeSearchBody,
   UpdateKnowledgeBaseBody,
   UploadDocumentBody
 } from '@kore/share-type'
@@ -12,6 +13,8 @@ import {
   KnowledgeNotFoundError,
   KnowledgeService
 } from './knowledge.service.js'
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /**
  * Console 知识库 HTTP 控制器：KB CRUD、文档列表 / 上传、索引构建与状态统计。
@@ -36,20 +39,36 @@ export class KnowledgeController {
   async createKb(body: CreateKnowledgeBaseBody): Promise<HttpResponse> {
     const name = typeof body.name === 'string' ? body.name.trim() : ''
     if (!name) return this.invalidInput('知识库名称不能为空')
+    if (name.length > 100) return this.invalidInput('知识库名称不能超过 100 个字符')
+    const description = normalizeDescription(body.description)
+    if (description === false) return this.invalidInput('知识库描述不能超过 500 个字符')
     try {
-      const knowledgeBase = await this.service.createKnowledgeBase(name)
+      const knowledgeBase = await this.service.createKnowledgeBase(name, description)
       return { status: 201, body: { ok: true, knowledgeBase }, contentType: 'application/json' }
     } catch (error) {
       return this.toHttp(error)
     }
   }
 
-  /** PATCH /api/knowledge-bases/:kbId：重命名 KB。 */
-  async renameKb(kbId: string, body: UpdateKnowledgeBaseBody): Promise<HttpResponse> {
-    const name = typeof body.name === 'string' ? body.name.trim() : ''
-    if (!name) return this.invalidInput('知识库名称不能为空')
+  /** PATCH /api/knowledge-bases/:kbId：改名 / 改描述，两者可单独提交。 */
+  async updateKb(kbId: string, body: UpdateKnowledgeBaseBody): Promise<HttpResponse> {
+    const patch: { name?: string; description?: string | null } = {}
+    if (body.name !== undefined) {
+      const name = typeof body.name === 'string' ? body.name.trim() : ''
+      if (!name) return this.invalidInput('知识库名称不能为空')
+      if (name.length > 100) return this.invalidInput('知识库名称不能超过 100 个字符')
+      patch.name = name
+    }
+    if ('description' in body) {
+      const description = normalizeDescription(body.description)
+      if (description === false) return this.invalidInput('知识库描述不能超过 500 个字符')
+      patch.description = description
+    }
+    if (patch.name === undefined && patch.description === undefined) {
+      return this.invalidInput('没有可更新的字段')
+    }
     try {
-      const knowledgeBase = await this.service.renameKnowledgeBase(kbId, name)
+      const knowledgeBase = await this.service.updateKnowledgeBase(kbId, patch)
       return { status: 200, body: { ok: true, knowledgeBase }, contentType: 'application/json' }
     } catch (error) {
       return this.toHttp(error)
@@ -86,10 +105,58 @@ export class KnowledgeController {
     }
   }
 
+  /** GET /api/knowledge-bases/:kbId/trash：回收站列表。 */
+  async listTrash(kbId: string): Promise<HttpResponse> {
+    try {
+      const documents = await this.service.listTrash(kbId)
+      return { status: 200, body: { ok: true, documents }, contentType: 'application/json' }
+    } catch (error) {
+      return this.toHttp(error)
+    }
+  }
+
+  /** DELETE /api/knowledge-bases/:kbId/documents/:docId：软删除文档。 */
+  async deleteDocument(kbId: string, documentId: string): Promise<HttpResponse> {
+    try {
+      await this.service.deleteDocument(kbId, documentId)
+      return { status: 200, body: { ok: true, documentId, deleted: true }, contentType: 'application/json' }
+    } catch (error) {
+      return this.toHttp(error)
+    }
+  }
+
+  /** POST /api/knowledge-bases/:kbId/documents/:docId/restore：从回收站恢复。 */
+  async restoreDocument(kbId: string, documentId: string): Promise<HttpResponse> {
+    try {
+      await this.service.restoreDocument(kbId, documentId)
+      return { status: 200, body: { ok: true, documentId, restored: true }, contentType: 'application/json' }
+    } catch (error) {
+      return this.toHttp(error)
+    }
+  }
+
+  /** POST /api/knowledge-bases/:kbId/search：命中测试，只读关键词通道。 */
+  async search(kbId: string, body: KnowledgeSearchBody): Promise<HttpResponse> {
+    const query = typeof body.query === 'string' ? body.query.trim() : ''
+    if (!query) return this.invalidInput('检索词不能为空')
+    if (query.length > 500) return this.invalidInput('检索词不能超过 500 个字符')
+    const topK = body.topK === undefined ? 10 : body.topK
+    if (!Number.isInteger(topK) || topK < 1 || topK > 50) {
+      return this.invalidInput('topK 必须是 1-50 的整数')
+    }
+    try {
+      const result = await this.service.search(kbId, query, topK)
+      return { status: 200, body: { ok: true, ...result }, contentType: 'application/json' }
+    } catch (error) {
+      return this.toHttp(error)
+    }
+  }
+
   /** POST /api/knowledge-bases/:kbId/documents：登记文档元数据（内容不落盘、不解析）。 */
   async uploadDocument(kbId: string, body: UploadDocumentBody): Promise<HttpResponse> {
     const name = typeof body.name === 'string' ? body.name.trim() : ''
     if (!name) return this.invalidInput('文档名称不能为空')
+    if (name.length > 255) return this.invalidInput('文档名称不能超过 255 个字符')
     if (typeof body.sizeBytes !== 'number' || !Number.isFinite(body.sizeBytes) || body.sizeBytes < 0) {
       return this.invalidInput('文档大小不合法')
     }
@@ -106,7 +173,14 @@ export class KnowledgeController {
 
   /** POST /api/knowledge-bases/:kbId/index-versions：触发索引构建；构建端口未接入时诚实返回待接。 */
   async buildIndex(kbId: string, body: BuildIndexVersionBody): Promise<HttpResponse> {
-    const documentIds = Array.isArray(body.documentIds) ? body.documentIds : []
+    if (body.documentIds !== undefined && !Array.isArray(body.documentIds)) {
+      return this.invalidInput('documentIds 必须是数组')
+    }
+    const documentIds = body.documentIds ?? []
+    if (documentIds.length > 500) return this.invalidInput('单次最多重建 500 个文档')
+    if (!documentIds.every((id) => typeof id === 'string' && UUID_RE.test(id))) {
+      return this.invalidInput('documentIds 含非法文档 ID')
+    }
     try {
       const result = await this.service.buildIndex(kbId, documentIds)
       return { status: 202, body: { ok: true, ...result }, contentType: 'application/json' }
@@ -144,4 +218,12 @@ export class KnowledgeController {
       contentType: 'application/json'
     }
   }
+}
+
+/** 描述归一：空白折叠为 null（清空语义）；超长返回 false 由控制器映射 400。 */
+function normalizeDescription(value: string | null | undefined): string | null | false {
+  if (value === undefined || value === null) return null
+  const trimmed = value.trim()
+  if (trimmed.length > 500) return false
+  return trimmed === '' ? null : trimmed
 }

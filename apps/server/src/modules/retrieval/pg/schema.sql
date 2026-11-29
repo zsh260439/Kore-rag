@@ -19,10 +19,14 @@ CREATE SCHEMA IF NOT EXISTS kore;
 CREATE TABLE IF NOT EXISTS kore.knowledge_bases (
   id uuid PRIMARY KEY,
   name varchar(100) NOT NULL,
+  description varchar(500),
   status varchar(20) NOT NULL DEFAULT 'active',
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- 既有库补列：CREATE TABLE IF NOT EXISTS 不会修改已存在的表。
+ALTER TABLE kore.knowledge_bases ADD COLUMN IF NOT EXISTS description varchar(500);
 
 CREATE TABLE IF NOT EXISTS kore.knowledge_document_revisions (
   id uuid PRIMARY KEY,

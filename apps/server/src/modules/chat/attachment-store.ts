@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { API_ERROR } from '@kore/share-type'
 import type { AttachmentRecord, AttachmentUploadBody } from '@kore/share-type'
 import type { RuntimeStore } from './persistence/runtime-store.js'
@@ -15,7 +16,6 @@ export type AttachmentUploadResult =
  * 未接存储时为进程内存 fixture（storage='memory-fixture'），重启丢失。
  */
 export class AttachmentStore {
-  private sequence = 0
   private readonly memory: AttachmentRecord[] = []
 
   constructor(
@@ -40,9 +40,9 @@ export class AttachmentStore {
       return { ok: false, code: API_ERROR.invalidInput, message: '附件大小超过 50MB 上限' }
     }
 
-    this.sequence += 1
     const record: AttachmentRecord = {
-      id: this.idFactory ? this.idFactory() : `att-${this.sequence}`,
+      // 附件 id 是 PG 主键且写入为 upsert；进程内自增会在重启后覆盖旧记录。
+      id: this.idFactory ? this.idFactory() : `att-${randomUUID()}`,
       name,
       sizeBytes: input.sizeBytes,
       ext: extensionOf(name),

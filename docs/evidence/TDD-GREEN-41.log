@@ -1,0 +1,17 @@
+
+ RUN  v2.1.9 C:/Users/123/Desktop/Kore-Rag
+
+ ✓ apps/client/src/components/console/eval/eval-data.test.ts > EVAL-DATA-001 文档库真实映射 > 文档行保留真实名称/片段数，未索引状态映射为文案
+ ✓ apps/client/src/components/console/eval/eval-data.test.ts > EVAL-DATA-001 文档库真实映射 > 片段总数与已索引文档数来自真实字段，不做估算
+ ✓ apps/client/src/components/console/eval/eval-data.test.ts > EVAL-DATA-001 文档库真实映射 > 空文档列表不补假行
+ ✓ apps/client/src/components/console/eval/eval-data.test.ts > EVAL-DATA-002 索引版本真实映射 > 索引版本按创建时间倒序，当前项标记为最新一版
+ ✓ apps/client/src/components/console/eval/eval-data.test.ts > EVAL-DATA-002 索引版本真实映射 > 空索引版本列表返回空数组
+ ✓ apps/client/src/components/console/eval/eval-data.test.ts > EVAL-DATA-003 页头副标题由真实数据派生 > 文档库副标题给出真实篇数、分块数与当前索引
+ ✓ apps/client/src/components/console/eval/eval-data.test.ts > EVAL-DATA-003 页头副标题由真实数据派生 > 索引版本副标题给出当前索引、文档数与分块数
+ ✓ apps/client/src/components/console/eval/eval-data.test.ts > EVAL-DATA-003 页头副标题由真实数据派生 > 无索引版本时不伪造版本名，显示 —
+
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+   Start at  14:38:45
+   Duration  237ms (transform 28ms, setup 0ms, collect 27ms, tests 8ms, environment 0ms, prepare 57ms)
+

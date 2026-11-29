@@ -8,6 +8,8 @@ export interface IndexBuildOptions {
   /** 强制重嵌全部片段；默认仅补 embedding 为空的片段。 */
   force?: boolean
   batchSize?: number
+  /** 单文档重建：只补指定文档的片段；缺省或空数组表示整个 KB。 */
+  documentIds?: string[]
 }
 
 export interface IndexBuildResult {
@@ -53,6 +55,7 @@ export class KnowledgeIndexBuilder {
     const { pool, schema, port } = this.deps
     const force = options.force ?? false
     const batchSize = options.batchSize ?? DEFAULT_BATCH_SIZE
+    const documentIds = options.documentIds ?? []
 
     const dimension = await this.reconcileSchema()
 
@@ -60,8 +63,9 @@ export class KnowledgeIndexBuilder {
       `SELECT id, content FROM ${schema}.knowledge_chunks
         WHERE knowledge_base_id = $1 AND index_version_id = $2
           AND ($3 OR embedding IS NULL)
+          AND (cardinality($4::uuid[]) = 0 OR document_id = ANY($4::uuid[]))
         ORDER BY id`,
-      [options.kbId, options.indexVersionId, force]
+      [options.kbId, options.indexVersionId, force, documentIds]
     )
     const rows = pending.rows as Array<{ id: string; content: string }>
 

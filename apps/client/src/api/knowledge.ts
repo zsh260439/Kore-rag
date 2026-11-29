@@ -1,8 +1,14 @@
 import type {
+  BuildIndexVersionBody,
+  IndexBuildResult,
   KnowledgeBaseStats,
   KnowledgeBaseSummary,
   KnowledgeDocumentSummary,
+  KnowledgeSearchBody,
+  KnowledgeSearchResult,
+  KnowledgeTrashDocument,
 } from '@kore/share-type'
+import { resolveBaseUrl } from './chat-transport'
 import { getJson } from './http-get'
 
 export interface KnowledgeListResult {
@@ -27,6 +33,17 @@ export async function fetchKnowledgeBases(baseUrl?: string): Promise<KnowledgeLi
   }
 }
 
+/** GET /api/knowledge-bases/:kbId/stats：单库统计；端点不可达时返回 null。 */
+export async function fetchKbStats(
+  kbId: string,
+  baseUrl?: string,
+): Promise<KnowledgeBaseStats | null> {
+  return getJson<KnowledgeBaseStats>(
+    `/api/knowledge-bases/${encodeURIComponent(kbId)}/stats`,
+    baseUrl,
+  )
+}
+
 /** 并行拉取单 KB 统计（含索引版本）与文档列表，任一失败该侧为 null/空。 */
 export async function fetchKbDetail(kbId: string, baseUrl?: string): Promise<KbDetailResult> {
   const id = encodeURIComponent(kbId)
@@ -36,10 +53,185 @@ export async function fetchKbDetail(kbId: string, baseUrl?: string): Promise<KbD
   ])
 
   return {
-    ok: statsRaw !== null || docsRaw !== null,
+    ok: statsRaw !== null && docsRaw !== null,
     stats: statsRaw,
     documents: Array.isArray(docsRaw?.documents)
       ? (docsRaw.documents as KnowledgeDocumentSummary[])
       : [],
   }
+}
+
+/** 服务端错误体：HTTP 非 2xx 时由后端按统一错误契约返回。 */
+interface ApiErrorBody {
+  ok: false
+  status: number
+  code: string
+  message: string
+}
+
+/** 写操作结果：成功带响应体，失败保留服务端真实 code/message，供 UI 如实提示。 */
+export type KnowledgeWriteResult<T> =
+  | ({ ok: true } & T)
+  | ApiErrorBody
+
+async function writeJson<T>(
+  path: string,
+  method: 'POST' | 'PATCH' | 'DELETE',
+  body: object | undefined,
+  baseUrl?: string,
+): Promise<KnowledgeWriteResult<T>> {
+  let response: Response
+  try {
+    response = await fetch(`${resolveBaseUrl(baseUrl)}${path}`, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+  } catch {
+    return { ok: false, status: 0, code: 'NETWORK_ERROR', message: '网络异常，操作未提交' }
+  }
+
+  // HTTP 响应是外部不可信边界：此处一次性归一化错误体，内部不再重复判空。
+  let raw: { ok?: boolean; code?: string; message?: string } & T
+  try {
+    raw = (await response.json()) as { ok?: boolean; code?: string; message?: string } & T
+  } catch {
+    return {
+      ok: false,
+      status: response.status,
+      code: 'PROVIDER_ERROR',
+      message: '服务端响应不是合法 JSON',
+    }
+  }
+
+  if (response.ok && raw.ok === true) return raw as { ok: true } & T
+  return {
+    ok: false,
+    status: response.status,
+    code: raw.code ?? 'PROVIDER_ERROR',
+    message: raw.message ?? '服务端未返回原因',
+  }
+}
+
+/** POST /api/knowledge-bases：创建 KB，名称与描述在入口去空白后提交。 */
+export function createKnowledgeBase(
+  name: string,
+  description?: string,
+  baseUrl?: string,
+): Promise<KnowledgeWriteResult<{ knowledgeBase: KnowledgeBaseSummary }>> {
+  const body: { name: string; description?: string } = { name: name.trim() }
+  const trimmed = description?.trim()
+  if (trimmed) body.description = trimmed
+  return writeJson('/api/knowledge-bases', 'POST', body, baseUrl)
+}
+
+/** PATCH /api/knowledge-bases/:kbId：改名 / 改描述，可只提交其中一项。 */
+export function updateKnowledgeBase(
+  kbId: string,
+  patch: { name?: string; description?: string | null },
+  baseUrl?: string,
+): Promise<KnowledgeWriteResult<{ knowledgeBase: KnowledgeBaseSummary }>> {
+  return writeJson(
+    `/api/knowledge-bases/${encodeURIComponent(kbId)}`,
+    'PATCH',
+    {
+      ...(patch.name === undefined ? {} : { name: patch.name.trim() }),
+      ...(patch.description === undefined ? {} : { description: patch.description?.trim() ?? null }),
+    },
+    baseUrl,
+  )
+}
+
+/** GET /api/knowledge-bases/:kbId/trash：回收站列表；不可达时返回空数组。 */
+export async function fetchKbTrash(
+  kbId: string,
+  baseUrl?: string,
+): Promise<{ ok: boolean; documents: KnowledgeTrashDocument[] }> {
+  const raw = await getJson<{ documents?: unknown }>(
+    `/api/knowledge-bases/${encodeURIComponent(kbId)}/trash`,
+    baseUrl,
+  )
+  return {
+    ok: raw !== null,
+    documents: Array.isArray(raw?.documents) ? (raw.documents as KnowledgeTrashDocument[]) : [],
+  }
+}
+
+/** DELETE /api/knowledge-bases/:kbId/documents/:docId：软删除文档。 */
+export function deleteDocument(
+  kbId: string,
+  documentId: string,
+  baseUrl?: string,
+): Promise<KnowledgeWriteResult<{ documentId: string; deleted: boolean }>> {
+  return writeJson(
+    `/api/knowledge-bases/${encodeURIComponent(kbId)}/documents/${encodeURIComponent(documentId)}`,
+    'DELETE',
+    undefined,
+    baseUrl,
+  )
+}
+
+/** POST /api/knowledge-bases/:kbId/documents/:docId/restore：从回收站恢复。 */
+export function restoreDocument(
+  kbId: string,
+  documentId: string,
+  baseUrl?: string,
+): Promise<KnowledgeWriteResult<{ documentId: string; restored: boolean }>> {
+  return writeJson(
+    `/api/knowledge-bases/${encodeURIComponent(kbId)}/documents/${encodeURIComponent(documentId)}/restore`,
+    'POST',
+    {},
+    baseUrl,
+  )
+}
+
+/** POST /api/knowledge-bases/:kbId/search：命中测试，只读关键词通道。 */
+export async function searchKb(
+  kbId: string,
+  body: KnowledgeSearchBody,
+  baseUrl?: string,
+): Promise<KnowledgeWriteResult<KnowledgeSearchResult>> {
+  return writeJson<KnowledgeSearchResult>(
+    `/api/knowledge-bases/${encodeURIComponent(kbId)}/search`,
+    'POST',
+    { query: body.query.trim(), topK: body.topK },
+    baseUrl,
+  )
+}
+
+/** DELETE /api/knowledge-bases/:kbId：软删除 KB。 */
+export function deleteKnowledgeBase(
+  kbId: string,
+  baseUrl?: string,
+): Promise<KnowledgeWriteResult<{ kbId: string; deleted: boolean }>> {
+  return writeJson(`/api/knowledge-bases/${encodeURIComponent(kbId)}`, 'DELETE', undefined, baseUrl)
+}
+
+/** POST /api/knowledge-bases/:kbId/documents：本期只登记元数据，内容不落盘、不解析。 */
+export function registerDocument(
+  kbId: string,
+  name: string,
+  sizeBytes: number,
+  baseUrl?: string,
+): Promise<KnowledgeWriteResult<{ document: KnowledgeDocumentSummary }>> {
+  return writeJson(
+    `/api/knowledge-bases/${encodeURIComponent(kbId)}/documents`,
+    'POST',
+    { name: name.trim(), sizeBytes },
+    baseUrl,
+  )
+}
+
+/** POST /api/knowledge-bases/:kbId/index-versions：触发构建；未接入时如实返回 501。 */
+export function buildKbIndex(
+  kbId: string,
+  body: BuildIndexVersionBody = {},
+  baseUrl?: string,
+): Promise<KnowledgeWriteResult<IndexBuildResult>> {
+  return writeJson(
+    `/api/knowledge-bases/${encodeURIComponent(kbId)}/index-versions`,
+    'POST',
+    body,
+    baseUrl,
+  )
 }

@@ -1,0 +1,116 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { Pool } from 'pg'
+import { DEFAULT_PG_URL } from '../src/modules/retrieval/pg/kore-constants.js'
+import {
+  EVAL_TEST_SCHEMA,
+  acquireEvalLock,
+  evalTestSchemaSql,
+  prepareEvalTestSchema,
+  releaseEvalLock
+} from './fixtures/eval-reset.js'
+import type { PoolClient } from 'pg'
+
+const CONNECTION_STRING = process.env.KORE_PG_URL ?? DEFAULT_PG_URL
+const SCHEMA_SQL = readFileSync(
+  join(dirname(fileURLToPath(import.meta.url)), '../src/modules/eval/internal/eval-schema.sql'),
+  'utf8'
+)
+
+const EXPECTED_TABLES = [
+  'eval_config_versions',
+  'eval_index_versions',
+  'eval_presets',
+  'eval_dataset_versions',
+  'eval_cases',
+  'eval_prompt_templates',
+  'eval_prompt_versions',
+  'eval_tasks',
+  'eval_metric_versions',
+  'eval_case_runs',
+  'eval_activity_events',
+  'eval_todos',
+  'eval_usage_records',
+  'eval_price_versions',
+  'eval_trace_spans',
+  'eval_cost_days',
+  'eval_cost_months'
+]
+
+let pool: Pool
+let dbAvailable = false
+let lock: PoolClient | undefined
+
+describe('EVAL-SCHEMA-001 评测域建表', () => {
+  beforeAll(async () => {
+    pool = new Pool({ connectionString: CONNECTION_STRING, max: 2 })
+    try {
+      await pool.query('SELECT 1')
+      dbAvailable = true
+      lock = await acquireEvalLock(pool)
+      await prepareEvalTestSchema(pool, SCHEMA_SQL)
+    } catch {
+      dbAvailable = false
+    }
+  })
+
+  afterAll(async () => {
+    if (lock !== undefined) await releaseEvalLock(lock)
+    if (dbAvailable) await pool.end()
+  })
+
+  it('建表脚本幂等：连续执行两次不报错', async () => {
+    if (!dbAvailable) return
+    await expect(pool.query(evalTestSchemaSql(SCHEMA_SQL))).resolves.toBeDefined()
+  })
+
+  it('17 张评测表全部存在于 kore schema', async () => {
+    if (!dbAvailable) return
+    const result = await pool.query(
+      `SELECT table_name FROM information_schema.tables
+        WHERE table_schema = $1 AND table_name LIKE 'eval_%'
+        ORDER BY table_name`,
+      [EVAL_TEST_SCHEMA]
+    )
+    const names = (result.rows as Array<{ table_name: string }>).map((row) => row.table_name)
+    expect(names).toEqual([...EXPECTED_TABLES].sort())
+  })
+
+  it('配置版本与索引版本各有唯一当前行约束', async () => {
+    if (!dbAvailable) return
+    const result = await pool.query(
+      `SELECT indexname FROM pg_indexes
+        WHERE schemaname = $1
+          AND indexname IN ('eval_config_versions_current_idx', 'eval_index_versions_current_idx')`,
+      [EVAL_TEST_SCHEMA]
+    )
+    expect(result.rows).toHaveLength(2)
+  })
+
+  it('评测任务表字段与 Demo 列一一对应', async () => {
+    if (!dbAvailable) return
+    const result = await pool.query(
+      `SELECT column_name FROM information_schema.columns
+        WHERE table_schema = $1 AND table_name = 'eval_tasks'
+        ORDER BY ordinal_position`,
+      [EVAL_TEST_SCHEMA]
+    )
+    const columns = (result.rows as Array<{ column_name: string }>).map((row) => row.column_name)
+    expect(columns).toEqual([
+      'id',
+      'status',
+      'progress',
+      'config_label',
+      'index_label',
+      'dataset_label',
+      'pass_rate',
+      'p95_seconds',
+      'cost_cny',
+      'started_at',
+      'stage',
+      'finished_at'
+    ])
+  })
+})

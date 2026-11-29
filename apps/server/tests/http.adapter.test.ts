@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Server } from 'node:http'
+import { request } from 'node:http'
+import { connect } from 'node:net'
 import { createChatModule } from '../src/modules/chat/chat.module.js'
 import { createHttpServer } from '../src/bootstrap/http.adapter.js'
 import { createGenerator } from './fixtures/generator.js'
@@ -170,5 +172,178 @@ describe('T-12 HTTP 适配器往返：会话历史、run 列表与附件上传',
     })
     expect(tooLarge.status).toBe(400)
     expect(tooLarge.body.code).toBe('INVALID_INPUT')
+  })
+})
+
+describe('HTTP-BOUNDARY-001 CORS 与请求体上限', () => {
+  let server: Server
+  let baseUrl: string
+
+  beforeAll(() => {
+    const module = createChatModule({
+      corpus: CORPUS,
+      generator: createGenerator(['ok'])
+    })
+    server = createHttpServer(module.controller)
+    server.listen(0)
+    const address = server.address()
+    if (address === null || typeof address === 'string') throw new Error('测试端口未分配')
+    baseUrl = `http://127.0.0.1:${address.port}`
+  })
+
+  afterAll(() => {
+    server.close()
+  })
+
+  it('CORS 只回显白名单 Origin，陌生 Origin 不下发允许头', async () => {
+    const allowed = await fetch(`${baseUrl}/api/runs`, {
+      headers: { Origin: 'http://localhost:5173' }
+    })
+    expect(allowed.headers.get('access-control-allow-origin')).toBe('http://localhost:5173')
+    expect(allowed.headers.get('vary')).toContain('Origin')
+
+    const denied = await fetch(`${baseUrl}/api/runs`, {
+      headers: { Origin: 'http://evil.example' }
+    })
+    expect(denied.headers.get('access-control-allow-origin')).toBeNull()
+  })
+
+  it('Content-Length 超过 1MB 直接 413 PAYLOAD_TOO_LARGE', async () => {
+    const result = await new Promise<{ status: number; body: string }>((resolve, reject) => {
+      const req = request(
+        `${baseUrl}/api/conversations/conv-limit/messages`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Content-Length': String(1024 * 1024 + 1)
+          }
+        },
+        (res) => {
+          let text = ''
+          res.setEncoding('utf8')
+          res.on('data', (chunk) => {
+            text += chunk
+          })
+          res.on('end', () => resolve({ status: res.statusCode ?? 0, body: text }))
+        }
+      )
+      req.on('error', reject)
+      req.end()
+    })
+
+    expect(result.status).toBe(413)
+    expect(JSON.parse(result.body).code).toBe('PAYLOAD_TOO_LARGE')
+  })
+
+  it('写接口拒绝非 JSON Content-Type，阻断跨站简单请求绕过预检', async () => {
+    const before = await fetch(`${baseUrl}/api/runs`)
+    const beforeCount = ((await before.json()) as { runs: unknown[] }).runs.length
+
+    const res = await fetch(`${baseUrl}/api/conversations/conv-csrf/messages`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({
+        clientMessageId: 'msg-csrf',
+        query: '跨站伪造',
+        kbIds: ['kb-1'],
+        documentIds: [],
+        attachments: [],
+        clientConfigVersion: 1
+      })
+    })
+
+    expect(res.status).toBe(415)
+    expect(((await res.json()) as { code: string }).code).toBe('UNSUPPORTED_MEDIA_TYPE')
+
+    const after = await fetch(`${baseUrl}/api/runs`)
+    expect(((await after.json()) as { runs: unknown[] }).runs.length).toBe(beforeCount)
+  })
+
+  it('跨站 DELETE 是简单请求，也必须被 Origin 校验拦下', async () => {
+    const res = await fetch(`${baseUrl}/api/knowledge/bases/kb-1`, {
+      method: 'DELETE',
+      headers: { Origin: 'http://evil.example' }
+    })
+
+    expect(res.status).toBe(403)
+  })
+
+  it('跨站 PATCH 同样被拦下，白名单 Origin 放行', async () => {
+    const denied = await fetch(`${baseUrl}/api/knowledge/bases/kb-1`, {
+      method: 'PATCH',
+      headers: { Origin: 'http://evil.example', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'x' })
+    })
+    expect(denied.status).toBe(403)
+
+    const allowed = await fetch(`${baseUrl}/api/knowledge/bases/kb-1`, {
+      method: 'PATCH',
+      headers: { Origin: 'http://localhost:5173', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'x' })
+    })
+    expect(allowed.status).not.toBe(403)
+  })
+
+  it('Host 不是 localhost/127.0.0.1 时拒绝，阻断 DNS rebinding', async () => {
+    const result = await new Promise<{ status: number; body: string }>((resolve, reject) => {
+      const req = request(
+        `${baseUrl}/api/runs`,
+        { method: 'GET', headers: { Host: 'evil.example:3101' }, agent: false },
+        (res) => {
+          let text = ''
+          res.setEncoding('utf8')
+          res.on('data', (chunk) => {
+            text += chunk
+          })
+          res.on('end', () => resolve({ status: res.statusCode ?? 0, body: text }))
+        }
+      )
+      req.on('error', reject)
+      req.end()
+    })
+
+    expect(result.status).toBe(421)
+    expect(JSON.parse(result.body).code).toBe('INVALID_INPUT')
+  })
+
+  it('IPv6 回环 Host 放行，且带端口时仍能正确识别', async () => {
+    const hostOf = (header: string) =>
+      new Promise<number>((resolve, reject) => {
+        const req = request(
+          `${baseUrl}/api/runs`,
+          { method: 'GET', headers: { Host: header }, agent: false },
+          (res) => {
+            res.resume()
+            res.on('end', () => resolve(res.statusCode ?? 0))
+          }
+        )
+        req.on('error', reject)
+        req.end()
+      })
+
+    expect(await hostOf('[::1]:3101')).toBe(200)
+    expect(await hostOf('[::1]')).toBe(200)
+    expect(await hostOf('localhost.evil.example:3101')).toBe(421)
+  })
+
+  it('非法请求目标返回 400，进程不被未捕获 rejection 打崩', async () => {
+    // 用裸 socket 发绝对形式目标：node:http 客户端会自己拒掉非法 URL，只有服务端能验到。
+    const status = await new Promise<number>((resolve, reject) => {
+      const socket = connect(Number(new URL(baseUrl).port), '127.0.0.1', () => {
+        socket.write('GET http://[bad HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n')
+      })
+      let text = ''
+      socket.setEncoding('utf8')
+      socket.on('data', (chunk) => {
+        text += chunk
+      })
+      socket.on('end', () => resolve(Number(text.split(' ')[1] ?? 0)))
+      socket.on('error', reject)
+    })
+
+    expect(status).toBe(400)
+    // 进程仍存活：后续请求照常响应。
+    expect((await fetch(`${baseUrl}/api/runs`)).status).toBe(200)
   })
 })

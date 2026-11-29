@@ -1,11 +1,15 @@
 import { randomUUID } from 'node:crypto'
 import type { Pool } from 'pg'
+import type { RetrievalPort } from '../retrieval/retrieval.types.js'
 import type {
   ConsoleStats,
   IndexVersionSummary,
+  IndexBuildResult,
   KnowledgeBaseSummary,
   KnowledgeBaseStats,
-  KnowledgeDocumentSummary
+  KnowledgeDocumentSummary,
+  KnowledgeSearchResult,
+  KnowledgeTrashDocument
 } from '@kore/share-type'
 
 /** KB / 文档不存在；控制器映射 404 NOT_FOUND。 */
@@ -24,14 +28,6 @@ export class IndexBuilderPendingError extends Error {
   }
 }
 
-export interface IndexBuildResult {
-  indexVersionId: string
-  label: string
-  documentCount: number
-  chunkCount: number
-  status: 'ready' | 'failed'
-}
-
 /** 索引构建端口：由检索分区（A）暴露的公开构建 / 嵌入 API 接线；未注入时端点诚实返回待接。 */
 export interface IndexBuilderPort {
   buildIndex(kbId: string, documentIds: string[]): Promise<IndexBuildResult>
@@ -41,6 +37,8 @@ export interface KnowledgeServiceDeps {
   pool: Pool
   schema: string
   builder?: IndexBuilderPort
+  /** 命中测试复用检索分区的关键词通道；未注入时端点诚实返回待接。 */
+  retrieval?: RetrievalPort
 }
 
 interface StatusBucket {
@@ -75,7 +73,7 @@ export class KnowledgeService {
 
   async listKnowledgeBases(): Promise<KnowledgeBaseSummary[]> {
     const result = await this.deps.pool.query(
-      `SELECT id, name, status, created_at, updated_at
+      `SELECT id, name, description, status, created_at, updated_at
          FROM ${this.kbTable}
         WHERE status <> 'deleted'
         ORDER BY created_at`
@@ -83,22 +81,29 @@ export class KnowledgeService {
     return (result.rows as Array<Record<string, unknown>>).map(mapKbSummary)
   }
 
-  async createKnowledgeBase(name: string): Promise<KnowledgeBaseSummary> {
+  async createKnowledgeBase(name: string, description: string | null): Promise<KnowledgeBaseSummary> {
     const id = randomUUID()
     const result = await this.deps.pool.query(
-      `INSERT INTO ${this.kbTable} (id, name, status) VALUES ($1, $2, 'active')
-       RETURNING id, name, status, created_at, updated_at`,
-      [id, name]
+      `INSERT INTO ${this.kbTable} (id, name, description, status) VALUES ($1, $2, $3, 'active')
+       RETURNING id, name, description, status, created_at, updated_at`,
+      [id, name, description]
     )
     return mapKbSummary(result.rows[0] as Record<string, unknown>)
   }
 
-  async renameKnowledgeBase(kbId: string, name: string): Promise<KnowledgeBaseSummary> {
+  async updateKnowledgeBase(
+    kbId: string,
+    patch: { name?: string; description?: string | null }
+  ): Promise<KnowledgeBaseSummary> {
     await this.assertKbExists(kbId)
     const result = await this.deps.pool.query(
-      `UPDATE ${this.kbTable} SET name = $2, updated_at = now() WHERE id = $1
-       RETURNING id, name, status, created_at, updated_at`,
-      [kbId, name]
+      `UPDATE ${this.kbTable}
+          SET name = COALESCE($2, name),
+              description = CASE WHEN $4::boolean THEN $3 ELSE description END,
+              updated_at = now()
+        WHERE id = $1
+       RETURNING id, name, description, status, created_at, updated_at`,
+      [kbId, patch.name ?? null, patch.description ?? null, 'description' in patch]
     )
     return mapKbSummary(result.rows[0] as Record<string, unknown>)
   }
@@ -124,6 +129,90 @@ export class KnowledgeService {
     return (result.rows as Array<Record<string, unknown>>).map(mapDocSummary)
   }
 
+  /** 回收站：软删除的文档，按删除时间倒序。 */
+  async listTrash(kbId: string): Promise<KnowledgeTrashDocument[]> {
+    await this.assertKbExists(kbId)
+    const result = await this.deps.pool.query(
+      `SELECT d.id, d.knowledge_base_id, d.name, d.ext, d.status, d.deleted_at,
+              (SELECT count(*)::int FROM ${this.chunkTable} c WHERE c.document_id = d.id) AS chunk_count
+         FROM ${this.docTable} d
+        WHERE d.knowledge_base_id = $1 AND d.deleted_at IS NOT NULL
+        ORDER BY d.deleted_at DESC`,
+      [kbId]
+    )
+    return (result.rows as Array<Record<string, unknown>>).map((row) => ({
+      id: String(row.id),
+      knowledgeBaseId: String(row.knowledge_base_id),
+      name: String(row.name),
+      ext: (row.ext as string | null) ?? null,
+      status: String(row.status),
+      chunkCount: Number(row.chunk_count ?? 0),
+      deletedAt: iso(row.deleted_at)
+    }))
+  }
+
+  /** 软删除文档：只置 deleted_at，保留 chunk 与 revision 以便恢复。 */
+  async deleteDocument(kbId: string, documentId: string): Promise<void> {
+    await this.assertKbExists(kbId)
+    const result = await this.deps.pool.query(
+      `UPDATE ${this.docTable}
+          SET deleted_at = now(), updated_at = now()
+        WHERE id = $1 AND knowledge_base_id = $2 AND deleted_at IS NULL
+        RETURNING id`,
+      [documentId, kbId]
+    )
+    if (result.rows.length === 0) throw new KnowledgeNotFoundError('文档不存在或已删除')
+  }
+
+  /** 恢复文档：清空 deleted_at。 */
+  async restoreDocument(kbId: string, documentId: string): Promise<void> {
+    await this.assertKbExists(kbId)
+    const result = await this.deps.pool.query(
+      `UPDATE ${this.docTable}
+          SET deleted_at = NULL, updated_at = now()
+        WHERE id = $1 AND knowledge_base_id = $2 AND deleted_at IS NOT NULL
+        RETURNING id`,
+      [documentId, kbId]
+    )
+    if (result.rows.length === 0) throw new KnowledgeNotFoundError('回收站中不存在该文档')
+  }
+
+  /**
+   * 命中测试：只跑关键词通道，限定该 KB 最近索引版本与未删除文档。
+   * 不写库、不改状态；无索引版本时返回空命中，不伪造分数。
+   */
+  async search(kbId: string, query: string, topK: number): Promise<KnowledgeSearchResult> {
+    await this.assertKbExists(kbId)
+    if (this.deps.retrieval === undefined) throw new IndexBuilderPendingError('检索端口未接入')
+    const ivResult = await this.deps.pool.query(
+      `SELECT id FROM ${this.ivTable}
+        WHERE knowledge_base_id = $1 ORDER BY created_at DESC LIMIT 1`,
+      [kbId]
+    )
+    if (ivResult.rows.length === 0) return { query, hits: [] }
+    const indexVersionId = String((ivResult.rows[0] as Record<string, unknown>).id)
+
+    const rows = await this.deps.retrieval.bm25({
+      query,
+      kbIds: [kbId],
+      documentIds: [],
+      indexVersions: [indexVersionId],
+      limit: topK
+    })
+    return {
+      query,
+      hits: rows.map((row) => ({
+        chunkId: row.chunkId,
+        documentId: row.documentId,
+        documentName: row.documentName,
+        section: row.section,
+        page: row.page,
+        content: row.content,
+        bm25Score: row.bm25Score ?? 0
+      }))
+    }
+  }
+
   async uploadDocument(kbId: string, name: string): Promise<KnowledgeDocumentSummary> {
     await this.assertKbExists(kbId)
     const id = randomUUID()
@@ -139,12 +228,14 @@ export class KnowledgeService {
   }
 
   async consoleStats(): Promise<ConsoleStats> {
+    // 已软删 KB 的数据不再计入总览，否则删库后总数不降，和列表口径打架。
+    const liveKb = `knowledge_base_id IN (SELECT id FROM ${this.kbTable} WHERE status <> 'deleted')`
     const [kb, docs, chunks, iv, buckets] = await Promise.all([
       this.countRow(this.kbTable, "status <> 'deleted'"),
-      this.countRow(this.docTable, 'deleted_at IS NULL'),
-      this.countRow(this.chunkTable, '1=1'),
-      this.countRow(this.ivTable, '1=1'),
-      this.statusBuckets(this.docTable, 'deleted_at IS NULL')
+      this.countRow(this.docTable, `deleted_at IS NULL AND ${liveKb}`),
+      this.countRow(this.chunkTable, liveKb),
+      this.countRow(this.ivTable, liveKb),
+      this.statusBuckets(this.docTable, `deleted_at IS NULL AND ${liveKb}`)
     ])
     return {
       knowledgeBaseCount: kb,
@@ -161,10 +252,16 @@ export class KnowledgeService {
     const [documents, deleted, chunks, indexVersions] = await Promise.all([
       this.countRow(this.docTable, 'knowledge_base_id = $1 AND deleted_at IS NULL', [kbId]),
       this.countRow(this.docTable, 'knowledge_base_id = $1 AND deleted_at IS NOT NULL', [kbId]),
-      this.countRow(this.chunkTable, 'knowledge_base_id = $1', [kbId]),
+      this.countRow(
+        this.chunkTable,
+        `knowledge_base_id = $1 AND document_id IN (
+           SELECT id FROM ${this.docTable} WHERE knowledge_base_id = $1 AND deleted_at IS NULL)`,
+        [kbId]
+      ),
       this.listIndexVersions(kbId)
     ])
-    const buckets = await this.statusBuckets(this.docTable, 'knowledge_base_id = $1', [kbId])
+    // 状态桶只统计未删除文档，否则软删除文档会把「就绪」计数虚高。
+    const buckets = await this.statusBuckets(this.docTable, 'knowledge_base_id = $1 AND deleted_at IS NULL', [kbId])
     return {
       kbId,
       documentCount: documents,
@@ -235,6 +332,7 @@ function mapKbSummary(row: Record<string, unknown>): KnowledgeBaseSummary {
   return {
     id: String(row.id),
     name: String(row.name),
+    description: (row.description as string | null) ?? null,
     status: String(row.status),
     createdAt: iso(row.created_at),
     updatedAt: iso(row.updated_at)

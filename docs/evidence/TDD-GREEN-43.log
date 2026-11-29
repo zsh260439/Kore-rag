@@ -1,0 +1,33 @@
+
+ RUN  v2.1.9 C:/Users/123/Desktop/Kore-Rag
+
+ ✓ apps/server/tests/knowledge.a-index-builder.test.ts > AINDEX-001 单文档重建透传 documentIds > documentIds 同时传给构建器与计数 SQL，避免统计串到全库
+ ✓ apps/server/tests/knowledge.a-index-builder.test.ts > AINDEX-001 单文档重建透传 documentIds > 全库重建传空数组，计数不带文档过滤
+ ✓ apps/server/tests/knowledge.a-index-builder.test.ts > AINDEX-002 缺口诚实返回 > 文档尚无片段时抛待接，不伪造构建成功
+ ✓ apps/server/tests/knowledge.a-index-builder.test.ts > AINDEX-002 缺口诚实返回 > KB 无索引版本时抛待接
+ ✓ apps/server/tests/index-builder.test.ts > A 分区索引构建器 > embedCorpus 透传 embedding 端口；null 端口返回 null，不编造向量
+ ✓ apps/server/tests/index-builder.test.ts > A 分区索引构建器 > null provider：只统计待嵌片段，不写向量、不触发维度重建
+ ✓ apps/server/tests/index-builder.test.ts > A 分区索引构建器 > 真实端口：按批次嵌入并逐条回填向量，统计 embedded/skipped/batches
+ ✓ apps/server/tests/index-builder.test.ts > A 分区索引构建器 > embedMany 返回 null 时中止回填，已嵌入批次如实统计
+ ✓ apps/server/tests/index-builder.test.ts > A 分区索引构建器 > 单文档重建：documentIds 进 SQL 参数，缺失时按全库处理
+ ✓ apps/server/tests/knowledge.controller.test.ts > KNOWLEDGE-INPUT-001 知识库 / 文档名称长度边界 > 知识库名超过 100 字符返回 400，不进入写库
+ ✓ apps/server/tests/knowledge.controller.test.ts > KNOWLEDGE-INPUT-001 知识库 / 文档名称长度边界 > 知识库描述超过 500 字符返回 400
+ ✓ apps/server/tests/knowledge.controller.test.ts > KNOWLEDGE-INPUT-001 知识库 / 文档名称长度边界 > 空白描述归一为 null 后交给 service
+ ✓ apps/server/tests/knowledge.controller.test.ts > KNOWLEDGE-INPUT-001 知识库 / 文档名称长度边界 > PATCH 空对象返回 400，不调用 service
+ ✓ apps/server/tests/knowledge.controller.test.ts > KNOWLEDGE-INPUT-001 知识库 / 文档名称长度边界 > 文档名超过 255 字符返回 400
+ ✓ apps/server/tests/knowledge.console.integration.test.ts > Console 知识库端点（真实 kore 表计数） > 数据库必须可用：集成断言不得静默跳过
+ ✓ apps/server/tests/knowledge.console.integration.test.ts > Console 知识库端点（真实 kore 表计数） > GET /api/console/stats：聚合计数与直连 SQL 一致，空桶为 0
+ ✓ apps/server/tests/knowledge.console.integration.test.ts > Console 知识库端点（真实 kore 表计数） > KB CRUD + 文档列表 / 上传：种子 KB 往返真实落库，空库计数为 0
+ ✓ apps/server/tests/knowledge.console.integration.test.ts > Console 知识库端点（真实 kore 表计数） > 未知 KB 返回 404 NOT_FOUND；既有 KB 未接构建端口返回 501 INDEX_BUILD_PENDING
+ ✓ apps/server/tests/knowledge.console.integration.test.ts > Console 知识库端点（真实 kore 表计数） > 文档软删除 / 回收站 / 恢复，以及命中测试复用检索端口
+ ✓ apps/server/tests/knowledge.console.integration.test.ts > Console 知识库端点（真实 kore 表计数） > 命中测试参数边界：空检索词 / 越界 topK 返回 400
+ ✓ apps/server/tests/knowledge.console.integration.test.ts > Console 知识库端点（真实 kore 表计数） > 检索端口未注入时命中测试返回 501 INDEX_BUILD_PENDING，不伪造空命中
+ ✓ apps/server/tests/knowledge.routes.test.ts > KNOWLEDGE-ROUTE-001 新增端点路由 > PATCH 单 KB 走 updateKb，不是已删除的 renameKb
+ ✓ apps/server/tests/knowledge.routes.test.ts > KNOWLEDGE-ROUTE-001 新增端点路由 > GET trash / DELETE document / POST restore 各自命中，不互相吞路由
+ ✓ apps/server/tests/knowledge.routes.test.ts > KNOWLEDGE-ROUTE-001 新增端点路由 > POST search 透传请求体
+
+ Test Files  5 passed (5)
+      Tests  24 passed (24)
+   Start at  16:37:45
+   Duration  763ms (transform 542ms, setup 0ms, collect 842ms, tests 215ms, environment 2ms, prepare 450ms)
+

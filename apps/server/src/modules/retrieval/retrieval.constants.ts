@@ -19,7 +19,8 @@ export const DEFAULT_RETRIEVAL_CONFIG: RetrievalConfig = {
   maxCandidateLimit: HARD_LIMITS.maxCandidateLimit,
   lowScoreThreshold: null,
   ceEnabled: false,
-  targetChars: 1200
+  targetChars: 1200,
+  queryAnalysisEnabled: true
 }
 
 /** 排序权重只允许 [0,1]；非法配置在发布/启动时拒绝，不在执行期静默修正。 */

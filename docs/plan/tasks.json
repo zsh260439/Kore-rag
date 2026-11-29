@@ -956,12 +956,27 @@
       "title": "会话分组与相对时间展示",
       "stage": "P4",
       "gate": "G-RAG-UI",
-      "ruleRefs": ["05 §8.5", "PRD §7.3"],
-      "testIds": ["SIDEBAR-008"],
-      "dependsOn": ["T-21"],
-      "verify": [{ "label": "test", "command": "node node_modules/vitest/vitest.mjs run --reporter=dot" }],
+      "ruleRefs": [
+        "05 §8.5",
+        "PRD §7.3"
+      ],
+      "testIds": [
+        "SIDEBAR-008"
+      ],
+      "dependsOn": [
+        "T-21"
+      ],
+      "verify": [
+        {
+          "label": "test",
+          "command": "node node_modules/vitest/vitest.mjs run --reporter=dot"
+        }
+      ],
       "status": "done",
-      "evidence": ["docs/evidence/TDD-RED-16.log", "docs/evidence/TDD-GREEN-29.log"],
+      "evidence": [
+        "docs/evidence/TDD-RED-16.log",
+        "docs/evidence/TDD-GREEN-29.log"
+      ],
       "blockedBy": null,
       "note": "时间戳派生今天/昨天/更早与相对时间；缺失 null/— 不搬假日期；发送后 touchActive 打点"
     },
@@ -970,12 +985,27 @@
       "title": "消息流自动滚动与锚定",
       "stage": "P4",
       "gate": "G-RAG-UI",
-      "ruleRefs": ["05 §4", "PRD §7.2"],
-      "testIds": ["SCROLL-001"],
-      "dependsOn": ["T-18"],
-      "verify": [{ "label": "test", "command": "node node_modules/vitest/vitest.mjs run --reporter=dot" }],
+      "ruleRefs": [
+        "05 §4",
+        "PRD §7.2"
+      ],
+      "testIds": [
+        "SCROLL-001"
+      ],
+      "dependsOn": [
+        "T-18"
+      ],
+      "verify": [
+        {
+          "label": "test",
+          "command": "node node_modules/vitest/vitest.mjs run --reporter=dot"
+        }
+      ],
       "status": "done",
-      "evidence": ["docs/evidence/TDD-RED-17.log", "docs/evidence/TDD-GREEN-30.log"],
+      "evidence": [
+        "docs/evidence/TDD-RED-17.log",
+        "docs/evidence/TDD-GREEN-30.log"
+      ],
       "blockedBy": null,
       "note": "useScrollFollow 默认跟随、上滑>2px 脱离、48px 回底恢复、流式贴底；回底按钮视觉归 T-11"
     },
@@ -984,12 +1014,29 @@
       "title": "欢迎屏推荐问题与输入区联动",
       "stage": "P4",
       "gate": "G-RAG-UI",
-      "ruleRefs": ["05 §3.1", "PRD §7.2"],
-      "testIds": ["SUGGEST-001"],
-      "dependsOn": ["T-20", "T-27", "T-28"],
-      "verify": [{ "label": "test", "command": "node node_modules/vitest/vitest.mjs run --reporter=dot" }],
+      "ruleRefs": [
+        "05 §3.1",
+        "PRD §7.2"
+      ],
+      "testIds": [
+        "SUGGEST-001"
+      ],
+      "dependsOn": [
+        "T-20",
+        "T-27",
+        "T-28"
+      ],
+      "verify": [
+        {
+          "label": "test",
+          "command": "node node_modules/vitest/vitest.mjs run --reporter=dot"
+        }
+      ],
       "status": "done",
-      "evidence": ["docs/evidence/TDD-RED-18.log", "docs/evidence/TDD-GREEN-31.log"],
+      "evidence": [
+        "docs/evidence/TDD-RED-18.log",
+        "docs/evidence/TDD-GREEN-31.log"
+      ],
       "blockedBy": null,
       "note": "useSuggestionPick 只填草稿+聚焦，测试守卫零发送；Demo 点击即发送口径待按 PRD 1:1 恢复（Main 裁决）"
     },
@@ -998,14 +1045,399 @@
       "title": "useThread 接真实后端 run 流",
       "stage": "P4",
       "gate": "G-RAG-UI",
-      "ruleRefs": ["SPEC §8", "02 §8"],
-      "testIds": ["TRANSPORT-001"],
-      "dependsOn": ["T-13"],
-      "verify": [{ "label": "test", "command": "node node_modules/vitest/vitest.mjs run --reporter=dot" }],
+      "ruleRefs": [
+        "SPEC §8",
+        "02 §8"
+      ],
+      "testIds": [
+        "TRANSPORT-001"
+      ],
+      "dependsOn": [
+        "T-13"
+      ],
+      "verify": [
+        {
+          "label": "test",
+          "command": "node node_modules/vitest/vitest.mjs run --reporter=dot"
+        }
+      ],
       "status": "done",
-      "evidence": ["docs/evidence/TDD-RED-19.log", "docs/evidence/TDD-GREEN-32.log", "docs/evidence/BACKEND-INTEGRATION.md"],
+      "evidence": [
+        "docs/evidence/TDD-RED-19.log",
+        "docs/evidence/TDD-GREEN-32.log",
+        "docs/evidence/BACKEND-INTEGRATION.md"
+      ],
       "blockedBy": null,
       "note": "chat-transport 受理/ndjson 流/cancel + run-events 纯归约；400/404/网络异常落结构化 err；KB-only 不伪造"
+    },
+    {
+      "id": "T-34",
+      "title": "评测域 PRD/SPEC 与任务清单",
+      "stage": "P7",
+      "gate": "G-EVAL",
+      "ruleRefs": [
+        "docs/eval/PRD.md",
+        "docs/eval/SPEC.md"
+      ],
+      "testIds": [],
+      "dependsOn": [
+        "T-33"
+      ],
+      "verify": [
+        {
+          "label": "test",
+          "command": "node node_modules/vitest/vitest.mjs run --reporter=dot --pool=threads"
+        },
+        {
+          "label": "typecheck",
+          "command": "pnpm typecheck"
+        },
+        {
+          "label": "build",
+          "command": "pnpm --filter @kore/client build"
+        }
+      ],
+      "status": "done",
+      "evidence": [
+        "docs/eval/PRD.md",
+        "docs/eval/SPEC.md",
+        "docs/plan/tasks.json"
+      ],
+      "blockedBy": null,
+      "note": "13 页字段契约、schema、API、指标口径与 TDD 顺序已定稿"
+    },
+    {
+      "id": "T-35",
+      "title": "评测域 schema 与共享契约（share-type/eval.ts + kore.eval_*）",
+      "stage": "P7",
+      "gate": "G-EVAL",
+      "ruleRefs": [
+        "SPEC §3",
+        "02 §10"
+      ],
+      "testIds": [
+        "EVAL-SCHEMA-001"
+      ],
+      "dependsOn": [
+        "T-34"
+      ],
+      "verify": [
+        {
+          "label": "test",
+          "command": "node node_modules/vitest/vitest.mjs run --reporter=dot --pool=threads"
+        },
+        {
+          "label": "typecheck",
+          "command": "pnpm typecheck"
+        },
+        {
+          "label": "build",
+          "command": "pnpm --filter @kore/client build"
+        }
+      ],
+      "status": "done",
+      "evidence": [
+        "apps/share-type/src/eval.ts",
+        "apps/server/src/modules/eval/internal/eval-schema.sql",
+        "apps/server/tests/eval.schema.integration.test.ts"
+      ],
+      "blockedBy": null,
+      "note": "17 张表幂等建表；集成测试改用独立 schema kore_eval_test，不再污染开发库"
+    },
+    {
+      "id": "T-36",
+      "title": "评测后端只读端点（overview/tasks/report/cases/config/index/prompts/datasets/docs/cost/prices）",
+      "stage": "P7",
+      "gate": "G-EVAL",
+      "ruleRefs": [
+        "SPEC §4",
+        "02 §9"
+      ],
+      "testIds": [
+        "EVAL-API-001"
+      ],
+      "dependsOn": [
+        "T-35"
+      ],
+      "verify": [
+        {
+          "label": "test",
+          "command": "node node_modules/vitest/vitest.mjs run --reporter=dot --pool=threads"
+        },
+        {
+          "label": "typecheck",
+          "command": "pnpm typecheck"
+        },
+        {
+          "label": "build",
+          "command": "pnpm --filter @kore/client build"
+        }
+      ],
+      "status": "done",
+      "evidence": [
+        "apps/server/src/modules/eval/eval.service.ts",
+        "apps/server/tests/eval.api.integration.test.ts"
+      ],
+      "blockedBy": null,
+      "note": "11 组 GET 端点真实 SQL；文档库读知识域并去扩展名归并"
+    },
+    {
+      "id": "T-37",
+      "title": "评测写端点（新建 run/中断/续跑/保存版本/回退/创建索引版本/设为当前/导入用例/保存 Prompt/同步单价）",
+      "stage": "P7",
+      "gate": "G-EVAL",
+      "ruleRefs": [
+        "SPEC §4",
+        "PRD §4"
+      ],
+      "testIds": [
+        "EVAL-API-002"
+      ],
+      "dependsOn": [
+        "T-36"
+      ],
+      "verify": [
+        {
+          "label": "test",
+          "command": "node node_modules/vitest/vitest.mjs run --reporter=dot --pool=threads"
+        },
+        {
+          "label": "typecheck",
+          "command": "pnpm typecheck"
+        },
+        {
+          "label": "build",
+          "command": "pnpm --filter @kore/client build"
+        }
+      ],
+      "status": "done",
+      "evidence": [
+        "apps/server/src/modules/eval/eval.controller.ts",
+        "apps/server/tests/eval.service.integration.test.ts"
+      ],
+      "blockedBy": null,
+      "note": "28 端点；新建 run/保存版本/回退/索引/中断续跑均落 DB 并回读"
+    },
+    {
+      "id": "T-38",
+      "title": "概览/活动/待办三页 1:1 还原（折线图、版本弹窗、时间线、待办条目）",
+      "stage": "P7",
+      "gate": "G-EVAL",
+      "ruleRefs": [
+        "PRD §3.1-3.3"
+      ],
+      "testIds": [
+        "EVAL-UI-001"
+      ],
+      "dependsOn": [
+        "T-37"
+      ],
+      "verify": [
+        {
+          "label": "test",
+          "command": "node node_modules/vitest/vitest.mjs run --reporter=dot --pool=threads"
+        },
+        {
+          "label": "typecheck",
+          "command": "pnpm typecheck"
+        },
+        {
+          "label": "build",
+          "command": "pnpm --filter @kore/client build"
+        }
+      ],
+      "status": "done",
+      "evidence": [
+        "apps/client/src/components/console/eval/EvalDash.vue",
+        "apps/client/src/components/console/eval/EvalActivity.vue",
+        "apps/client/src/components/console/eval/EvalTodo.vue",
+        "docs/evidence/ui/console-accept-eval-dash.png"
+      ],
+      "blockedBy": null,
+      "note": "折线/版本弹窗/时间线/待办；待办副标题按 needsAction 3/1 与 Demo 对齐"
+    },
+    {
+      "id": "T-39",
+      "title": "任务队列/报告/Case 三页 1:1 还原（11 列表格、run 弹窗、分布/分层/归因、case 双栏）",
+      "stage": "P7",
+      "gate": "G-EVAL",
+      "ruleRefs": [
+        "PRD §3.4-3.6"
+      ],
+      "testIds": [
+        "EVAL-UI-002"
+      ],
+      "dependsOn": [
+        "T-38"
+      ],
+      "verify": [
+        {
+          "label": "test",
+          "command": "node node_modules/vitest/vitest.mjs run --reporter=dot --pool=threads"
+        },
+        {
+          "label": "typecheck",
+          "command": "pnpm typecheck"
+        },
+        {
+          "label": "build",
+          "command": "pnpm --filter @kore/client build"
+        }
+      ],
+      "status": "done",
+      "evidence": [
+        "apps/client/src/components/console/eval/EvalTasks.vue",
+        "apps/client/src/components/console/eval/EvalReport.vue",
+        "apps/client/src/components/console/eval/EvalCase.vue",
+        "scripts/eval-case-trace-check.mjs"
+      ],
+      "blockedBy": null,
+      "note": "11 列表格/run 弹窗/分布分层归因/Case 双栏；Case→链路追踪真实跳转经 CDP 验证"
+    },
+    {
+      "id": "T-40",
+      "title": "配置版本/索引版本/Prompt 三页 1:1 还原（分组字段、dirty 提示、版本列表、三栏 Prompt）",
+      "stage": "P7",
+      "gate": "G-EVAL",
+      "ruleRefs": [
+        "PRD §3.7-3.9"
+      ],
+      "testIds": [
+        "EVAL-UI-003"
+      ],
+      "dependsOn": [
+        "T-39"
+      ],
+      "verify": [
+        {
+          "label": "test",
+          "command": "node node_modules/vitest/vitest.mjs run --reporter=dot --pool=threads"
+        },
+        {
+          "label": "typecheck",
+          "command": "pnpm typecheck"
+        },
+        {
+          "label": "build",
+          "command": "pnpm --filter @kore/client build"
+        }
+      ],
+      "status": "done",
+      "evidence": [
+        "apps/client/src/components/console/eval/EvalConfig.vue",
+        "apps/client/src/components/console/eval/EvalIndex.vue",
+        "apps/client/src/components/console/eval/EvalPrompt.vue"
+      ],
+      "blockedBy": null,
+      "note": "分组字段/dirty 提示/版本列表/三栏 Prompt；Prompt 预览改为 token 渲染，移除 v-html"
+    },
+    {
+      "id": "T-41",
+      "title": "数据集/文档库/用量账单/单价表四页 1:1 还原",
+      "stage": "P7",
+      "gate": "G-EVAL",
+      "ruleRefs": [
+        "PRD §3.10-3.13"
+      ],
+      "testIds": [
+        "EVAL-UI-004"
+      ],
+      "dependsOn": [
+        "T-40"
+      ],
+      "verify": [
+        {
+          "label": "test",
+          "command": "node node_modules/vitest/vitest.mjs run --reporter=dot --pool=threads"
+        },
+        {
+          "label": "typecheck",
+          "command": "pnpm typecheck"
+        },
+        {
+          "label": "build",
+          "command": "pnpm --filter @kore/client build"
+        }
+      ],
+      "status": "done",
+      "evidence": [
+        "apps/client/src/components/console/eval/EvalDataset.vue",
+        "apps/client/src/components/console/eval/EvalDocs.vue",
+        "apps/client/src/components/console/eval/EvalCost.vue",
+        "apps/client/src/components/console/eval/EvalPrice.vue"
+      ],
+      "blockedBy": null,
+      "note": "四页 1:1；成本页 runCount/单题均价改为月度口径由后端下发"
+    },
+    {
+      "id": "T-42",
+      "title": "评测台 computed style 逐项比对与 CDP 验收",
+      "stage": "P7",
+      "gate": "G-EVAL",
+      "ruleRefs": [
+        "PRD §6",
+        "05 §1"
+      ],
+      "testIds": [
+        "EVAL-UI-005"
+      ],
+      "dependsOn": [
+        "T-41"
+      ],
+      "verify": [
+        {
+          "label": "test",
+          "command": "node node_modules/vitest/vitest.mjs run --reporter=dot --pool=threads"
+        },
+        {
+          "label": "typecheck",
+          "command": "pnpm typecheck"
+        },
+        {
+          "label": "build",
+          "command": "pnpm --filter @kore/client build"
+        }
+      ],
+      "status": "done",
+      "evidence": [
+        "scripts/console-acceptance.mjs",
+        "scripts/eval-case-trace-check.mjs",
+        "docs/evidence/ui/browser-acceptance.json"
+      ],
+      "blockedBy": null,
+      "note": "13 页 1080/226/24px-30px-650/#faf9f6 锚点全过；Case→链路追踪跳转 CDP 实测通过"
+    },
+    {
+      "id": "T-43",
+      "title": "子 Agent 独立审查与返工（字段遗漏/错位/冗余代码/mock 数据）",
+      "stage": "P7",
+      "gate": "G-EVAL",
+      "ruleRefs": [
+        "07 §12",
+        "CODEGEN_RULES"
+      ],
+      "testIds": [],
+      "dependsOn": [
+        "T-42"
+      ],
+      "verify": [
+        {
+          "label": "test",
+          "command": "node node_modules/vitest/vitest.mjs run --reporter=dot --pool=threads"
+        },
+        {
+          "label": "typecheck",
+          "command": "pnpm typecheck"
+        },
+        {
+          "label": "build",
+          "command": "pnpm --filter @kore/client build"
+        }
+      ],
+      "status": "pending",
+      "evidence": [],
+      "blockedBy": null,
+      "note": "审查报告落 docs/evidence/EVAL-REVIEW.md，问题返工后重跑验收"
     }
   ]
 }

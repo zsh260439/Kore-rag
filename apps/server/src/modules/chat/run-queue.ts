@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import type { RunSnapshot } from '@kore/share-type'
 import { NARRATIVE_VERSION, assertRunOptions, processKindOf } from '@kore/share-type'
 import type { ChatSource } from './chat.types.js'
@@ -42,11 +43,12 @@ export class RunQueue {
   private readonly items: QueuedRun[] = []
   private readonly now: () => string
   private readonly idFactory: () => string
-  private sequence = 0
 
   constructor(deps: RunQueueDeps) {
     this.now = deps.now
-    this.idFactory = deps.idFactory ?? (() => `queue-${(this.sequence += 1)}`)
+    // runId 会持久化到 PG 并作为主键；进程内自增序号在重启后会与旧记录撞键，
+    // 触发 saveRun 的 ON CONFLICT 覆盖历史链路。默认改用随机 UUID，保证跨重启唯一。
+    this.idFactory = deps.idFactory ?? (() => `queue-${randomUUID()}`)
   }
 
   enqueue(input: EnqueueInput): QueuedRun {
@@ -105,17 +107,14 @@ export class RunQueue {
   }
 
   complete(queueId: string): void {
-    const item = this.items.find((entry) => entry.queueId === queueId)
-    if (item?.status === 'dispatched') {
-      item.status = 'done'
-    }
+    // 终态即出队：队列只保留 wait/dispatched，避免长跑进程内存随 run 数单调增长。
+    const index = this.items.findIndex((entry) => entry.queueId === queueId)
+    if (index >= 0 && this.items[index].status === 'dispatched') this.items.splice(index, 1)
   }
 
   cancel(queueId: string): void {
-    const item = this.items.find((entry) => entry.queueId === queueId)
-    if (item !== undefined && item.status === 'wait') {
-      item.status = 'cancelled'
-    }
+    const index = this.items.findIndex((entry) => entry.queueId === queueId)
+    if (index >= 0 && this.items[index].status === 'wait') this.items.splice(index, 1)
   }
 
   hasActive(conversationId: string): boolean {

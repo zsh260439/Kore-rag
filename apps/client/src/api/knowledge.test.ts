@@ -1,5 +1,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fetchKbDetail, fetchKnowledgeBases } from './knowledge'
+import {
+  buildKbIndex,
+  createKnowledgeBase,
+  deleteKnowledgeBase,
+  fetchKbDetail,
+  fetchKbStats,
+  fetchKbTrash,
+  fetchKnowledgeBases,
+  registerDocument,
+  deleteDocument,
+  restoreDocument,
+  searchKb,
+  updateKnowledgeBase,
+} from './knowledge'
 
 function stubFetch(handler: (url: string) => Promise<{ ok: boolean; status?: number; json: () => Promise<unknown> }>) {
   vi.stubGlobal('fetch', vi.fn((url: string) => handler(url)))
@@ -7,7 +20,14 @@ function stubFetch(handler: (url: string) => Promise<{ ok: boolean; status?: num
 
 afterEach(() => vi.unstubAllGlobals())
 
-const kb = { id: 'kb-1', name: '知识库1', status: 'active', createdAt: 't1', updatedAt: 't2' }
+const kb = {
+  id: 'kb-1',
+  name: '知识库1',
+  description: null,
+  status: 'active',
+  createdAt: 't1',
+  updatedAt: 't2',
+}
 
 describe('KB-API-001 KB 列表', () => {
   it('解析真实 KB 列表', async () => {
@@ -63,5 +83,266 @@ describe('KB-API-002 单 KB 详情', () => {
     expect(result.ok).toBe(false)
     expect(result.stats).toBeNull()
     expect(result.documents).toEqual([])
+  })
+})
+
+describe('KB-API-003 单 KB 统计', () => {
+  it('请求 stats 端点并解析真实统计', async () => {
+    stubFetch(async (url) => {
+      expect(url).toContain('/api/knowledge-bases/kb-1/stats')
+      return {
+        ok: true,
+        json: async () => ({
+          ok: true,
+          kbId: 'kb-1',
+          documentCount: 1,
+          chunkCount: 2,
+          indexVersionCount: 0,
+          documents: { indexed: 1, processing: 0, failed: 0, deleted: 0 },
+          indexVersions: [],
+        }),
+      }
+    })
+
+    const result = await fetchKbStats('kb-1')
+
+    expect(result?.documentCount).toBe(1)
+    expect(result?.chunkCount).toBe(2)
+  })
+
+  it('端点异常时返回 null', async () => {
+    stubFetch(async () => ({ ok: false, status: 404, json: async () => ({ ok: false }) }))
+
+    expect(await fetchKbStats('missing')).toBeNull()
+  })
+})
+
+describe('KB-API-004 KB 写操作', () => {
+  it('创建知识库：POST /api/knowledge-bases 并解析新 KB', async () => {
+    const calls: Array<{ url: string; init?: RequestInit }> = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        calls.push({ url, init })
+        return { ok: true, status: 201, json: async () => ({ ok: true, knowledgeBase: kb }) }
+      }),
+    )
+
+    const result = await createKnowledgeBase('  知识库1  ', '  冷链规范  ')
+
+    expect(calls[0].url).toContain('/api/knowledge-bases')
+    expect(calls[0].init?.method).toBe('POST')
+    expect(JSON.parse(String(calls[0].init?.body))).toEqual({ name: '知识库1', description: '冷链规范' })
+    expect(result).toEqual({ ok: true, knowledgeBase: kb })
+  })
+
+  it('编辑：PATCH 单 KB 同时提交名称与描述并解析返回行', async () => {
+    const calls: Array<{ url: string; init?: RequestInit }> = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        calls.push({ url, init })
+        return { ok: true, status: 200, json: async () => ({ ok: true, knowledgeBase: { ...kb, name: '新名字' } }) }
+      }),
+    )
+
+    const result = await updateKnowledgeBase('kb-1', { name: ' 新名字 ', description: ' 新描述 ' })
+
+    expect(calls[0].url).toContain('/api/knowledge-bases/kb-1')
+    expect(calls[0].init?.method).toBe('PATCH')
+    expect(JSON.parse(String(calls[0].init?.body))).toEqual({ name: '新名字', description: '新描述' })
+    expect(result.ok).toBe(true)
+    expect(result.ok && result.knowledgeBase.name).toBe('新名字')
+  })
+
+  it('清空描述：显式提交 null，不省略字段', async () => {
+    const calls: Array<{ url: string; init?: RequestInit }> = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        calls.push({ url, init })
+        return { ok: true, status: 200, json: async () => ({ ok: true, knowledgeBase: kb }) }
+      }),
+    )
+
+    await updateKnowledgeBase('kb-1', { description: null })
+
+    expect(JSON.parse(String(calls[0].init?.body))).toEqual({ description: null })
+  })
+
+  it('删除：DELETE 单 KB，404 时保留真实错误码', async () => {
+    const calls: Array<{ url: string; init?: RequestInit }> = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        calls.push({ url, init })
+        return {
+          ok: false,
+          status: 404,
+          json: async () => ({ ok: false, status: 404, code: 'NOT_FOUND', message: '知识库或文档不存在' }),
+        }
+      }),
+    )
+
+    const result = await deleteKnowledgeBase('missing')
+
+    expect(calls[0].url).toContain('/api/knowledge-bases/missing')
+    expect(calls[0].init?.method).toBe('DELETE')
+    expect(result).toEqual({ ok: false, status: 404, code: 'NOT_FOUND', message: '知识库或文档不存在' })
+  })
+
+  it('登记文档：POST documents 并解析新文档', async () => {
+    const calls: Array<{ url: string; init?: RequestInit }> = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        calls.push({ url, init })
+        return { ok: true, status: 201, json: async () => ({ ok: true, document: { id: 'doc-9', name: '手册.pdf' } }) }
+      }),
+    )
+
+    const result = await registerDocument('kb-1', '手册.pdf', 1024)
+
+    expect(calls[0].url).toContain('/api/knowledge-bases/kb-1/documents')
+    expect(calls[0].init?.method).toBe('POST')
+    expect(JSON.parse(String(calls[0].init?.body))).toEqual({ name: '手册.pdf', sizeBytes: 1024 })
+    expect(result).toEqual({ ok: true, document: { id: 'doc-9', name: '手册.pdf' } })
+  })
+
+  it('触发索引：POST index-versions，501 时透传 INDEX_BUILD_PENDING', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({
+        ok: false,
+        status: 501,
+        json: async () => ({ ok: false, status: 501, code: 'INDEX_BUILD_PENDING', message: '管线未接入' }),
+      })),
+    )
+
+    const result = await buildKbIndex('kb-1')
+
+    expect(result).toEqual({ ok: false, status: 501, code: 'INDEX_BUILD_PENDING', message: '管线未接入' })
+  })
+
+  it('网络异常时返回可展示的失败结果，不抛出', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('offline'))))
+
+    const result = await buildKbIndex('kb-1')
+
+    expect(result.ok).toBe(false)
+    expect(result.ok === false && result.message).toBe('网络异常，操作未提交')
+  })
+
+  it('服务端返回非 2xx 但无 ok 字段时，如实回退为通用失败，不冒充成功', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({ ok: false, status: 502, json: async () => ({}) })),
+    )
+
+    const result = await deleteKnowledgeBase('kb-1')
+
+    expect(result).toEqual({
+      ok: false,
+      status: 502,
+      code: 'PROVIDER_ERROR',
+      message: '服务端未返回原因',
+    })
+  })
+
+  it('非 2xx 即使响应体自称 ok=true 也不冒充成功', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({
+        ok: false,
+        status: 500,
+        json: async () => ({ ok: true, knowledgeBase: kb }),
+      })),
+    )
+
+    const result = await createKnowledgeBase('新库')
+
+    expect(result).toEqual({
+      ok: false,
+      status: 500,
+      code: 'PROVIDER_ERROR',
+      message: '服务端未返回原因',
+    })
+  })
+
+  it('响应不是合法 JSON 时保留真实 HTTP 状态，不误报为网络异常', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({
+        ok: false,
+        status: 502,
+        json: async () => {
+          throw new SyntaxError('Unexpected token <')
+        },
+      })),
+    )
+
+    const result = await buildKbIndex('kb-1')
+
+    expect(result).toEqual({
+      ok: false,
+      status: 502,
+      code: 'PROVIDER_ERROR',
+      message: '服务端响应不是合法 JSON',
+    })
+  })
+})
+
+describe('KB-API-005 回收站 / 文档删除 / 恢复 / 命中测试', () => {
+  function recordCalls(payload: unknown) {
+    const calls: Array<{ url: string; init?: RequestInit }> = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        calls.push({ url, init })
+        return { ok: true, status: 200, json: async () => payload }
+      }),
+    )
+    return calls
+  }
+
+  it('回收站：GET /trash 并解析 documents', async () => {
+    const trash = { id: 'd-9', name: '旧规范.md', chunkCount: 4, deletedAt: 't3' }
+    const calls = recordCalls({ ok: true, documents: [trash] })
+
+    const result = await fetchKbTrash('kb-1')
+
+    expect(calls[0].url).toContain('/api/knowledge-bases/kb-1/trash')
+    expect(calls[0].init?.method).toBeUndefined()
+    expect(result).toEqual({ ok: true, documents: [trash] })
+  })
+
+  it('软删文档：DELETE /documents/:id，ID 编码后拼接', async () => {
+    const calls = recordCalls({ ok: true, documentId: 'd 1', deleted: true })
+
+    const result = await deleteDocument('kb-1', 'd 1')
+
+    expect(calls[0].url).toContain('/api/knowledge-bases/kb-1/documents/d%201')
+    expect(calls[0].init?.method).toBe('DELETE')
+    expect(result.ok).toBe(true)
+  })
+
+  it('恢复：POST /documents/:id/restore，不是 DELETE', async () => {
+    const calls = recordCalls({ ok: true, documentId: 'd-1', restored: true })
+
+    await restoreDocument('kb-1', 'd-1')
+
+    expect(calls[0].url).toContain('/api/knowledge-bases/kb-1/documents/d-1/restore')
+    expect(calls[0].init?.method).toBe('POST')
+  })
+
+  it('命中测试：POST /search 提交去空白 query 与 topK', async () => {
+    const calls = recordCalls({ ok: true, query: '温控', hits: [] })
+
+    const result = await searchKb('kb-1', { query: '  温控  ', topK: 5 })
+
+    expect(calls[0].url).toContain('/api/knowledge-bases/kb-1/search')
+    expect(calls[0].init?.method).toBe('POST')
+    expect(JSON.parse(String(calls[0].init?.body))).toEqual({ query: '温控', topK: 5 })
+    expect(result).toEqual({ ok: true, query: '温控', hits: [] })
   })
 })

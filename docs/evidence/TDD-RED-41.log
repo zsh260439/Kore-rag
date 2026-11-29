@@ -1,0 +1,26 @@
+本文件记录本轮评测台导航与真实取数的 RED 事实（原始命令输出，未改断言）。
+
+【RED-1】eval-nav.test.ts + eval-data.test.ts（实现前为 4 页签 / 状态原样透传）
+命令：node node_modules/vitest/vitest.mjs run --reporter=verbose --pool=threads apps/client/src/components/console/eval/eval-nav.test.ts apps/client/src/components/console/eval/eval-data.test.ts
+结果：6 条真实断言失败
+  × 左侧一级导航应为 总览/评测/配置/数据集/成本 → received ['总览','评测','配置','数据集']
+  × 二级页签应铺开 13 页 → received ['总览']
+  × 页面总数应为 13 → received 4
+  × 类型覆盖 13 → received 4
+  × 文档状态应为「已索引」 → received 'indexed'
+  × 索引版本应按时间倒序 → received ['kore-v1','kore-v2']
+
+【RED-2】eval-shell.test.ts（外壳仍为单层 4 项导航）
+结果：3 条结构断言失败（EVAL_GROUPS / visiblePages / meta.title 未出现）
+
+【RED-3】eval-pages.test.ts（页面元数据缺失）
+结果：1 条真实断言失败：TypeError: Cannot read properties of undefined (reading 'trim')
+原因：pending 页面未提供 emptyTitle / emptyDescription
+
+【RED-4】eval-data.test.ts EVAL-DATA-003（副标题未派生）
+结果：3 条断言失败，received ''（knowledgeSubtitle / indexSubtitle 返回空串）
+
+【RED-5】eval-knowledge.test.ts（加载器为 stub）
+结果：1 条断言失败，result.kb 为 null，期望真实 KB
+
+GREEN 证据：TDD-GREEN-41.log（副标题 8 项）、TDD-GREEN-42.log（eval 目录 + API 25 项）

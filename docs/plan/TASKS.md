@@ -3,7 +3,7 @@
 > 由 `docs/plan/tasks.json` 生成，**请勿手改**；改状态请走 `node_modules/.bin/tsx tools/tasks.ts`。
 > 规则正文唯一来源：`docs/migration/`。本表只记任务、门禁、证据与阻塞原因。
 
-完成 28 · 待执行 1 · 阻塞 4 · 失败 0 · 共 33
+完成 38 · 待执行 1 · 阻塞 4 · 失败 0 · 共 43
 
 | ID | 任务 | 阶段 | 门禁 | 依据 | 测试 ID | 状态 | 阻塞原因 | 证据 |
 |---|---|---|---|---|---|---|---|---|
@@ -16,9 +16,9 @@
 | T-07 | 最小纵向闭环 smoke（一个 KB 一次查询） | P3 | G-RAG-CORE | 04 §2<br>04 §7 | PROC-005 | 完成 | — | docs/evidence/smoke/SUMMARY.md |
 | T-08 | 接入 agent-autoloop 监控与任务台账工具 | P3 | G-RAG-CORE | 07 §6.3<br>04 §2<br>04 §14 | — | 完成 | — | docs/evidence/TDD-RED-02.log<br>docs/evidence/TDD-GREEN-03.log<br>docs/plan/tasks.json |
 | T-09 | API 增量子契约与排队快照（SPEC §8） | P1 | G-CONTRACT | SPEC §8.1<br>SPEC §9.2<br>SPEC §3.2 | API-001, API-002, API-003 | 完成 | — | docs/evidence/TDD-RED-03.log<br>docs/evidence/TDD-GREEN-04.log<br>apps/share-type/src/api.ts |
-| T-10 | ModeSwitch / ThinkLockedStatus 组件 | P4 | G-RAG-UI | PRD §4.1<br>SPEC §5.1<br>04 §7 | UI-002, UI-003, MODE-002 | 待执行 | — | docs/ui-expected/modeswitch-expected.png |
+| T-10 | ModeSwitch / ThinkLockedStatus 组件 | P4 | G-RAG-UI | PRD §4.1<br>SPEC §5.1<br>04 §7 | UI-002, UI-003, MODE-002 | 完成 | — | docs/ui-expected/modeswitch-expected.png<br>apps/client/src/components/chat/ModeSwitch.vue<br>docs/evidence/ui/process-expanded.png |
 | T-11 | Demo 既有区域视觉与交互验收（UI-001 截图 diff） | P4 | G-RAG-UI | PRD §7<br>05 §1<br>05 §10.2 | UI-001 | 阻塞 | dependsOn: T-19、T-21、T-10 | — |
-| T-12 | E2E-001/002 全链（上传→索引→流→引用→trace→历史） | P5 | G-RAG-UI | 04 §8<br>SPEC §10 | E2E-001, E2E-002 | 阻塞 | dependsOn: T-11、T-15 | — |
+| T-12 | E2E-001/002 全链（上传→索引→流→引用→trace→历史） | P5 | G-RAG-UI | 04 §8<br>SPEC §10 | E2E-001, E2E-002 | 阻塞 | 上传解析未实现；T-11 像素 diff 延期 | docs/evidence/REAL-STREAM.md<br>docs/evidence/REAL-PERSISTENCE.md<br>docs/evidence/ui/browser-acceptance.json |
 | T-13 | Nest / HTTP 装配 | P1 | G-CONTRACT | 04 §4<br>SPEC §8 | — | 完成 | — | docs/evidence/TDD-RED-B1.log<br>docs/evidence/TDD-RED-B2.log<br>docs/evidence/TDD-GREEN-B1.log<br>docs/evidence/TDD-GREEN-B2.log<br>docs/evidence/BACKEND-INTEGRATION.md |
 | T-14 | RAG 固定 Web/mixed 通道（D-25） | P5 | G-RAG | PRD §4.3<br>G0-决策记录 D-25 | RAG-004, RAG-005 | 阻塞 | human-decision: D-25 未批准，当前 KB-only | — |
 | T-15 | PostgreSQL / pgvector 真实集成 | P5 | G-RAG-INTEGRATION | 04 §8<br>SPEC §9.2 | RAG-005, RAG-006 | 完成 | — | docs/evidence/TDD-RED-B3.log<br>docs/evidence/TDD-GREEN-B3.log<br>docs/evidence/BACKEND-INTEGRATION.md |
@@ -40,3 +40,13 @@
 | T-31 | 消息流自动滚动与锚定 | P4 | G-RAG-UI | 05 §4<br>PRD §7.2 | SCROLL-001 | 完成 | — | docs/evidence/TDD-RED-17.log<br>docs/evidence/TDD-GREEN-30.log |
 | T-32 | 欢迎屏推荐问题与输入区联动 | P4 | G-RAG-UI | 05 §3.1<br>PRD §7.2 | SUGGEST-001 | 完成 | — | docs/evidence/TDD-RED-18.log<br>docs/evidence/TDD-GREEN-31.log |
 | T-33 | useThread 接真实后端 run 流 | P4 | G-RAG-UI | SPEC §8<br>02 §8 | TRANSPORT-001 | 完成 | — | docs/evidence/TDD-RED-19.log<br>docs/evidence/TDD-GREEN-32.log<br>docs/evidence/BACKEND-INTEGRATION.md |
+| T-34 | 评测域 PRD/SPEC 与任务清单 | P7 | G-EVAL | docs/eval/PRD.md<br>docs/eval/SPEC.md | — | 完成 | — | docs/eval/PRD.md<br>docs/eval/SPEC.md<br>docs/plan/tasks.json |
+| T-35 | 评测域 schema 与共享契约（share-type/eval.ts + kore.eval_*） | P7 | G-EVAL | SPEC §3<br>02 §10 | EVAL-SCHEMA-001 | 完成 | — | apps/share-type/src/eval.ts<br>apps/server/src/modules/eval/internal/eval-schema.sql<br>apps/server/tests/eval.schema.integration.test.ts |
+| T-36 | 评测后端只读端点（overview/tasks/report/cases/config/index/prompts/datasets/docs/cost/prices） | P7 | G-EVAL | SPEC §4<br>02 §9 | EVAL-API-001 | 完成 | — | apps/server/src/modules/eval/eval.service.ts<br>apps/server/tests/eval.api.integration.test.ts |
+| T-37 | 评测写端点（新建 run/中断/续跑/保存版本/回退/创建索引版本/设为当前/导入用例/保存 Prompt/同步单价） | P7 | G-EVAL | SPEC §4<br>PRD §4 | EVAL-API-002 | 完成 | — | apps/server/src/modules/eval/eval.controller.ts<br>apps/server/tests/eval.service.integration.test.ts |
+| T-38 | 概览/活动/待办三页 1:1 还原（折线图、版本弹窗、时间线、待办条目） | P7 | G-EVAL | PRD §3.1-3.3 | EVAL-UI-001 | 完成 | — | apps/client/src/components/console/eval/EvalDash.vue<br>apps/client/src/components/console/eval/EvalActivity.vue<br>apps/client/src/components/console/eval/EvalTodo.vue<br>docs/evidence/ui/console-accept-eval-dash.png |
+| T-39 | 任务队列/报告/Case 三页 1:1 还原（11 列表格、run 弹窗、分布/分层/归因、case 双栏） | P7 | G-EVAL | PRD §3.4-3.6 | EVAL-UI-002 | 完成 | — | apps/client/src/components/console/eval/EvalTasks.vue<br>apps/client/src/components/console/eval/EvalReport.vue<br>apps/client/src/components/console/eval/EvalCase.vue<br>scripts/eval-case-trace-check.mjs |
+| T-40 | 配置版本/索引版本/Prompt 三页 1:1 还原（分组字段、dirty 提示、版本列表、三栏 Prompt） | P7 | G-EVAL | PRD §3.7-3.9 | EVAL-UI-003 | 完成 | — | apps/client/src/components/console/eval/EvalConfig.vue<br>apps/client/src/components/console/eval/EvalIndex.vue<br>apps/client/src/components/console/eval/EvalPrompt.vue |
+| T-41 | 数据集/文档库/用量账单/单价表四页 1:1 还原 | P7 | G-EVAL | PRD §3.10-3.13 | EVAL-UI-004 | 完成 | — | apps/client/src/components/console/eval/EvalDataset.vue<br>apps/client/src/components/console/eval/EvalDocs.vue<br>apps/client/src/components/console/eval/EvalCost.vue<br>apps/client/src/components/console/eval/EvalPrice.vue |
+| T-42 | 评测台 computed style 逐项比对与 CDP 验收 | P7 | G-EVAL | PRD §6<br>05 §1 | EVAL-UI-005 | 完成 | — | scripts/console-acceptance.mjs<br>scripts/eval-case-trace-check.mjs<br>docs/evidence/ui/browser-acceptance.json |
+| T-43 | 子 Agent 独立审查与返工（字段遗漏/错位/冗余代码/mock 数据） | P7 | G-EVAL | 07 §12<br>CODEGEN_RULES | — | 待执行 | — | — |

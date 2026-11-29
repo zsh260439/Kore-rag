@@ -3,16 +3,21 @@ import type { RunSummary } from '@kore/share-type'
 import {
   TRACE_FILTERS,
   countByStatus,
+  defaultTraceRunId,
   filterRows,
   formatPayload,
   formatStartedAt,
   jsonTokens,
+  metricMotionOf,
   modeLabelOf,
+  parseTraceQuery,
   statusLabelOf,
   statusToneOf,
   summarizeDetail,
   summarizeRow,
   summarizeTraceDetail,
+  traceTitleOf,
+  withTraceTitles,
 } from './trace-view'
 
 const fullSummary: RunSummary = {
@@ -162,6 +167,7 @@ const fakePayload = {
     kept: 6,
     cites: 3,
     citedDocumentCount: 2,
+    gate: { status: 'pass', coverage: null, scopeCoverage: null, factCoverage: null, matchedRequirementIds: [], missingRequirementIds: [], reasonCodes: [] },
   },
   stages: [
     {
@@ -239,6 +245,89 @@ describe('TRACE-VIEW-007 列表筛选与计数', () => {
     expect(filterRows(rows, 'all', 'RUN-B').map((r) => r.runId)).toEqual(['run-b'])
     expect(filterRows(rows, 'all', '湿度').map((r) => r.runId)).toEqual(['run-b'])
     expect(filterRows(rows, 'all', '不存在')).toEqual([])
+  })
+})
+
+describe('TRACE-VIEW-014 语义标题与多条件检索', () => {
+  const rows = [
+    summarizeRow({
+      ...fullSummary,
+      runId: 'run-queue-8',
+      status: 'ok',
+      query: '偏差发生后的首次处置时限是多少？',
+      model: 'deepseek-flash',
+    }),
+    summarizeRow({
+      ...fullSummary,
+      runId: 'run-queue-9',
+      status: 'err',
+      query: '偏差发生后的首次处置时限是多少？',
+      model: 'deepseek-flash',
+    }),
+    summarizeRow({
+      ...fullSummary,
+      runId: 'run-eval-12',
+      status: 'ok',
+      query: '谁可以删除已归档的会话？',
+      model: 'qwen-max',
+      conversationId: 'conv-eval',
+    }),
+  ]
+
+  it('标题取真实问题；同题多 run 由第二行 runId 区分，标题不被截断', () => {
+    expect(traceTitleOf(rows[0])).toBe('偏差发生后的首次处置时限是多少？')
+    expect(traceTitleOf(rows[2])).toBe('谁可以删除已归档的会话？')
+    expect(withTraceTitles(rows).map((row) => row.runId)).toEqual(['run-queue-8', 'run-queue-9', 'run-eval-12'])
+  })
+
+  it('无问题文本时退回 runId，不编造业务标题', () => {
+    const blank = summarizeRow({ ...fullSummary, runId: 'run-blank', query: '   ' })
+    expect(traceTitleOf(blank)).toBe('run-blank')
+  })
+
+  it('批处理给每行写入真实问题标题', () => {
+    expect(withTraceTitles(rows).map((row) => row.title)).toEqual([
+      '偏差发生后的首次处置时限是多少？',
+      '偏差发生后的首次处置时限是多少？',
+      '谁可以删除已归档的会话？',
+    ])
+  })
+
+  it('空格分词为 AND；支持 status / mode / model / id / conv 限定', () => {
+    expect(filterRows(rows, 'all', '处置 时限').map((r) => r.runId)).toEqual(['run-queue-8', 'run-queue-9'])
+    expect(filterRows(rows, 'all', 'status:err').map((r) => r.runId)).toEqual(['run-queue-9'])
+    expect(filterRows(rows, 'all', 'status:ok model:qwen').map((r) => r.runId)).toEqual(['run-eval-12'])
+    expect(filterRows(rows, 'all', 'mode:agentic').map((r) => r.runId)).toHaveLength(3)
+    expect(filterRows(rows, 'all', 'id:queue').map((r) => r.runId)).toEqual(['run-queue-8', 'run-queue-9'])
+    expect(filterRows(rows, 'all', 'conv:conv-eval').map((r) => r.runId)).toEqual(['run-eval-12'])
+  })
+
+  it('解析结果保留自由词与限定条件；无法识别的限定退回自由词', () => {
+    expect(parseTraceQuery('处置 status:ok unknown:x')).toEqual({
+      terms: ['处置', 'unknown:x'],
+      filters: [{ key: 'status', value: 'ok' }],
+      unknown: ['unknown:x'],
+    })
+    expect(parseTraceQuery('   ')).toEqual({ terms: [], filters: [], unknown: [] })
+  })
+
+  it('列表加载后默认选中第一条；空列表不选中', () => {
+    expect(defaultTraceRunId(rows)).toBe('run-queue-8')
+    expect(defaultTraceRunId([])).toBeNull()
+  })
+})
+
+describe('TRACE-VIEW-015 指标动效目标值', () => {
+  it('完成态返回可滚动的数值与格式化方式；运行中与无数据不启动滚动', () => {
+    const detail = summarizeTraceDetail('run-1', { status: 'ok', payload: fakePayload })
+    const [total, ttft, tokens, recall, cite] = detail.metrics
+    expect(metricMotionOf(total, 'ok')).toMatchObject({ target: 320, format: 's2' })
+    expect(metricMotionOf(ttft, 'ok')).toMatchObject({ target: 268, format: 'ms' })
+    expect(metricMotionOf(tokens, 'ok')).toMatchObject({ target: 200, format: 'int' })
+    expect(metricMotionOf(recall, 'ok')).toMatchObject({ target: 18, format: 'pair', suffix: '6' })
+    expect(metricMotionOf(cite, 'ok')).toMatchObject({ target: 3, format: 'cite' })
+    expect(metricMotionOf(total, 'run')).toBeNull()
+    expect(metricMotionOf({ ...total, value: '—' }, 'ok')).toBeNull()
   })
 })
 
@@ -354,6 +443,54 @@ describe('TRACE-VIEW-011 答案区块与诚实空态', () => {
     expect(detail.hitsEmpty).toBe(true)
     expect(detail.hitsEmptyReason).toBe('检索阶段失败，没有产生片段')
   })
+
+  it('答案结论只读真实 gate，不由“答案非空”推断', () => {
+    const withGate = (status: string) =>
+      summarizeTraceDetail('run-1', {
+        status: 'ok',
+        payload: { ...fakePayload, trace: { ...fakePayload.trace, gate: { ...fakePayload.trace.gate, status } } },
+      })
+
+    expect(withGate('degraded').answerNote).toBe('证据降级')
+    expect(withGate('blocked').answerNote).toBe('证据阻断')
+    expect(withGate('unknown').answerNote).toBe('—')
+
+    const noGate = summarizeTraceDetail('run-1', {
+      status: 'ok',
+      payload: { ...fakePayload, trace: { ...fakePayload.trace, gate: null } },
+    })
+    expect(noGate.answerNote).toBe('—')
+  })
+
+  it('零召回显示空召回，不产生 NaN 保留率', () => {
+    const detail = summarizeTraceDetail('run-1', {
+      status: 'ok',
+      payload: { ...fakePayload, trace: { ...fakePayload.trace, recalled: 0, kept: 0 } },
+    })
+    const recall = detail.metrics.find((metric) => metric.key === 'recall')
+    expect(recall?.sub).toBe('空召回')
+    expect(recall?.sub).not.toContain('NaN')
+  })
+
+  it('候选数缺失时保持 —，不用召回数顶替', () => {
+    const detail = summarizeTraceDetail('run-1', {
+      status: 'ok',
+      payload: { ...fakePayload, trace: { ...fakePayload.trace, candidateCount: null } },
+    })
+    const candidate = detail.funnel.find((cell) => cell.key === 'candidate')
+    expect(candidate?.value).toBe('—')
+    expect(candidate?.ratio).toBeNull()
+  })
+
+  it('单侧 token 缺失时总数保持 —，不把缺失当 0', () => {
+    const detail = summarizeTraceDetail('run-1', {
+      status: 'ok',
+      payload: { ...fakePayload, trace: { ...fakePayload.trace, tout: null } },
+    })
+    const tokens = detail.metrics.find((metric) => metric.key === 'tokens')
+    expect(tokens?.value).toBe('—')
+    expect(tokens?.sub).toBe('120 in / — out')
+  })
 })
 
 describe('TRACE-VIEW-012 检查器 span 详情', () => {
@@ -363,6 +500,7 @@ describe('TRACE-VIEW-012 检查器 span 详情', () => {
     const [first] = detail.inspSlots
     expect(first.name).toBe('检索')
     expect(first.insp.spanId).toBe('run-1-s01')
+    expect(detail.stages[0].spanId).toBe('run-1-s01')
     const rows = Object.fromEntries(first.insp.rows.map((r) => [r.k, r.v]))
     expect(rows['开始']).toBe('+0ms')
     expect(rows['耗时']).toBe('120ms')

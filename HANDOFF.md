@@ -108,6 +108,14 @@
 * 本轮环境坑（新增）：本机内存紧张，vue-tsc/vitest 需 `NODE_OPTIONS=--max-old-space-size=6144`，vitest 用 `--pool=threads` 稳定（默认 forks 池曾 OOM）；Agent 后台任务管道会被 `AGENT_INFRA_CONNECTION_LOST` 杀掉，长驻服务/浏览器要用分离进程（PowerShell `Start-Process` 或 node `spawn(detached, stdio ignore)`）；headless Edge 随父进程退出，必须 detached 常驻；本会话 Read 图片工具持续超时，视觉核对一律走 CDP computed style。
 * 仍未实现：真实上传解析、Agentic lane（冻结）、Web/mixed（D-25 未批）、T-11 像素级自动 diff、评测台与设置的真实端点。
 
+### 3.1 本轮评测台（2026-11-29）
+
+- 评测台按 `#kc-root` 真实结构补齐**两级导航**：左侧 5 组（总览 / 评测 / 配置 / 数据集 / 成本），组内二级页签共 **13 页**（概览、活动、待办、任务队列、报告、Case 审查、配置版本、索引版本、Prompt 管理、数据集、文档库、用量与账单、单价表）。此前把两层压成同一批 4 项，属结构偏差，本轮修正。
+- 导航事实源收敛为 `components/console/eval/eval-nav.ts`（组 / 页面 / 归属），页面元数据在 `eval-pages.ts`（标题、页头动作、诚实空态）；原 `sections.ts` 与其测试已删除，不保留第二套导航状态。
+- **真实数据接线**：`api/eval-knowledge.ts` 复用 `GET /api/knowledge-bases` + `/:kbId/stats` + `/:kbId/documents`，文档库与索引版本两页显示真实行数、状态与副标题（实测 30 篇 / 30 chunks / `kore-v1`）。其余 11 页无端点，保持诚实空态与禁用动作，不搬 Demo 假数字。
+- 验证：vitest **56 文件 / 412 通过 / 1 跳过**；`pnpm typecheck` 退出 0；`vite build` ✓；`scripts/console-acceptance.mjs` 通过（5 组 × 13 页切换、`Runtime.exceptionThrown` 0）。证据：`docs/evidence/TDD-RED-41.log`、`TDD-GREEN-41/42.log`、`docs/evidence/ui/console-eval-{docs,index,dash-2,report,config-2,todo}.png`。
+- 顺带修复验收脚本两个真实缺陷：写证据后 WebSocket 未关闭导致进程挂死；页签点击改为按 `role="tab"` 文本精确匹配。
+
 ## 4. 已完成产物
 
 
