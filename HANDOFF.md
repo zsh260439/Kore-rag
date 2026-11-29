@@ -85,6 +85,14 @@
 
 ## 3. 当前真实状态（2026-11-26 16:20）
 
+### 3.0 集成 lane 合并记录（2026-11-29 19:20）
+
+- 本轮合并 `feat/knowledge-console` 的 `5ca5dfe`（修复：知识库统计口径与失败态收敛，15 文件 / +711 −111），合并后 `pnpm verify` 绿。
+- 集成结果已 `--ff-only` 提升到 `main`；`integration-lane` 与 `main` 同在 `52ada63`。
+- 全量验证：**77 文件 / 638 通过 / 1 跳过**，typecheck 三个包 0 错误。
+- 顺带修复 `scripts/lane-merge.mjs` 两个真实缺陷（见 §10）：`--promote` 在无待合并 lane 时提前退出、以及有待合并 lane 全部失败时误判成功。
+- 其余三个 lane（settings 11 / trace 15 / eval 24 个未提交改动）仍在开发中，未合并；`main` 工作区另有 8 个 `scripts/eval/` 未提交改动，与本轮提升文件不重叠，已保持原样。
+
 仓库 `C:\Users\123\Desktop\kore-rag`（Windows 大小写不敏感，`Kore-Rag` 为同一目录），分支 `main`；最近提交（新→旧，均为中文说明）：
 
 ```
@@ -280,6 +288,10 @@ node node_modules/tsx/dist/cli.mjs tools/tasks.ts render           # 刷新 TASK
 * 直连 github.com 克隆会被重置（Connection was reset），本机无代理；实测可用镜像前缀 `https://ghfast.top/`（拼在完整 GitHub URL 前），kkgithub、gh-proxy、gitclone 当前均不可用。
 
 * shadcn-vue CLI 的交互式 `init`/`add` 在本机会无输出卡死（`--yes` 也无效），`info --json` 正常；需要生成配置时按官方 schema 手写 `components.json`，不要反复重试交互命令。各 agent 专属链接目录（如 `.claude/`，junction）已在 `.gitignore` 忽略，只提交 `.agents/` 通用实体。
+
+* `pnpm lane:promote` 曾在「无待合并 lane」时提前 `exit 0`，导致提升分支永远走不到、`main` 静默停留在旧 HEAD（2026-11-29 已修 `scripts/lane-merge.mjs`）。判断提升是否真的发生，看输出里的 `✓ main 现在在 …`，不要只看退出码。
+
+* `lane:promote` 现在只拒绝「与本次提升文件重叠」的主工作区改动；无关脏文件会提示数量并保持原样，不再一律阻塞。
 
 ## 11. 下一步建议（不擅自开工，先确认）
 
