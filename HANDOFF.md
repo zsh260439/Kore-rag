@@ -92,7 +92,7 @@
   - `feat/settings-console` `ceab587`（修复：settings 审查返工，补齐失败态与 CFG-06 口径，11 文件 / +373 −82）→ merge `72832c0`
 - 两个 lane 的改动全部落在各自独占目录，未触碰共享文件与 `apps/share-type`。
 - 顺带修复 `scripts/lane-merge.mjs` 三个真实缺陷（见 §10）：`--promote` 在无待合并 lane 时提前退出、有待合并 lane 全部失败时误判成功、`--dry-run` 与 `--promote` 同时传时静默不提升。
-- 两个分支当前 HEAD 相同（提升用 `--ff-only`，因此必然一致）；核对：`git rev-parse --short integration-lane main`。本节不写死具体哈希，避免文档提交自身让哈希立刻过期。
+- 两个分支当前 HEAD 相同（提升用 `--ff-only`，因此必然一致）；核对：`git rev-parse integration-lane main`（两行输出相同即一致）。本节不写死具体哈希，避免文档提交自身让哈希立刻过期。
 - `trace` 与 `eval` 仍有未提交改动（分支停在基线 `c83163d`），未合并；`main` 工作区另有一批与本轮提升文件不重叠的未提交改动，位于 `scripts/eval/` 与 `docs/evidence/`（评测文档工程，属其他会话）。
 
 仓库 `C:\Users\123\Desktop\kore-rag`（Windows 大小写不敏感，`Kore-Rag` 为同一目录），分支 `main`；最近提交（新→旧，均为中文说明）：
