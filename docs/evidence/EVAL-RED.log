@@ -1,0 +1,71 @@
+# EVAL lane RED 证据（2026-11-29）
+
+> 说明：本文件是主会话在实现前实际运行测试的原始输出摘录。命令均为
+> `node node_modules/vitest/vitest.mjs run <files> --reporter=dot`。
+
+## RED 1：P0/P1 行为缺失（实现前）
+
+$ node node_modules/vitest/vitest.mjs run apps/client/src/components/console/eval/EvalDataset.test.ts apps/client/src/components/console/eval/EvalTasks.test.ts apps/client/src/components/console/eval/eval-pages.test.ts --reporter=dot
+
+FAIL  apps/client/src/components/console/eval/EvalTasks.test.ts > EVAL-TASKS-001 执行器与详情 > 执行器题数与已用时长取自 run 的真实阶段数据，不再按 30 题与 p95 推算
+AssertionError: expected "spy" to be called with arguments: [ 'E-1042' ]
+Number of calls: 0
+
+FAIL  apps/client/src/components/console/eval/EvalTasks.test.ts > EVAL-TASKS-001 执行器与详情 > 从概览带 focusTaskId 进入时直接打开该 run 详情
+AssertionError: expected "spy" to be called with arguments: [ 'E-1042' ]
+Number of calls: 0
+
+FAIL  apps/client/src/components/console/eval/EvalDataset.test.ts > EVAL-DATASET-001 导入用例
+Error: 未找到按钮：导入用例
+
+FAIL  apps/client/src/components/console/eval/eval-pages.test.ts > EVAL-PAGES-002 页头动作与真实数据声明
+AssertionError: expected [ 'pending', ... ] to deeply equal [ 'live', ... ]
+
+ Test Files  3 failed (3)
+      Tests  5 failed | 4 passed (9)
+
+## RED 2：服务端成本分项 / 未判分均值 / 导入入口（实现前）
+
+$ node node_modules/vitest/vitest.mjs run apps/server/tests/eval.service.integration.test.ts apps/server/tests/eval.api.integration.test.ts --reporter=dot
+
+FAIL  apps/server/tests/eval.service.integration.test.ts > EVAL-SERVICE-001 评测台读模型 > 任务成本分项读 eval_usage_records，不按总额比例切分
+AssertionError: expected 0.36 to be close to 0.3, received difference is 0.06
+
+FAIL  apps/server/tests/eval.service.integration.test.ts > EVAL-SERVICE-001 评测台读模型 > 题型均分只统计已判分 case，未判分不按 0 分参与
+AssertionError: expected 0.8333333333333334 to be close to 1
+
+FAIL  apps/server/tests/eval.api.integration.test.ts > EVAL-API-002 写端点 > POST /api/eval/datasets/import cases 非数组返回 400
+TypeError: body.cases.find is not a function
+ ❯ EvalController.importCases apps/server/src/modules/eval/eval.controller.ts:156:36
+
+ Test Files  2 failed (2)
+      Tests  3 failed | 30 passed (33)
+
+## RED 3：返工后新增断言（第 2 轮，先失败后修复）
+
+$ node node_modules/vitest/vitest.mjs run apps/server/tests/eval.service.integration.test.ts --reporter=dot
+
+FAIL  ... > 已完成题数取该 run 的逐题结果，不从 progress 百分比反推
+AssertionError: expected undefined to match object { doneCount: 3, totalCount: 30 }
+
+FAIL  ... > 任务详情的阶段耗时取该 run 自己的 trace spans
+AssertionError: expected 5805.0599999999995 to be 5762
+
+$ node node_modules/vitest/vitest.mjs run apps/client/src/components/console/eval --reporter=dot
+
+FAIL  EvalIndex.test.ts > 无当前索引时规模与存储显示 —
+AssertionError: expected [ '', '', '0', '0', '0' ] to deeply equal [ '', '0', '0', '0', '' ]
+
+FAIL  EvalDash.test.ts > 版本详情成本取后端 costCny
+AssertionError: expected ... to contain '成本 ¥1.37'
+
+ Test Files  2 failed | 12 passed (14)
+      Tests  2 failed | 55 passed (57)
+
+## GREEN（最终）
+
+$ pnpm typecheck
+$ node node_modules/vitest/vitest.mjs run --reporter=dot --pool=threads
+
+ Test Files  83 passed (83)
+      Tests  644 passed | 1 skipped (645)

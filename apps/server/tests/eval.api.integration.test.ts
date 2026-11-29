@@ -165,4 +165,69 @@ describe('EVAL-API-002 写端点', () => {
     })
     expect(res.status).toBe(400)
   })
+
+  it('POST /api/eval/datasets/import cases 非数组返回 400', async () => {
+    const res = await controller.importCases({
+      name: 'x',
+      cases: 'not-an-array' as never
+    })
+    expect(res.status).toBe(400)
+    expect((res.body as { code: string }).code).toBe('INVALID_INPUT')
+  })
+
+  it('POST /api/eval/datasets/import 成功落库并成为当前数据集', async () => {
+    let datasetId = ''
+    try {
+      const res = await controller.importCases({
+        name: '手工回归',
+        cases: [
+          {
+            key: 'X1',
+            question: '告警如何分级？',
+            kind: 'fact',
+            answer: '',
+            score: null,
+            passed: null,
+            why: '',
+            evidence: []
+          },
+          {
+            key: 'X2',
+            question: '跨库对比',
+            kind: 'multi',
+            answer: '',
+            score: null,
+            passed: null,
+            why: '',
+            evidence: []
+          }
+        ]
+      })
+      expect(res.status).toBe(201)
+      const body = res.body as {
+        id: string
+        label: string
+        caseCount: number
+        factCount: number
+        multiCount: number
+        current: boolean
+      }
+      datasetId = body.id
+      expect(body).toMatchObject({ caseCount: 2, factCount: 1, multiCount: 1, current: true })
+
+      const cases = await controller.cases()
+      expect((cases.body as { cases: Array<{ id: string }> }).cases.map((row) => row.id)).toEqual([
+        'X1',
+        'X2'
+      ])
+    } finally {
+      if (datasetId !== '') {
+        await pool.query(
+          `DELETE FROM ${EVAL_TEST_SCHEMA}.eval_dataset_versions WHERE id = $1`,
+          [datasetId]
+        )
+        await service.seedDemo()
+      }
+    }
+  })
 })

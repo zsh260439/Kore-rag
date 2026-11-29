@@ -274,5 +274,5 @@ function shortDateTime(iso: string): string {
   return `${shortDate(iso)} ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
 }
 
-defineExpose({ dirtyConfig })
+defineExpose({ dirtyConfig, save })
 </script>

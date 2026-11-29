@@ -109,7 +109,7 @@
             />
             <EvalActivity v-else-if="current === 'activity'" :meta="meta" :activities="state.activities" />
             <EvalTodo v-else-if="current === 'todo'" :meta="meta" :todos="state.todos" @go="go" />
-            <EvalTasks v-else-if="current === 'tasks'" :meta="meta" :tasks="state.tasks" />
+            <EvalTasks v-else-if="current === 'tasks'" :meta="meta" :tasks="state.tasks" :focus-task-id="focusTaskId" />
             <EvalReport v-else-if="current === 'report'" ref="reportRef" :meta="meta" :report="state.report" @go="go" @open-case="openCase" />
             <EvalCase
               v-else-if="current === 'case'"
@@ -128,7 +128,7 @@
             />
             <EvalIndex v-else-if="current === 'index'" ref="indexRef" :meta="meta" :versions="state.indexVersions" />
             <EvalPrompt v-else-if="current === 'prompt'" ref="promptRef" :meta="meta" :prompts="state.prompts" />
-            <EvalDataset v-else-if="current === 'dataset'" :meta="meta" :datasets="state.datasets" />
+            <EvalDataset v-else-if="current === 'dataset'" ref="datasetRef" :meta="meta" :datasets="state.datasets" />
             <EvalDocs v-else-if="current === 'docs'" ref="docsRef" :meta="meta" :docs="state.docs" />
             <EvalCost v-else-if="current === 'cost'" ref="costRef" :meta="meta" :cost="state.cost" />
             <EvalPrice v-else ref="priceRef" :meta="meta" :prices="state.prices" />
@@ -241,7 +241,9 @@ const costRef = ref<InstanceType<typeof EvalCost> | null>(null)
 const priceRef = ref<InstanceType<typeof EvalPrice> | null>(null)
 const reportRef = ref<InstanceType<typeof EvalReport> | null>(null)
 const configRef = ref<InstanceType<typeof EvalConfig> | null>(null)
+const datasetRef = ref<InstanceType<typeof EvalDataset> | null>(null)
 const newRunOpen = ref(false)
+const focusTaskId = ref('')
 const presetId = ref('')
 const form = reactive({ configLabel: '', indexLabel: '', datasetLabel: '' })
 
@@ -253,7 +255,7 @@ const currentIndexLabel = computed(() => state.indexVersions.find((row) => row.c
 const currentIndex = computed(() => state.indexVersions.find((row) => row.current) ?? null)
 
 const subtitle = computed(() => {
-  if (current.value === 'activity') return `最近 24 小时 · ${state.activities.length} 条`
+  if (current.value === 'activity') return `全部活动 · ${state.activities.length} 条`
   if (current.value === 'todo') return todoSubtitle(state.todos)
   if (current.value === 'tasks') return `${state.tasks.filter((row) => row.status === 'running').length} 个运行中`
   if (current.value === 'report' && state.report !== null) {
@@ -304,15 +306,45 @@ function actionIcon(act: string | undefined) {
 
 const estimateRows = computed(() => {
   const dataset = datasets.value.find((row) => row.label === form.datasetLabel)
+  const index = indexes.value.find((row) => row.label === form.indexLabel)
+  const perQuestion = state.cost?.costPerQuestionCny ?? null
+  const scored = state.tasks.filter((row) => row.p95Seconds !== null)
+  const averageP95 =
+    scored.length === 0
+      ? null
+      : scored.reduce((sum, row) => sum + (row.p95Seconds as number), 0) / scored.length
+  const durationSeconds =
+    dataset === undefined || averageP95 === null
+      ? null
+      : Math.round(dataset.caseCount * averageP95)
   return [
-    { label: '预计耗时', value: '6 分 20 秒' },
-    { label: '预计成本', value: '¥0.42' },
+    {
+      label: '预计耗时',
+      value:
+        durationSeconds === null
+          ? '—'
+          : `${Math.floor(durationSeconds / 60)} 分 ${durationSeconds % 60} 秒（按历史 p95 均值）`
+    },
+    {
+      label: '预计成本',
+      value:
+        dataset === undefined || perQuestion === null
+          ? '—'
+          : `¥${(dataset.caseCount * perQuestion).toFixed(2)}（按本月单题均价）`
+    },
     {
       label: '题目',
       value:
         dataset === undefined
           ? '—'
           : `${dataset.caseCount} 题（${dataset.label}）· 事实 ${dataset.factCount} / 多跳 ${dataset.multiCount} / 拒答 ${dataset.refusalCount}`
+    },
+    {
+      label: '绑定',
+      value:
+        index === undefined
+          ? '—'
+          : `${form.configLabel || '—'} · ${index.label} · ${dataset?.label ?? '—'}`
     }
   ]
 })
@@ -346,7 +378,7 @@ function createIndexVersion() {
 
 function openTask(id: string) {
   go('tasks')
-  toast.push(`已切到任务队列 ${id}`)
+  focusTaskId.value = id
 }
 
 function openCase(id: string) {
@@ -384,8 +416,11 @@ function runAction(act: string | undefined) {
   else if (act === 'syncPrices') void priceRef.value?.sync()
   else if (act === 'exportCost') costRef.value?.exportCsv()
   else if (act === 'exportReport') void reportRef.value?.exportMarkdown()
-  else if (act === 'saveConfig') go('config')
-  else if (act === 'importCases') go('dataset')
+  else if (act === 'saveConfig') void configRef.value?.save()
+  else if (act === 'importCases') {
+    go('dataset')
+    datasetRef.value?.openImport()
+  }
 }
 
 function shortDateTime(iso: string): string {

@@ -36,22 +36,24 @@ describe('EVAL-PAGES-002 页头动作与真实数据声明', () => {
     }
   })
 
-  it('只有接真实知识域端点的 文档库/索引版本 声明为真实数据源', () => {
-    const live = EVAL_PAGES.filter((page) => pageMeta(page.id).source === 'knowledge')
-    expect(live.map((page) => page.id)).toEqual(['index', 'docs'])
-    for (const page of EVAL_PAGES) {
-      const source = pageMeta(page.id).source
-      expect(source === 'knowledge' || source === 'pending').toBe(true)
-    }
+  /**
+   * 13 页数据全部由 eval-store 的 GET 端点下发（见 eval-store.ts loadEvalState），
+   * 旧的 source:'pending' 标注已与实现脱节。这里断言 13 页一致声明为 live，
+   * 防止再把「已接端点」误标成待接入。
+   */
+  it('13 页均声明为已接真实端点，只有文档库直接读知识域表', () => {
+    const sources = EVAL_PAGES.map((page) => pageMeta(page.id).source)
+    expect(sources).toEqual([
+      'live', 'live', 'live', 'live', 'live', 'live', 'live',
+      'live', 'live', 'live', 'knowledge', 'live', 'live'
+    ])
   })
 
-  it('无真实端点的页面给出诚实空态标题与说明', () => {
+  it('每页都给出诚实空态标题与说明', () => {
     for (const page of EVAL_PAGES) {
       const meta = pageMeta(page.id)
-      if (meta.source === 'pending') {
-        expect(meta.emptyTitle.trim()).not.toBe('')
-        expect(meta.emptyDescription.trim()).not.toBe('')
-      }
+      expect(meta.emptyTitle.trim()).not.toBe('')
+      expect(meta.emptyDescription.trim()).not.toBe('')
     }
   })
 })
