@@ -42,6 +42,17 @@ export type KnowledgeBaseStatsWithManifest = Omit<KnowledgeBaseStats, 'indexVers
   indexVersions: IndexVersionSummaryWithManifest[]
 }
 
+/**
+ * 文档列表项的字数与来源。数据来自 knowledge_chunks，share-type 属共享契约（本 lane 禁改），
+ * 先在这里扩展；解冻后应把它们并入 KnowledgeDocumentSummary。
+ */
+export type KnowledgeDocumentSummaryWithStats = KnowledgeDocumentSummary & {
+  /** 当前 manifest 下的字符数合计；0 片段为 null（没有内容 ≠ 0 字）。 */
+  charCount: number | null
+  /** 当前 manifest 下的来源类型；多种来源混合或 0 片段为 null。 */
+  sourceKind: string | null
+}
+
 /** KB / 文档不存在；控制器映射 404 NOT_FOUND。 */
 export class KnowledgeNotFoundError extends Error {
   constructor(message = '知识库或文档不存在') {
@@ -172,18 +183,24 @@ export class KnowledgeService {
     )
   }
 
-  async listDocuments(kbId: string): Promise<KnowledgeDocumentSummary[]> {
+  async listDocuments(kbId: string): Promise<KnowledgeDocumentSummaryWithStats[]> {
     await this.assertKbExists(kbId)
     const result = await this.deps.pool.query(
       `SELECT d.id, d.knowledge_base_id, d.name, d.ext, d.created_at, d.updated_at,
               ${this.docStatusSql()} AS status,
-              ${this.docChunkCountSql()} AS chunk_count
+              ${this.docChunkCountSql()} AS chunk_count,
+              ${this.docCharCountSql()} AS char_count,
+              ${this.docSourceKindSql()} AS source_kind
          FROM ${this.docTable} d
         WHERE d.knowledge_base_id = $1 AND d.deleted_at IS NULL
         ORDER BY d.created_at, d.id`,
       [kbId]
     )
-    return (result.rows as Array<Record<string, unknown>>).map(mapDocSummary)
+    return (result.rows as Array<Record<string, unknown>>).map((row) => ({
+      ...mapDocSummary(row),
+      charCount: row.char_count === null ? null : Number(row.char_count),
+      sourceKind: (row.source_kind as string | null) ?? null
+    }))
   }
 
   /** 回收站：软删除的文档，按删除时间倒序。 */
@@ -583,6 +600,44 @@ export class KnowledgeService {
               WHEN ${this.docChunkCountSql()} > 0 THEN 'indexed'
               ELSE 'processing'
             END`
+  }
+
+  /**
+   * 当前 manifest 下的字数合计。0 片段返回 null 而不是 0——「没有内容」与「0 字」
+   * 是两件事，前者应显示「—」。单位是字符数（char_count 原始单位），不是字节。
+   */
+  private docCharCountSql(): string {
+    return `(SELECT CASE WHEN count(*) = 0 THEN NULL ELSE sum(c.char_count)::int END
+               FROM ${this.chunkTable} c
+              WHERE c.document_id = d.id
+                AND c.revision_id = d.active_revision_id
+                AND c.index_version_id = COALESCE(
+                  (SELECT kb.current_index_version_id FROM ${this.kbTable} kb
+                    WHERE kb.id = d.knowledge_base_id),
+                  (SELECT iv.id FROM ${this.ivTable} iv
+                    WHERE iv.knowledge_base_id = d.knowledge_base_id
+                    ORDER BY iv.created_at DESC, iv.id DESC
+                    LIMIT 1)
+                ))`
+  }
+
+  /**
+   * 当前 manifest 下的来源类型。同一文档混了多种来源时返回 null——
+   * 挑其中一种展示等于替用户做了不成立的归纳。
+   */
+  private docSourceKindSql(): string {
+    return `(SELECT CASE WHEN count(DISTINCT c.source_kind) = 1 THEN min(c.source_kind) END
+               FROM ${this.chunkTable} c
+              WHERE c.document_id = d.id
+                AND c.revision_id = d.active_revision_id
+                AND c.index_version_id = COALESCE(
+                  (SELECT kb.current_index_version_id FROM ${this.kbTable} kb
+                    WHERE kb.id = d.knowledge_base_id),
+                  (SELECT iv.id FROM ${this.ivTable} iv
+                    WHERE iv.knowledge_base_id = d.knowledge_base_id
+                    ORDER BY iv.created_at DESC, iv.id DESC
+                    LIMIT 1)
+                ))`
   }
 
   private async countRow(table: string, where: string, params: string[] = []): Promise<number> {

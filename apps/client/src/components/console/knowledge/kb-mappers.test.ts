@@ -3,8 +3,8 @@ import type {
   ConsoleStats,
   KnowledgeBaseStats,
   KnowledgeBaseSummary,
-  KnowledgeDocumentSummary,
 } from '@kore/share-type'
+import type { KnowledgeDocumentSummaryWithStats } from '@/api/knowledge'
 import {
   formatCount,
   formatDocDate,
@@ -14,6 +14,7 @@ import {
   formatShortDateTime,
   indexBuildNotice,
   matchesTab,
+  sourceLabel,
   statusLabel,
   statusTone,
   toDocRows,
@@ -175,13 +176,15 @@ describe('KBCONSOLE-005 KB 列表行映射', () => {
   })
 })
 
-const docSummary: KnowledgeDocumentSummary = {
+const docSummary: KnowledgeDocumentSummaryWithStats = {
   id: 'doc-1',
   knowledgeBaseId: 'kb-1',
   name: '使用手册.pdf',
   ext: 'pdf',
   status: 'indexed',
   chunkCount: 12,
+  charCount: 3200,
+  sourceKind: 'pdf-copyable',
   createdAt: '2026-11-21T09:00:00.000Z',
   updatedAt: '2026-11-22T09:00:00.000Z',
 }
@@ -199,6 +202,26 @@ describe('KBCONSOLE-006 文档列表行映射', () => {
     expect(row.statusLabel).toBe('已索引')
     expect(row.chunkCount).toBe(12)
     expect(row.updatedLabel).not.toBe('—')
+  })
+
+  it('字数与来源读真实字段：字数原样透传，来源映射成中文', () => {
+    const [row] = toDocRows([docSummary])
+    expect(row.charCount).toBe(3200)
+    expect(row.sourceLabel).toBe('PDF（可复制）')
+  })
+
+  it('无片段文档的字数与来源都显示「—」，不显示 0', () => {
+    const [row] = toDocRows([{ ...docSummary, chunkCount: 0, charCount: null, sourceKind: null }])
+    expect(row.charCount).toBeNull()
+    expect(row.sourceLabel).toBe('—')
+  })
+
+  it('来源映射覆盖已知取值，未知取值原样透传而不猜成「本地」', () => {
+    expect(sourceLabel('text')).toBe('文本')
+    expect(sourceLabel('eval')).toBe('评测集')
+    expect(sourceLabel('pdf-ocr')).toBe('PDF（OCR）')
+    expect(sourceLabel('pdf-complex')).toBe('PDF（复杂版式）')
+    expect(sourceLabel('something-new')).toBe('something-new')
   })
 
   it('文档无扩展名时 ext 显示「—」，不编造后缀', () => {
