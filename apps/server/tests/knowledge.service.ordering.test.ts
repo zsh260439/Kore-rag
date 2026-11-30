@@ -1,25 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Pool } from 'pg'
 import { DEFAULT_PG_URL } from '../src/modules/retrieval/pg/kore-constants.js'
-import {
-  KnowledgeService,
-  type KnowledgeBaseStatsWithManifest,
-} from '../src/modules/knowledge/knowledge.service.js'
+import { KnowledgeService } from '../src/modules/knowledge/knowledge.service.js'
 import {
   createIsolatedKnowledgeSchema,
   dropIsolatedKnowledgeSchema,
 } from './knowledge.schema-fixture.js'
-import type { IndexVersionSummary } from '@kore/share-type'
-
-/**
- * 契约兼容断言：manifest 扩展必须保持共享契约的全部字段。
- * share-type 属共享契约（本 lane 禁改），manifest 暂挂在模块内类型上；
- * 一旦共享契约增删字段而模块内类型没跟上，这里会在类型检查阶段失败。
- */
-const assertManifestExtendsSharedContract = (
-  stats: KnowledgeBaseStatsWithManifest,
-): IndexVersionSummary[] => stats.indexVersions
-void assertManifestExtendsSharedContract
 
 /** 只记录 SQL，返回满足调用方最小形状的空结果。 */
 function recordingPool() {

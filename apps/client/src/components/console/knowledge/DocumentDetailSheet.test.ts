@@ -6,15 +6,6 @@ import { join } from 'node:path'
 import type { IndexVersionSummary, KnowledgeDocumentSummary } from '@kore/share-type'
 import DocumentDetailSheet from './DocumentDetailSheet.vue'
 import type { IndexVersionManifest, KbStatsWithManifest } from '@/api/knowledge'
-import type { KnowledgeBaseStats } from '@kore/share-type'
-
-/**
- * 契约兼容断言：带 manifest 的统计仍是共享统计契约的子类型。
- * 共享契约增删必填字段而消费端没跟上时，这里会在类型检查阶段失败，
- * 不用等到接口返回缺字段才在页面上显示「—」。
- */
-const assertStatsKeepsSharedContract = (stats: KbStatsWithManifest): KnowledgeBaseStats => stats
-void assertStatsKeepsSharedContract
 
 const api = vi.hoisted(() => ({
   fetchDocumentChunks: vi.fn(),

@@ -116,6 +116,48 @@ describe('KB-API-003 单 KB 统计', () => {
 
     expect(await fetchKbStats('missing')).toBeNull()
   })
+
+  it('透传索引版本的 manifest 快照，供详情页渲染索引配置', async () => {
+    const manifest = {
+      parser: '按扩展名匹配',
+      chunkStrategy: 'heading_recursive',
+      chunkSize: 1400,
+      chunkOverlap: 0,
+      embeddingModel: null,
+      embeddingDimensions: null,
+      distanceMetric: 'cosine',
+    }
+    stubFetch(async () => ({
+      ok: true,
+      json: async () => ({
+        ok: true,
+        kbId: 'kb-1',
+        documentCount: 1,
+        chunkCount: 2,
+        indexVersionCount: 1,
+        documents: { indexed: 1, processing: 0, failed: 0, deleted: 0 },
+        indexVersions: [
+          {
+            id: 'iv-1',
+            label: 'v1',
+            createdAt: '2026-11-21T00:00:00.000Z',
+            documentCount: 1,
+            chunkCount: 2,
+            status: 'ready',
+            manifest,
+          },
+        ],
+        averageChunks: 2,
+        readyPercent: 100,
+      }),
+    }))
+
+    const result = await fetchKbStats('kb-1')
+
+    // 锁「字段不被 API 层吃掉」：漏了 manifest，详情页六项会全部退化成「—」，
+    // 而组件测试用的是手写 fixture，抓不到这一层。
+    expect(result?.indexVersions[0].manifest).toEqual(manifest)
+  })
 })
 
 describe('KB-API-004 KB 写操作', () => {
