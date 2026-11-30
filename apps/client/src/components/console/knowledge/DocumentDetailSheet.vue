@@ -190,6 +190,7 @@
                       <tr
                         v-for="chunk in chunks"
                         :key="chunk.id"
+                        :id="`chunk-${chunk.id}`"
                         class="chunk"
                         role="button"
                         tabindex="0"
@@ -309,7 +310,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type {
   IndexVersionSummary,
   KnowledgeDocumentChunk,
@@ -328,6 +329,7 @@ import { formatCount, formatDateTime, formatFileSize } from './kb-mappers'
 const props = defineProps<{
   kbId: string
   document: KnowledgeDocumentSummary
+  focus?: { chunkId: string; page: number | null; section: string | null } | null
 }>()
 const emit = defineEmits<{ close: []; delete: [document: KnowledgeDocumentSummary] }>()
 
@@ -412,6 +414,28 @@ async function load(cursor: string | null) {
   sourceLabel.value = result.documentFacts.sourceLabel
   kbName.value = result.documentFacts.knowledgeBaseName
   fileSizeLabel.value = formatFileSize(result.documentFacts.fileSizeBytes)
+  if (cursor === null) focusRequestedChunk()
+}
+
+/** 链路追踪命中项跳转：优先按 chunkId 定位，其次同页、同章节；都不中说明来自旧版本。 */
+function focusRequestedChunk() {
+  const target = props.focus
+  if (!target) return
+
+  const matched =
+    chunks.value.find((chunk) => chunk.id === target.chunkId) ??
+    (target.page === null ? undefined : chunks.value.find((chunk) => chunk.page === target.page)) ??
+    (target.section === null ? undefined : chunks.value.find((chunk) => chunk.section === target.section))
+
+  if (matched === undefined) {
+    notice.value = '该命中来自旧版本或已不在当前 manifest，已展示当前文档'
+    return
+  }
+
+  inspected.value = matched
+  void nextTick(() => {
+    document.getElementById(`chunk-${matched.id}`)?.scrollIntoView?.({ block: 'center' })
+  })
 }
 
 async function rollback(indexVersionId: string) {

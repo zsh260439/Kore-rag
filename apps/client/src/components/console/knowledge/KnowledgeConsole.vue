@@ -5,6 +5,7 @@
         v-if="detailId"
         :kb-id="detailId"
         :initial-document-id="targetDocumentId"
+        :focus="targetFocus"
         @back="onBack"
       />
       <KbListPanel v-else @open="onOpen" />
@@ -21,18 +22,29 @@ import KbListPanel from './KbListPanel.vue'
 
 type KbSection = 'list' | 'docs'
 
-const props = defineProps<{ openTarget?: { kbId: string; documentId: string } | null }>()
+const props = defineProps<{
+  openTarget?: {
+    kbId: string
+    documentId: string
+    chunkId?: string
+    page?: number | null
+    section?: string | null
+  } | null
+}>()
 const emit = defineEmits<{ openConsumed: [] }>()
 const { detailId, open, back } = useModuleNav<KbSection>('list')
 const targetDocumentId = ref<string | null>(null)
+const targetFocus = ref<{ chunkId: string; page: number | null; section: string | null } | null>(null)
 
 function onOpen(id: string) {
   targetDocumentId.value = null
+  targetFocus.value = null
   open('docs', id)
 }
 
 function onBack() {
   targetDocumentId.value = null
+  targetFocus.value = null
   back()
 }
 
@@ -41,6 +53,9 @@ watch(
   (target) => {
     if (!target) return
     targetDocumentId.value = target.documentId
+    targetFocus.value = target.chunkId
+      ? { chunkId: target.chunkId, page: target.page ?? null, section: target.section ?? null }
+      : null
     open('docs', target.kbId)
     emit('openConsumed')
   },

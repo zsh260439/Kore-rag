@@ -36,7 +36,7 @@
               <i class="size-[5px] rounded-full bg-current" />
               {{ passLabel(row.passed) }}
             </span>
-            <span class="eval-mono ml-auto text-[11.5px]">{{ row.score === null ? '—' : row.score.toFixed(1) }}</span>
+            <span class="eval-mono ml-auto text-[11.5px]">{{ typeof row.score === 'number' ? row.score.toFixed(1) : '—' }}</span>
           </div>
         </button>
       </div>
@@ -58,7 +58,7 @@
             </div>
           </div>
           <div class="ml-auto flex-none text-right">
-            <b class="eval-mono text-[22px] font-semibold" :class="detail.passed === null ? 'text-ink' : detail.passed ? 'text-ok' : 'text-err'">{{ detail.score === null ? '—' : detail.score.toFixed(1) }}</b>
+            <b class="eval-mono text-[22px] font-semibold" :class="detail.passed === null ? 'text-ink' : detail.passed ? 'text-ok' : 'text-err'">{{ typeof detail.score === 'number' ? detail.score.toFixed(1) : '—' }}</b>
             <span class="block text-[11.5px] text-ink4">judge score</span>
           </div>
         </div>
@@ -122,7 +122,7 @@
               <b class="mb-0.5 block font-medium text-ink2">{{ item.document }}</b>
               <p class="line-clamp-2 leading-[1.5] text-ink3">{{ item.snippet }}</p>
             </div>
-            <span class="eval-mono text-right text-[12px] text-ink3">{{ item.score === null ? '—' : item.score.toFixed(2) }}</span>
+            <span class="eval-mono text-right text-[12px] text-ink3">{{ typeof item.score === 'number' ? item.score.toFixed(2) : '—' }}</span>
           </div>
           <div v-if="detail.evidence.length === 0" class="grid grid-cols-[22px_minmax(0,1fr)_58px] gap-[9px] px-0.5 py-2.5 text-[12.5px]">
             <span class="eval-mono pt-px text-[11.5px] text-ink4">—</span>

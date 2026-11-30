@@ -73,20 +73,37 @@ provide('toastPush', push)
 const evalContext = ref<EvalCaseDetail | null>(null)
 const evalRef = ref<InstanceType<typeof EvalConsole> | null>(null)
 /** 链路追踪命中项 → 知识库文档：kbId 由服务端按 documentId 反查，前端不猜。 */
-const documentTarget = ref<{ kbId: string; documentId: string } | null>(null)
+const documentTarget = ref<{
+  kbId: string
+  documentId: string
+  chunkId?: string
+  page?: number | null
+  section?: string | null
+} | null>(null)
 
 function openTraceFromCase(detail: EvalCaseDetail) {
   evalContext.value = detail
   go('trace')
 }
 
-async function openDocumentFromTrace(hit: { documentId: string }) {
+async function openDocumentFromTrace(hit: {
+  documentId: string
+  chunkId: string
+  page: number | null
+  section: string | null
+}) {
   const location = await fetchDocumentLocation(hit.documentId)
   if (!location.ok || location.kbId === null) {
     push('无法定位该文档所属的知识库')
     return
   }
-  documentTarget.value = { kbId: location.kbId, documentId: hit.documentId }
+  documentTarget.value = {
+    kbId: location.kbId,
+    documentId: hit.documentId,
+    chunkId: hit.chunkId,
+    page: hit.page,
+    section: hit.section,
+  }
   go('kb')
 }
 

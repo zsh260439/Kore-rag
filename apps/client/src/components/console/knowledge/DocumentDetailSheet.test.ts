@@ -758,4 +758,25 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     await flushPromises()
     expect(wrapper.get('.docx-shell').classes()).toContain('is-ready')
   })
+
+  it('按 chunkId 定位命中分块，不提示旧版本', async () => {
+    api.fetchDocumentChunks.mockResolvedValueOnce(firstPage)
+    const wrapper = mount(DocumentDetailSheet, {
+      props: { kbId: 'kb1', document, focus: { chunkId: 'c1', page: 2, section: '温控' } },
+    })
+    await flushPromises()
+
+    expect(wrapper.find('#chunk-c1').exists()).toBe(true)
+    expect(wrapper.text()).not.toContain('旧版本')
+  })
+
+  it('命中分块不在当前 manifest 时提示来自旧版本', async () => {
+    api.fetchDocumentChunks.mockResolvedValueOnce(firstPage)
+    const wrapper = mount(DocumentDetailSheet, {
+      props: { kbId: 'kb1', document, focus: { chunkId: 'old', page: null, section: null } },
+    })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('旧版本')
+  })
 })

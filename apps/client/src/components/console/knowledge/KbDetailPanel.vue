@@ -338,6 +338,7 @@
       v-if="selectedDocument"
       :kb-id="kbId"
       :document="selectedDocument"
+      :focus="focus"
       @close="selectedDocument = null"
       @delete="askDeleteFromSheet"
     />
@@ -389,7 +390,11 @@ import {
   type DocTabKey,
 } from './kb-mappers'
 
-const props = defineProps<{ kbId: string; initialDocumentId?: string | null }>()
+const props = defineProps<{
+  kbId: string
+  initialDocumentId?: string | null
+  focus?: { chunkId: string; page: number | null; section: string | null } | null
+}>()
 const emit = defineEmits<{ back: [] }>()
 
 const stats = ref<KnowledgeBaseStats | null>(null)
