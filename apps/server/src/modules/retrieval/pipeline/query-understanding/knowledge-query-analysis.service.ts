@@ -26,7 +26,16 @@ export class KnowledgeQueryAnalysisService {
   async analyze(
     input: KnowledgeQueryAnalysisInput
   ): Promise<KnowledgeQueryAnalysis | null> {
-    const content = await this.analyzer(buildAnalysisPrompt(input))
+    let content: string
+    try {
+      content = await this.analyzer(buildAnalysisPrompt(input))
+    } catch (error) {
+      // 基准：分析失败只降级到规则信号，不让整轮规划失败。
+      const message = error instanceof Error ? error.message : 'Unknown error'
+      console.warn(`Query analysis skipped: ${message}`)
+      return null
+    }
+
     if (!content) {
       return null
     }

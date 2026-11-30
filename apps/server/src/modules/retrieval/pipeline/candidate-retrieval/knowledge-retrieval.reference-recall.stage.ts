@@ -93,34 +93,34 @@ export class RetrievalReferenceRecallStage {
       `
         SELECT
           chunk.id AS "chunkId",
-          chunk."documentId" AS "documentId",
-          chunk."documentName" AS "documentName",
+          chunk.document_id AS "documentId",
+          chunk.document_name AS "documentName",
           chunk.sequence AS "sequence",
-          chunk."sectionPath" AS "sectionPath",
-          chunk."primaryTitle" AS "primaryTitle",
+          chunk.section_path AS "sectionPath",
+          chunk.primary_title AS "primaryTitle",
           chunk.content AS "content",
           0 AS "roleNameScore",
           (
             SELECT COUNT(*)
             FROM UNNEST($2::text[]) AS evidence_pattern
             WHERE
-              LOWER(COALESCE(chunk."documentName", '')) LIKE evidence_pattern
-              OR LOWER(COALESCE(chunk."primaryTitle", '')) LIKE evidence_pattern
-              OR LOWER(COALESCE(chunk."sectionPath", '')) LIKE evidence_pattern
+              LOWER(COALESCE(chunk.document_name, '')) LIKE evidence_pattern
+              OR LOWER(COALESCE(chunk.primary_title, '')) LIKE evidence_pattern
+              OR LOWER(COALESCE(chunk.section_path, '')) LIKE evidence_pattern
               OR LOWER(chunk.content) LIKE evidence_pattern
           ) AS "evidenceMatchCount"
-        FROM "knowledge_chunks" AS chunk
-        INNER JOIN "knowledge_document" AS document ON document.id = chunk."documentId"
+        FROM knowledge_chunks AS chunk
+        INNER JOIN knowledge_documents AS document ON document.id = chunk.document_id
         WHERE document.status = 'indexed'
-          AND chunk."revisionId" = document."activeRevisionId"
-          AND ($1::uuid IS NULL OR chunk."knowledgeBaseId" = $1::uuid)
+          AND chunk.revision_id = document.active_revision_id
+          AND ($1::uuid IS NULL OR chunk.knowledge_base_id = $1::uuid)
           AND (
-            LOWER(COALESCE(chunk."documentName", '')) LIKE ANY($2::text[])
-            OR LOWER(COALESCE(chunk."primaryTitle", '')) LIKE ANY($2::text[])
-            OR LOWER(COALESCE(chunk."sectionPath", '')) LIKE ANY($2::text[])
+            LOWER(COALESCE(chunk.document_name, '')) LIKE ANY($2::text[])
+            OR LOWER(COALESCE(chunk.primary_title, '')) LIKE ANY($2::text[])
+            OR LOWER(COALESCE(chunk.section_path, '')) LIKE ANY($2::text[])
             OR LOWER(chunk.content) LIKE ANY($2::text[])
           )
-        ORDER BY chunk."updatedAt" DESC, chunk.sequence ASC
+        ORDER BY chunk.created_at DESC, chunk.sequence ASC
         LIMIT $3
       `,
       [
@@ -142,43 +142,43 @@ export class RetrievalReferenceRecallStage {
       `
         SELECT
           chunk.id AS "chunkId",
-          chunk."documentId" AS "documentId",
-          chunk."documentName" AS "documentName",
+          chunk.document_id AS "documentId",
+          chunk.document_name AS "documentName",
           chunk.sequence AS "sequence",
-          chunk."sectionPath" AS "sectionPath",
-          chunk."primaryTitle" AS "primaryTitle",
+          chunk.section_path AS "sectionPath",
+          chunk.primary_title AS "primaryTitle",
           chunk.content AS "content",
           (
-            CASE WHEN LOWER(COALESCE(chunk."documentName", '')) LIKE ANY($2::text[]) THEN 4 ELSE 0 END +
-            CASE WHEN LOWER(COALESCE(chunk."primaryTitle", '')) LIKE ANY($2::text[]) THEN 3 ELSE 0 END +
-            CASE WHEN LOWER(COALESCE(chunk."sectionPath", '')) LIKE ANY($2::text[]) THEN 2 ELSE 0 END
+            CASE WHEN LOWER(COALESCE(chunk.document_name, '')) LIKE ANY($2::text[]) THEN 4 ELSE 0 END +
+            CASE WHEN LOWER(COALESCE(chunk.primary_title, '')) LIKE ANY($2::text[]) THEN 3 ELSE 0 END +
+            CASE WHEN LOWER(COALESCE(chunk.section_path, '')) LIKE ANY($2::text[]) THEN 2 ELSE 0 END
           ) AS "roleNameScore",
           (
             SELECT COUNT(*)
             FROM UNNEST($3::text[]) AS evidence_pattern
             WHERE
-              LOWER(COALESCE(chunk."documentName", '')) LIKE evidence_pattern
-              OR LOWER(COALESCE(chunk."primaryTitle", '')) LIKE evidence_pattern
-              OR LOWER(COALESCE(chunk."sectionPath", '')) LIKE evidence_pattern
+              LOWER(COALESCE(chunk.document_name, '')) LIKE evidence_pattern
+              OR LOWER(COALESCE(chunk.primary_title, '')) LIKE evidence_pattern
+              OR LOWER(COALESCE(chunk.section_path, '')) LIKE evidence_pattern
               OR LOWER(chunk.content) LIKE evidence_pattern
           ) AS "evidenceMatchCount"
-        FROM "knowledge_chunks" AS chunk
-        INNER JOIN "knowledge_document" AS document ON document.id = chunk."documentId"
+        FROM knowledge_chunks AS chunk
+        INNER JOIN knowledge_documents AS document ON document.id = chunk.document_id
         WHERE document.status = 'indexed'
-          AND chunk."revisionId" = document."activeRevisionId"
-          AND ($1::uuid IS NULL OR chunk."knowledgeBaseId" = $1::uuid)
+          AND chunk.revision_id = document.active_revision_id
+          AND ($1::uuid IS NULL OR chunk.knowledge_base_id = $1::uuid)
           AND (
-            LOWER(COALESCE(chunk."documentName", '')) LIKE ANY($2::text[])
-            OR LOWER(COALESCE(chunk."primaryTitle", '')) LIKE ANY($2::text[])
-            OR LOWER(COALESCE(chunk."sectionPath", '')) LIKE ANY($2::text[])
+            LOWER(COALESCE(chunk.document_name, '')) LIKE ANY($2::text[])
+            OR LOWER(COALESCE(chunk.primary_title, '')) LIKE ANY($2::text[])
+            OR LOWER(COALESCE(chunk.section_path, '')) LIKE ANY($2::text[])
           )
           AND (
-            LOWER(COALESCE(chunk."documentName", '')) LIKE ANY($3::text[])
-            OR LOWER(COALESCE(chunk."primaryTitle", '')) LIKE ANY($3::text[])
-            OR LOWER(COALESCE(chunk."sectionPath", '')) LIKE ANY($3::text[])
+            LOWER(COALESCE(chunk.document_name, '')) LIKE ANY($3::text[])
+            OR LOWER(COALESCE(chunk.primary_title, '')) LIKE ANY($3::text[])
+            OR LOWER(COALESCE(chunk.section_path, '')) LIKE ANY($3::text[])
             OR LOWER(chunk.content) LIKE ANY($3::text[])
           )
-        ORDER BY "roleNameScore" DESC, "evidenceMatchCount" DESC, chunk.sequence ASC, chunk."updatedAt" DESC
+        ORDER BY "roleNameScore" DESC, "evidenceMatchCount" DESC, chunk.sequence ASC, chunk.created_at DESC
         LIMIT $4
       `,
       [

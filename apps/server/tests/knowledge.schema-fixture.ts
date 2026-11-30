@@ -65,6 +65,12 @@ export async function createIsolatedKnowledgeSchema(pool: Pool, prefix: string):
       token_count integer,
       content_hash varchar(64),
       source_kind varchar(50),
+      document_name varchar(255),
+      ext varchar(50),
+      document_role varchar(50),
+      tags jsonb NOT NULL DEFAULT '[]'::jsonb,
+      embedding vector(1024),
+      created_at timestamptz NOT NULL DEFAULT now(),
       sequence integer NOT NULL DEFAULT 0
     )
   `)

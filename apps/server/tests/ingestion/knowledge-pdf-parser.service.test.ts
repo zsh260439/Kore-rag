@@ -36,7 +36,7 @@ test('a risky PDF with unreachable MinerU falls back to native and records miner
   // 空白页会命中 decidePdfParser 的 blank_pages，从而真的走 MinerU 分支。
   const service = new KnowledgePdfParserService(
     context({
-      mineru: { apiKey: 'probe', apiBaseUrl: 'http://127.0.0.1:9', modelVersion: 'vlm', timeoutMs: 300 }
+      mineru: { apiKey: 'probe', apiBaseUrl: 'http://127.0.0.1:9', modelVersion: 'vlm', timeoutMs: 300, localEndpoint: null }
     })
   )
   const parsed = await service.parse(createMinimalPdf([]), {})
@@ -51,6 +51,25 @@ test('a risky PDF without MinerU credentials records mineru_unavailable', async 
 
   assert.equal(parsed.parser?.engine, 'native')
   assert.ok(parsed.parser?.reasons.includes('mineru_unavailable'))
+})
+
+test('a local MinerU endpoint alone counts as a configured provider', async () => {
+  // 基准 hasMineruProvider：本地服务地址或云端密钥任一存在即可用。
+  const service = new KnowledgePdfParserService(
+    context({
+      mineru: {
+        apiKey: null,
+        apiBaseUrl: 'http://127.0.0.1:9',
+        modelVersion: 'vlm',
+        timeoutMs: 300,
+        localEndpoint: 'http://127.0.0.1:9/file_parse'
+      }
+    })
+  )
+  const parsed = await service.parse(createMinimalPdf([]), {})
+
+  assert.equal(parsed.parser?.engine, 'native')
+  assert.ok(parsed.parser?.reasons.includes('mineru_failed'))
 })
 
 test('missing OCR configuration is reported, not invented', async () => {
@@ -68,7 +87,7 @@ test('forced mineru mode surfaces the upstream failure instead of silently using
   const service = new KnowledgePdfParserService(
     context({
       mode: 'mineru',
-      mineru: { apiKey: 'probe', apiBaseUrl: 'http://127.0.0.1:9', modelVersion: 'vlm', timeoutMs: 300 }
+      mineru: { apiKey: 'probe', apiBaseUrl: 'http://127.0.0.1:9', modelVersion: 'vlm', timeoutMs: 300, localEndpoint: null }
     })
   )
 

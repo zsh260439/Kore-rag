@@ -11,23 +11,29 @@ import { DataSource } from 'typeorm'
 import type { KnowledgeRetrievalCandidate } from './knowledge-retrieval.types.js'
 const BM25_INDEX_NAME = 'knowledge_chunks_bm25_idx'
 
+/*
+ * 列名适配：基准走 TypeORM 实体，表 `knowledge_document`（单数）与列 `documentId/revisionId/`
+ * `activeRevisionId/updatedAt` 都是实体映射出来的驼峰。本项目 schema 是复数表名 + 蛇形列，
+ * 且 `knowledge_chunks` 没有 `updated_at`（只有 `created_at`），因此这里只换标识符，
+ * 别名（"chunkId"/"bm25Score" 等）与排序语义保持不变。
+ */
 const BM25_SEARCH_SQL = `
   SELECT
     chunk.id AS "chunkId",
-    chunk."documentId" AS "documentId",
-    chunk."documentName" AS "documentName",
+    chunk.document_id AS "documentId",
+    chunk.document_name AS "documentName",
     chunk.sequence AS "sequence",
-    chunk."sectionPath" AS "sectionPath",
-    chunk."primaryTitle" AS "primaryTitle",
+    chunk.section_path AS "sectionPath",
+    chunk.primary_title AS "primaryTitle",
     chunk.content AS "content",
     COALESCE(pdb.score(chunk.id), 0)::float8 AS "bm25Score"
-  FROM "knowledge_chunks" AS chunk
-  INNER JOIN "knowledge_document" AS document ON document.id = chunk."documentId"
+  FROM knowledge_chunks AS chunk
+  INNER JOIN knowledge_documents AS document ON document.id = chunk.document_id
   WHERE chunk.id @@@ pdb.parse($1, lenient => true)
     AND document.status = 'indexed'
-    AND chunk."revisionId" = document."activeRevisionId"
-    AND ($2::uuid IS NULL OR chunk."knowledgeBaseId" = $2::uuid)
-  ORDER BY "bm25Score" DESC, chunk."updatedAt" DESC, chunk.id
+    AND chunk.revision_id = document.active_revision_id
+    AND ($2::uuid IS NULL OR chunk.knowledge_base_id = $2::uuid)
+  ORDER BY "bm25Score" DESC, chunk.created_at DESC, chunk.id
   LIMIT $3
 `
 type KnowledgeBm25Row = {

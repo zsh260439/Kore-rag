@@ -95,12 +95,12 @@ export class RetrievalService {
 
   private toSearchQuery(plan: FixedRetrievalPlan): KnowledgeSearchQuery {
     const { retrieval } = plan
-    // 候选规模沿用迁移自基准的同一份计算；该函数只读 candidateMultiplier 与上下限，
-    // 权重/模式不参与计算，因此这里不重复传入，避免读成「执行期又改了一次权重」。
+    // 候选规模沿用迁移自基准的同一份计算：只读候选倍数与上下限，权重/模式不参与，
+    // 因此传的就是本计划自身的真实值，不是另一套执行期参数。
     const candidateLimit = resolveCandidateLimit(retrieval.finalK, {
       mode: 'hybrid',
-      bm25Weight: 1,
-      vectorWeight: 1,
+      bm25Weight: retrieval.bm25Weight,
+      vectorWeight: retrieval.vectorWeight,
       candidateMultiplier: retrieval.candidateMultiplier,
       minCandidateLimit: retrieval.minCandidateLimit,
       maxCandidateLimit: retrieval.maxCandidateLimit

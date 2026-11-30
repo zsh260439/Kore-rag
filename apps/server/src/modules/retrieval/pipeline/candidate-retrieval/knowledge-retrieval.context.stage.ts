@@ -246,17 +246,17 @@ export class RetrievalContextStage {
       `
         SELECT
           chunk.id AS "chunkId",
-          chunk."documentId" AS "documentId",
-          chunk."documentName" AS "documentName",
+          chunk.document_id AS "documentId",
+          chunk.document_name AS "documentName",
           chunk.sequence AS "sequence",
-          chunk."sectionPath" AS "sectionPath",
-          chunk."primaryTitle" AS "primaryTitle",
+          chunk.section_path AS "sectionPath",
+          chunk.primary_title AS "primaryTitle",
           chunk.content AS "content"
-        FROM "knowledge_chunks" AS chunk
-        INNER JOIN "knowledge_document" AS document ON document.id = chunk."documentId"
-        WHERE chunk."documentId" = $1::uuid
+        FROM knowledge_chunks AS chunk
+        INNER JOIN knowledge_documents AS document ON document.id = chunk.document_id
+        WHERE chunk.document_id = $1::uuid
           AND document.status = 'indexed'
-          AND chunk."revisionId" = document."activeRevisionId"
+          AND chunk.revision_id = document.active_revision_id
         ORDER BY chunk.sequence ASC
       `,
       [documentId]

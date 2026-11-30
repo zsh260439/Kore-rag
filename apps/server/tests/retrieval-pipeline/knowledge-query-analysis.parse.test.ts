@@ -18,6 +18,7 @@ import {
   parseAnalysisResult,
   sanitizeRequestedFields
 } from '../../src/modules/retrieval/pipeline/query-understanding/knowledge-query-analysis.parse.js'
+import { KnowledgeQueryAnalysisService } from '../../src/modules/retrieval/pipeline/query-understanding/knowledge-query-analysis.service.js'
 
 test('extractJsonText unwraps fenced json and surrounding prose', () => {
   assert.equal(
@@ -97,4 +98,46 @@ test('sanitizeRequestedFields drops fields that just repeat the query', () => {
   const sanitized = sanitizeRequestedFields(analysis, '主控制阈值为多少')
 
   assert.deepEqual(sanitized?.requestedFields, ['主控制阈值', '额定压力'])
+})
+
+const ANALYSIS_INPUT = {
+  originalQuery: 'MD-ENE-01 的主控制阈值是多少',
+  normalizedQuery: 'md-ene-01 的主控制阈值是多少',
+  ruleSignal: {
+    suggestedRetrievalMode: 'hybrid' as const,
+    confidence: 'low' as const,
+    reasons: [],
+    exactTerms: [],
+    shortQuery: false,
+    procedureLike: false
+  }
+}
+
+test('analyze degrades to null when the model call throws', async () => {
+  // 基准：分析失败只降级到规则信号，不让整轮规划失败。
+  const service = new KnowledgeQueryAnalysisService(async () => {
+    throw new Error('provider 502')
+  })
+
+  assert.equal(await service.analyze(ANALYSIS_INPUT), null)
+})
+
+test('analyze returns null for an empty model response', async () => {
+  const service = new KnowledgeQueryAnalysisService(async () => '')
+
+  assert.equal(await service.analyze(ANALYSIS_INPUT), null)
+})
+
+test('analyze parses and sanitizes a real model response', async () => {
+  const service = new KnowledgeQueryAnalysisService(async () => JSON.stringify({
+    intent: 'precise',
+    task: 'fact_lookup',
+    requestedFields: ['主控制阈值'],
+    searchPhrases: ['主控制阈值']
+  }))
+
+  const analysis = await service.analyze(ANALYSIS_INPUT)
+
+  assert.equal(analysis?.intent, 'precise')
+  assert.deepEqual(analysis?.requestedFields, ['主控制阈值'])
 })

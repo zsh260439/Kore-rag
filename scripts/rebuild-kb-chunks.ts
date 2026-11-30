@@ -202,6 +202,15 @@ async function rebuildDocument(
         WHERE id = $1`,
       [document.id, revisionId]
     )
+    // Console 的文档详情/原文按 index_version_items 里的 revision_id 取片段；
+    // 不同步清单会让重建后的片段在 Console 里「消失」。
+    await client.query(
+      `INSERT INTO ${schema}.index_version_items (index_version_id, document_id, revision_id)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (index_version_id, document_id)
+       DO UPDATE SET revision_id = EXCLUDED.revision_id`,
+      [indexVersionId, document.id, revisionId]
+    )
     await client.query(
       `DELETE FROM ${schema}.knowledge_chunks
         WHERE document_id = $1 AND revision_id <> $2`,

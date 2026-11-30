@@ -25,6 +25,19 @@
 | D-8 | `query-understanding/knowledge-query.answer-routing.ts` | 只保留「无证据路由」纯函数 | 目标仓库未移植 QA 服务 | **部分**：有证据时的生成分支不在本文件 |
 | D-9 | `query-understanding/knowledge-query.rules.ts` | 裁剪 Web/mixed、Agentic 相关分支 | D-25 未批准、Agentic 冻结 | **部分**：冻结范围内不产生分支 |
 | D-10 | `internal/llm-json.ts` | 删除 `isPlainObject` / `normalizeChatContent` / `normalizeLlmBaseUrl` | 只服务 ChatOpenAI 响应归一；改注入后无消费方 | 无 |
+| D-11 | `candidate-retrieval/knowledge-bm25.service.ts`、`knowledge-vector-store.service.ts`、`knowledge-retrieval.reference-recall.stage.ts`、`knowledge-retrieval.context.stage.ts` | SQL 标识符改成本项目 schema：表 `knowledge_chunks` / `knowledge_documents`（复数），列 `document_id` / `revision_id` / `active_revision_id` / `document_name` / `section_path` / `primary_title` / `knowledge_base_id`（蛇形）；`ORDER BY chunk."updatedAt"` → `chunk.created_at`（本表无 `updated_at`）；向量 SQL 的 `chunk.metadata` 改为 `jsonb_build_object(...)` 现拼同名字段 | 基准走 TypeORM 实体，驼峰表/列是实体映射产物；本项目 schema 是复数 + 蛇形，原样 SQL 实测报 `column chunk.documentId does not exist` | **必须**：不改则 SQL 完全跑不通。别名（`"chunkId"` / `"bm25Score"` 等）、过滤条件、排序语义均保持不变 |
+| D-12 | `query-understanding/knowledge-query-analysis.service.ts` | 恢复基准的 `try/catch → warn + return null` 降级 | 移植时漏掉，导致分析器抛错会让整轮规划失败 | 恢复基准行为 |
+| D-13 | `knowledge/ingestion/knowledge-ingestion-config.ts` | 恢复 `OCR_ENABLED` 开关（缺省开启，显式 false/0/no/off 关闭） | 移植时漏读该变量，运维关闭 OCR 后仍会发请求 | 恢复基准行为 |
+| D-14 | `knowledge/ingestion/knowledge-pdf-parser.service.ts`、`knowledge-ingestion-config.ts`、`knowledge-pdf-parser.types.ts` | 恢复本地 MinerU 通道（`MINERU_BASE_URL` → `/file_parse` 表单直传），`hasMineruProvider` 改为「本地地址或云端密钥任一存在」 | 移植时只保留云端 API | 恢复基准行为；云端路径不变 |
+| D-15 | `scripts/rebuild-kb-chunks.ts` | 重建事务内同步 `index_version_items`（upsert revision_id） | Console 文档详情按 manifest 取 revision；不同步会让重建片段在 Console 里查不到 | 修集成缺口 |
+| D-16 | `retrieval/retrieval.service.ts` | 调用 `resolveCandidateLimit` 时改传计划自身的 `bm25Weight` / `vectorWeight`，不再写死 1 | 原写法为复用函数而伪造入参；该函数只读倍数与上下限，数值等价 | 无（仅去掉假数据） |
+
+### 其他已登记但无行为影响的项
+
+- `contracts.ts` 的 `KnowledgeBaseRuntimeConfig.answer` 是内联 `{ temperature: number }`，基准用具名 `KnowledgeBaseAnswerRuntimeConfig`；结构等价。
+- `internal/text.ts` / `internal/dedupe.ts` 与 `ingestion/common/normalize.ts` / `common/dedupe.ts` 是两份逐字相同的实现；逐字迁移的必然结果，改动时需同时改两处。
+- `pipeline/index.ts` 的部分导出（如 `extractKnowledgeEvidenceFacts`、`routeNoEvidence`）当前无生产消费方；消费方随 pipeline 接线一并接入。
+- 基准的 `knowledge-retrieval.service.ts`（编排入口）未迁移；它由 `RetrievalExecutionStage` / `RetrievalExpansionStage` 等阶段承担，接线方案见 B-2。
 
 ## 3. 需要用户裁决的**行为**偏离
 
@@ -42,6 +55,7 @@
 - 迁移来的 `pipeline/**` 目前只被测试引用，**没有任何生产 import**（`retrieval.service.ts` 只借用了 `resolveCandidateLimit`）。
 - 原因：`pipeline` 自持一份与基准逐字一致的 `KnowledgeSearchHit` 契约，与 `@kore/share-type` 的 `KnowledgeSearchHit` 形状不同；接线需要在边界做一次适配，属于集成决策，未擅自实施。
 - **请确认**：是「接线让 pipeline 成为生产路径」，还是「保留两套、pipeline 仅作参考实现」。
+- 已做的保障：新增 `apps/server/tests/retrieval-pipeline/pipeline-sql.schema.test.ts`，在真实 PG 隔离 schema 上执行 BM25 / 向量 / 参考召回 / 兄弟片段四条 SQL，防止再退回不可运行的写法。
 
 ### B-3 章节级粗切是基准行为，不是本次回归
 

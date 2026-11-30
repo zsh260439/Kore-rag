@@ -33,12 +33,17 @@ export type MineruBatchResult = {
   err_msg?: string
 }
 
-/** MinerU 服务端凭据；由集成侧从只读 env 文件解析后注入，解析层不直接读 process.env。 */
+/**
+ * MinerU 凭据；由集成侧从只读 env 文件解析后注入，解析层不直接读 process.env。
+ * `localEndpoint` 非空表示优先走本地 MinerU 服务（基准 `MINERU_BASE_URL`），
+ * 为空才走云端 API（基准 `MINERU_API_KEY`）。
+ */
 export type MineruConfig = {
-  apiKey: string
+  apiKey: string | null
   apiBaseUrl: string
   modelVersion: 'pipeline' | 'vlm'
   timeoutMs: number
+  localEndpoint: string | null
 }
 
 /** 一次 PDF 解析的路由上下文：模式、MinerU 凭据、调试目录。 */

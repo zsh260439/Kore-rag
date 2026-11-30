@@ -16,6 +16,15 @@ import type { DocumentOcrImageHandler, DocumentOcrResult } from './knowledge-doc
 const DEFAULT_OCR_TIMEOUT_MS = 30_000
 const DEFAULT_MAX_OCR_IMAGES_PER_DOCUMENT = 20
 
+/** `OCR_ENABLED` 与基准一致：未设置视为开启，显式 false/0/no/off 才关闭。 */
+function parseEnabledFlag(value: string | undefined): boolean {
+  if (value === undefined) {
+    return true
+  }
+
+  return !['false', '0', 'no', 'off'].includes(value.trim().toLowerCase())
+}
+
 /** 解析 KEY=VALUE 行：去引号与空白，忽略注释；不做插值。 */
 function parseEnvFile(path: string): Record<string, string> {
   const out: Record<string, string> = {}
@@ -43,16 +52,22 @@ export function createEnvReader(env: NodeJS.ProcessEnv = process.env): EnvReader
 }
 
 export function resolveMineruConfig(read: EnvReader): MineruConfig | null {
-  const apiKey = read('MINERU_API_KEY')
-  if (!apiKey) {
+  const apiKey = read('MINERU_API_KEY') ?? null
+  const baseUrl = read('MINERU_BASE_URL')?.replace(/\/+$/, '') ?? null
+  // 与基准 hasMineruProvider 一致：本地服务或云端密钥任一存在即视为已配置。
+  if (!apiKey && !baseUrl) {
     return null
   }
+
   const timeout = Number(read('MINERU_TIMEOUT_MS'))
   return {
     apiKey,
     apiBaseUrl: (read('MINERU_API_BASE_URL') ?? DEFAULT_MINERU_API_BASE_URL).replace(/\/+$/, ''),
     modelVersion: read('MINERU_MODEL_VERSION')?.toLowerCase() === 'pipeline' ? 'pipeline' : 'vlm',
-    timeoutMs: Number.isFinite(timeout) && timeout > 0 ? Math.floor(timeout) : DEFAULT_MINERU_TIMEOUT_MS
+    timeoutMs: Number.isFinite(timeout) && timeout > 0 ? Math.floor(timeout) : DEFAULT_MINERU_TIMEOUT_MS,
+    localEndpoint: baseUrl
+      ? baseUrl.endsWith('/file_parse') ? baseUrl : `${baseUrl}/file_parse`
+      : null
   }
 }
 
@@ -70,6 +85,7 @@ export function resolvePdfParseContext(read: EnvReader): PdfParseContext {
  * 未配置时返回 not_configured，由解析层如实标注，不编造识别结果。
  */
 export function createOcrImageHandler(read: EnvReader): DocumentOcrImageHandler {
+  const enabled = parseEnabledFlag(read('OCR_ENABLED'))
   const apiKey = read('OCR_API_KEY')
   const baseUrl = read('OCR_BASE_URL')?.replace(/\/+$/, '')
   const model = read('OCR_MODEL')
@@ -85,8 +101,9 @@ export function createOcrImageHandler(read: EnvReader): DocumentOcrImageHandler 
     : null
 
   return async (image) => {
-    if (!endpoint || !apiKey || !model) {
+    if (!enabled || !endpoint || !apiKey || !model) {
       const missing = [
+        !enabled && 'OCR_ENABLED',
         !endpoint && 'OCR_BASE_URL',
         !apiKey && 'OCR_API_KEY',
         !model && 'OCR_MODEL'

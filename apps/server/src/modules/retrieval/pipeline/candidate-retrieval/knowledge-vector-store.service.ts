@@ -44,14 +44,20 @@ export class KnowledgeVectorStoreService {
         SELECT
           chunk.id,
           chunk.content,
-          chunk.metadata,
+          jsonb_build_object(
+            'documentId', chunk.document_id,
+            'documentName', chunk.document_name,
+            'sequence', chunk.sequence,
+            'sectionPath', chunk.section_path,
+            'primaryTitle', chunk.primary_title
+          ) AS metadata,
           1 - (chunk.embedding <=> $1::vector) AS score
-        FROM "knowledge_chunks" AS chunk
-        INNER JOIN "knowledge_document" AS document ON document.id = chunk."documentId"
+        FROM knowledge_chunks AS chunk
+        INNER JOIN knowledge_documents AS document ON document.id = chunk.document_id
         WHERE chunk.embedding IS NOT NULL
           AND document.status = 'indexed'
-          AND chunk."revisionId" = document."activeRevisionId"
-          AND ($2::uuid IS NULL OR chunk."knowledgeBaseId" = $2::uuid)
+          AND chunk.revision_id = document.active_revision_id
+          AND ($2::uuid IS NULL OR chunk.knowledge_base_id = $2::uuid)
         ORDER BY chunk.embedding <=> $1::vector
         LIMIT $3
       `,

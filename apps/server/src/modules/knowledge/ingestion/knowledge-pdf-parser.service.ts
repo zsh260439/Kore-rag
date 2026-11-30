@@ -76,7 +76,9 @@ export class KnowledgePdfParserService {
     buffer: Buffer,
     options: ParseKnowledgeDocumentOptions
   ): Promise<ParsedDocument> {
-    const archive = await this.requestMineruCloud(buffer)
+    const archive = this.context.mineru?.localEndpoint
+      ? await this.requestLocalMineru(buffer)
+      : await this.requestMineruCloud(buffer)
     const zip = await JSZip.loadAsync(archive)
     await this.saveMineruDebugFiles(zip, buffer)
     const parsed = await this.parseMineruArchive(zip)
@@ -85,9 +87,37 @@ export class KnowledgePdfParserService {
     return mergeMissingNativePages(enhanced, native)
   }
 
+  /** 本地 MinerU 服务（基准 `MINERU_BASE_URL`）：表单直传，直接拿 zip。 */
+  private async requestLocalMineru(buffer: Buffer): Promise<Uint8Array> {
+    const endpoint = this.context.mineru?.localEndpoint
+    if (!endpoint) {
+      throw new Error('MINERU_BASE_URL is not configured')
+    }
+
+    const form = new FormData()
+    form.append('files', new Blob([new Uint8Array(buffer)], { type: 'application/pdf' }), 'document.pdf')
+    form.append('return_md', 'true')
+    form.append('return_content_list', 'true')
+    form.append('return_middle_json', 'true')
+    form.append('return_model_output', 'true')
+    form.append('response_format_zip', 'true')
+
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      body: form,
+      signal: AbortSignal.timeout(this.context.mineru?.timeoutMs ?? DEFAULT_MINERU_TIMEOUT_MS)
+    })
+
+    if (!response.ok) {
+      throw new Error(`MinerU returned HTTP ${response.status}`)
+    }
+
+    return new Uint8Array(await response.arrayBuffer())
+  }
+
   private async requestMineruCloud(buffer: Buffer): Promise<Uint8Array> {
     const mineru = this.context.mineru
-    if (!mineru) {
+    if (!mineru?.apiKey) {
       throw new Error('MINERU_API_KEY is not configured')
     }
 
@@ -214,7 +244,8 @@ export class KnowledgePdfParserService {
   }
 
   private hasMineruProvider(): boolean {
-    return Boolean(this.context.mineru?.apiKey)
+    // 与基准一致：本地服务地址或云端密钥任一存在即可用。
+    return Boolean(this.context.mineru?.localEndpoint || this.context.mineru?.apiKey)
   }
 }
 
