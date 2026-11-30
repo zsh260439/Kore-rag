@@ -542,27 +542,29 @@ async function load(cursor: string | null): Promise<boolean> {
 }
 
 /**
- * 链路追踪命中项跳转：优先按 chunkId 定位，其次同页、同章节。
- * 首页只有 24 条，命中可能在后面的页；找不到就继续翻页，翻完仍没有才判定为旧版本。
+ * 链路追踪命中项跳转：chunkId 是唯一可靠标识，必须跨页找完；
+ * 翻完仍没有（命中来自旧 revision）才退回同页、同章节兜底，最后才判定旧版本。
  */
 async function focusRequestedChunk(): Promise<void> {
   const target = props.focus
   if (!target) return
 
-  const findMatch = (): KnowledgeDocumentChunk | undefined =>
-    chunks.value.find((chunk) => chunk.id === target.chunkId) ??
-    (target.page === null ? undefined : chunks.value.find((chunk) => chunk.page === target.page)) ??
-    (target.section === null ? undefined : chunks.value.find((chunk) => chunk.section === target.section))
+  const findById = (): KnowledgeDocumentChunk | undefined =>
+    chunks.value.find((chunk) => chunk.id === target.chunkId)
 
-  let matched = findMatch()
+  let matched = findById()
   let cursor = nextCursor.value
   while (matched === undefined && cursor !== null) {
     if (!(await load(cursor))) return
-    matched = findMatch()
+    matched = findById()
     // 游标不前进说明服务端分页异常，停手交给「旧版本」提示，避免死循环。
     if (nextCursor.value === cursor) break
     cursor = nextCursor.value
   }
+
+  matched ??=
+    (target.page === null ? undefined : chunks.value.find((chunk) => chunk.page === target.page)) ??
+    (target.section === null ? undefined : chunks.value.find((chunk) => chunk.section === target.section))
 
   if (matched === undefined) {
     notice.value = '该命中来自旧版本或已不在当前 manifest，已展示当前文档'
@@ -571,7 +573,7 @@ async function focusRequestedChunk(): Promise<void> {
 
   inspected.value = matched
   void nextTick(() => {
-    document.getElementById(`chunk-${matched.id}`)?.scrollIntoView?.({ block: 'center' })
+    document.getElementById(`chunk-${matched.id}`)?.scrollIntoView({ block: 'center' })
   })
 }
 

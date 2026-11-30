@@ -46,9 +46,11 @@ watch(
   (target) => {
     if (!target) return
     targetDocumentId.value = target.documentId
-    targetFocus.value = target.chunkId
-      ? { chunkId: target.chunkId, page: target.page ?? null, section: target.section ?? null }
-      : null
+    targetFocus.value = {
+      chunkId: target.chunkId,
+      page: target.page ?? null,
+      section: target.section ?? null,
+    }
     open('docs', target.kbId)
     emit('openConsumed')
   },

@@ -502,4 +502,28 @@ describe('KBDETAIL-003 链路追踪深链', () => {
 
     expect(wrapper.get('[data-sheet]').attributes('data-doc')).toBe('doc-1')
   })
+
+  it('深链 focus 只消费一次，关掉详情后重开同一文档不再带 focus', async () => {
+    const focusStub = {
+      props: ['kbId', 'document', 'focus'],
+      template: '<div data-sheet :data-focus="focus ? focus.chunkId : \'\'" />',
+    }
+    const wrapper = mount(KbDetailPanel, {
+      props: {
+        kbId: 'kb-1',
+        initialDocumentId: 'doc-1',
+        focus: { chunkId: 'c1', page: 2, section: '温控' },
+      },
+      global: { stubs: { DocumentDetailSheet: focusStub } },
+    })
+    await flushPromises()
+    expect(wrapper.get('[data-sheet]').attributes('data-focus')).toBe('c1')
+
+    wrapper.findComponent(focusStub).vm.$emit('close')
+    await flushPromises()
+    await wrapper.get('[aria-label="打开文档 手册.pdf"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.get('[data-sheet]').attributes('data-focus')).toBe('')
+  })
 })

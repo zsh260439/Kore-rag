@@ -1151,7 +1151,19 @@ describe('DOCCHUNK-001 文档详情分块', () => {
 
     expect(api.fetchDocumentChunks).toHaveBeenLastCalledWith('kb1', 'd1', '0:c1')
     expect(wrapper.find('#chunk-c2').exists()).toBe(true)
+    expect(wrapper.get('.cdialog').text()).toContain('#2')
     expect(wrapper.text()).not.toContain('旧版本')
+  })
+
+  it('首页存在同页同章节的块时，仍以 chunkId 为准翻到真实命中', async () => {
+    api.fetchDocumentChunks.mockResolvedValueOnce(firstPage).mockResolvedValueOnce(secondPage)
+    const wrapper = mount(DocumentDetailSheet, {
+      props: { kbId: 'kb1', document, focus: { chunkId: 'c2', page: 2, section: '温控' } },
+    })
+    await flushPromises()
+
+    expect(api.fetchDocumentChunks).toHaveBeenLastCalledWith('kb1', 'd1', '0:c1')
+    expect(wrapper.get('.cdialog').text()).toContain('#2')
   })
 
   it('同一份文档换了命中分块时重新定位，不停留在上一个分块', async () => {
@@ -1165,6 +1177,6 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     await wrapper.setProps({ focus: { chunkId: 'c2', page: null, section: null } })
     await flushPromises()
 
-    expect(wrapper.find('#chunk-c2').exists()).toBe(true)
+    expect(wrapper.get('.cdialog').text()).toContain('#2')
   })
 })

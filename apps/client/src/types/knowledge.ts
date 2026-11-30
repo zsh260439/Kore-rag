@@ -9,7 +9,8 @@ export interface ChunkFocus {
 export interface KnowledgeOpenTarget {
   kbId: string
   documentId: string
-  chunkId?: string
+  /** 命中分块是定位主键，page/section 只在该 revision 已不存在时兜底。 */
+  chunkId: string
   page?: number | null
   section?: string | null
 }

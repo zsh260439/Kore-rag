@@ -338,8 +338,8 @@
       v-if="selectedDocument"
       :kb-id="kbId"
       :document="selectedDocument"
-      :focus="selectedDocument.id === initialDocumentId ? focus : null"
-      @close="selectedDocument = null"
+      :focus="!focusConsumed && selectedDocument.id === initialDocumentId ? focus : null"
+      @close="closeSheet"
       @delete="askDeleteFromSheet"
       @rebuild="rebuildFromSheet"
     />
@@ -420,10 +420,17 @@ const searchHits = ref<KnowledgeSearchHit[]>([])
 const searchBusy = ref(false)
 const searchNotice = ref('')
 const selectedDocument = ref<KnowledgeDocumentSummary | null>(null)
+/** 深链 focus 只消费一次：关掉详情后从列表重开同一文档应回到顶部，而不是再弹上次的命中分块。 */
+const focusConsumed = ref(false)
 const { push } = useToast()
 
 function openDocument(id: string) {
   selectedDocument.value = documents.value.find((doc) => doc.id === id) ?? null
+}
+
+function closeSheet() {
+  focusConsumed.value = true
+  selectedDocument.value = null
 }
 
 function askDeleteFromSheet(document: KnowledgeDocumentSummary) {
@@ -564,7 +571,9 @@ onMounted(load)
 watch(
   () => props.initialDocumentId,
   (id) => {
-    if (id) openDocument(id)
+    if (!id) return
+    focusConsumed.value = false
+    openDocument(id)
   },
 )
 
