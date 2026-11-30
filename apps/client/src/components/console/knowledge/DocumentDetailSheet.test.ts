@@ -198,6 +198,18 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     expect(wrapper.find('iframe').exists()).toBe(true)
   })
 
+  it('文件大小按 KB 展示，无字节来源显示「—」', async () => {
+    api.fetchDocumentChunks.mockResolvedValueOnce({
+      ...firstPage,
+      documentFacts: { ...firstPage.documentFacts, fileSizeBytes: 245235 },
+    })
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    await wrapper.findAll('button[role="tab"]')[1].trigger('click')
+    expect(wrapper.get('.facts').text()).toContain('239.5 KB')
+  })
+
   it('加载更多失败保留已加载分块并提示原因', async () => {
     api.fetchDocumentChunks
       .mockResolvedValueOnce(firstPage)

@@ -313,7 +313,7 @@ import {
   fetchKbStats,
   setCurrentIndexVersion,
 } from '@/api/knowledge'
-import { formatCount, formatDateTime } from './kb-mappers'
+import { formatCount, formatDateTime, formatFileSize } from './kb-mappers'
 
 const props = defineProps<{
   kbId: string
@@ -402,13 +402,6 @@ async function load(cursor: string | null) {
   sourceLabel.value = result.documentFacts.sourceLabel
   kbName.value = result.documentFacts.knowledgeBaseName
   fileSizeLabel.value = formatFileSize(result.documentFacts.fileSizeBytes)
-}
-
-/** 与 demo 一致用 KB / MB 展示；无来源显示「—」。 */
-function formatFileSize(bytes: number | null): string {
-  if (bytes === null) return '—'
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`
 }
 
 async function rollback(indexVersionId: string) {
