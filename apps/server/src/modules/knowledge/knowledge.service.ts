@@ -42,6 +42,17 @@ export type KnowledgeBaseStatsWithManifest = Omit<KnowledgeBaseStats, 'indexVers
   indexVersions: IndexVersionSummaryWithManifest[]
 }
 
+/**
+ * 文档列表项的字数与来源。数据来自 knowledge_chunks，share-type 属共享契约（本 lane 禁改），
+ * 先在这里扩展；解冻后应把它们并入 KnowledgeDocumentSummary。
+ */
+export type KnowledgeDocumentSummaryWithStats = KnowledgeDocumentSummary & {
+  /** 当前 manifest 下的字符数合计；0 片段为 null（没有内容 ≠ 0 字）。 */
+  charCount: number | null
+  /** 当前 manifest 下的来源类型；多种来源混合或 0 片段为 null。 */
+  sourceKind: string | null
+}
+
 /** KB / 文档不存在；控制器映射 404 NOT_FOUND。 */
 export class KnowledgeNotFoundError extends Error {
   constructor(message = '知识库或文档不存在') {
@@ -172,28 +183,24 @@ export class KnowledgeService {
     )
   }
 
-  async listDocuments(kbId: string): Promise<KnowledgeDocumentSummary[]> {
+  async listDocuments(kbId: string): Promise<KnowledgeDocumentSummaryWithStats[]> {
     await this.assertKbExists(kbId)
     const result = await this.deps.pool.query(
-      `SELECT d.id, d.knowledge_base_id, d.name, d.ext, d.status, d.created_at, d.updated_at,
-              (SELECT count(*)::int
-                 FROM ${this.chunkTable} c
-                WHERE c.document_id = d.id
-                  AND c.revision_id = d.active_revision_id
-                  AND c.index_version_id = COALESCE(
-                    (SELECT kb.current_index_version_id FROM ${this.kbTable} kb
-                      WHERE kb.id = d.knowledge_base_id),
-                    (SELECT iv.id FROM ${this.ivTable} iv
-                      WHERE iv.knowledge_base_id = d.knowledge_base_id
-                      ORDER BY iv.created_at DESC, iv.id DESC
-                      LIMIT 1)
-                  )) AS chunk_count
+      `SELECT d.id, d.knowledge_base_id, d.name, d.ext, d.created_at, d.updated_at,
+              ${this.docStatusSql()} AS status,
+              ${this.docChunkCountSql()} AS chunk_count,
+              ${this.docCharCountSql()} AS char_count,
+              ${this.docSourceKindSql()} AS source_kind
          FROM ${this.docTable} d
         WHERE d.knowledge_base_id = $1 AND d.deleted_at IS NULL
         ORDER BY d.created_at, d.id`,
       [kbId]
     )
-    return (result.rows as Array<Record<string, unknown>>).map(mapDocSummary)
+    return (result.rows as Array<Record<string, unknown>>).map((row) => ({
+      ...mapDocSummary(row),
+      charCount: row.char_count === null ? null : Number(row.char_count),
+      sourceKind: (row.source_kind as string | null) ?? null
+    }))
   }
 
   /** 回收站：软删除的文档，按删除时间倒序。 */
@@ -241,7 +248,8 @@ export class KnowledgeService {
   ): Promise<KnowledgeDocumentChunks> {
     await this.assertKbExists(kbId)
     const docResult = await this.deps.pool.query(
-      `SELECT d.id, d.knowledge_base_id, d.name, d.ext, d.status, d.created_at, d.updated_at,
+      `SELECT d.id, d.knowledge_base_id, d.name, d.ext, d.created_at, d.updated_at,
+              ${this.docStatusSql()} AS status,
               d.source_path, d.size_bytes, r.source_hash,
               (SELECT name FROM ${this.kbTable} WHERE id = d.knowledge_base_id) AS kb_name,
               (SELECT count(*)::int
@@ -467,15 +475,16 @@ export class KnowledgeService {
     }
   }
 
-  async uploadDocument(kbId: string, name: string): Promise<KnowledgeDocumentSummary> {
+  async uploadDocument(kbId: string, name: string, sizeBytes: number): Promise<KnowledgeDocumentSummary> {
     await this.assertKbExists(kbId)
     const id = randomUUID()
     const ext = extensionOf(name)
     const result = await this.deps.pool.query(
-      `INSERT INTO ${this.docTable} (id, knowledge_base_id, name, ext, status)
-       VALUES ($1, $2, $3, $4, 'dirty')
+      // 只登记元数据：没有 revision 与 chunk，状态必须是「未就绪」，不能沿用 schema 默认值 indexed
+      `INSERT INTO ${this.docTable} (id, knowledge_base_id, name, ext, status, size_bytes)
+       VALUES ($1, $2, $3, $4, 'processing', $5)
        RETURNING id, knowledge_base_id, name, ext, status, created_at, updated_at`,
-      [id, kbId, name, ext]
+      [id, kbId, name, ext, sizeBytes]
     )
     const row = result.rows[0] as Record<string, unknown>
     return { ...mapDocSummary(row), chunkCount: 0 }
@@ -489,7 +498,7 @@ export class KnowledgeService {
       this.countRow(this.docTable, `deleted_at IS NULL AND ${liveKb}`),
       this.activeManifestChunkCount(),
       this.countRow(this.ivTable, liveKb),
-      this.statusBuckets(this.docTable, `deleted_at IS NULL AND ${liveKb}`)
+      this.statusBuckets(`d.deleted_at IS NULL AND d.${liveKb}`)
     ])
     return {
       knowledgeBaseCount: kb,
@@ -511,7 +520,7 @@ export class KnowledgeService {
       this.readyDocChunkAggregate(kbId)
     ])
     // 状态桶只统计未删除文档，否则软删除文档会把「就绪」计数虚高。
-    const buckets = await this.statusBuckets(this.docTable, 'knowledge_base_id = $1 AND deleted_at IS NULL', [kbId])
+    const buckets = await this.statusBuckets('d.knowledge_base_id = $1 AND d.deleted_at IS NULL', [kbId])
     return {
       kbId,
       documentCount: documents,
@@ -565,11 +574,81 @@ export class KnowledgeService {
               ORDER BY iv.created_at DESC, iv.id DESC
               LIMIT 1)
           )
-        WHERE d.knowledge_base_id = $1 AND d.deleted_at IS NULL AND d.status = 'indexed'`,
+        WHERE d.knowledge_base_id = $1 AND d.deleted_at IS NULL AND ${this.docStatusSql()} = 'indexed'`,
       [kbId]
     )
     const row = result.rows[0] as Record<string, unknown>
     return { docs: Number(row.docs), chunks: Number(row.chunks) }
+  }
+
+  /**
+   * 文档在当前 manifest（KB 当前版本 × active revision）下的真实片段数。
+   * 列表、统计、详情三处必须同一口径，否则会出现「已索引 0 块」这类自相矛盾的状态。
+   */
+  private docChunkCountSql(): string {
+    return `(SELECT count(*)::int
+               FROM ${this.chunkTable} c
+              WHERE c.document_id = d.id
+                AND c.revision_id = d.active_revision_id
+                AND c.index_version_id = COALESCE(
+                  (SELECT kb.current_index_version_id FROM ${this.kbTable} kb
+                    WHERE kb.id = d.knowledge_base_id),
+                  (SELECT iv.id FROM ${this.ivTable} iv
+                    WHERE iv.knowledge_base_id = d.knowledge_base_id
+                    ORDER BY iv.created_at DESC, iv.id DESC
+                    LIMIT 1)
+                ))`
+  }
+
+  /**
+   * 对外状态由真实片段数派生：只有「当前 manifest 下确有片段」才算已索引。
+   * failed 是显式失败，保留；其余 0 片段一律视为处理中（已登记但还不可检索）。
+   * 依据：v4 基准里 0 块文档就是 processing 状态，且这样统计桶之和恒等于文档总数。
+   */
+  private docStatusSql(): string {
+    return `CASE
+              WHEN d.status = 'failed' THEN 'failed'
+              WHEN ${this.docChunkCountSql()} > 0 THEN 'indexed'
+              ELSE 'processing'
+            END`
+  }
+
+  /**
+   * 当前 manifest 下的字数合计。0 片段返回 null 而不是 0——「没有内容」与「0 字」
+   * 是两件事，前者应显示「—」。单位是字符数（char_count 原始单位），不是字节。
+   */
+  private docCharCountSql(): string {
+    return `(SELECT CASE WHEN count(*) = 0 THEN NULL ELSE sum(c.char_count)::int END
+               FROM ${this.chunkTable} c
+              WHERE c.document_id = d.id
+                AND c.revision_id = d.active_revision_id
+                AND c.index_version_id = COALESCE(
+                  (SELECT kb.current_index_version_id FROM ${this.kbTable} kb
+                    WHERE kb.id = d.knowledge_base_id),
+                  (SELECT iv.id FROM ${this.ivTable} iv
+                    WHERE iv.knowledge_base_id = d.knowledge_base_id
+                    ORDER BY iv.created_at DESC, iv.id DESC
+                    LIMIT 1)
+                ))`
+  }
+
+  /**
+   * 当前 manifest 下的来源类型。同一文档混了多种来源时返回 null——
+   * 挑其中一种展示等于替用户做了不成立的归纳。
+   */
+  private docSourceKindSql(): string {
+    return `(SELECT CASE WHEN count(DISTINCT c.source_kind) = 1 THEN min(c.source_kind) END
+               FROM ${this.chunkTable} c
+              WHERE c.document_id = d.id
+                AND c.revision_id = d.active_revision_id
+                AND c.index_version_id = COALESCE(
+                  (SELECT kb.current_index_version_id FROM ${this.kbTable} kb
+                    WHERE kb.id = d.knowledge_base_id),
+                  (SELECT iv.id FROM ${this.ivTable} iv
+                    WHERE iv.knowledge_base_id = d.knowledge_base_id
+                    ORDER BY iv.created_at DESC, iv.id DESC
+                    LIMIT 1)
+                ))`
   }
 
   private async countRow(table: string, where: string, params: string[] = []): Promise<number> {
@@ -603,9 +682,13 @@ export class KnowledgeService {
     return Number((result.rows[0] as Record<string, unknown>).n)
   }
 
-  private async statusBuckets(table: string, where: string, params: string[] = []): Promise<StatusBucket> {
+  /** 文档状态分桶：状态取自 docStatusSql，保证三桶之和恒等于文档总数。 */
+  private async statusBuckets(where: string, params: string[] = []): Promise<StatusBucket> {
     const result = await this.deps.pool.query(
-      `SELECT status, count(*)::int AS n FROM ${table} WHERE ${where} GROUP BY status`,
+      `SELECT ${this.docStatusSql()} AS status, count(*)::int AS n
+         FROM ${this.docTable} d
+        WHERE ${where}
+        GROUP BY 1`,
       params
     )
     const buckets: StatusBucket = { indexed: 0, processing: 0, failed: 0 }

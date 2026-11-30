@@ -134,8 +134,11 @@
                 </div>
               </div>
               <div class="num" role="cell">{{ entry.data.chunkCount.toLocaleString() }}</div>
-              <div class="num" role="cell"><span class="dash">—</span></div>
-              <div class="src" role="cell">—</div>
+              <div class="num" role="cell">
+                <span v-if="entry.data.charCount === null" class="dash">—</span>
+                <template v-else>{{ entry.data.charCount.toLocaleString() }}</template>
+              </div>
+              <div class="src" role="cell">{{ entry.data.sourceLabel }}</div>
               <div role="cell">
                 <StatusBadge :tone="statusTone(entry.data.status)" :label="entry.data.statusLabel" />
               </div>
@@ -365,6 +368,7 @@ import {
   registerDocument,
   restoreDocument,
   searchKb,
+  type KnowledgeDocumentSummaryWithStats,
 } from '@/api/knowledge'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import DocumentDetailSheet from './DocumentDetailSheet.vue'
@@ -401,7 +405,7 @@ const props = defineProps<{
 const emit = defineEmits<{ back: [] }>()
 
 const stats = ref<KnowledgeBaseStats | null>(null)
-const documents = ref<KnowledgeDocumentSummary[]>([])
+const documents = ref<KnowledgeDocumentSummaryWithStats[]>([])
 const kbName = ref(props.kbId)
 const loaded = ref(false)
 const detailLoading = ref(true)

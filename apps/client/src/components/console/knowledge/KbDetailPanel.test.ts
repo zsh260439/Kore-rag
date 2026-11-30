@@ -76,6 +76,8 @@ const document = {
   ext: 'pdf',
   status: 'indexed',
   chunkCount: 2,
+  charCount: 1200,
+  sourceKind: 'pdf-copyable',
   createdAt: '2026-11-20T09:00:00.000Z',
   updatedAt: '2026-11-26T10:00:00.000Z',
 }

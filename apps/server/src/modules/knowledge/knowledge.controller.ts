@@ -235,7 +235,7 @@ export class KnowledgeController {
       return this.invalidInput('文档大小超过 50MB 上限')
     }
     try {
-      const document = await this.service.uploadDocument(kbId, name)
+      const document = await this.service.uploadDocument(kbId, name, body.sizeBytes)
       return { status: 201, body: { ok: true, document }, contentType: 'application/json' }
     } catch (error) {
       return this.toHttp(error)

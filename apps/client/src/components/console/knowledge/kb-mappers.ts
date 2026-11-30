@@ -2,8 +2,8 @@ import type {
   ConsoleStats,
   KnowledgeBaseStats,
   KnowledgeBaseSummary,
-  KnowledgeDocumentSummary,
 } from '@kore/share-type'
+import type { KnowledgeDocumentSummaryWithStats } from '@/api/knowledge'
 
 /** 统计卡展示模型：value 为 null 时 UI 显示「—」，不伪造计数。 */
 export interface StatCardModel {
@@ -202,12 +202,33 @@ export interface DocRowModel {
   status: string
   statusLabel: string
   chunkCount: number
+  /** 当前 manifest 下的字符数合计；null 由 UI 显示「—」。 */
+  charCount: number | null
+  /** 来源类型文案；null 显示「—」。 */
+  sourceLabel: string
   dateLabel: string
   updatedLabel: string
 }
 
+/**
+ * 来源类型中文映射。未知取值原样透传，便于后端新增来源时前端不用同步改也能显示。
+ * 未收录不等于「本地」——不猜。
+ */
+const SOURCE_LABELS: Record<string, string> = {
+  text: '文本',
+  eval: '评测集',
+  'pdf-copyable': 'PDF（可复制）',
+  'pdf-ocr': 'PDF（OCR）',
+  'pdf-complex': 'PDF（复杂版式）',
+}
+
+export function sourceLabel(kind: string | null): string {
+  if (!kind) return '—'
+  return SOURCE_LABELS[kind] ?? kind
+}
+
 /** 文档列表行：透传真实字段；ext 为 null 时兜底「—」，不编造后缀。 */
-export function toDocRows(documents: KnowledgeDocumentSummary[]): DocRowModel[] {
+export function toDocRows(documents: KnowledgeDocumentSummaryWithStats[]): DocRowModel[] {
   return documents.map((doc) => ({
     id: doc.id,
     name: doc.name,
@@ -215,6 +236,8 @@ export function toDocRows(documents: KnowledgeDocumentSummary[]): DocRowModel[] 
     status: doc.status,
     statusLabel: statusLabel(doc.status),
     chunkCount: doc.chunkCount,
+    charCount: doc.charCount,
+    sourceLabel: sourceLabel(doc.sourceKind),
     dateLabel: formatDocDate(doc.updatedAt),
     updatedLabel: formatDateTime(doc.updatedAt),
   }))

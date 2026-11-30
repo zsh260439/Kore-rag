@@ -1,0 +1,121 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { Pool } from 'pg'
+import { DEFAULT_PG_URL } from '../src/modules/retrieval/pg/kore-constants.js'
+import { KnowledgeService } from '../src/modules/knowledge/knowledge.service.js'
+import {
+  createIsolatedKnowledgeSchema,
+  dropIsolatedKnowledgeSchema,
+} from './knowledge.schema-fixture.js'
+
+const pool = new Pool({ connectionString: DEFAULT_PG_URL, max: 2 })
+let schema: string | null = null
+
+const KB = '20000000-0000-4000-8000-000000000001'
+const IV = '20000000-0000-4000-8000-000000000002'
+
+beforeAll(async () => {
+  try {
+    await pool.query('SELECT 1')
+  } catch {
+    schema = null
+    return
+  }
+  schema = await createIsolatedKnowledgeSchema(pool, 'kore_doc_status')
+  await pool.query(
+    `INSERT INTO ${schema}.knowledge_bases (id, name, status, current_index_version_id, created_at)
+     VALUES ($1, 'status-kb', 'active', $2, '2026-11-01T00:00:00Z')`,
+    [KB, IV]
+  )
+  await pool.query(
+    `INSERT INTO ${schema}.index_versions (id, knowledge_base_id, label, created_at)
+     VALUES ($1, $2, 'v1', '2026-11-01T00:00:00Z')`,
+    [IV, KB]
+  )
+})
+
+afterAll(async () => {
+  if (schema !== null) await dropIsolatedKnowledgeSchema(pool, schema)
+  await pool.end()
+})
+
+const service = () => new KnowledgeService({ pool, schema: schema as string })
+
+/** 造一个「status 写了 indexed，但当前 manifest 下没有任何块」的文档。 */
+async function insertDocWithStatus(
+  id: string,
+  name: string,
+  status: string,
+  chunks: number
+): Promise<void> {
+  const revisionId = `${id.slice(0, 8)}-0000-4000-8000-0000000000ff`
+  await pool.query(
+    `INSERT INTO ${schema}.knowledge_documents
+       (id, knowledge_base_id, name, ext, status, active_revision_id, created_at)
+     VALUES ($1, $2, $3, 'md', $4, $5, '2026-11-01T00:00:00Z')`,
+    [id, KB, name, status, chunks > 0 ? revisionId : null]
+  )
+  if (chunks === 0) return
+  await pool.query(
+    `INSERT INTO ${schema}.knowledge_document_revisions (id, document_id, chunk_count)
+     VALUES ($1, $2, $3)`,
+    [revisionId, id, chunks]
+  )
+  for (let index = 0; index < chunks; index += 1) {
+    await pool.query(
+      `INSERT INTO ${schema}.knowledge_chunks
+         (id, document_id, revision_id, index_version_id, knowledge_base_id, content, char_count, sequence)
+       VALUES (gen_random_uuid(), $1, $2, $3, $4, 'x', 1, $5)`,
+      [id, revisionId, IV, KB, index]
+    )
+  }
+}
+
+describe('KNOWLEDGE-DOC-STATUS 状态与块数必须自洽', () => {
+  it('status 写着 indexed 但当前 manifest 下 0 块时，列表不报「已索引」', async () => {
+    if (schema === null) return
+    await insertDocWithStatus('30000000-0000-4000-8000-000000000001', '假已索引.md', 'indexed', 0)
+
+    const [doc] = await service().listDocuments(KB)
+
+    expect(doc.chunkCount).toBe(0)
+    // 「已索引」必须有块背书；0 块只能算待处理，否则状态与块数自相矛盾
+    expect(doc.status).toBe('processing')
+  })
+
+  it('有块且 status=indexed 的文档仍报已索引', async () => {
+    if (schema === null) return
+    await insertDocWithStatus('30000000-0000-4000-8000-000000000002', '真已索引.md', 'indexed', 2)
+
+    const docs = await service().listDocuments(KB)
+    const doc = docs.find((item) => item.name === '真已索引.md')
+
+    expect(doc?.chunkCount).toBe(2)
+    expect(doc?.status).toBe('indexed')
+  })
+
+  it('统计桶之和等于文档总数，0 块文档计入处理中', async () => {
+    if (schema === null) return
+    await insertDocWithStatus('30000000-0000-4000-8000-000000000003', '失败.md', 'failed', 0)
+
+    const stats = await service().knowledgeBaseStats(KB)
+    const { indexed, processing, failed } = stats.documents
+
+    expect(indexed + processing + failed).toBe(stats.documentCount)
+    expect(indexed).toBe(1)
+    expect(failed).toBe(1)
+  })
+
+  it('新建文档落 size_bytes 且状态是待索引，不会凭默认值自称已索引', async () => {
+    if (schema === null) return
+    const created = await service().uploadDocument(KB, '新登记.md', 4096)
+
+    expect(created.status).toBe('processing')
+    const row = await pool.query(
+      `SELECT size_bytes, status FROM ${schema}.knowledge_documents WHERE id = $1`,
+      [created.id]
+    )
+    // 控制器已经校验过 sizeBytes，丢掉它就是丢数据
+    expect(Number(row.rows[0].size_bytes)).toBe(4096)
+    expect(row.rows[0].status).not.toBe('indexed')
+  })
+})

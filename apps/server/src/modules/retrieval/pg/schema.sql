@@ -44,7 +44,8 @@ CREATE TABLE IF NOT EXISTS kore.knowledge_documents (
   knowledge_base_id uuid NOT NULL REFERENCES kore.knowledge_bases(id),
   name varchar(255) NOT NULL,
   ext varchar(50),
-  status varchar(20) NOT NULL DEFAULT 'indexed',
+  -- 默认值不能是 indexed：登记时还没有 revision 与 chunk，自称已索引会与 0 块矛盾。
+  status varchar(20) NOT NULL DEFAULT 'processing',
   deleted_at timestamptz,
   active_revision_id uuid REFERENCES kore.knowledge_document_revisions(id),
   source_path text,
