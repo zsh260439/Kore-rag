@@ -42,7 +42,14 @@ export async function createIsolatedKnowledgeSchema(pool: Pool, prefix: string):
       id uuid PRIMARY KEY,
       knowledge_base_id uuid NOT NULL,
       label varchar(100) NOT NULL,
-      created_at timestamptz NOT NULL DEFAULT now()
+      created_at timestamptz NOT NULL DEFAULT now(),
+      parser varchar(100),
+      chunk_strategy varchar(100),
+      chunk_size integer,
+      chunk_overlap integer,
+      embedding_model varchar(200),
+      embedding_dimensions integer,
+      distance_metric varchar(50)
     );
     CREATE TABLE ${schema}.index_version_items (
       index_version_id uuid NOT NULL,

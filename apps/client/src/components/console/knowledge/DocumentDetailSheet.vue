@@ -82,8 +82,8 @@
               <b>正在加载原文档</b>
               <p>读取原文件与文档信息</p>
             </div>
-            <div v-else-if="isDocx && fileAvailable" class="docx-shell">
-              <VueOfficeDocx :src="fileUrl(false)" />
+            <div v-else-if="isDocx && fileAvailable && !docxFailed" class="docx-shell">
+              <VueOfficeDocx :src="fileUrl(false)" @error="docxFailed = true" />
             </div>
             <iframe
               v-else-if="previewable && fileAvailable"
@@ -98,12 +98,11 @@
               <pre class="parsed-body">{{ originalText }}</pre>
             </div>
             <div v-else class="unsupported">
-              当前文件类型不能在线预览，请下载原文件查看。
+              {{ docxFailed ? 'DOCX 解析失败，请下载原文件查看。' : '当前文件类型不能在线预览，请下载原文件查看。' }}
             </div>
           </div>
         </div>
-        <div v-show="activeView !== 'original'" class="doc-wrap">
-          <div class="doc-main">
+        <div v-show="activeView !== 'original'" class="doc-main">
             <div class="doc-bd">
               <template v-if="activeView === 'versions'">
                 <div class="dsec">
@@ -247,8 +246,8 @@
                 </template>
               </template>
             </div>
-          </div>
-          <aside class="doc-side">
+        </div>
+        <aside class="doc-side">
             <div class="side-sec">
               <div class="st">文档</div>
               <div class="kv">
@@ -280,8 +279,7 @@
               </div>
               <div v-if="sortedVersions.length === 0" class="kv"><span>—</span></div>
             </div>
-          </aside>
-        </div>
+        </aside>
       </div>
 
       <div v-if="inspected" class="cd-mask" @click.self="inspected = null">
@@ -298,7 +296,8 @@
         <div class="cd-meta">
           <span>字数 {{ inspected.charCount }}</span>
           <span>约 Token {{ inspected.tokenCount === null ? '—' : `≈${inspected.tokenCount}` }}</span>
-          <span>块数 {{ chunkTypeLabels(inspected).length || '—' }}</span>
+          <!-- 块数 = block 数；本库只存 block_types 标签串，没有逐 block 明细，如实显示 — -->
+          <span>块数 —</span>
           <span>偏移 —</span>
           <span>路径 {{ structurePath(inspected) }}</span>
           <span>类型 {{ chunkTypeLabels(inspected).join(' / ') || '—' }}</span>
@@ -390,11 +389,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import type {
-  IndexVersionSummary,
-  KnowledgeDocumentChunk,
-  KnowledgeDocumentSummary
-} from '@kore/share-type'
+import type { KnowledgeDocumentChunk, KnowledgeDocumentSummary } from '@kore/share-type'
 import VueOfficeDocx from '@vue-office/docx/lib/v3/vue-office-docx.mjs'
 import '@vue-office/docx/lib/v3/index.css'
 import AppIcon from '@/components/ui/AppIcon.vue'
@@ -404,6 +399,7 @@ import {
   fetchDocumentChunks,
   fetchKbStats,
   setCurrentIndexVersion,
+  type IndexVersionWithManifest,
 } from '@/api/knowledge'
 import {
   docDetailStatusLabel,
@@ -426,7 +422,7 @@ const emit = defineEmits<{
 const chunks = ref<KnowledgeDocumentChunk[]>([])
 const total = ref<number | null>(null)
 const activeView = ref<'chunks' | 'original' | 'versions'>('chunks')
-const versions = ref<IndexVersionSummary[]>([])
+const versions = ref<IndexVersionWithManifest[]>([])
 const versionsState = ref<'loading' | 'ready' | 'failed'>('loading')
 const currentIvId = ref<string | null>(null)
 const originalText = ref('')
@@ -451,6 +447,8 @@ const previewable = computed(() =>
   ['pdf', 'txt', 'md', 'html'].includes((props.document.ext ?? '').toLowerCase())
 )
 const isDocx = computed(() => (props.document.ext ?? '').toLowerCase() === 'docx')
+/** 库解析失败时 emit error；不接就会留一块白板，看起来像「不支持该格式」。 */
+const docxFailed = ref(false)
 /**
  * 最新版本在前（服务端按创建时间升序返回）；同刻按 id 兜底，避免抖动。
  * 「保留最近 5 个」是页面明写的承诺，所以这里再裁一次：服务端裁剪失效时也不会多渲染。
@@ -461,18 +459,29 @@ const sortedVersions = computed(() =>
     .slice(0, 5)
 )
 /**
- * 索引参数目前没有版本级真实来源：settings 里的 chunk.* 是运行配置（可被后续修改、也可按 KB 覆盖），
- * 不是某个 index_version 构建时的快照，无法归因到具体版本；距离度量同样没有版本级字段
- * （pg schema 的 vector_cosine_ops 只是预留索引）。按「无来源显示 —」的约定一律留空，不编造。
+ * 索引配置只读「当前索引版本」的 manifest 快照（index_versions 的版本级列）。
+ * settings 里的 chunk.* 是运行配置，会被后续修改，不能反推历史版本，所以不拿来兜底。
+ * manifest 为 null（该版本建于加列之前）或字段为空时显示「—」。
  */
-const indexConfig = [
-  { label: '解析器', value: '—' },
-  { label: '分块策略', value: '—' },
-  { label: 'chunk_size', value: '—' },
-  { label: 'overlap', value: '—' },
-  { label: '向量模型', value: '—' },
-  { label: '距离度量', value: '—' }
-]
+const indexConfig = computed(() => {
+  const manifest = sortedVersions.value.find((item) => item.id === currentIvId.value)?.manifest ?? null
+  const dash = (value: string | number | null) =>
+    value === null || value === '' ? '—' : String(value)
+  return [
+    { label: '解析器', value: dash(manifest?.parser ?? null) },
+    { label: '分块策略', value: dash(manifest?.chunkStrategy ?? null) },
+    { label: 'chunk_size', value: dash(manifest?.chunkSize ?? null) },
+    { label: 'overlap', value: dash(manifest?.chunkOverlap ?? null) },
+    {
+      label: '向量模型',
+      value:
+        manifest?.embeddingModel === null || manifest?.embeddingModel === undefined
+          ? '—'
+          : `${manifest.embeddingModel}${manifest.embeddingDimensions === null ? '' : ` · ${manifest.embeddingDimensions}`}`,
+    },
+    { label: '距离度量', value: dash(manifest?.distanceMetric ?? null) },
+  ]
+})
 /** blockTypes 是空格分隔的真实类型串（如 heading paragraph list），按原项目拆成标签。 */
 const chunkTypeLabels = (chunk: KnowledgeDocumentChunk) =>
   Array.from(new Set((chunk.blockTypes ?? '').split(/[,\s]+/).filter(Boolean)))
@@ -732,11 +741,6 @@ watch(activeView, (view) => {
   grid-template-rows: auto minmax(0, 1fr);
   overflow: hidden;
   padding: 0;
-}
-
-/* 提升为 sheet-b 的网格项：主列占第 2 行第 1 列，侧栏跨两行。 */
-.doc-wrap {
-  display: contents;
 }
 
 .doc-main {
@@ -1017,10 +1021,10 @@ watch(activeView, (view) => {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  padding: 18px 20px;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-r4, 12px);
-  background: var(--color-panel);
+  /* 原项目弹窗用暖白底 + 满幅分区；纯白会让分区线看起来像表格框 */
+  background: var(--color-bg, #fafaf7);
   box-shadow: 0 24px 64px rgba(16, 24, 40, 0.28);
 }
 
@@ -1030,7 +1034,7 @@ watch(activeView, (view) => {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding-bottom: 10px;
+  padding: 18px 20px 10px;
   border-bottom: 1px solid var(--color-line);
 }
 
@@ -1057,7 +1061,7 @@ watch(activeView, (view) => {
   display: flex;
   flex-wrap: wrap;
   gap: 14px;
-  padding: 10px 0;
+  padding: 10px 20px 12px;
   border-bottom: 1px solid var(--color-line);
   color: var(--color-ink4);
   font-size: 13px;
@@ -1068,6 +1072,7 @@ watch(activeView, (view) => {
   flex: 1;
   min-height: 0;
   overflow: auto;
+  padding: 0 20px 18px;
 }
 
 .cd-summary {
@@ -1185,8 +1190,8 @@ watch(activeView, (view) => {
   display: grid;
   min-height: 0;
   grid-template-columns: 236px minmax(0, 1fr);
-  /* 原文档视图没有右侧栏：跨满两列，否则右边会空出一条 252px 的空白列 */
-  grid-column: 1 / -1;
+  /* 与分块/版本共用同一格：右侧栏在三个页签下都保留，切换时版心不跳 */
+  grid-column: 1;
   grid-row: 2;
   overflow: hidden;
   background: var(--color-bg, #f1f1ed);
@@ -1288,11 +1293,9 @@ watch(activeView, (view) => {
   overflow: auto;
 }
 
-/* 容器比 A4 窄时，库把页面 flex 居中会裁掉两侧、留下横向滚动条；
-   改成按容器宽度重排（与库自身的窄屏规则一致），内容不出横向滚动条、也不被裁。
-   库把页宽写成内联 style（595.3pt），所以这里必须用 !important 才盖得住。 */
+/* 容器比 A4 窄时，库把页面写成固定 595.3pt 内联宽度，会溢出后被居中裁掉两侧。
+   改成按容器宽度重排（与库自身的窄屏规则一致）；库用内联 style，必须 !important 才盖得住。 */
 .docx-shell :deep(.docx-wrapper) {
-  align-items: stretch !important;
   padding: 16px;
   background: transparent;
 }

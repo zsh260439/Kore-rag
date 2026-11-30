@@ -184,5 +184,83 @@ describe('KNOWLEDGE-ORDER-002 相同时间戳的行为级排序', () => {
     // 最近 5 个是 iv-3..iv-7；升序返回
     expect(labels).toEqual(['iv-3', 'iv-4', 'iv-5', 'iv-6', 'iv-7'])
   })
+
+  it('索引版本带回不可变 manifest：切块参数与向量模型来自版本快照而不是当前运行配置', async () => {
+    if (schema === null) return
+    const kbId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
+    await pool.query(
+      `INSERT INTO ${schema}.knowledge_bases (id, name, status, created_at)
+       VALUES ($1, 'manifest-kb', 'active', '2026-11-29T00:00:00Z')`,
+      [kbId]
+    )
+    await pool.query(
+      `INSERT INTO ${schema}.index_versions
+         (id, knowledge_base_id, label, created_at,
+          parser, chunk_strategy, chunk_size, chunk_overlap, embedding_model, embedding_dimensions, distance_metric)
+       VALUES ('dddddddd-dddd-4ddd-8ddd-dddddddddddd', $1, 'v1', '2026-11-01T00:00:00Z',
+               'pdf 3.1', 'heading_recursive', 1400, 0, 'Qwen/Qwen3-Embedding-0.6B', 1024, 'cosine')`,
+      [kbId]
+    )
+
+    const isolated = new KnowledgeService({ pool, schema })
+    const [version] = (await isolated.knowledgeBaseStats(kbId)).indexVersions
+    expect(version.manifest).toEqual({
+      parser: 'pdf 3.1',
+      chunkStrategy: 'heading_recursive',
+      chunkSize: 1400,
+      chunkOverlap: 0,
+      embeddingModel: 'Qwen/Qwen3-Embedding-0.6B',
+      embeddingDimensions: 1024,
+      distanceMetric: 'cosine',
+    })
+  })
+
+  it('manifest 七列全空时整体为 null，不拿当前运行配置冒充版本快照', async () => {
+    if (schema === null) return
+    const kbId = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'
+    await pool.query(
+      `INSERT INTO ${schema}.knowledge_bases (id, name, status, created_at)
+       VALUES ($1, 'manifest-null-kb', 'active', '2026-11-29T00:00:00Z')`,
+      [kbId]
+    )
+    await pool.query(
+      `INSERT INTO ${schema}.index_versions (id, knowledge_base_id, label, created_at)
+       VALUES ('ffffffff-ffff-4fff-8fff-ffffffffffff', $1, 'v1', '2026-11-01T00:00:00Z')`,
+      [kbId]
+    )
+
+    const isolated = new KnowledgeService({ pool, schema })
+    const [version] = (await isolated.knowledgeBaseStats(kbId)).indexVersions
+    expect(version.manifest).toBeNull()
+  })
+
+  it('manifest 只有部分列时逐字段返回，缺失项保留 null 而不是补默认值', async () => {
+    if (schema === null) return
+    const kbId = '11111111-1111-4111-8111-111111111111'
+    await pool.query(
+      `INSERT INTO ${schema}.knowledge_bases (id, name, status, created_at)
+       VALUES ($1, 'manifest-partial-kb', 'active', '2026-11-29T00:00:00Z')`,
+      [kbId]
+    )
+    await pool.query(
+      `INSERT INTO ${schema}.index_versions
+         (id, knowledge_base_id, label, created_at, chunk_strategy, chunk_size, chunk_overlap)
+       VALUES ('22222222-2222-4222-8222-222222222222', $1, 'v1', '2026-11-01T00:00:00Z',
+               'heading_recursive', 1400, 0)`,
+      [kbId]
+    )
+
+    const isolated = new KnowledgeService({ pool, schema })
+    const [version] = (await isolated.knowledgeBaseStats(kbId)).indexVersions
+    expect(version.manifest).toEqual({
+      parser: null,
+      chunkStrategy: 'heading_recursive',
+      chunkSize: 1400,
+      chunkOverlap: 0,
+      embeddingModel: null,
+      embeddingDimensions: null,
+      distanceMetric: null,
+    })
+  })
 })
 
