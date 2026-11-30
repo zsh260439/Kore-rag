@@ -391,6 +391,31 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     expect(cells[4].text()).toBe('—')
   })
 
+  it('结构摘要同时给出父字段、偏移与页码，偏移无来源显示「—」', async () => {
+    api.fetchDocumentChunks.mockResolvedValueOnce(firstPage)
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    const structure = wrapper.findAll('tbody tr.chunk td')[2].text()
+    expect(structure).toContain('父字段')
+    expect(structure).toContain('冷链规范')
+    expect(structure).toContain('偏移 —')
+    expect(structure).toContain('页码 2')
+    expect(structure).toContain('paragraph')
+  })
+
+  it('分块详情弹窗展示父字段/章节路径/结构类型/页码/字数/来源类型/指纹七项', async () => {
+    api.fetchDocumentChunks.mockResolvedValueOnce(firstPage)
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    await wrapper.get('tbody tr.chunk').trigger('click')
+    const dt = wrapper.findAll('.cd-facts dt').map((item) => item.text())
+    expect(dt).toEqual(['父字段', '章节路径', '结构类型', '页码', '字数', '约 Token', '来源类型', '内容指纹'])
+    const dd = wrapper.findAll('.cd-facts dd').map((item) => item.text())
+    expect(dd).toEqual(['冷链规范', '温控', 'paragraph', '2', '12', '—', 'eval', 'def456'])
+  })
+
   it('章节与块类型缺失时显示「—」与无结构块元数据，token 无来源显示「—」', async () => {
     api.fetchDocumentChunks.mockResolvedValueOnce(secondPage)
     const wrapper = mountSheet()

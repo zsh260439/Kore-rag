@@ -778,11 +778,11 @@ watch(activeView, (view) => {
 }
 
 .ctable .w-struct {
-  width: 230px;
+  width: 214px;
 }
 
 .ctable .w-num {
-  width: 78px;
+  width: 74px;
   text-align: right;
 }
 
