@@ -250,7 +250,7 @@ describe('DOCCHUNK-001 文档详情分块', () => {
 
     expect(wrapper.findAll('.chunk')).toHaveLength(1)
     await wrapper.get('.chunk').trigger('click')
-    expect(wrapper.get('.cd-body').text()).toContain('冷藏车厢保持 2-8 摄氏度')
+    expect(wrapper.get('.cd-raw').text()).toContain('冷藏车厢保持 2-8 摄氏度')
     expect(wrapper.text()).toContain('def456')
   })
 
@@ -313,7 +313,7 @@ describe('DOCCHUNK-001 文档详情分块', () => {
 
     expect(wrapper.get('.preview').text()).toContain('结尾标记')
     await wrapper.get('.chunk').trigger('click')
-    expect(wrapper.get('.cd-body').text()).toContain('结尾标记')
+    expect(wrapper.get('.cd-raw').text()).toContain('结尾标记')
   })
 
   it('分块 JSON 导出中途失败时不下载部分文件', async () => {
@@ -393,7 +393,7 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     expect(headers).toEqual(['Chunk', '内容摘要', '结构摘要', '字数', '约 Token', '操作'])
 
     await wrapper.get('tbody tr.chunk').trigger('click')
-    expect(wrapper.get('.cd-body').text()).toContain('冷藏车厢保持 2-8 摄氏度')
+    expect(wrapper.get('.cd-raw').text()).toContain('冷藏车厢保持 2-8 摄氏度')
   })
 
   it('结构摘要展示章节路径与块类型，缺失字段显示「—」', async () => {
@@ -438,16 +438,32 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     expect(wrapper.findAll('tbody tr.chunk td')[2].text()).toContain('2 类结构块')
   })
 
-  it('分块详情弹窗展示父字段/章节路径/结构类型/页码/偏移/字数/来源/指纹九项', async () => {
+  it('分块详情弹窗按原项目结构展示 Review 重点、四项事实、结构状态与原文', async () => {
     api.fetchDocumentChunks.mockResolvedValueOnce(firstPage)
     const wrapper = mountSheet()
     await flushPromises()
 
     await wrapper.get('tbody tr.chunk').trigger('click')
-    const dt = wrapper.findAll('.cd-facts dt').map((item) => item.text())
-    expect(dt).toEqual(['父字段', '章节路径', '结构类型', '页码', '偏移', '字数', '约 Token', '来源类型', '内容指纹'])
-    const dd = wrapper.findAll('.cd-facts dd').map((item) => item.text())
-    expect(dd).toEqual(['冷链规范', '温控', 'paragraph', '2', '—', '12', '—', 'eval', 'def456'])
+    expect(wrapper.get('.cd-head').text()).toContain('Chunk #1')
+    const meta = wrapper.get('.cd-meta').text()
+    expect(meta).toContain('字数 12')
+    expect(meta).toContain('约 Token —')
+    expect(meta).toContain('偏移 —')
+    expect(meta).toContain('路径 冷链规范 / 温控')
+    expect(meta).toContain('类型 paragraph')
+
+    expect(wrapper.text()).toContain('Review 重点')
+    const dt = wrapper.findAll('.cd-facts-grid dt').map((item) => item.text())
+    expect(dt.slice(0, 4)).toEqual(['章节路径', '结构类型', '页码范围', '偏移范围'])
+    const dd = wrapper.findAll('.cd-facts-grid dd').map((item) => item.text())
+    expect(dd.slice(0, 4)).toEqual(['冷链规范 / 温控', 'paragraph', '2', '—'])
+    // 真实库无 block 元数据，父字段/来源/指纹/字数单独成卡，避免丢原项目字段
+    expect(dt.slice(4)).toEqual(['父字段', '来源类型', '内容指纹', '字数'])
+    expect(dd.slice(4)).toEqual(['冷链规范', 'eval', 'def456', '12'])
+
+    expect(wrapper.text()).toContain('结构状态')
+    expect(wrapper.text()).toContain('Chunk 原文')
+    expect(wrapper.get('.cd-raw').text()).toContain('冷藏车厢保持 2-8 摄氏度')
   })
 
   it('章节与块类型缺失时显示「—」与无结构块元数据，token 无来源显示「—」', async () => {
@@ -482,15 +498,13 @@ describe('DOCCHUNK-001 文档详情分块', () => {
 
     await wrapper.get('tbody tr.chunk').trigger('click')
     const dialog = wrapper.get('.cdialog').text()
-    expect(dialog).toContain('#1')
-    expect(dialog).toContain('父字段')
+    expect(dialog).toContain('Chunk #1')
     expect(dialog).toContain('冷链规范')
     expect(dialog).toContain('章节路径')
     expect(dialog).toContain('温控')
     expect(dialog).toContain('paragraph')
     expect(dialog).toContain('12')
-    expect(dialog).toContain('def456')
-    expect(dialog).toContain('eval')
+    expect(dialog).toContain('偏移范围')
   })
 
   it('版本页非当前版本提供回滚按钮，索引配置成对展示六项', async () => {
@@ -522,6 +536,22 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     expect(wrapper.get('.doc-side').text()).toContain('召回冒烟集 · 40 份文档')
   })
 
+  it('侧栏状态使用 v4 徽标，索引版本列表标注当前版本', async () => {
+    api.fetchDocumentChunks.mockResolvedValueOnce(firstPage)
+    api.fetchKbStats.mockResolvedValue({
+      indexVersions: [
+        { id: 'iv1', label: 'v1', chunkCount: 442, createdAt: '2026-11-21T00:00:00.000Z' },
+      ],
+    } as never)
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    const badge = wrapper.get('.doc-side .badge')
+    expect(badge.classes()).toContain('ok')
+    expect(badge.text()).toBe('就绪')
+    expect(wrapper.get('.doc-side .vmini').text()).toContain('当前')
+  })
+
   it('底部操作在三个页签都可用，分块计数只在分块页显示', async () => {
     api.fetchDocumentChunks.mockResolvedValueOnce(firstPage)
     const wrapper = mountSheet()
@@ -532,14 +562,42 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     await wrapper.findAll('button[role="tab"]')[1].trigger('click')
     expect(wrapper.text()).toContain('删除')
     expect(wrapper.text()).toContain('查看分块 JSON')
-    expect(wrapper.text()).not.toContain('已显示 1 / 2 块')
+    // 原文档与分块都常驻挂载，只切显隐，避免 iframe/docx 反复重建
+    expect(wrapper.find('.orig').exists()).toBe(true)
+    expect(wrapper.find('.doc-wrap').exists()).toBe(true)
 
     await wrapper.findAll('button[role="tab"]')[2].trigger('click')
     expect(wrapper.text()).toContain('下载原文')
     expect(wrapper.text()).toContain('删除')
     expect(wrapper.text()).toContain('查看分块 JSON')
-    expect(wrapper.text()).not.toContain('已显示 1 / 2 块')
+    expect(wrapper.find('.orig').exists()).toBe(true)
+    expect(wrapper.find('.doc-wrap').exists()).toBe(true)
     expect(wrapper.text()).toContain('索引配置')
+  })
+
+  it('底部按 v4 布局右对齐：查看分块 JSON 与重建索引在右，下载/删除在左', async () => {
+    api.fetchDocumentChunks.mockResolvedValueOnce(firstPage)
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    const footer = wrapper.get('.sheet-f')
+    expect(footer.findAll('.left .btn').map((item) => item.text())).toEqual(['下载原文', '删除'])
+    expect(footer.findAll(':scope > .btn').map((item) => item.text())).toEqual([
+      '查看分块 JSON',
+      '重建索引',
+    ])
+    expect(footer.get('.btn.primary').text()).toBe('重建索引')
+  })
+
+  it('点击重建索引把文档抛给父层，不在详情内自行构建', async () => {
+    api.fetchDocumentChunks.mockResolvedValueOnce(firstPage)
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    await wrapper.get('.sheet-f .btn.primary').trigger('click')
+    expect(wrapper.emitted('rebuild')).toEqual([[document]])
+    // v4 行为：点击重建先收起详情，由父层统一提示构建结果
+    expect(wrapper.emitted('close')).toHaveLength(1)
   })
 
   it('版本页与分块页共用同一右侧栏', async () => {
@@ -718,7 +776,7 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     expect(wrapper.get('.doc-side').text()).toContain('1 块')
   })
 
-  it('docx 切走再切回原文档时重新等待渲染，不闪现半成品', async () => {
+  it('docx 切走再切回原文档时保持已渲染状态，不重新挂载闪烁', async () => {
     api.fetchDocumentChunks.mockResolvedValue({
       ...firstPage,
       document: { ...document, name: '联调大纲.docx', ext: 'docx' },
@@ -737,7 +795,7 @@ describe('DOCCHUNK-001 文档详情分块', () => {
 
     await tabs[0].trigger('click')
     await tabs[1].trigger('click')
-    expect(wrapper.get('.docx-shell').classes()).not.toContain('is-ready')
+    expect(wrapper.get('.docx-shell').classes()).toContain('is-ready')
   })
 
   it('docx 渲染完成前隐藏正文，rendered 后才显示', async () => {

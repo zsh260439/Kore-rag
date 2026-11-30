@@ -52,7 +52,8 @@
       </div>
 
       <div class="sheet-b">
-        <div v-if="activeView === 'original'" class="orig">
+        <!-- 原文档首次进入后常驻挂载：之后切页签只切显隐，iframe/docx 不重建，避免闪烁与高度抖动 -->
+        <div v-if="originalMounted" v-show="activeView === 'original'" class="orig">
           <aside class="orig-meta">
             <div class="orig-head">
               <div>
@@ -101,51 +102,55 @@
             </div>
           </div>
         </div>
-        <div v-else class="doc-wrap">
+        <div v-show="activeView !== 'original'" class="doc-wrap">
           <div class="doc-main">
             <div class="doc-bd">
               <template v-if="activeView === 'versions'">
-                <div class="lab">索引版本 · 保留最近 5 个</div>
-                <div v-if="versionsState === 'loading'" class="empty">
-                  <b>正在加载索引版本</b>
-                </div>
-                <div v-else-if="versionsState === 'failed'" class="empty">
-                  <b>索引版本加载失败</b>
-                  <p>无法读取该知识库的索引版本</p>
-                  <button type="button" class="more" @click="loadVersions">重试</button>
-                </div>
-                <div v-else-if="sortedVersions.length === 0" class="empty">
-                  <b>暂无索引版本</b>
-                  <p>该知识库还没有构建过索引</p>
-                </div>
-                <template v-else>
-                  <div v-for="version in sortedVersions" :key="version.id" class="rev">
-                    <div class="ri">
-                      <b>
-                        {{ version.label }} ·
-                        {{ version.id === currentIvId ? `${formatCount(total)} 个分块` : '— 个分块' }}
-                        <span v-if="version.id === currentIvId" class="cnt">当前</span>
-                      </b>
-                      <span>
-                        {{ formatDateTime(version.createdAt) }} ·
-                        {{ version.id === currentIvId ? '当前版本' : '历史版本' }}
-                      </span>
-                    </div>
-                    <button
-                      v-if="currentIvId !== null && version.id !== currentIvId"
-                      type="button"
-                      class="rollback"
-                      :disabled="rollingBack"
-                      @click="rollback(version.id)"
-                    >
-                      回滚
-                    </button>
+                <div class="dsec">
+                  <div class="lab">索引版本 · 保留最近 5 个</div>
+                  <div v-if="versionsState === 'loading'" class="empty">
+                    <b>正在加载索引版本</b>
                   </div>
-                </template>
-                <div class="lab pcfg-lab">索引配置</div>
-                <div class="pcfg">
-                  <div v-for="item in indexConfig" :key="item.label">
-                    <span class="k">{{ item.label }}</span><span class="v">{{ item.value }}</span>
+                  <div v-else-if="versionsState === 'failed'" class="empty">
+                    <b>索引版本加载失败</b>
+                    <p>无法读取该知识库的索引版本</p>
+                    <button type="button" class="more" @click="loadVersions">重试</button>
+                  </div>
+                  <div v-else-if="sortedVersions.length === 0" class="empty">
+                    <b>暂无索引版本</b>
+                    <p>该知识库还没有构建过索引</p>
+                  </div>
+                  <template v-else>
+                    <div v-for="version in sortedVersions" :key="version.id" class="rev">
+                      <div class="ri">
+                        <b>
+                          {{ version.label }} ·
+                          {{ version.id === currentIvId ? `${formatCount(total)} 个分块` : '— 个分块' }}
+                          <span v-if="version.id === currentIvId" class="cnt">当前</span>
+                        </b>
+                        <span>
+                          {{ formatDateTime(version.createdAt) }} ·
+                          {{ version.id === currentIvId ? '当前版本' : '历史版本' }}
+                        </span>
+                      </div>
+                      <button
+                        v-if="currentIvId !== null && version.id !== currentIvId"
+                        type="button"
+                        class="btn sm rollback"
+                        :disabled="rollingBack"
+                        @click="rollback(version.id)"
+                      >
+                        回滚
+                      </button>
+                    </div>
+                  </template>
+                </div>
+                <div class="dsec">
+                  <div class="lab">索引配置</div>
+                  <div class="pcfg">
+                    <div v-for="item in indexConfig" :key="item.label">
+                      <span class="k">{{ item.label }}</span><span class="v">{{ item.value }}</span>
+                    </div>
                   </div>
                 </div>
                 <p v-if="versionsState === 'ready' && currentIvId === null" class="err">
@@ -227,6 +232,18 @@
                       </tr>
                     </tbody>
                   </table>
+                  <button
+                    v-if="nextCursor !== null"
+                    type="button"
+                    class="btn chunk-more more"
+                    :disabled="loadingMore"
+                    @click="load(nextCursor)"
+                  >
+                    {{ loadingMore ? '加载中…' : `加载更多 · 已显示 ${chunks.length} / ${formatCount(total)} 块` }}
+                  </button>
+                  <div v-else class="chunk-end">
+                    已显示 {{ chunks.length }} / {{ formatCount(total) }} 块 · 已显示全部分块
+                  </div>
                 </template>
               </template>
             </div>
@@ -234,7 +251,10 @@
           <aside class="doc-side">
             <div class="side-sec">
               <div class="st">文档</div>
-              <div class="kv"><span>状态</span><b>{{ statusLabel }}</b></div>
+              <div class="kv">
+                <span>状态</span>
+                <b><span :class="['badge', statusToneClass]"><i class="b"></i>{{ statusLabel }}</span></b>
+              </div>
               <div class="kv"><span>分块</span><b>{{ formatCount(total) }}</b></div>
               <div class="kv"><span>来源</span><b>{{ sourceLabel }}</b></div>
               <div class="kv"><span>大小</span><b>{{ fileSizeLabel }}</b></div>
@@ -250,7 +270,10 @@
             <div class="side-sec">
               <div class="st">索引版本</div>
               <div v-for="version in sortedVersions" :key="version.id" class="vmini">
-                <span class="id">{{ version.label }}</span>
+                <span class="id">
+                  {{ version.label }}
+                  <em v-if="version.id === currentIvId">当前</em>
+                </span>
                 <span class="c">
                   {{ version.id === currentIvId ? `${formatCount(total)} 块` : '—' }}
                 </span>
@@ -261,48 +284,107 @@
         </div>
       </div>
 
-      <div v-if="inspected" class="cdialog">
+      <div v-if="inspected" class="cd-mask" @click.self="inspected = null">
+        <div
+          class="cdialog"
+          role="dialog"
+          aria-modal="true"
+          :aria-label="`Chunk #${inspected.sequence + 1} 详情`"
+        >
         <div class="cd-head">
-          <b>#{{ inspected.sequence + 1 }}</b>
-          <button type="button" class="x" @click="inspected = null">×</button>
+          <b>Chunk #{{ inspected.sequence + 1 }}</b>
+          <button type="button" class="cd-x" aria-label="关闭分块详情" @click="inspected = null">×</button>
         </div>
-        <dl class="cd-facts">
-          <div><dt>父字段</dt><dd>{{ inspected.primaryTitle ?? '—' }}</dd></div>
-          <div><dt>章节路径</dt><dd>{{ inspected.section ?? '—' }}</dd></div>
-          <div><dt>结构类型</dt><dd>{{ chunkTypeLabels(inspected).join(' / ') || '无结构块元数据' }}</dd></div>
-          <div><dt>页码</dt><dd>{{ inspected.page ?? '—' }}</dd></div>
-          <div><dt>偏移</dt><dd>—</dd></div>
-          <div><dt>字数</dt><dd>{{ inspected.charCount }}</dd></div>
-          <div><dt>约 Token</dt><dd>{{ inspected.tokenCount === null ? '—' : `≈${inspected.tokenCount}` }}</dd></div>
-          <div><dt>来源类型</dt><dd>{{ inspected.sourceKind ?? '—' }}</dd></div>
-          <div><dt>内容指纹</dt><dd :title="inspected.contentHash ?? ''">{{ inspected.contentHash ?? '—' }}</dd></div>
-        </dl>
-        <div class="cd-sec-title">Chunk 原文</div>
-        <pre class="cd-body">{{ inspected.content }}</pre>
+        <div class="cd-meta">
+          <span>字数 {{ inspected.charCount }}</span>
+          <span>约 Token {{ inspected.tokenCount === null ? '—' : `≈${inspected.tokenCount}` }}</span>
+          <span>块数 —</span>
+          <span>偏移 —</span>
+          <span>路径 {{ structurePath(inspected) }}</span>
+          <span>类型 {{ chunkTypeLabels(inspected).join(' / ') || '—' }}</span>
+        </div>
+
+        <div class="cd-content">
+          <section class="cd-summary">
+            <div class="cd-summary-copy">
+              <div class="cd-sec-title">Review 重点</div>
+              <p class="cd-hint">当前 chunk 没有结构化 block 数据，页面只展示基础 chunk 信息。</p>
+            </div>
+            <dl class="cd-facts-grid">
+              <div class="cd-fact">
+                <dt>章节路径</dt>
+                <dd>{{ structurePath(inspected) }}</dd>
+              </div>
+              <div class="cd-fact">
+                <dt>结构类型</dt>
+                <dd>{{ chunkTypeLabels(inspected).join(' / ') || '无' }}</dd>
+              </div>
+              <div class="cd-fact">
+                <dt>页码范围</dt>
+                <dd>{{ inspected.page ?? '—' }}</dd>
+              </div>
+              <div class="cd-fact">
+                <dt>偏移范围</dt>
+                <dd>—</dd>
+              </div>
+            </dl>
+          </section>
+
+          <!-- 真实库无 block 级元数据，补一块父字段/来源字段，保证原项目列出的数据不丢 -->
+          <section class="cd-section">
+            <div class="cd-sec-title">字段明细</div>
+            <dl class="cd-facts-grid">
+              <div class="cd-fact">
+                <dt>父字段</dt>
+                <dd>{{ inspected.primaryTitle ?? '—' }}</dd>
+              </div>
+              <div class="cd-fact">
+                <dt>来源类型</dt>
+                <dd>{{ inspected.sourceKind ?? '—' }}</dd>
+              </div>
+              <div class="cd-fact">
+                <dt>内容指纹</dt>
+                <dd :title="inspected.contentHash ?? ''">{{ inspected.contentHash ?? '—' }}</dd>
+              </div>
+              <div class="cd-fact">
+                <dt>字数</dt>
+                <dd>{{ inspected.charCount }}</dd>
+              </div>
+            </dl>
+          </section>
+
+          <section class="cd-section cd-section--empty">
+            <div class="cd-sec-title">结构状态</div>
+            <p class="cd-empty-text">当前 chunk 没有结构化 block 数据。</p>
+            <p class="cd-empty-sub">
+              如果你要 review 结构化切分效果，这说明当前 chunk 只保留了基础文本，没有附带 block 级元数据。
+            </p>
+          </section>
+
+          <details class="cd-details" open>
+            <summary class="cd-details-summary">Chunk 原文</summary>
+            <div class="cd-raw">{{ inspected.content }}</div>
+          </details>
+        </div>
+      </div>
       </div>
 
-<footer class="sheet-f">
+      <footer class="sheet-f">
         <div class="left">
-          <a v-if="fileAvailable" :href="fileUrl(true)" class="footlink" download>下载原文</a>
-          <button type="button" class="footlink" @click="emit('delete', document)">删除</button>
-          <button type="button" class="footlink" :disabled="exporting" @click="exportChunksJson">
-            查看分块 JSON
+          <a v-if="fileAvailable" :href="fileUrl(true)" class="btn" download>
+            <AppIcon name="i-download" />下载原文
+          </a>
+          <button type="button" class="btn danger" @click="emit('delete', document)">
+            <AppIcon name="i-trash" />删除
           </button>
         </div>
-        <template v-if="activeView === 'chunks'">
-          <span class="count">已显示 {{ chunks.length }} / {{ formatCount(total) }} 块</span>
-          <span v-if="notice && chunks.length > 0" class="err">{{ notice }}</span>
-          <button
-            v-if="nextCursor !== null"
-            type="button"
-            class="more"
-            :disabled="loadingMore"
-            @click="load(nextCursor)"
-          >
-            {{ loadingMore ? '加载中…' : '加载更多' }}
-          </button>
-          <span v-else-if="!loading && !failed" class="done">已显示全部分块</span>
-        </template>
+        <span v-if="activeView === 'chunks' && notice && chunks.length > 0" class="err">{{ notice }}</span>
+        <button type="button" class="btn" :disabled="exporting" @click="exportChunksJson">
+          <AppIcon name="i-code" />查看分块 JSON
+        </button>
+        <button type="button" class="btn primary" @click="rebuildDocument">
+          <AppIcon name="i-sync" />重建索引
+        </button>
       </footer>
     </section>
   </div>
@@ -317,19 +399,24 @@ import type {
 } from '@kore/share-type'
 import VueOfficeDocx from '@vue-office/docx/lib/v3/vue-office-docx.mjs'
 import '@vue-office/docx/lib/v3/index.css'
+import AppIcon from '@/components/ui/AppIcon.vue'
 import {
   documentFileUrl,
   fetchDocumentChunks,
   fetchKbStats,
   setCurrentIndexVersion,
 } from '@/api/knowledge'
-import { formatCount, formatDateTime, formatFileSize } from './kb-mappers'
+import { formatCount, formatDateTime, formatFileSize, statusTone } from './kb-mappers'
 
 const props = defineProps<{
   kbId: string
   document: KnowledgeDocumentSummary
 }>()
-const emit = defineEmits<{ close: []; delete: [document: KnowledgeDocumentSummary] }>()
+const emit = defineEmits<{
+  close: []
+  delete: [document: KnowledgeDocumentSummary]
+  rebuild: [document: KnowledgeDocumentSummary]
+}>()
 
 const chunks = ref<KnowledgeDocumentChunk[]>([])
 const total = ref<number | null>(null)
@@ -352,6 +439,8 @@ const inspected = ref<KnowledgeDocumentChunk | null>(null)
 const exporting = ref(false)
 const rollingBack = ref(false)
 const docxRendered = ref(false)
+/** 原文档首次打开后才挂载；之后切页签仅切显隐，避免 iframe/docx 反复重建。 */
+const originalMounted = ref(activeView.value === 'original')
 
 const extLabel = computed(() => (props.document.ext ?? '—').toUpperCase())
 const previewable = computed(() =>
@@ -374,6 +463,9 @@ const indexConfig = [
 /** blockTypes 是空格分隔的真实类型串（如 heading paragraph list），按原项目拆成标签。 */
 const chunkTypeLabels = (chunk: KnowledgeDocumentChunk) =>
   Array.from(new Set((chunk.blockTypes ?? '').split(/\s+/).filter(Boolean))).slice(0, 4)
+const structurePath = (chunk: KnowledgeDocumentChunk) =>
+  [chunk.primaryTitle, chunk.section].filter(Boolean).join(' / ') || '—'
+const statusToneClass = computed(() => statusTone(props.document.status))
 const fileUrl = (download: boolean) =>
   documentFileUrl(props.kbId, props.document.id, download)
 const statusLabel = computed(() => {
@@ -427,6 +519,12 @@ async function rollback(indexVersionId: string) {
   await load(null)
 }
 
+/** v4 行为：先收起详情弹层，再由父层触发重建并给出构建结果提示。 */
+function rebuildDocument() {
+  emit('rebuild', props.document)
+  emit('close')
+}
+
 async function loadVersions() {
   versionsState.value = 'loading'
   const stats = await fetchKbStats(props.kbId)
@@ -475,10 +573,10 @@ onMounted(() => {
 })
 onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 
-// docx 组件切走会卸载；再切回时必须重新等待 rendered，避免闪现半成品版面。
 watch(activeView, (view) => {
-  if (view === 'original') docxRendered.value = false
+  if (view === 'original') originalMounted.value = true
 })
+
 </script>
 
 <style scoped>
@@ -685,6 +783,44 @@ watch(activeView, (view) => {
   white-space: nowrap;
 }
 
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 10px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.badge .b {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.badge.ok {
+  background: var(--color-okbg);
+  color: var(--color-ok);
+}
+
+.badge.prog {
+  background: var(--color-soft);
+  color: var(--color-accent);
+}
+
+.badge.err {
+  background: var(--color-errbg, #fdeceb);
+  color: var(--color-err);
+}
+
+.badge.idle {
+  background: var(--color-sunk, #eef0f2);
+  color: var(--color-ink3);
+}
+
 .vmini {
   display: flex;
   align-items: baseline;
@@ -696,6 +832,16 @@ watch(activeView, (view) => {
 .vmini .id {
   color: var(--color-ink2);
   font-size: 12px;
+}
+
+.vmini .id em {
+  margin-left: 6px;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: var(--color-soft);
+  color: var(--color-accent);
+  font-size: 10px;
+  font-style: normal;
 }
 
 .vmini .c {
@@ -744,9 +890,6 @@ watch(activeView, (view) => {
 }
 
 .ctable thead th {
-  position: sticky;
-  top: 0;
-  z-index: 1;
   padding: 9px 10px;
   border-bottom: 1px solid var(--color-line);
   background: var(--color-subhead, #fbfbfc);
@@ -867,79 +1010,185 @@ watch(activeView, (view) => {
   font-size: 12px;
 }
 
-.cdialog {
+.cd-mask {
   position: fixed;
+  inset: 0;
   z-index: 90;
-  top: 50%;
-  left: 50%;
-  width: min(720px, calc(100vw - 48px));
-  max-height: min(72vh, 720px);
-  overflow: auto;
-  padding: 16px 18px;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(20, 24, 32, 0.28);
+}
+
+.cdialog {
+  width: min(980px, calc(100vw - 48px));
+  max-height: min(80vh, 760px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 18px 20px;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-r4, 12px);
   background: var(--color-panel);
   box-shadow: 0 24px 64px rgba(16, 24, 40, 0.28);
-  transform: translate(-50%, -50%);
 }
 
 .cd-head {
+  flex: none;
   display: flex;
+  align-items: center;
   justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--color-line);
 }
 
-
-.cd-facts {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1px;
-  margin: 10px 0 12px;
-  overflow: hidden;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-r2);
-  background: var(--color-line);
+.cd-head b {
+  color: var(--color-ink);
+  font: 600 20px ui-serif, Georgia, 'Songti SC', serif;
 }
 
-.cd-facts > div {
-  min-width: 0;
-  padding: 8px 10px;
-  background: var(--color-panel);
+.cd-x {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  color: var(--color-ink3);
+  font-size: 17px;
+  line-height: 1;
 }
 
-/* 字段数为奇数时最后一项占满整行，避免右侧留一块空白单元格 */
-.cd-facts > div:last-child:nth-child(odd) {
-  grid-column: span 2;
+.cd-x:hover {
+  background: var(--color-hover);
 }
 
-.cd-facts dt {
-  margin-bottom: 3px;
+.cd-meta {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--color-line);
   color: var(--color-ink4);
-  font-size: 10.5px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
 }
 
-.cd-facts dd {
-  overflow: hidden;
-  margin: 0;
-  color: var(--color-ink2);
-  font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.cd-content {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.cd-summary {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: 16px;
+  border-bottom: 1px solid var(--color-line);
+  padding: 16px 0;
+}
+
+.cd-summary-copy {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}
+
+.cd-section {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.cd-section--empty {
+  background: var(--color-subhead, #f7f7f3);
+  padding: 16px 18px;
 }
 
 .cd-sec-title {
   margin-bottom: 6px;
-  color: var(--color-ink4);
-  font-size: 11px;
+  color: var(--color-ink);
+  font: 600 15px ui-serif, Georgia, 'Songti SC', serif;
 }
 
-
-
-.cd-body {
-  max-height: 300px;
-  overflow: auto;
-  margin: 0;
+.cd-hint {
+  margin: 0 0 10px;
+  color: var(--color-ink3);
   font-size: 12px;
   line-height: 1.7;
+}
+
+.cd-facts-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0;
+  margin: 0;
+  border-top: 1px solid var(--color-line);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.cd-fact {
+  min-width: 0;
+  padding: 12px 14px;
+}
+
+.cd-fact:nth-child(odd) {
+  border-right: 1px solid var(--color-line);
+}
+
+.cd-fact:nth-child(-n + 2) {
+  border-bottom: 1px solid var(--color-line);
+}
+
+.cd-facts-grid dt {
+  margin-bottom: 6px;
+  color: var(--color-ink4);
+  font-size: 12px;
+}
+
+.cd-facts-grid dd {
+  overflow: hidden;
+  margin: 0;
+  color: var(--color-ink2);
+  font-size: 12px;
+  line-height: 1.7;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cd-empty-text {
+  margin: 0 0 4px;
+  color: var(--color-ink2);
+  font-size: 12px;
+}
+
+.cd-empty-sub {
+  margin: 0;
+  color: var(--color-ink4);
+  font-size: 11.5px;
+  line-height: 1.7;
+}
+
+.cd-details {
+  padding-top: 14px;
+}
+
+.cd-details-summary {
+  margin-bottom: 8px;
+  color: var(--color-ink);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cd-raw {
+  max-height: 300px;
+  overflow: auto;
+  margin-top: 10px;
+  border-left: 2px solid var(--color-soft, #e3efef);
+  background: var(--color-subhead, #f7f7f3);
+  padding: 14px 16px;
+  color: var(--color-ink2);
+  font-size: 13px;
+  line-height: 1.85;
   white-space: pre-wrap;
   word-break: break-word;
 }
@@ -1109,27 +1358,83 @@ watch(activeView, (view) => {
   display: flex;
   flex: none;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 8px;
-  padding: 12px 22px;
+  padding: 12px 16px 12px 22px;
   border-top: 1px solid var(--color-line);
   background: #fcfcfd;
 }
 
 .sheet-f .left {
+  margin-right: auto;
   display: flex;
-  gap: 10px;
+  gap: 8px;
 }
 
-.footlink {
-  color: var(--color-accent);
+.btn {
+  display: inline-flex;
+  height: 30px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 11px;
+  border: 1px solid var(--color-line2);
+  border-radius: var(--radius-r2);
+  background: var(--color-panel);
+  color: var(--color-ink2);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.btn:hover:not(:disabled) {
+  background: #f6f7f9;
+  color: var(--color-ink);
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.btn.primary {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: #fff;
+}
+
+.btn.primary:hover:not(:disabled) {
+  border-color: var(--color-accent-2, var(--color-accent));
+  background: var(--color-accent-2, var(--color-accent));
+  color: #fff;
+}
+
+.btn.danger:hover:not(:disabled) {
+  border-color: rgba(179, 64, 42, 0.35);
+  background: var(--color-errbg, #fdeceb);
+  color: var(--color-err);
+}
+
+.btn.sm {
+  height: 26px;
+  padding: 0 9px;
   font-size: 12px;
 }
 
-.count,
-.done {
+.btn :deep(svg) {
+  width: 13px;
+  height: 13px;
+}
+
+.chunk-more {
+  display: block;
+  min-width: 210px;
+  margin: 14px auto 2px;
+}
+
+.chunk-end {
+  margin-top: 14px;
   color: var(--color-ink4);
   font-size: 11.5px;
+  text-align: center;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1194,6 +1499,10 @@ watch(activeView, (view) => {
   border-bottom: 1px solid var(--color-line);
 }
 
+.rev:last-child {
+  border-bottom: 0;
+}
+
 .rev .ri {
   flex: 1;
   min-width: 0;
@@ -1221,28 +1530,12 @@ watch(activeView, (view) => {
   font-size: 10px;
 }
 
-.rollback {
-  flex: none;
-  height: 26px;
-  padding: 0 10px;
-  border: 1px solid var(--color-line2);
-  border-radius: var(--radius-r2);
-  color: var(--color-ink2);
-  font-size: 11.5px;
+.dsec {
+  margin-bottom: 18px;
 }
 
-.rollback:hover:not(:disabled) {
-  border-color: var(--color-accent);
-  color: var(--color-accent);
-}
-
-.rollback:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.pcfg-lab {
-  margin-top: 20px;
+.dsec:last-of-type {
+  margin-bottom: 0;
 }
 
 .pcfg {

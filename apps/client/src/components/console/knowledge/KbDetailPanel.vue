@@ -340,6 +340,7 @@
       :document="selectedDocument"
       @close="selectedDocument = null"
       @delete="askDeleteFromSheet"
+      @rebuild="rebuildFromSheet"
     />
   </section>
 </template>
@@ -517,6 +518,11 @@ async function rebuildDocument(documentId: string) {
   }
   push(indexBuildNotice(result))
   if (result.status === 'ready') await load()
+}
+
+/** 详情弹层里的「重建索引」复用同一构建入口，完成后回读文档列表。 */
+async function rebuildFromSheet(document: KnowledgeDocumentSummary) {
+  await rebuildDocument(document.id)
 }
 
 function openSearch() {
