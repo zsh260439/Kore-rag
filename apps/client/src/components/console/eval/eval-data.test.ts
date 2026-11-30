@@ -17,6 +17,8 @@ const docs: KnowledgeDocumentSummary[] = [
     ext: 'md',
     status: 'indexed',
     chunkCount: 12,
+    charCount: 16800,
+    sourceKind: 'text',
     createdAt: '2026-11-01T00:00:00.000Z',
     updatedAt: '2026-11-02T00:00:00.000Z',
   },
@@ -27,6 +29,8 @@ const docs: KnowledgeDocumentSummary[] = [
     ext: null,
     status: 'dirty',
     chunkCount: 0,
+    charCount: null,
+    sourceKind: null,
     createdAt: '2026-11-01T00:00:00.000Z',
     updatedAt: '2026-11-01T00:00:00.000Z',
   },
@@ -70,6 +74,7 @@ describe('EVAL-DATA-002 索引版本真实映射', () => {
         documentCount: 30,
         chunkCount: 30,
         status: 'ready',
+        manifest: null,
       },
       {
         id: 'iv-2',
@@ -78,6 +83,7 @@ describe('EVAL-DATA-002 索引版本真实映射', () => {
         documentCount: 30,
         chunkCount: 0,
         status: 'dirty',
+        manifest: null,
       },
     ])
     expect(rows.map((row) => row.label)).toEqual(['kore-v2', 'kore-v1'])
@@ -104,7 +110,8 @@ describe('EVAL-DATA-003 页头副标题由真实数据派生', () => {
       createdAt: '2026-11-02T00:00:00.000Z',
       documentCount: 30,
       chunkCount: 30,
-      status: 'ready' as const
+      status: 'ready' as const,
+      manifest: null
     }
   ]
 

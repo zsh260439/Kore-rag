@@ -368,7 +368,6 @@ import {
   registerDocument,
   restoreDocument,
   searchKb,
-  type KnowledgeDocumentSummaryWithStats,
 } from '@/api/knowledge'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import DocumentDetailSheet from './DocumentDetailSheet.vue'
@@ -405,7 +404,7 @@ const props = defineProps<{
 const emit = defineEmits<{ back: [] }>()
 
 const stats = ref<KnowledgeBaseStats | null>(null)
-const documents = ref<KnowledgeDocumentSummaryWithStats[]>([])
+const documents = ref<KnowledgeDocumentSummary[]>([])
 const kbName = ref(props.kbId)
 const loaded = ref(false)
 const detailLoading = ref(true)

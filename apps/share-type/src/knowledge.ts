@@ -19,6 +19,21 @@ export interface KnowledgeBaseSummary {
 }
 
 /** 索引版本列表项：状态由 chunk 覆盖与文档齐备度派生，不编造构建耗时。 */
+/**
+ * 索引版本的构建参数快照。逐字段可空：一个版本可能混多个文档格式（解析器是文档级属性），
+ * 也可能尚未写入向量。缺哪个就留 null 由 UI 显示「—」，不拿运行配置补齐。
+ * 整份 manifest 为 null 表示该版本建于加列之前、从未写入快照。
+ */
+export interface IndexVersionManifest {
+  parser: string | null
+  chunkStrategy: string | null
+  chunkSize: number | null
+  chunkOverlap: number | null
+  embeddingModel: string | null
+  embeddingDimensions: number | null
+  distanceMetric: string | null
+}
+
 export interface IndexVersionSummary {
   id: string
   label: string
@@ -26,6 +41,7 @@ export interface IndexVersionSummary {
   documentCount: number
   chunkCount: number
   status: 'ready' | 'dirty' | 'failed'
+  manifest: IndexVersionManifest | null
 }
 
 /** 单 KB 统计：文档 / 片段 / 索引版本计数与状态分桶。 */
@@ -52,7 +68,7 @@ export interface ConsoleStats {
   generatedAt: string
 }
 
-/** 文档列表项：chunkCount 为该文档当前活跃修订下的真实片段数。 */
+/** 文档列表项：计数均取「KB 当前索引版本 × 文档 active revision」这一份 manifest。 */
 export interface KnowledgeDocumentSummary {
   id: string
   knowledgeBaseId: string
@@ -60,6 +76,10 @@ export interface KnowledgeDocumentSummary {
   ext: string | null
   status: string
   chunkCount: number
+  /** 该 manifest 下的字符数合计；0 片段为 null（没有内容不等于 0 字）。 */
+  charCount: number | null
+  /** 该 manifest 下的来源类型；0 片段或多来源混合为 null。 */
+  sourceKind: string | null
   createdAt: string
   updatedAt: string
 }

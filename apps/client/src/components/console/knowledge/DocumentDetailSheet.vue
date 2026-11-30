@@ -396,12 +396,12 @@ import VueOfficeDocx from '@vue-office/docx/lib/v3/vue-office-docx.mjs'
 import '@vue-office/docx/lib/v3/index.css'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import StatusBadge from './StatusBadge.vue'
+import type { IndexVersionSummary } from '@kore/share-type'
 import {
   documentFileUrl,
   fetchDocumentChunks,
   fetchKbStats,
   setCurrentIndexVersion,
-  type IndexVersionWithManifest,
 } from '@/api/knowledge'
 import {
   docDetailStatusLabel,
@@ -425,7 +425,7 @@ const emit = defineEmits<{
 const chunks = ref<KnowledgeDocumentChunk[]>([])
 const total = ref<number | null>(null)
 const activeView = ref<'chunks' | 'original' | 'versions'>('chunks')
-const versions = ref<IndexVersionWithManifest[]>([])
+const versions = ref<IndexVersionSummary[]>([])
 const versionsState = ref<'loading' | 'ready' | 'failed'>('loading')
 const currentIvId = ref<string | null>(null)
 const originalText = ref('')

@@ -2,8 +2,8 @@ import type {
   ConsoleStats,
   KnowledgeBaseStats,
   KnowledgeBaseSummary,
+  KnowledgeDocumentSummary,
 } from '@kore/share-type'
-import type { KnowledgeDocumentSummaryWithStats } from '@/api/knowledge'
 
 /** 统计卡展示模型：value 为 null 时 UI 显示「—」，不伪造计数。 */
 export interface StatCardModel {
@@ -228,7 +228,7 @@ export function sourceLabel(kind: string | null): string {
 }
 
 /** 文档列表行：透传真实字段；ext 为 null 时兜底「—」，不编造后缀。 */
-export function toDocRows(documents: KnowledgeDocumentSummaryWithStats[]): DocRowModel[] {
+export function toDocRows(documents: KnowledgeDocumentSummary[]): DocRowModel[] {
   return documents.map((doc) => ({
     id: doc.id,
     name: doc.name,

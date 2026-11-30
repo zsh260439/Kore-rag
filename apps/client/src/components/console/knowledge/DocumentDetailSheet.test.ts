@@ -3,14 +3,18 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { IndexVersionSummary, KnowledgeDocumentSummary } from '@kore/share-type'
+import type {
+  IndexVersionManifest,
+  IndexVersionSummary,
+  KnowledgeBaseStats,
+  KnowledgeDocumentSummary
+} from '@kore/share-type'
 import DocumentDetailSheet from './DocumentDetailSheet.vue'
-import type { IndexVersionManifest, KbStatsWithManifest } from '@/api/knowledge'
 
 const api = vi.hoisted(() => ({
   fetchDocumentChunks: vi.fn(),
   // 显式声明返回联合类型，否则 vi.fn 会把 mock 结果锁成 null，逼调用方用 as never 绕类型
-  fetchKbStats: vi.fn<() => Promise<KbStatsWithManifest | null>>(async () => null),
+  fetchKbStats: vi.fn<() => Promise<KnowledgeBaseStats | null>>(async () => null),
   documentFileUrl: vi.fn((_kb: string, _doc: string, download: boolean) =>
     `/api/file?download=${download}`,
   ),
@@ -32,6 +36,8 @@ const document: KnowledgeDocumentSummary = {
   ext: 'md',
   status: 'indexed',
   chunkCount: 2,
+  charCount: 1400,
+  sourceKind: 'text',
   createdAt: '2026-11-20T00:00:00.000Z',
   updatedAt: '2026-11-21T00:00:00.000Z'
 }
@@ -110,7 +116,7 @@ const mountSheet = () =>
 /**
  * 完整 KB 统计 fixture：接口契约变化时这里会直接类型报错，避免用 as never 静默漂移。
  */
-const kbStats = (indexVersions: (IndexVersionSummary & { manifest: IndexVersionManifest | null })[]): KbStatsWithManifest => ({
+const kbStats = (indexVersions: (IndexVersionSummary & { manifest: IndexVersionManifest | null })[]): KnowledgeBaseStats => ({
   kbId: 'kb1',
   documentCount: 1,
   chunkCount: 2,

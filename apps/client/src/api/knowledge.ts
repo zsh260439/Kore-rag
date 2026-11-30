@@ -1,49 +1,16 @@
 import type {
   BuildIndexVersionBody,
   IndexBuildResult,
-  IndexVersionSummary,
   KnowledgeBaseStats,
   KnowledgeBaseSummary,
-  KnowledgeDocumentChunks,
   KnowledgeDocumentSummary,
+  KnowledgeDocumentChunks,
   KnowledgeSearchBody,
   KnowledgeSearchResult,
   KnowledgeTrashDocument,
 } from '@kore/share-type'
 import { resolveBaseUrl } from './chat-transport'
 import { getJson } from './http-get'
-
-/**
- * 索引版本的构建参数快照。share-type 属共享契约（本 lane 禁改），
- * 所以新增列在消费端就地扩展；服务端 `modules/knowledge` 返回同名结构。
- */
-export interface IndexVersionManifest {
-  parser: string | null
-  chunkStrategy: string | null
-  chunkSize: number | null
-  chunkOverlap: number | null
-  embeddingModel: string | null
-  embeddingDimensions: number | null
-  distanceMetric: string | null
-}
-
-/** 带 manifest 的索引版本；manifest 为 null 表示该版本建于加列之前、无快照。 */
-export type IndexVersionWithManifest = IndexVersionSummary & { manifest: IndexVersionManifest | null }
-
-/**
- * 文档列表项的字数与来源。服务端从 knowledge_chunks 聚合，
- * share-type 属共享契约（本 lane 禁改），先在这里镜像；解冻后应并入 KnowledgeDocumentSummary。
- */
-export type KnowledgeDocumentSummaryWithStats = KnowledgeDocumentSummary & {
-  /** 当前 manifest 下的字符数合计；0 片段为 null（没有内容 ≠ 0 字）。 */
-  charCount: number | null
-  /** 当前 manifest 下的来源类型；多来源混合或 0 片段为 null。 */
-  sourceKind: string | null
-}
-
-export interface KbStatsWithManifest extends Omit<KnowledgeBaseStats, 'indexVersions'> {
-  indexVersions: IndexVersionWithManifest[]
-}
 
 export interface KnowledgeListResult {
   ok: boolean
@@ -53,7 +20,7 @@ export interface KnowledgeListResult {
 export interface KbDetailResult {
   ok: boolean
   stats: KnowledgeBaseStats | null
-  documents: KnowledgeDocumentSummaryWithStats[]
+  documents: KnowledgeDocumentSummary[]
 }
 
 export interface DocumentLocationResult {
@@ -91,8 +58,8 @@ export async function fetchKnowledgeBases(baseUrl?: string): Promise<KnowledgeLi
 export async function fetchKbStats(
   kbId: string,
   baseUrl?: string,
-): Promise<KbStatsWithManifest | null> {
-  return getJson<KbStatsWithManifest>(
+): Promise<KnowledgeBaseStats | null> {
+  return getJson<KnowledgeBaseStats>(
     `/api/knowledge-bases/${encodeURIComponent(kbId)}/stats`,
     baseUrl,
   )
@@ -102,7 +69,7 @@ export async function fetchKbStats(
 export async function fetchKbDetail(kbId: string, baseUrl?: string): Promise<KbDetailResult> {
   const id = encodeURIComponent(kbId)
   const [statsRaw, docsRaw] = await Promise.all([
-    getJson<KbStatsWithManifest>(`/api/knowledge-bases/${id}/stats`, baseUrl),
+    getJson<KnowledgeBaseStats>(`/api/knowledge-bases/${id}/stats`, baseUrl),
     getJson<{ documents?: unknown }>(`/api/knowledge-bases/${id}/documents`, baseUrl),
   ])
 
@@ -110,7 +77,7 @@ export async function fetchKbDetail(kbId: string, baseUrl?: string): Promise<KbD
     ok: statsRaw !== null && docsRaw !== null,
     stats: statsRaw,
     documents: Array.isArray(docsRaw?.documents)
-      ? (docsRaw.documents as KnowledgeDocumentSummaryWithStats[])
+      ? (docsRaw.documents as KnowledgeDocumentSummary[])
       : [],
   }
 }

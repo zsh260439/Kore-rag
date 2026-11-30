@@ -5,6 +5,7 @@ import type { Pool } from 'pg'
 import type { RetrievalPort } from '../retrieval/retrieval.types.js'
 import type {
   ConsoleStats,
+  IndexVersionManifest,
   IndexVersionSummary,
   IndexBuildResult,
   KnowledgeBaseSummary,
@@ -14,44 +15,6 @@ import type {
   KnowledgeSearchResult,
   KnowledgeTrashDocument
 } from '@kore/share-type'
-
-/**
- * 索引版本的构建参数快照；share-type 属共享契约，这里用模块内扩展承载新增列。
- * 逐字段可空：一个版本可能混多个文档格式（解析器是文档级属性），也可能尚未写入向量
- * （向量模型根本没被应用过）。缺哪个就留 null 由 UI 显示「—」，不拿运行配置补齐。
- */
-export interface IndexVersionManifest {
-  parser: string | null
-  chunkStrategy: string | null
-  chunkSize: number | null
-  chunkOverlap: number | null
-  embeddingModel: string | null
-  embeddingDimensions: number | null
-  distanceMetric: string | null
-}
-
-export type IndexVersionSummaryWithManifest = IndexVersionSummary & {
-  manifest: IndexVersionManifest | null
-}
-
-/**
- * 统计接口的对外形状：在共享契约之上叠加 manifest。
- * share-type 属共享契约（本 lane 禁改），解冻后应把 manifest 迁进 IndexVersionSummary。
- */
-export type KnowledgeBaseStatsWithManifest = Omit<KnowledgeBaseStats, 'indexVersions'> & {
-  indexVersions: IndexVersionSummaryWithManifest[]
-}
-
-/**
- * 文档列表项的字数与来源。数据来自 knowledge_chunks，share-type 属共享契约（本 lane 禁改），
- * 先在这里扩展；解冻后应把它们并入 KnowledgeDocumentSummary。
- */
-export type KnowledgeDocumentSummaryWithStats = KnowledgeDocumentSummary & {
-  /** 当前 manifest 下的字符数合计；0 片段为 null（没有内容 ≠ 0 字）。 */
-  charCount: number | null
-  /** 当前 manifest 下的来源类型；多种来源混合或 0 片段为 null。 */
-  sourceKind: string | null
-}
 
 /** KB / 文档不存在；控制器映射 404 NOT_FOUND。 */
 export class KnowledgeNotFoundError extends Error {
@@ -183,7 +146,7 @@ export class KnowledgeService {
     )
   }
 
-  async listDocuments(kbId: string): Promise<KnowledgeDocumentSummaryWithStats[]> {
+  async listDocuments(kbId: string): Promise<KnowledgeDocumentSummary[]> {
     await this.assertKbExists(kbId)
     const result = await this.deps.pool.query(
       `SELECT d.id, d.knowledge_base_id, d.name, d.ext, d.created_at, d.updated_at,
@@ -510,7 +473,7 @@ export class KnowledgeService {
     }
   }
 
-  async knowledgeBaseStats(kbId: string): Promise<KnowledgeBaseStatsWithManifest> {
+  async knowledgeBaseStats(kbId: string): Promise<KnowledgeBaseStats> {
     await this.assertKbExists(kbId)
     const [documents, deleted, chunks, indexVersions, readyAgg] = await Promise.all([
       this.countRow(this.docTable, 'knowledge_base_id = $1 AND deleted_at IS NULL', [kbId]),
@@ -701,7 +664,7 @@ export class KnowledgeService {
     return buckets
   }
 
-  private async listIndexVersions(kbId: string): Promise<IndexVersionSummaryWithManifest[]> {
+  private async listIndexVersions(kbId: string): Promise<IndexVersionSummary[]> {
     // 保留最近 5 个：详情页标签承诺了上限，这里必须真的裁剪；对外仍按创建时间升序返回。
     const result = await this.deps.pool.query(
       `SELECT iv.* FROM (
@@ -725,11 +688,11 @@ export class KnowledgeService {
         createdAt: iso(row.created_at),
         documentCount: Number(row.document_count),
         chunkCount: Number(row.chunk_count),
-        status: Number(row.chunk_count) > 0 ? 'ready' : 'dirty'
+        status: Number(row.chunk_count) > 0 ? 'ready' : 'dirty',
+        // manifest 是版本级快照：整行全空才整体置 null，其余逐字段如实返回
+        manifest: mapIndexManifest(row)
       }
-      // manifest 是版本级快照：整行全空才整体置 null，其余逐字段如实返回
-      const manifest = mapIndexManifest(row)
-      return { ...version, manifest }
+      return version
     })
   }
 }
@@ -792,6 +755,8 @@ function mapDocSummary(row: Record<string, unknown>): KnowledgeDocumentSummary {
     ext: (row.ext as string | null) ?? null,
     status: String(row.status),
     chunkCount: Number(row.chunk_count ?? 0),
+    charCount: row.char_count === null || row.char_count === undefined ? null : Number(row.char_count),
+    sourceKind: (row.source_kind as string | null) ?? null,
     createdAt: iso(row.created_at),
     updatedAt: iso(row.updated_at)
   }

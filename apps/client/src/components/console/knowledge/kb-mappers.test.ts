@@ -3,8 +3,8 @@ import type {
   ConsoleStats,
   KnowledgeBaseStats,
   KnowledgeBaseSummary,
+  KnowledgeDocumentSummary,
 } from '@kore/share-type'
-import type { KnowledgeDocumentSummaryWithStats } from '@/api/knowledge'
 import {
   formatCount,
   formatDocDate,
@@ -176,7 +176,7 @@ describe('KBCONSOLE-005 KB 列表行映射', () => {
   })
 })
 
-const docSummary: KnowledgeDocumentSummaryWithStats = {
+const docSummary: KnowledgeDocumentSummary = {
   id: 'doc-1',
   knowledgeBaseId: 'kb-1',
   name: '使用手册.pdf',
@@ -287,6 +287,7 @@ describe('KBCONSOLE-009 索引活动聚合', () => {
         documentCount: 12,
         chunkCount: 88,
         status: 'ready',
+        manifest: null,
       },
       {
         id: 'iv-0',
@@ -295,6 +296,7 @@ describe('KBCONSOLE-009 索引活动聚合', () => {
         documentCount: 10,
         chunkCount: 70,
         status: 'dirty',
+        manifest: null,
       },
     ],
   }
