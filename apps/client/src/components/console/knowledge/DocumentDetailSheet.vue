@@ -406,7 +406,13 @@ import {
   fetchKbStats,
   setCurrentIndexVersion,
 } from '@/api/knowledge'
-import { formatCount, formatDateTime, formatFileSize, statusTone } from './kb-mappers'
+import {
+  docDetailStatusLabel,
+  formatCount,
+  formatDateTime,
+  formatFileSize,
+  statusTone,
+} from './kb-mappers'
 
 const props = defineProps<{
   kbId: string
@@ -468,15 +474,7 @@ const structurePath = (chunk: KnowledgeDocumentChunk) =>
 const statusToneClass = computed(() => statusTone(props.document.status))
 const fileUrl = (download: boolean) =>
   documentFileUrl(props.kbId, props.document.id, download)
-const statusLabel = computed(() => {
-  const map: Record<string, string> = {
-    indexed: '就绪',
-    processing: '处理中',
-    failed: '失败',
-    dirty: '待构建'
-  }
-  return map[props.document.status] ?? props.document.status
-})
+const statusLabel = computed(() => docDetailStatusLabel(props.document.status))
 
 async function load(cursor: string | null) {
   if (cursor === null) {
@@ -1522,12 +1520,13 @@ watch(activeView, (view) => {
 }
 
 .cnt {
-  margin-left: 6px;
-  padding: 1px 6px;
+  margin-left: 5px;
+  padding: 1px 5px;
   border-radius: 999px;
   background: var(--color-sunk, #eef0f2);
   color: var(--color-ink4);
   font-size: 10px;
+  font-family: var(--font-mono, ui-monospace, monospace);
 }
 
 .dsec {
