@@ -482,3 +482,24 @@ describe('KBDETAIL-004 命中测试与单文档重建', () => {
     expect(api.fetchKbDetail).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('KBDETAIL-003 链路追踪深链', () => {
+  const sheetStub = {
+    props: ['kbId', 'document', 'focus'],
+    template: '<div data-sheet :data-doc="document.id" />',
+  }
+
+  it('组件已挂载后再次收到 initialDocumentId 也会打开该文档', async () => {
+    const wrapper = mount(KbDetailPanel, {
+      props: { kbId: 'kb-1' },
+      global: { stubs: { DocumentDetailSheet: sheetStub } },
+    })
+    await flushPromises()
+    expect(wrapper.find('[data-sheet]').exists()).toBe(false)
+
+    await wrapper.setProps({ initialDocumentId: 'doc-1' })
+    await flushPromises()
+
+    expect(wrapper.get('[data-sheet]').attributes('data-doc')).toBe('doc-1')
+  })
+})

@@ -559,6 +559,15 @@ async function runSearch() {
 
 onMounted(load)
 
+// 同一次会话里再次从链路追踪跳转（同一知识库、另一份文档）不会重新挂载本组件，
+// 只靠 onMounted 读取 initialDocumentId 会停在列表页，所以跟随入参变化再打开一次。
+watch(
+  () => props.initialDocumentId,
+  (id) => {
+    if (id) openDocument(id)
+  },
+)
+
 const tabs = computed(() => toDocTabs(stats.value))
 const docRows = computed<DocRowModel[]>(() => toDocRows(documents.value))
 

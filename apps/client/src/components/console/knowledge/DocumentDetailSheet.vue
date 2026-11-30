@@ -555,9 +555,13 @@ async function focusRequestedChunk(): Promise<void> {
     (target.section === null ? undefined : chunks.value.find((chunk) => chunk.section === target.section))
 
   let matched = findMatch()
-  while (matched === undefined && nextCursor.value !== null) {
-    if (!(await load(nextCursor.value))) return
+  let cursor = nextCursor.value
+  while (matched === undefined && cursor !== null) {
+    if (!(await load(cursor))) return
     matched = findMatch()
+    // 游标不前进说明服务端分页异常，停手交给「旧版本」提示，避免死循环。
+    if (nextCursor.value === cursor) break
+    cursor = nextCursor.value
   }
 
   if (matched === undefined) {
@@ -641,6 +645,17 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 watch(activeView, (view) => {
   if (view === 'original') originalMounted.value = true
 })
+
+// 同一份文档再次从链路追踪跳转、只换了命中分块时，详情页不会重新挂载。
+watch(
+  () => props.focus,
+  (next, prev) => {
+    if (next === null || next === undefined) return
+    if (prev !== null && prev !== undefined && next.chunkId === prev.chunkId) return
+    activeView.value = 'chunks'
+    void focusRequestedChunk()
+  },
+)
 
 </script>
 
