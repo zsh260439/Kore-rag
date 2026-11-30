@@ -53,4 +53,19 @@ describe('EVAL-CASE-001 未评测状态', () => {
     expect(wrapper.text()).toContain('报警值为 20 毫米。')
     expect(wrapper.text()).toContain('—')
   })
+
+  it('score 缺字段时显示「—」，不触发 undefined.toFixed', async () => {
+    const rowWithoutScore: Record<string, unknown> = { ...row }
+    delete rowWithoutScore.score
+    const detailWithoutScore: Record<string, unknown> = { ...detail }
+    delete detailWithoutScore.score
+    api.fetchEvalCase.mockResolvedValue(detailWithoutScore)
+
+    const wrapper = mount(EvalCase, {
+      props: { meta: pageMeta('case'), cases: [rowWithoutScore as never] }
+    })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('—')
+  })
 })

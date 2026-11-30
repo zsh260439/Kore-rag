@@ -312,6 +312,8 @@ node node_modules/tsx/dist/cli.mjs tools/tasks.ts render           # 刷新 TASK
 
 * `lane:promote` 不再自己做脏文件重叠判定，直接交给 `git merge --ff-only`：主工作区有重叠改动时 git 会拒绝并保持原样，脚本以 exit 1 报告。
 
+* 集成侧直接改过 `apps/server/src/modules/eval/internal/eval-versions.ts` 与 `eval-catalog.ts`（修正「新建记录按列表首条返回」的时钟错位）。**下次唤醒 eval lane 前先让它与 main 同步**，否则这两个文件会在合并时冲突；它本地未同步时，凌晨跑测试仍会红。
+
 ## 11. 下一步建议（不擅自开工，先确认）
 
 

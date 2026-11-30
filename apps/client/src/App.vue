@@ -21,11 +21,17 @@
       @rename="renameActive"
       @touch="touchActive"
     />
-    <KnowledgeConsole v-else-if="view === 'kb'" />
+    <KnowledgeConsole
+      v-else-if="view === 'kb'"
+      :open-target="documentTarget"
+      @open-consumed="documentTarget = null"
+    />
     <TraceConsole
       v-else-if="view === 'trace'"
       :eval-context="evalContext"
+      :can-open-document="true"
       @back-to-case="backToCase"
+      @open-document="openDocumentFromTrace"
     />
     <SettingsConsole v-else-if="view === 'set'" />
     <EvalConsole v-else ref="evalRef" @exit="go('chat')" @open-trace="openTraceFromCase" />
@@ -47,6 +53,8 @@ import type { EvalCaseDetail } from '@kore/share-type'
 import { useSidebar } from './composables/use-sidebar'
 import { useToast } from './composables/use-toast'
 import type { ThreadMessage } from './types/thread'
+import type { KnowledgeOpenTarget } from './types/knowledge'
+import { fetchDocumentLocation } from './api/knowledge'
 
 let sequence = 0
 const { view, active, entries, query, collapsed, go, toggleCollapsed, create, select, remove, renameActive, touchActive } = useSidebar({
@@ -65,10 +73,33 @@ provide('toastPush', push)
 /** 评测 Case → 链路追踪的上下文：只带真实 case 字段，runId 由链路页按 taskId 解析。 */
 const evalContext = ref<EvalCaseDetail | null>(null)
 const evalRef = ref<InstanceType<typeof EvalConsole> | null>(null)
+/** 链路追踪命中项 → 知识库文档：kbId 由服务端按 documentId 反查，前端不猜。 */
+const documentTarget = ref<KnowledgeOpenTarget | null>(null)
 
 function openTraceFromCase(detail: EvalCaseDetail) {
   evalContext.value = detail
   go('trace')
+}
+
+async function openDocumentFromTrace(hit: {
+  documentId: string
+  chunkId: string
+  page: number | null
+  section: string | null
+}) {
+  const location = await fetchDocumentLocation(hit.documentId)
+  if (!location.ok || location.kbId === null) {
+    push('无法定位该文档所属的知识库')
+    return
+  }
+  documentTarget.value = {
+    kbId: location.kbId,
+    documentId: hit.documentId,
+    chunkId: hit.chunkId,
+    page: hit.page,
+    section: hit.section,
+  }
+  go('kb')
 }
 
 async function backToCase() {

@@ -448,7 +448,10 @@ describe('EVAL-SERVICE-002 评测台写操作', () => {
     })
     expect(created.id).toMatch(/^E-\d+$/)
     const list = await service.listTasks()
-    expect(list[0].id).toBe(created.id)
+    // 种子数据按「今天 16:02」生成，早于该时刻运行时新任务不会排在首位；只断言已落库。
+    expect(list.map((row) => row.id)).toContain(created.id)
+    const times = list.map((row) => Date.parse(row.startedAt))
+    expect(times).toEqual([...times].sort((a, b) => b - a))
     const detail = await service.taskDetail(created.id)
     expect(detail.bindings.preset).toBe('冒烟 30 题')
     await service.deleteTask(created.id)

@@ -46,6 +46,7 @@ const KB_DOCUMENT_CHUNKS =
   /^\/api\/knowledge-bases\/(?<kbId>[^/]+)\/documents\/(?<documentId>[^/]+)\/chunks$/
 const KB_DOCUMENT_FILE =
   /^\/api\/knowledge-bases\/(?<kbId>[^/]+)\/documents\/(?<documentId>[^/]+)\/file$/
+const KNOWLEDGE_DOCUMENT_LOCATION = /^\/api\/knowledge\/documents\/(?<documentId>[^/]+)\/location$/
 const KB_INDEX_VERSIONS = /^\/api\/knowledge-bases\/(?<kbId>[^/]+)\/index-versions$/
 const KB_INDEX_VERSION_CURRENT =
   /^\/api\/knowledge-bases\/(?<kbId>[^/]+)\/index-versions\/(?<ivId>[^/]+)\/current$/
@@ -294,6 +295,11 @@ async function dispatchKnowledge(
       documentItemMatch.groups?.kbId ?? '',
       documentItemMatch.groups?.documentId ?? ''
     )
+  }
+
+  const documentLocationMatch = KNOWLEDGE_DOCUMENT_LOCATION.exec(path)
+  if (req.method === 'GET' && documentLocationMatch !== null) {
+    return knowledge.documentLocation(documentLocationMatch.groups?.documentId ?? '')
   }
 
   const documentRestoreMatch = KB_DOCUMENT_RESTORE.exec(path)

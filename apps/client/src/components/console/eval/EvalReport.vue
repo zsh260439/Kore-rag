@@ -19,7 +19,7 @@
           <div class="pointer-events-none absolute inset-x-0 bottom-6 h-px bg-line" />
         </div>
         <div class="flex items-center justify-between pt-[9px] text-[12.5px] text-ink4">
-          <span>均分 {{ report?.averageScore === null || report === null ? '—' : report.averageScore.toFixed(2) }}</span>
+          <span>均分 {{ report !== null && typeof report.averageScore === 'number' ? report.averageScore.toFixed(2) : '—' }}</span>
           <span>失败 {{ report === null ? '—' : report.failureCount }} 题</span>
         </div>
       </section>
@@ -44,7 +44,7 @@
                 <td :class="TD">{{ row.label }}</td>
                 <td :class="TD_RIGHT">{{ row.count }}</td>
                 <td :class="TD_RIGHT">{{ row.passed }}</td>
-                <td :class="TD_RIGHT">{{ row.averageScore === null ? '—' : row.averageScore.toFixed(2) }}</td>
+                <td :class="TD_RIGHT">{{ typeof row.averageScore === 'number' ? row.averageScore.toFixed(2) : '—' }}</td>
               </tr>
             </tbody>
           </table>
@@ -70,7 +70,7 @@
         >
           <span class="eval-mono text-[12px] font-medium text-ink3">{{ row.caseId }}</span>
           <span class="truncate text-[13px] text-ink">{{ row.question }}</span>
-          <span class="eval-mono text-right text-[13px] font-semibold text-[#a4632f]">{{ row.score === null ? '—' : row.score.toFixed(1) }}</span>
+          <span class="eval-mono text-right text-[13px] font-semibold text-[#a4632f]">{{ typeof row.score === 'number' ? row.score.toFixed(1) : '—' }}</span>
           <span class="truncate text-[12px] text-ink3">{{ row.why || '未记录原因' }}</span>
           <button type="button" class="inline-flex items-center gap-1 text-[12px] text-accent" @click="emit('openCase', row.caseId)">看链路 <ArrowRight :size="13" /></button>
         </div>
@@ -119,7 +119,7 @@ async function exportMarkdown() {
     `- 索引：${row.indexLabel}`,
     `- 数据集：${row.datasetLabel}`,
     `- 题数：${row.caseCount}`,
-    `- 均分：${row.averageScore === null ? '—' : row.averageScore.toFixed(2)}`,
+    `- 均分：${typeof row.averageScore === 'number' ? row.averageScore.toFixed(2) : '—'}`,
     `- 失败：${row.failureCount}`,
     '',
     '| 档位 | 题数 |',
@@ -128,7 +128,7 @@ async function exportMarkdown() {
     '',
     '| 类型 | 题数 | 通过 | 均分 |',
     '| --- | --- | --- | --- |',
-    ...row.types.map((type) => `| ${type.label} | ${type.count} | ${type.passed} | ${type.averageScore === null ? '—' : type.averageScore.toFixed(2)} |`),
+    ...row.types.map((type) => `| ${type.label} | ${type.count} | ${type.passed} | ${typeof type.averageScore === 'number' ? type.averageScore.toFixed(2) : '—'} |`),
     '',
     '| Case | 问题 | 分数 | 原因 |',
     '| --- | --- | --- | --- |',

@@ -23,6 +23,26 @@ export interface KbDetailResult {
   documents: KnowledgeDocumentSummary[]
 }
 
+export interface DocumentLocationResult {
+  ok: boolean
+  kbId: string | null
+}
+
+/** GET /api/knowledge/documents/:documentId/location：链路追踪命中项反查所属库。 */
+export async function fetchDocumentLocation(
+  documentId: string,
+  baseUrl?: string,
+): Promise<DocumentLocationResult> {
+  const raw = await getJson<{ kbId?: unknown }>(
+    `/api/knowledge/documents/${encodeURIComponent(documentId)}/location`,
+    baseUrl,
+  )
+  return {
+    ok: raw !== null,
+    kbId: typeof raw?.kbId === 'string' ? raw.kbId : null,
+  }
+}
+
 /** GET /api/knowledge-bases：真实 KB 列表；端点不可达时返回空列表。 */
 export async function fetchKnowledgeBases(baseUrl?: string): Promise<KnowledgeListResult> {
   const raw = await getJson<{ knowledgeBases?: unknown }>('/api/knowledge-bases', baseUrl)

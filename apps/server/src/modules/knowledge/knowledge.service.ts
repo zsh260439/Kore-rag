@@ -31,6 +31,24 @@ export class IndexBuilderPendingError extends Error {
   }
 }
 
+/** 原文件根目录：只接受落在这里的路径，避免把任意本地文件暴露成下载。 */
+function sourceRoot(): string {
+  return resolve(process.env.KORE_SOURCE_ROOT ?? 'C:/Users/123/Desktop/Kore-Rag/docs/eval/frozen')
+}
+
+/** 把入库路径解析成本地绝对路径；越界或非文件返回 null。 */
+function resolveSourceFile(sourcePath: unknown): string | null {
+  if (typeof sourcePath !== 'string') return null
+  const root = sourceRoot()
+  const path = resolve(sourcePath)
+  if (path !== root && !path.startsWith(root + sep)) return null
+  try {
+    return statSync(path).isFile() ? path : null
+  } catch {
+    return null
+  }
+}
+
 /** 索引构建端口：由检索分区（A）暴露的公开构建 / 嵌入 API 接线；未注入时端点诚实返回待接。 */
 export interface IndexBuilderPort {
   buildIndex(kbId: string, documentIds: string[]): Promise<IndexBuildResult>
@@ -254,7 +272,7 @@ export class KnowledgeService {
           fileSizeBytes: docRow.size_bytes === null ? null : Number(docRow.size_bytes),
           updatedAt: document.updatedAt,
           contentHash: (docRow.source_hash as string | null) ?? null,
-          fileAvailable: docRow.source_path !== null,
+          fileAvailable: resolveSourceFile(docRow.source_path) !== null,
           sourceLabel: '本地',
           knowledgeBaseName: String(docRow.kb_name ?? kbId)
         }
@@ -318,7 +336,7 @@ export class KnowledgeService {
         fileSizeBytes: docRow.size_bytes === null ? null : Number(docRow.size_bytes),
         updatedAt: document.updatedAt,
         contentHash: (docRow.source_hash as string | null) ?? null,
-        fileAvailable: docRow.source_path !== null,
+        fileAvailable: resolveSourceFile(docRow.source_path) !== null,
         sourceLabel: '本地',
         knowledgeBaseName: String(docRow.kb_name ?? kbId)
       },
@@ -327,6 +345,17 @@ export class KnowledgeService {
           ? `${String(last.sequence)}:${String(last.id)}`
           : null
     }
+  }
+
+  /** 按文档 ID 反查所属库；链路追踪的 hit 只有 documentId，没有 kbId。 */
+  async documentLocation(documentId: string): Promise<{ kbId: string; documentId: string }> {
+    const result = await this.deps.pool.query(
+      `SELECT id, knowledge_base_id FROM ${this.docTable} WHERE id = $1 AND deleted_at IS NULL`,
+      [documentId]
+    )
+    const row = result.rows[0] as Record<string, unknown> | undefined
+    if (row === undefined) throw new KnowledgeNotFoundError('文档不存在')
+    return { kbId: String(row.knowledge_base_id), documentId: String(row.id) }
   }
 
   /** 原文件定位：只接受入库时记录的路径，且必须位于评测源文件根目录内。 */
@@ -340,18 +369,8 @@ export class KnowledgeService {
     if (result.rows.length === 0) throw new KnowledgeNotFoundError('文档不存在')
     const row = result.rows[0] as Record<string, unknown>
     if (row.source_path === null) throw new KnowledgeNotFoundError('原文件未落盘')
-    const root = resolve(process.env.KORE_SOURCE_ROOT ?? 'C:/Users/123/Desktop/Kore-Rag/docs/eval/frozen')
-    const path = resolve(String(row.source_path))
-    if (path !== root && !path.startsWith(root + sep)) {
-      throw new KnowledgeNotFoundError('原文件路径不合法')
-    }
-    let stat
-    try {
-      stat = statSync(path)
-    } catch {
-      throw new KnowledgeNotFoundError('原文件不存在')
-    }
-    if (!stat.isFile()) throw new KnowledgeNotFoundError('原文件不存在')
+    const path = resolveSourceFile(row.source_path)
+    if (path === null) throw new KnowledgeNotFoundError('原文件不存在')
     return { path, name: String(row.name) }
   }
 

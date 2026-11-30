@@ -338,6 +338,7 @@
       v-if="selectedDocument"
       :kb-id="kbId"
       :document="selectedDocument"
+      :focus="selectedDocument.id === initialDocumentId ? focus : null"
       @close="selectedDocument = null"
       @delete="askDeleteFromSheet"
     />
@@ -353,6 +354,7 @@ import type {
   KnowledgeSearchHit,
   KnowledgeTrashDocument,
 } from '@kore/share-type'
+import type { ChunkFocus } from '@/types/knowledge'
 import {
   buildKbIndex,
   deleteDocument,
@@ -389,7 +391,11 @@ import {
   type DocTabKey,
 } from './kb-mappers'
 
-const props = defineProps<{ kbId: string }>()
+const props = defineProps<{
+  kbId: string
+  initialDocumentId?: string | null
+  focus?: ChunkFocus | null
+}>()
 const emit = defineEmits<{ back: [] }>()
 
 const stats = ref<KnowledgeBaseStats | null>(null)
@@ -436,6 +442,7 @@ async function load() {
   kbName.value = matched?.name ?? props.kbId
   loaded.value = true
   detailLoading.value = false
+  if (props.initialDocumentId) openDocument(props.initialDocumentId)
 }
 
 function openUpload() {
