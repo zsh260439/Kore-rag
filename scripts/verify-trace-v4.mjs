@@ -234,6 +234,9 @@ async function main() {
       return {
         metricValues: [...main.querySelectorAll('.mx-i .v')].map((el) => el.textContent.trim()),
         headMeta: main.querySelector('.tr-meta')?.textContent?.replace(/\\s+/g, ' ').trim() ?? '',
+        headModel: main.querySelector('[data-trace-model]')?.textContent?.trim() ?? '',
+        headStarted: main.querySelector('.tr-meta .whitespace-nowrap')?.textContent?.trim() ?? '',
+        runId: main.querySelector('.tr-id')?.textContent?.trim() ?? '',
         retrievalRows: [...main.querySelectorAll('[data-trace-retrieval] .iv')].map((el) =>
           el.textContent.replace(/\\s+/g, ' ').trim(),
         ),
@@ -400,14 +403,21 @@ async function main() {
           copyToast: document.body.innerText.includes('片段已复制'),
           hasOpen: open !== undefined,
           hasOpenData: open?.hasAttribute('data-trace-open-document') ?? false,
-          highlightTexts: [...sheet.querySelectorAll('[data-trace-evidence-body] mark')].map((el) => el.textContent),
+          highlightTexts: [...sheet.querySelectorAll('[data-trace-evidence-text] mark')].map((el) => el.textContent),
           highlightBackground: (() => {
-            const mark = sheet.querySelector('[data-trace-evidence-body] mark')
+            const mark = sheet.querySelector('[data-trace-evidence-text] mark')
+            return mark ? getComputedStyle(mark).backgroundColor : null
+          })(),
+          locateBackground: (() => {
+            const mark = sheet.querySelector('[data-trace-evidence-locate] mark')
             return mark ? getComputedStyle(mark).backgroundColor : null
           })(),
           openDisabled: open ? open.disabled : null,
           openTitle: open?.title ?? '',
           chunkChipText: sheet.querySelector('[data-trace-evidence-chunk]')?.textContent?.trim() ?? '',
+          locateMarks: [...sheet.querySelectorAll('[data-trace-evidence-locate] mark')].map((el) =>
+            el.textContent.trim(),
+          ),
         })
       }, 250)
     }, 700))
@@ -451,6 +461,25 @@ async function main() {
   })()`)
   if (openFacts === undefined || openFacts.error !== undefined) {
     throw new Error('文档跳转探针失败：' + JSON.stringify(openFacts))
+  }
+
+  // 落地成功时应用已切到知识库，TraceConsole 被卸载；后续探针必须先切回链路追踪并重新选中同一 run。
+  if (openFacts.landed === true) {
+    await waitFor(async () => client.evaluate(clickButton('链路追踪')), 10000)
+    await waitFor(async () => client.evaluate(`document.querySelectorAll('aside[aria-label="运行列表"] .runlist .run').length > 0`), 10000)
+    await client.evaluate(`(() => {
+      const input = document.querySelector('aside[aria-label="运行列表"] input')
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set
+      setter.call(input, ${JSON.stringify(`id:${targetRunId}`)})
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })()`)
+    await sleep(450)
+    await client.evaluate(`document.querySelector('[data-run-id=${JSON.stringify(targetRunId)}]')?.click()`)
+    await waitFor(
+      async () =>
+        client.evaluate(`document.querySelector('.tr-id')?.textContent?.trim() === ${JSON.stringify(targetRunId)}`),
+      8000,
+    )
   }
 
   await client.evaluate(`document.querySelector('[aria-label="关闭"]')?.click()`)
@@ -729,6 +758,20 @@ async function main() {
     !detailFacts.headMeta.includes('local-user') && !detailFacts.headMeta.includes('Kore-Rag'),
     `详情头仍有占位用户名 / 工作区小字：${detailFacts.headMeta}`,
   )
+  // 头部必须带真实 model：与详情接口的 trace.model 对齐，而不是只靠「不含占位词」的空断言。
+  const detailModel = await fetch(`${API_BASE}/api/runs/${encodeURIComponent(detailFacts.runId)}`)
+    .then((response) => response.json())
+    .then((body) => body.payload?.trace?.model ?? null)
+  // model 为 null 时页面也渲染「—」，直接比对会退化成「—」对「—」；必须要求真实模型值。
+  check(
+    detailModel !== null && detailFacts.headModel === detailModel,
+    `详情头未展示真实 model：${detailFacts.headModel}（接口值 ${detailModel ?? 'null'}）`,
+  )
+  // 模型与时间不能互相掩护：时间缺失时仍必须证明 model 节点是真实值。
+  check(
+    detailFacts.headStarted !== '' && detailFacts.headStarted !== '—',
+    `详情头缺少真实开始时间：${detailFacts.headStarted}`,
+  )
   check(
     detailFacts.retrievalRows.some((row) => row.includes('检索耗时')) &&
       detailFacts.retrievalRows.some((row) => row.includes('BM25 命中')) &&
@@ -780,8 +823,20 @@ async function main() {
   check(evidenceFacts.chunkChipText === expected.chunkId, `证据原文 chunkId 与真实数据不符：${evidenceFacts.chunkChipText}`)
   check(evidenceFacts.highlightTexts.length > 0, '证据正文没有高亮任何确定性字段')
   check(
-    evidenceFacts.highlightBackground === 'rgba(23, 107, 117, 0.12)',
-    `证据高亮底色与基准 --hl 不符：${evidenceFacts.highlightBackground}`,
+    evidenceFacts.highlightBackground === 'rgba(255, 214, 102, 0.45)',
+    `证据正文高亮底色与基准 .qbox mark 不符：${evidenceFacts.highlightBackground}`,
+  )
+  check(
+    evidenceFacts.locateBackground === 'rgba(23, 107, 117, 0.12)',
+    `证据定位高亮底色与基准 .hl 不符：${evidenceFacts.locateBackground}`,
+  )
+  check(
+    evidenceFacts.locateMarks.includes(expected.documentId) && evidenceFacts.locateMarks.includes(expected.revisionId),
+    `证据定位区未高亮 document / revision：${JSON.stringify(evidenceFacts.locateMarks)}`,
+  )
+  check(
+    !evidenceFacts.locateMarks.includes('—'),
+    `证据定位区把缺失字段「—」也高亮了：${JSON.stringify(evidenceFacts.locateMarks)}`,
   )
   check(
     openFacts.landed === true || openFacts.honestNotice !== undefined,
@@ -791,7 +846,10 @@ async function main() {
     expected.normalizedText !== '' && evidenceFacts.sheetText.includes(expected.normalizedText),
     '证据原文正文与真实命中片段不一致',
   )
-  check(evidenceFacts.sheetText.includes('入口由集成层接入后按同一 revision / 页 / 章节定位'), '证据原文缺少文档入口集成说明')
+  check(
+    !evidenceFacts.sheetText.includes('文档正文由知识库模块提供'),
+    '证据原文仍渲染无意义说明小字',
+  )
   check(evidenceFacts.hasCopy === true && evidenceFacts.copyEnabled === true, '复制片段按钮缺失或被禁用')
   check(
     evidenceFacts.copiedText === expected.text && evidenceFacts.copyToast === true,

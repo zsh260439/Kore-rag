@@ -203,8 +203,8 @@ export function highlightSegments(text: string, keywords: string[]): HighlightSe
  */
 export function evidenceHighlightTerms(text: string, fields: Array<string | null>): string[] {
   const unit = '(?:小时|分钟|天|个月|年|%|毫米|厘米|兆帕|伏|摄氏度|℃|次|条|篇|处)'
-  // 日期先摘掉，避免 2026-09-08 被拆成 2026 / 09 / 08 三个噪声高亮。
-  const withoutDates = text.replace(/\d{4}[-/年]\d{1,2}[-/月]\d{1,2}日?/g, ' ')
+  // 日期先摘掉，避免 2026-09-08 / 2026 年 9 月 8 日 被拆成三个噪声高亮。
+  const withoutDates = text.replace(/\d{4}\s*[-/年]\s*\d{1,2}\s*[-/月]\s*\d{1,2}\s*日?/g, ' ')
   const withUnit = withoutDates.match(new RegExp(`\\d+(?:\\.\\d+)?\\s*${unit}`, 'g')) ?? []
   // 裸数字只收三位以上：410 / 500 这类阈值有意义，序号 1、2 和版本号不标。
   const bare = (withoutDates.match(/\d+(?:\.\d+)?/g) ?? []).filter(

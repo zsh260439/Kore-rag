@@ -891,6 +891,20 @@ describe('TRACE-UI-009 命中片段与证据原文', () => {
     expect(meta.exists()).toBe(true)
     expect(meta.text()).not.toContain('local-user')
     expect(meta.text()).not.toContain('Kore-Rag')
+    expect(wrapper.find('[data-trace-model]').text()).toBe('qwen-max')
+    wrapper.unmount()
+  })
+
+  it('详情头 model 缺失时渲染「—」，不把占位符当模型名', async () => {
+    api.fetchRunDetail.mockResolvedValue({
+      ok: true,
+      status: 'ok',
+      payload: { ...payload('run-1'), trace: { ...payload('run-1').trace, model: null } },
+    })
+    const wrapper = mountConsole()
+    await flushPromises()
+
+    expect(wrapper.find('[data-trace-model]').text()).toBe('—')
     wrapper.unmount()
   })
 
@@ -913,9 +927,43 @@ describe('TRACE-UI-009 命中片段与证据原文', () => {
     await wrapper.findAll('.hit-row')[1].trigger('click')
     await flushPromises()
 
-    const marks = [...document.body.querySelectorAll('[data-trace-evidence-body] mark')]
+    const marks = [...document.body.querySelectorAll('[data-trace-evidence-text] mark')]
     expect(marks.length).toBeGreaterThan(0)
     expect(marks.map((mark) => mark.textContent)).toContain('第 2 节')
+
+    // 定位区的页码、document / revision 也是确定性字段，必须高亮而不是灰字。
+    const locate = document.body.querySelector('[data-trace-evidence-locate]')
+    expect(locate?.querySelectorAll('mark').length).toBe(4)
+    expect(locate?.textContent).toContain('doc-2')
+    expect(locate?.textContent).toContain('rev-1')
+    wrapper.unmount()
+  })
+
+  it('正文与定位区使用各自基准高亮，不互相借用样式类', async () => {
+    const wrapper = mountConsole()
+    await flushPromises()
+    await wrapper.findAll('.hit-row')[0].trigger('click')
+    await flushPromises()
+
+    const textMark = document.body.querySelector('[data-trace-evidence-text] mark')
+    const locateMark = document.body.querySelector('[data-trace-evidence-locate] mark')
+    expect(textMark?.classList.contains('ev-hl-text')).toBe(true)
+    expect(textMark?.classList.contains('ev-hl')).toBe(false)
+    expect(locateMark?.classList.contains('ev-hl')).toBe(true)
+    expect(locateMark?.classList.contains('ev-hl-text')).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('证据原文不再渲染「文档正文由知识库模块提供」这类说明小字', async () => {
+    const wrapper = mountConsole()
+    await flushPromises()
+    await wrapper.findAll('.hit-row')[0].trigger('click')
+    await flushPromises()
+
+    expect(sheet()).not.toBeNull()
+    const text = sheet()?.textContent?.replace(/\s+/g, ' ') ?? ''
+    expect(text).not.toContain('文档正文由知识库模块提供')
+    expect(text).not.toContain('入口由集成层接入后')
     wrapper.unmount()
   })
 
@@ -1041,6 +1089,12 @@ describe('TRACE-UI-009 命中片段与证据原文', () => {
     expect(document.body.querySelector('[data-trace-evidence-chunk]')?.textContent?.trim()).toBe('—')
     expect(text).not.toContain('命中')
 
+    // 缺失的 documentId / revisionId 不能被包成 mark，否则「—」会被当成确定性字段标亮。
+    const locateMarks = [...document.body.querySelectorAll('[data-trace-evidence-locate] mark')].map((mark) =>
+      mark.textContent.trim(),
+    )
+    expect(locateMarks).not.toContain('—')
+
     const open = document.body.querySelector<HTMLButtonElement>('[data-trace-open-document]')
     expect(open?.disabled).toBe(true)
     expect(open?.title).toContain('缺少文档定位')
@@ -1050,7 +1104,7 @@ describe('TRACE-UI-009 命中片段与证据原文', () => {
     wrapper.unmount()
   })
 
-  it('缺少正文、页码、章节时显示「—」，不编造', async () => {
+  it('缺少正文、页码、章节时显示「—」，不编造也不高亮占位符', async () => {
     api.fetchRunDetail.mockResolvedValue({
       ok: true,
       status: 'ok',
@@ -1066,8 +1120,19 @@ describe('TRACE-UI-009 命中片段与证据原文', () => {
 
     const text = sheet()?.textContent?.replace(/\s+/g, ' ') ?? ''
     expect(text).toContain('第 — 页')
-    expect(text).toContain('—')
     expect(text).not.toContain('undefined')
+
+    // 正文与章节为空时必须真的渲染占位符，而不是留空或渲染 undefined。
+    const body = document.body.querySelector('[data-trace-evidence-text]')
+    expect(body?.textContent?.trim()).toBe('—')
+    const locate = document.body.querySelector('[data-trace-evidence-locate]')
+    expect(locate?.textContent).toContain('p.—')
+    expect(locate?.textContent).toContain('document doc-3 · revision rev-1')
+
+    // 缺失的页码 / 章节不能包成高亮，否则「—」会被当成确定性字段标亮。
+    const locateMarks = [...(locate?.querySelectorAll('mark') ?? [])].map((mark) => mark.textContent.trim())
+    expect(locateMarks).toEqual(['doc-3', 'rev-1'])
+    expect(locateMarks).not.toContain('—')
     wrapper.unmount()
   })
 })

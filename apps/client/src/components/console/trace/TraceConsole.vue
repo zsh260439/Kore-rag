@@ -181,7 +181,7 @@
                   <div class="tr-meta mt-[7px] flex flex-wrap items-center gap-[7px] text-[11.5px] tabular-nums text-ink4">
                     <span class="whitespace-nowrap">{{ detail.startedLabel }}</span>
                     <span class="sep2 text-line3">·</span>
-                    <span>{{ detail.model }}</span>
+                    <span data-trace-model>{{ detail.model }}</span>
                     <template v-if="detail.stopLabel">
                       <span class="sep2 text-line3">·</span>
                       <span>{{ detail.stopLabel }}</span>

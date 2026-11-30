@@ -146,7 +146,15 @@ const fakePayload = {
     drops: { duplicate: 2, low_score: 1, budget: 4 },
     gate: { status: 'pass', coverage: null, scopeCoverage: null, factCoverage: null, matchedRequirementIds: [], missingRequirementIds: [], reasonCodes: [] },
   },
-  retrieval: { candidateLimit: 50, attempts: [{ ms: 120 }] },
+  retrieval: {
+    topK: 9,
+    candidateLimit: 50,
+    candidateMultiplier: 6,
+    bm25Weight: 1,
+    vectorWeight: 1,
+    rrfK: 60,
+    attempts: [{ ms: 120, plan: { indexVersions: ['idx-1', 'idx-2'] } }],
+  },
   stages: [
     {
       name: '检索',
@@ -421,11 +429,17 @@ describe('TRACE-VIEW-019 检索明细取真实字段', () => {
 
     expect(rows['检索耗时']).toBe('120ms')
     expect(rows['候选上限']).toBe('50 条')
+    expect(rows['候选倍率']).toBe('×6')
+    expect(rows['返回 TopK']).toBe('9 条')
+    expect(rows['BM25 权重']).toBe('1')
+    expect(rows['向量权重']).toBe('1')
+    expect(rows['RRF k']).toBe('60')
     expect(rows['BM25 命中']).toBe('1 条')
     expect(rows['向量命中']).toBe('1 条')
     expect(rows['去重']).toBe('2 条')
     expect(rows['低分淘汰']).toBe('1 条')
     expect(rows['预算淘汰']).toBe('4 条')
+    expect(rows['证据门禁']).toBe('pass')
   })
 
   it('后端未采集的字段显示「—」，不用 0 补齐', () => {
@@ -437,6 +451,65 @@ describe('TRACE-VIEW-019 检索明细取真实字段', () => {
 
     expect(rows['检索耗时']).toBe('—')
     expect(rows['候选上限']).toBe('—')
+    expect(rows['候选倍率']).toBe('—')
+    expect(rows['返回 TopK']).toBe('—')
+    expect(rows['RRF k']).toBe('—')
+    expect(rows['BM25 命中']).toBe('—')
+    expect(rows['向量命中']).toBe('—')
+    expect(rows['证据门禁']).toBe('pass')
+  })
+
+  it('direct 运行没有 attempt 时不把通道命中写成 0 条', () => {
+    const detail = summarizeTraceDetail('run-1', {
+      status: 'ok',
+      payload: {
+        ...fakePayload,
+        retrieval: {
+          topK: 9,
+          candidateLimit: null,
+          candidateMultiplier: 6,
+          bm25Weight: 1,
+          vectorWeight: 1,
+          rrfK: 60,
+          attempts: [],
+        },
+        hits: [],
+      },
+    })
+    const rows = Object.fromEntries(detail.retrievalRows.map((row) => [row.k, row.v]))
+
+    expect(rows['BM25 命中']).toBe('—')
+    expect(rows['向量命中']).toBe('—')
+    expect(rows['检索耗时']).toBe('—')
+  })
+
+  it('已执行检索但空召回时保留真实 0 条', () => {
+    const detail = summarizeTraceDetail('run-1', {
+      status: 'ok',
+      payload: { ...fakePayload, retrieval: { ...fakePayload.retrieval, attempts: [{ ms: 33 }] }, hits: [] },
+    })
+    const rows = Object.fromEntries(detail.retrievalRows.map((row) => [row.k, row.v]))
+
+    expect(rows['检索耗时']).toBe('33ms')
+    expect(rows['BM25 命中']).toBe('0 条')
+    expect(rows['向量命中']).toBe('0 条')
+  })
+
+  it('drops 与 gate 缺失时同样显示「—」，不用 0 或 pass 补齐', () => {
+    const detail = summarizeTraceDetail('run-1', {
+      status: 'ok',
+      payload: {
+        ...fakePayload,
+        trace: { ...fakePayload.trace, drops: null, gate: null },
+        retrieval: null,
+      },
+    })
+    const rows = Object.fromEntries(detail.retrievalRows.map((row) => [row.k, row.v]))
+
+    expect(rows['去重']).toBe('—')
+    expect(rows['低分淘汰']).toBe('—')
+    expect(rows['预算淘汰']).toBe('—')
+    expect(rows['证据门禁']).toBe('—')
   })
 })
 
@@ -472,6 +545,14 @@ describe('TRACE-VIEW-020 证据定位高亮', () => {
     expect(terms).not.toContain('1.1')
     expect(terms).not.toContain('2026')
     expect(terms).not.toContain('09')
+  })
+
+  it('带空格的中文日期同样被剔除，不把年份当阈值高亮', () => {
+    const terms = evidenceHighlightTerms('自 2026 年 9 月 8 日起，保留期由 3 个月延长为 6 个月。', [])
+
+    expect(terms).toContain('3 个月')
+    expect(terms).toContain('6 个月')
+    expect(terms).not.toContain('2026')
   })
 })
 
