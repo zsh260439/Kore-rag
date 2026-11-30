@@ -546,8 +546,8 @@ describe('gate 与证据需求', () => {
   })
 })
 
-describe('RAG-008 向量分量纲', () => {
-  it('对外 vec 是 0~1 相似度，pipeline 内部仍按 0~100 阈值判语义覆盖', async () => {
+describe('RET-008 向量分量纲', () => {
+  it('对外 vec 是 0~1 相似度，与 lowScoreThreshold 同量纲', async () => {
     const rows: ChunkRow[] = [
       {
         chunkId: 'c-vec',
@@ -578,8 +578,8 @@ describe('RAG-008 向量分量纲', () => {
   })
 })
 
-describe('RAG-009 显式 scope 只改顺序', () => {
-  it('scope 命中前置，但不减少 recalled，duplicate 仍只算跨路重复', async () => {
+describe('RET-009 scope 不删命中', () => {
+  it('scope 命中外置只影响顺序，recalled 与 duplicate 保持融合口径', async () => {
     const rows: ChunkRow[] = [
       {
         chunkId: 'c-in',
@@ -640,6 +640,55 @@ describe('RAG-009 显式 scope 只改顺序', () => {
     expect(outcome.candidateCount).toBe(4)
     expect(outcome.recalled).toBe(2)
     expect(outcome.drops.duplicate).toBe(2)
+  })
+})
+
+describe('RET-010 RRF 常数生效', () => {
+  it('rrfK 改变融合分与顺序，而不是恒用 60', async () => {
+    const rows: ChunkRow[] = [
+      {
+        chunkId: 'c-first',
+        documentId: 'd-first',
+        revisionId: 'r-first',
+        indexVersionId: 'idx-7',
+        knowledgeBaseId: 'kb-1',
+        documentName: 'first.md',
+        ext: 'md',
+        page: null,
+        section: null,
+        content: '排第一的关键词片段',
+        documentRole: null,
+        tags: [],
+        bm25Score: 2,
+        vectorDistance: null,
+        deletedAt: null
+      },
+      {
+        chunkId: 'c-second',
+        documentId: 'd-second',
+        revisionId: 'r-second',
+        indexVersionId: 'idx-7',
+        knowledgeBaseId: 'kb-1',
+        documentName: 'second.md',
+        ext: 'md',
+        page: null,
+        section: null,
+        content: '排第二的关键词片段',
+        documentRole: null,
+        tags: [],
+        bm25Score: 1,
+        vectorDistance: null,
+        deletedAt: null
+      }
+    ]
+    const run = async (rrfK: number) => {
+      const service = new RetrievalService(createPort(rows), { nowMs: () => 0 })
+      const outcome = await service.retrieve(makePlan({ rrfK }), signal)
+      return outcome.hits[0]?.rrf
+    }
+
+    // RRF 贡献 = 1/(k+rank)：k 越小，第 1 名与第 2 名的差距越大。
+    expect(await run(10)).toBeGreaterThan(await run(60) as number)
   })
 })
 

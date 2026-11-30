@@ -103,6 +103,7 @@ export class RetrievalService {
       bm25Candidates: recalled.bm25Candidates,
       vectorCandidates: recalled.vectorCandidates,
       plan: effectivePlan,
+      rrfK: plan.retrieval.rrfK,
       // 两路取数的条数就是 SQL 的 LIMIT；这里不再二次截断，
       // 否则 recalled 会小于合并后唯一数，破坏 duplicate/recalled 守恒。
       limit: recalled.bm25Candidates.length + recalled.vectorCandidates.length

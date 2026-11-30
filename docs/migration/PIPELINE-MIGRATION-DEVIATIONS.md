@@ -32,11 +32,11 @@
 | D-14 | `knowledge/ingestion/knowledge-pdf-parser.service.ts`、`knowledge-ingestion-config.ts`、`knowledge-pdf-parser.types.ts` | 恢复本地 MinerU 通道（`MINERU_BASE_URL` → `/file_parse` 表单直传），`hasMineruProvider` 改为「本地地址或云端密钥任一存在」 | 移植时只保留云端 API | 恢复基准行为；云端路径不变 |
 | D-15 | `scripts/rebuild-kb-chunks.ts` | 重建事务内同步 `index_version_items`（`ON CONFLICT (index_version_id, document_id) DO UPDATE SET revision_id`） | Console 文档详情按 manifest 取 revision；不同步会让重建片段在 Console 里查不到 | 修集成缺口。**口径冲突需知悉**：`a-index-builder.ts` 用 `ON CONFLICT DO NOTHING` 保持 manifest 不可变；重建脚本则改写同一 indexVersion 的 manifest。二者目标不同（重建=让新片段可见，构建=不可变追加）。若要严格不可变，应改为「重建即新建 indexVersion」，属待裁决项 |
 | D-16 | `retrieval/retrieval.service.ts` | 调用 `resolveCandidateLimit` 时改传计划自身的 `bm25Weight` / `vectorWeight`，不再写死 1 | 原写法为复用函数而伪造入参；该函数只读倍数与上下限，数值等价 | 无（仅去掉假数据） |
-| D-17 | `retrieval/retrieval.service.ts`、`retrieval/pipeline-bridge.ts`（新增） | 生产检索改由 pipeline 承担「计划 / 融合 / 确定性重排 / 范围收敛」；**取数仍走 `RetrievalPort`**，**漏斗统计与证据门禁仍用 `RetrievalOutcome` 旧口径** | 见下方 B-2 的接线结论 | 有：同名章节跨文档时，正确文档靠前 |
-| D-18 | `retrieval/pipeline-bridge.ts` | 进入融合前把 `vectorScore` 由 0~100 折算回 0~1，`RetrievalHit.vec` 与 `lowScoreThreshold` 仍用 0~1 | 流水线内部用相似度百分比，`@kore/share-type` 的 `RetrievalHit.vec` 与 `retrieval.types.ts` 的 `lowScoreThreshold` 都是 0~1 相似度；融合只用相对大小，折算不改排序 | 无（量纲对齐，避免两套口径混用） |
+| D-17 | `retrieval/retrieval.service.ts`、`retrieval/pipeline-bridge.ts`（新增） | 生产检索改由 pipeline 承担「计划 / 融合 / 确定性重排（含 scope 前置）」；**取数仍走 `RetrievalPort`**，**漏斗统计与证据门禁仍用 `RetrievalOutcome` 旧口径** | 见下方 B-2 的接线结论 | 有：同名章节跨文档时，正确文档靠前 |
 | D-19 | `retrieval/bm25-search.ts`、`retrieval/vector-search.ts`、`pg/pg-retrieval-port.ts`、`retrieval.types.ts` | `ChunkRow` 增可选 `sequence` / `primaryTitle`，两条 SQL 同步取 `c.sequence` / `c.primary_title` | pipeline 的兄弟片段补全、证据打分与重排要读这两个字段；不补则 `KnowledgeSearchHit.sequence/primaryTitle` 恒为 `null` | 无（只加字段，不改既有列与过滤） |
-| D-20 | `retrieval/pipeline-bridge.ts` | 显式单对象 scope 下**只把 scope 命中前置，不剔除 scope 外命中**；未复用 `constrainFinalEvidenceToExplicitScope` | 该函数会真的删命中，而 `RetrievalOutcome.recalled` 的已发布定义是「融合后唯一 chunk 数」（`06` §5.1），`duplicate = candidateCount - recalled` 也只算跨路重复。直接复用会让两项指标混入 scope 剔除量，破坏 RunTrace 与回放口径 | 有：scope 外命中仍进候选表（可能被 `budget` 丢弃），不再被提前删除 |
-| D-21 | `retrieval/pipeline-bridge.ts` | pipeline 内部向量分保持 0~100（`SEMANTIC_FIELD_VECTOR_FLOOR=0.7` 等阈值按此量纲），只在 `toOutcomeCandidate` 出口折算成 0~1 | `@kore/share-type` 的 `RetrievalHit.vec` 与 `retrieval.types.ts` 的 `lowScoreThreshold` 都是 0~1 相似度；若在入口就折成 0~1，pipeline 的语义字段槽位覆盖会被系统性漏计（阈值 0.7 永远达不到） | 无（量纲在边界一次折算，排序与阈值都按原量纲） |
+| D-20 | `retrieval/pipeline-bridge.ts` | **不采用** pipeline 的 `constrainFinalEvidenceToExplicitScope`（它会真删 scope 外命中）；scope 前置由 `applyDeterministicRerank` 的 scope 信号完成，集合大小不变 | 该函数会让 `RetrievalOutcome.recalled` 不再是「融合后唯一 chunk 数」（`06` §5.1），并让 `duplicate = candidateCount - recalled` 混入 scope 剔除量，破坏 RunTrace 与回放口径 | 有：scope 外命中仍进候选表（可能被 `budget` 丢弃），不再被提前删除 |
+| D-21 | `retrieval/pipeline-bridge.ts` | pipeline 内部向量分保持 0~100，只在 `toOutcomeCandidate` 出口折算成 0~1 | 融合器 `knowledge-hybrid-ranker` 的排序比较与 `maxFusedScore` 归一都按 0~100 写；`@kore/share-type` 的 `RetrievalHit.vec` 与 `retrieval.types.ts` 的 `lowScoreThreshold` 是 0~1 相似度。两侧量纲不同，只能在边界折算一次 | 无（排序按原量纲，对外按 0~1） |
+| D-22 | `retrieval/pipeline/candidate-retrieval/knowledge-hybrid-ranker.ts`、`retrieval/pipeline-bridge.ts` | 融合器新增可选 `rrfK`，`rankByPipeline` 传 `FixedRetrievalPlan.retrieval.rrfK`；缺省仍是基准的 60 | 基准硬编码 `RRF_K = 60`，但本项目 `RetrievalConfig.rrfK` 是可配置字段、进 plan 指纹，且旧生产路径 `fusion.ts` 读它。不读会让该配置在接线后失效，违反 SPEC RAG-006「rrf 真实生效并固化」 | 有：`rrfK` 非 60 时融合分与顺序会随之变化（RET-010 覆盖） |
 
 ### 其他已登记但无行为影响的项
 
@@ -72,12 +72,18 @@
 - 这是基准导入脚本的行为；`chunk-builder` 的 1400/1800/600/0 参数只在**重新解析**时才生效。
 - 若要真正得到结构分块，必须重跑解析与入库（用户已明确「不用你来解析」）。
 
-### B-4 融合的 `rrfK` 与权重：基准同款，配置项当前不生效
+### B-4 融合权重：基准同款的两层变换（待用户裁决）
 
-- 现状：`mergeKnowledgeRetrievalCandidates` 内部硬编码 `RRF_K = 60`（`knowledge-hybrid-ranker.ts:10`），不读 `plan.retrieval.rrfK`；权重走 `plan.retrieval` → `buildRetrievalHints` 的 `resolveModeWeights` 乘模式系数并 clamp 到 `[0.4, 3]`，融合用的是变换后的值。
-- 基准同款：`C:\Users\123\Desktop\Mustfollow-prompt` 的同一函数也是 `const RRF_K = 60`，`RetrievalExecutionStage` 也传 `input.hints.bm25Weight/vectorWeight`（变换后的值）。
-- 因此这不是接线引入的漂移，而是基准既有行为：`RetrievalConfig.rrfK` 与 `bm25Weight/vectorWeight` 在 RunTrace 快照里记录的是**配置原值**，实际融合用的是**模式变换后的值**。
-- **未擅自改**：改成读 `plan.retrieval.rrfK` 会让本项目行为偏离基准，且 `rrfK` 从未被真实验证过非 60 的取值。**请用户裁决**：保持基准（配置项仅作快照）还是让配置真正生效。
+- 现状：`plan.retrieval.bm25Weight/vectorWeight` 先经 `buildRetrievalHints` 的 `resolveModeWeights` 按检索模式乘系数并 clamp 到 `[0.4, 3]`（`knowledge-query-engine.hints.ts:72-90`），再由融合器 `normalizeWeight` 二次 clamp 到 `[0.2, 2]`（`knowledge-hybrid-ranker.ts:107`）。例：配置 1.0 在 hybrid 模式变 1.1；配置 3.0 变 3.3 后被压回 2.0。
+- 基准同款：`C:\Users\123\Desktop\Mustfollow-prompt` 的 `knowledge-hybrid-ranker.ts:105-109` 与 `execution.stage.ts:81-82` 完全一致，两层变换都存在。
+- 影响：RunTrace 快照记录的是**配置原值**，实际融合用的是**两次变换后的值**，回放时两者不等。
+- **未擅自改**：这是基准既有设计（模式系数是产品决策，不是 bug），改掉会偏离基准。**请用户裁决**：保持现状并在 RunTrace 标注「融合用变换后权重」，还是让融合读配置原值。
+
+### B-5 `rrfK` 已修，与基准不再逐字一致
+
+- 基准 `mergeKnowledgeRetrievalCandidates` 硬编码 `RRF_K = 60`；本项目新增可选 `rrfK` 参数（D-22），`rankByPipeline` 传 `FixedRetrievalPlan.retrieval.rrfK`。
+- 理由：`RetrievalConfig.rrfK` 是可配置字段、进 plan 指纹，旧生产路径 `fusion.ts:17` 读它；不读会让配置失效，违反 SPEC RAG-006。
+- 默认值仍是 60，未配置时行为与基准完全一致；只有显式配置非 60 才产生差异。
 
 ## 4. 未做（明确不擅自做）
 

@@ -8,7 +8,9 @@
  * - **取数**仍走 `RetrievalPort`。它的两条 SQL 带 `index_version_id` 与 `deleted_at IS NULL`，
  *   是 Console 与对话共用的版本口径；pipeline 自带的 SQL 只有 `revision_id = active_revision_id`，
  *   直接替换会丢掉 indexVersion 约束。
- * - **计划 / 融合 / 精排 / 选段 / 范围收敛**交给 pipeline。
+ * - **计划 / 融合 / 精排**交给 pipeline。pipeline 的 `constrainFinalEvidenceToExplicitScope`
+ *   （真删 scope 外命中）**不采用**：它会让 `recalled` 不再是「融合后唯一 chunk 数」。
+ *   scope 前置由 `applyDeterministicRerank` 的 scope 信号完成，集合大小不变。
  * - **漏斗统计与证据门禁**保持 `RetrievalOutcome` 契约不变：`candidateCount / recalled /
  *   duplicate / low_score / budget` 与 `gate.reasonCodes` 都是已发布字段，RunTrace 与回放依赖它们。
  */
@@ -25,7 +27,6 @@ import { evaluateGate } from './evidence-policy.js'
 import type { KnowledgeSearchHit } from './pipeline/contracts.js'
 import { mergeKnowledgeRetrievalCandidates } from './pipeline/candidate-retrieval/knowledge-hybrid-ranker.js'
 import { applyDeterministicRerank } from './pipeline/candidate-retrieval/knowledge-retrieval.rerank.js'
-import { filterHitsForScope } from './pipeline/candidate-retrieval/knowledge-retrieval.scope-match.js'
 import type { KnowledgeRetrievalCandidate } from './pipeline/candidate-retrieval/knowledge-retrieval.types.js'
 import type { KnowledgeQueryPlan } from './pipeline/query-understanding/knowledge-query-plan.types.js'
 
@@ -91,18 +92,19 @@ export async function fetchChannels(input: {
 // ===== 2. 流水线排序 =====
 
 /**
- * 用 pipeline 的确定性重排 + 范围收敛决定证据顺序与范围。
+ * 用 pipeline 的融合与确定性重排决定证据顺序。
  *
- * 只做「排序」与「范围收敛」两件事：
- * - 重排给每个命中补 evidenceScore / CE 分，并按结构化编号、scope 词、证据分依次排序；
- *   这解决了「同名章节跨文档混排、正确块被压到后面」的问题。
- * - `constrainFinalEvidenceToExplicitScope` 在显式单对象 scope 下剔除非 scope 片段。
+ * 只做排序：融合按 `rrfK` 与两路权重算 RRF，重排给每个命中补 evidenceScore，
+ * 并按结构化编号、scope 词、证据分依次排序——这解决了「同名章节跨文档混排、
+ * 正确块被压到后面」的问题。scope 前置也在重排的比较链里完成，不删任何命中。
  * 不在这里做阈值淘汰或字符预算——那两项属于 `RetrievalOutcome` 的已发布漏斗口径。
  */
 export function rankByPipeline(input: {
   bm25Candidates: KnowledgeRetrievalCandidate[]
   vectorCandidates: KnowledgeRetrievalCandidate[]
   plan: KnowledgeQueryPlan
+  /** 来自 FixedRetrievalPlan 的 RRF 常数；plan.retrieval 只是提示，不含该字段。 */
+  rrfK: number
   /** 融合上限；调用方传两路条数之和，保证漏斗的 recalled 等于合并后唯一数。 */
   limit: number
 }): {
@@ -114,42 +116,13 @@ export function rankByPipeline(input: {
     input.limit,
     {
       bm25Weight: input.plan.retrieval.bm25Weight,
-      vectorWeight: input.plan.retrieval.vectorWeight
+      vectorWeight: input.plan.retrieval.vectorWeight,
+      rrfK: input.rrfK
     }
   )
   const reranked = applyDeterministicRerank(merged, input.plan, null)
 
-  return { ordered: prioritizeExplicitScope(reranked, input.plan) }
-}
-
-/**
- * 显式单对象问题：把 scope 命中的片段提到前面，但**不丢弃** scope 外的片段。
- *
- * pipeline 的 `constrainFinalEvidenceToExplicitScope` 会真的剔除 scope 外命中，
- * 而 `RetrievalOutcome` 的 `recalled` 已发布定义为「融合后唯一 chunk 数」
- * （`06-指标口径与验收基线.md` §5.1）。直接复用会让 `recalled` 与 `duplicate`
- * 混入「scope 剔除量」，破坏 RunTrace 与回放口径。这里只改顺序，集合大小不变。
- */
-function prioritizeExplicitScope(
-  hits: KnowledgeSearchHit[],
-  plan: KnowledgeQueryPlan
-): KnowledgeSearchHit[] {
-  if (
-    plan.executionProfile.scopeMode !== 'explicit_single' ||
-    plan.evidencePlan.needsReference ||
-    hits.length === 0
-  ) {
-    return hits
-  }
-
-  const scopeObjects = plan.scope.objects.map((object) => object.value)
-  const scoped = filterHitsForScope(hits, scopeObjects)
-  if (scoped.length === 0 || scoped.length === hits.length) {
-    return hits
-  }
-
-  const scopedIds = new Set(scoped.map((hit) => hit.chunkId))
-  return [...scoped, ...hits.filter((hit) => !scopedIds.has(hit.chunkId))]
+  return { ordered: reranked }
 }
 
 // ===== 3. 命中 → 对外契约 =====

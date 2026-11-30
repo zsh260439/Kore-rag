@@ -13,6 +13,8 @@ const DEFAULT_BRANCH_WEIGHT = 1
 type MergeOptions = {
   bm25Weight?: number
   vectorWeight?: number
+  /** RRF 常数；缺省沿用基准的 60。 */
+  rrfK?: number
 }
 
 type MergedCandidate = KnowledgeRetrievalCandidate & {
@@ -27,11 +29,12 @@ export function mergeKnowledgeRetrievalCandidates(
 ): KnowledgeSearchHit[] {
   const bm25Weight = normalizeWeight(options.bm25Weight)
   const vectorWeight = normalizeWeight(options.vectorWeight)
-  const maxFusedScore = (bm25Weight + vectorWeight) / (RRF_K + 1)
+  const rrfK = normalizeRrfK(options.rrfK)
+  const maxFusedScore = (bm25Weight + vectorWeight) / (rrfK + 1)
   const merged = new Map<string, MergedCandidate>()
 
-  addBranchScores(merged, bm25Candidates, 'bm25', bm25Weight)
-  addBranchScores(merged, vectorCandidates, 'vector', vectorWeight)
+  addBranchScores(merged, bm25Candidates, 'bm25', bm25Weight, rrfK)
+  addBranchScores(merged, vectorCandidates, 'vector', vectorWeight, rrfK)
 
   return [...merged.values()]
     .sort(compareCandidates)
@@ -43,11 +46,12 @@ function addBranchScores(
   merged: Map<string, MergedCandidate>,
   candidates: KnowledgeRetrievalCandidate[],
   branch: 'bm25' | 'vector',
-  weight: number
+  weight: number,
+  rrfK: number
 ): void {
   candidates.forEach((candidate, index) => {
     const current = merged.get(candidate.chunkId)
-    const branchScore = weight / (RRF_K + index + 1)
+    const branchScore = weight / (rrfK + index + 1)
     if (!current) {
       merged.set(candidate.chunkId, {
         ...candidate,
@@ -106,4 +110,8 @@ function normalizeWeight(value: number | undefined): number {
   return Number.isFinite(value)
     ? Math.min(Math.max(value ?? DEFAULT_BRANCH_WEIGHT, 0.2), 2)
     : DEFAULT_BRANCH_WEIGHT
+}
+
+function normalizeRrfK(value: number | undefined): number {
+  return Number.isFinite(value) && (value as number) > 0 ? (value as number) : RRF_K
 }
