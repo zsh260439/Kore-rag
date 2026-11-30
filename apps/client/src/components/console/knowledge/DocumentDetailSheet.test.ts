@@ -6,6 +6,15 @@ import { join } from 'node:path'
 import type { IndexVersionSummary, KnowledgeDocumentSummary } from '@kore/share-type'
 import DocumentDetailSheet from './DocumentDetailSheet.vue'
 import type { IndexVersionManifest, KbStatsWithManifest } from '@/api/knowledge'
+import type { KnowledgeBaseStats } from '@kore/share-type'
+
+/**
+ * 契约兼容断言：带 manifest 的统计仍是共享统计契约的子类型。
+ * 共享契约增删必填字段而消费端没跟上时，这里会在类型检查阶段失败，
+ * 不用等到接口返回缺字段才在页面上显示「—」。
+ */
+const assertStatsKeepsSharedContract = (stats: KbStatsWithManifest): KnowledgeBaseStats => stats
+void assertStatsKeepsSharedContract
 
 const api = vi.hoisted(() => ({
   fetchDocumentChunks: vi.fn(),
@@ -952,6 +961,28 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     await wrapper.findAll('button[role="tab"]')[2].trigger('click')
     const values = wrapper.findAll('.pcfg .v').map((item) => item.text())
     expect(values).toEqual(['—', '—', '—', '—', '—', '—'])
+  })
+
+  it('当前版本存在但 manifest 为 null（建于加列之前）时六项仍为「—」', async () => {
+    // 这条锁的是「有版本 ≠ 有快照」：只看有没有版本会误判，必须落到 manifest 本身。
+    api.fetchDocumentChunks.mockResolvedValue(firstPage)
+    api.fetchKbStats.mockResolvedValue(
+      kbStats([version('iv1', 'v1', 442, '2026-11-21T00:00:00.000Z', null)]),
+    )
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    await wrapper.findAll('button[role="tab"]')[2].trigger('click')
+    // 版本行照常渲染，说明「版本存在」这个前提成立
+    expect(wrapper.text()).toContain('v1 · 2 个分块')
+    expect(wrapper.findAll('.pcfg .v').map((item) => item.text())).toEqual([
+      '—',
+      '—',
+      '—',
+      '—',
+      '—',
+      '—',
+    ])
   })
 
   it('索引版本为空数组时显示暂无索引版本', async () => {

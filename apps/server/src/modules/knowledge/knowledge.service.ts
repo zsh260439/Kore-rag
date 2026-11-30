@@ -34,6 +34,14 @@ export type IndexVersionSummaryWithManifest = IndexVersionSummary & {
   manifest: IndexVersionManifest | null
 }
 
+/**
+ * 统计接口的对外形状：在共享契约之上叠加 manifest。
+ * share-type 属共享契约（本 lane 禁改），解冻后应把 manifest 迁进 IndexVersionSummary。
+ */
+export type KnowledgeBaseStatsWithManifest = Omit<KnowledgeBaseStats, 'indexVersions'> & {
+  indexVersions: IndexVersionSummaryWithManifest[]
+}
+
 /** KB / 文档不存在；控制器映射 404 NOT_FOUND。 */
 export class KnowledgeNotFoundError extends Error {
   constructor(message = '知识库或文档不存在') {
@@ -482,7 +490,7 @@ export class KnowledgeService {
     }
   }
 
-  async knowledgeBaseStats(kbId: string): Promise<KnowledgeBaseStats> {
+  async knowledgeBaseStats(kbId: string): Promise<KnowledgeBaseStatsWithManifest> {
     await this.assertKbExists(kbId)
     const [documents, deleted, chunks, indexVersions, readyAgg] = await Promise.all([
       this.countRow(this.docTable, 'knowledge_base_id = $1 AND deleted_at IS NULL', [kbId]),
@@ -646,10 +654,11 @@ function mapIndexManifest(row: Record<string, unknown>): IndexVersionManifest | 
     row.embedding_dimensions,
     row.distance_metric
   ]
-  if (values.every((value) => value === null || value === undefined)) return null
+  // SELECT 显式列出七列，未命中的行只有 null；undefined 只可能来自假连接池的残缺行。
+  if (values.every((value) => value === null)) return null
 
-  const text = (value: unknown) => (value === null || value === undefined ? null : String(value))
-  const int = (value: unknown) => (value === null || value === undefined ? null : Number(value))
+  const text = (value: unknown) => (value === null ? null : String(value))
+  const int = (value: unknown) => (value === null ? null : Number(value))
   return {
     parser: text(row.parser),
     chunkStrategy: text(row.chunk_strategy),
