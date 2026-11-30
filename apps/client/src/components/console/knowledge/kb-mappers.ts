@@ -94,6 +94,14 @@ export function formatDocDate(value: string | null | undefined): string {
   return `${pad(time.getMonth() + 1)}-${pad(time.getDate())}`
 }
 
+/** 文件大小：B / KB / MB；无真实来源显示「—」。 */
+export function formatFileSize(bytes: number | null): string {
+  if (bytes === null) return '—'
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`
+}
+
 export interface KbRowModel {
   id: string
   name: string

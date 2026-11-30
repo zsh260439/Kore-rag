@@ -9,6 +9,7 @@ import {
   formatCount,
   formatDocDate,
   formatDateTime,
+  formatFileSize,
   formatShortDateTime,
   indexBuildNotice,
   matchesTab,
@@ -99,6 +100,15 @@ describe('KBCONSOLE-003 计数与时间展示兜底', () => {
     expect(formatShortDateTime(null)).toBe('—')
     expect(formatShortDateTime('not-a-date')).toBe('—')
     expect(formatShortDateTime('2026-11-26T10:00:00.000Z')).toMatch(/^11-26 \d{2}:\d{2}$/)
+  })
+
+  it('formatFileSize：null 显示「—」，B/KB/MB 边界正确', () => {
+    expect(formatFileSize(null)).toBe('—')
+    expect(formatFileSize(0)).toBe('0 B')
+    expect(formatFileSize(1023)).toBe('1023 B')
+    expect(formatFileSize(1024)).toBe('1.0 KB')
+    expect(formatFileSize(245235)).toBe('239.5 KB')
+    expect(formatFileSize(1024 * 1024)).toBe('1.0 MB')
   })
 })
 

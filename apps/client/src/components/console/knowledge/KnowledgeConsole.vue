@@ -53,17 +53,16 @@ watch(
   display: flex;
   flex: 1;
   min-height: 0;
-  animation: kb-page-in 0.22s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+  /* 只动透明度：任何 transform（含 identity）都会成为 fixed 弹层的包含块，把详情弹窗裁进本容器。 */
+  animation: kb-page-in 0.22s cubic-bezier(0.2, 0.7, 0.3, 1);
 }
 
 @keyframes kb-page-in {
   from {
     opacity: 0;
-    transform: translateY(7px);
   }
   to {
     opacity: 1;
-    transform: none;
   }
 }
 
