@@ -28,9 +28,12 @@ CREATE TABLE kore_rag_test.knowledge_documents (
   knowledge_base_id uuid NOT NULL REFERENCES kore_rag_test.knowledge_bases(id),
   name varchar(255) NOT NULL,
   ext varchar(50),
-  status varchar(20) NOT NULL DEFAULT 'indexed',
+  -- 与主 schema 一致：登记时还没有 revision / chunk，默认不能自称已索引
+  status varchar(20) NOT NULL DEFAULT 'processing',
   deleted_at timestamptz,
   active_revision_id uuid REFERENCES kore_rag_test.knowledge_document_revisions(id),
+  source_path text,
+  size_bytes bigint,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
