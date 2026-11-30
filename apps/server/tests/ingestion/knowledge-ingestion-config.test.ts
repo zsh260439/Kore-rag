@@ -1,0 +1,75 @@
+import assert from 'node:assert/strict'
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { test } from 'vitest'
+
+import {
+  createEnvReader,
+  createOcrImageHandler,
+  resolveMineruConfig,
+  resolvePdfParseContext
+} from '../../src/modules/knowledge/ingestion/knowledge-ingestion-config.js'
+
+test('PDF parser mode falls back to auto for unknown values', () => {
+  const values: Record<string, string> = { PDF_PARSER_MODE: 'something-else' }
+  assert.equal(resolvePdfParseContext((key) => values[key]).mode, 'auto')
+})
+
+test('MinerU stays unavailable when no API key is configured', () => {
+  assert.equal(resolveMineruConfig(() => undefined), null)
+  assert.equal(resolvePdfParseContext(() => undefined).mineru, null)
+})
+
+test('MinerU config normalises the base URL and rejects a non-positive timeout', () => {
+  const values: Record<string, string> = {
+    MINERU_API_KEY: 'probe-key',
+    MINERU_API_BASE_URL: 'https://mineru.example/api/v4///',
+    MINERU_TIMEOUT_MS: '-1',
+    MINERU_MODEL_VERSION: 'pipeline'
+  }
+  const mineru = resolveMineruConfig((key) => values[key])
+
+  assert.equal(mineru?.apiBaseUrl, 'https://mineru.example/api/v4')
+  assert.equal(mineru?.modelVersion, 'pipeline')
+  assert.equal(mineru?.timeoutMs, 180_000)
+})
+
+test('a provider env file fills gaps without overriding process env', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kore-env-'))
+  const file = join(dir, '.env.local')
+  writeFileSync(file, ['OCR_API_KEY=from-file', 'OCR_MODEL=file-model', 'OCR_BASE_URL=https://file.example/v2'].join('\n'))
+
+  const read = createEnvReader({
+    KORE_PROVIDER_ENV_FILE: file,
+    OCR_MODEL: 'process-model'
+  } as NodeJS.ProcessEnv)
+
+  assert.equal(read('OCR_API_KEY'), 'from-file')
+  assert.equal(read('OCR_MODEL'), 'process-model')
+})
+
+test('OCR handler reports not_configured instead of calling a half-configured provider', async () => {
+  const handler = createOcrImageHandler((key) => (key === 'OCR_API_KEY' ? 'probe' : undefined))
+  const result = await handler({ buffer: Buffer.from('x'), mimeType: 'image/png', sourceName: 'p1' })
+
+  assert.equal(result.status, 'not_configured')
+  assert.match(result.message ?? '', /OCR_BASE_URL/)
+})
+
+test('OCR handler stops after the configured per-document image budget', async () => {
+  const values: Record<string, string> = {
+    OCR_API_KEY: 'probe',
+    OCR_BASE_URL: 'https://ocr.example/v2',
+    OCR_MODEL: 'probe-model',
+    OCR_MAX_IMAGES_PER_DOCUMENT: '1'
+  }
+  const handler = createOcrImageHandler((key) => values[key])
+  const image = { buffer: Buffer.from('x'), mimeType: 'image/png', sourceName: 'p1' }
+
+  const first = await handler(image)
+  const second = await handler(image)
+
+  assert.notEqual(first.status, 'limit_reached')
+  assert.equal(second.status, 'limit_reached')
+})

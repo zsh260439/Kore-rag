@@ -174,3 +174,18 @@ export interface KnowledgeDocumentChunks {
     knowledgeBaseName: string
   }
 }
+
+/** 结构感知切分配置：目标/最大/最小字符数与相邻块重叠。 */
+export interface StructureAwareChunkConfig {
+  targetChars: number
+  maxChars: number
+  minChars: number
+  overlapChars: number
+}
+
+export const DEFAULT_STRUCTURE_AWARE_CHUNK_CONFIG: StructureAwareChunkConfig = {
+  targetChars: 1400,
+  maxChars: 1800,
+  minChars: 600,
+  overlapChars: 0
+}
