@@ -77,6 +77,7 @@ const DOC_DETAIL_STATUS_LABELS: Record<string, string> = {
 }
 
 export function docDetailStatusLabel(status: string): string {
+  if (!status) return '—'
   return DOC_DETAIL_STATUS_LABELS[status] ?? status
 }
 

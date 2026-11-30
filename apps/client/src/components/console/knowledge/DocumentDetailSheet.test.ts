@@ -1,16 +1,25 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
-import type { KnowledgeDocumentSummary } from '@kore/share-type'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import type {
+  IndexVersionSummary,
+  KnowledgeBaseStats,
+  KnowledgeDocumentSummary,
+} from '@kore/share-type'
 import DocumentDetailSheet from './DocumentDetailSheet.vue'
 
 const api = vi.hoisted(() => ({
   fetchDocumentChunks: vi.fn(),
-  fetchKbStats: vi.fn(async () => null),
+  // 显式声明返回联合类型，否则 vi.fn 会把 mock 结果锁成 null，逼调用方用 as never 绕类型
+  fetchKbStats: vi.fn<() => Promise<KnowledgeBaseStats | null>>(async () => null),
   documentFileUrl: vi.fn((_kb: string, _doc: string, download: boolean) =>
     `/api/file?download=${download}`,
   ),
-  setCurrentIndexVersion: vi.fn(async () => ({ ok: true as const, indexVersionId: 'iv2' })),
+  setCurrentIndexVersion: vi.fn<
+    () => Promise<{ ok: true; indexVersionId: string } | { ok: false; status: number; code: string; message: string }>
+  >(async () => ({ ok: true, indexVersionId: 'iv2' })),
 }))
 vi.mock('@/api/knowledge', () => ({
   fetchDocumentChunks: api.fetchDocumentChunks,
@@ -101,6 +110,34 @@ const secondPage = {
 const mountSheet = () =>
   mount(DocumentDetailSheet, { props: { kbId: 'kb1', document } })
 
+/**
+ * 完整 KB 统计 fixture：接口契约变化时这里会直接类型报错，避免用 as never 静默漂移。
+ */
+const kbStats = (indexVersions: IndexVersionSummary[]): KnowledgeBaseStats => ({
+  kbId: 'kb1',
+  documentCount: 1,
+  chunkCount: 2,
+  indexVersionCount: indexVersions.length,
+  documents: { indexed: 1, processing: 0, failed: 0, deleted: 0 },
+  indexVersions,
+  averageChunks: 2,
+  readyPercent: 100,
+})
+
+const version = (
+  id: string,
+  label: string,
+  chunkCount: number,
+  createdAt: string,
+): IndexVersionSummary => ({
+  id,
+  label,
+  createdAt,
+  documentCount: 1,
+  chunkCount,
+  status: chunkCount > 0 ? 'ready' : 'dirty',
+})
+
 describe('DOCCHUNK-001 文档详情分块', () => {
   beforeEach(() => {
     api.fetchDocumentChunks.mockReset()
@@ -127,7 +164,7 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     const wrapper = mountSheet()
     await flushPromises()
 
-    await wrapper.get('button.more').trigger('click')
+    await wrapper.get('button.chunk-more').trigger('click')
     await flushPromises()
 
     expect(api.fetchDocumentChunks).toHaveBeenLastCalledWith('kb1', 'd1', '0:c1')
@@ -226,7 +263,7 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     const wrapper = mountSheet()
     await flushPromises()
 
-    await wrapper.get('button.more').trigger('click')
+    await wrapper.get('button.chunk-more').trigger('click')
     await flushPromises()
 
     expect(wrapper.text()).toContain('冷藏车厢保持 2-8 摄氏度')
@@ -256,12 +293,12 @@ describe('DOCCHUNK-001 文档详情分块', () => {
 
   it('版本页可回滚到非当前版本', async () => {
     api.fetchDocumentChunks.mockResolvedValue(firstPage)
-    api.fetchKbStats.mockResolvedValue({
-      indexVersions: [
-        { id: 'iv1', label: 'v2', chunkCount: 2, createdAt: '2026-11-21T00:00:00.000Z' },
-        { id: 'iv2', label: 'v1', chunkCount: 1, createdAt: '2026-11-20T00:00:00.000Z' },
-      ],
-    } as never)
+    api.fetchKbStats.mockResolvedValue(
+      kbStats([
+        version('iv1', 'v2', 2, '2026-11-21T00:00:00.000Z'),
+        version('iv2', 'v1', 1, '2026-11-20T00:00:00.000Z'),
+      ]),
+    )
     const wrapper = mountSheet()
     await flushPromises()
 
@@ -332,18 +369,18 @@ describe('DOCCHUNK-001 文档详情分块', () => {
 
   it('回滚失败时在版本页显示原因', async () => {
     api.fetchDocumentChunks.mockResolvedValue(firstPage)
-    api.fetchKbStats.mockResolvedValue({
-      indexVersions: [
-        { id: 'iv1', label: 'v2', chunkCount: 2, createdAt: '2026-11-21T00:00:00.000Z' },
-        { id: 'iv2', label: 'v1', chunkCount: 1, createdAt: '2026-11-20T00:00:00.000Z' },
-      ],
-    } as never)
+    api.fetchKbStats.mockResolvedValue(
+      kbStats([
+        version('iv1', 'v2', 2, '2026-11-21T00:00:00.000Z'),
+        version('iv2', 'v1', 1, '2026-11-20T00:00:00.000Z'),
+      ]),
+    )
     api.setCurrentIndexVersion.mockResolvedValue({
       ok: false,
       status: 404,
       code: 'NOT_FOUND',
       message: '版本不存在',
-    } as never)
+    })
     const wrapper = mountSheet()
     await flushPromises()
 
@@ -372,7 +409,7 @@ describe('DOCCHUNK-001 文档详情分块', () => {
 
   it('分块与版本共用同一滚动主区，切换页签不换容器', async () => {
     api.fetchDocumentChunks.mockResolvedValue(firstPage)
-    api.fetchKbStats.mockResolvedValue({ indexVersions: [] } as never)
+    api.fetchKbStats.mockResolvedValue(kbStats([]))
     const wrapper = mountSheet()
     await flushPromises()
 
@@ -436,6 +473,19 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     const tags = wrapper.findAll('tbody tr.chunk .tag').map((item) => item.text())
     expect(tags).toEqual(['heading', 'paragraph'])
     expect(wrapper.findAll('tbody tr.chunk td')[2].text()).toContain('2 种结构类型')
+  })
+
+  it('结构类型超过四种时不截断：计数与标签数必须一致', async () => {
+    api.fetchDocumentChunks.mockResolvedValueOnce({
+      ...firstPage,
+      chunks: [{ ...firstPage.chunks[0], blockTypes: 'heading paragraph list table code' }],
+    })
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    const tags = wrapper.findAll('tbody tr.chunk .tag').map((item) => item.text())
+    expect(tags).toEqual(['heading', 'paragraph', 'list', 'table', 'code'])
+    expect(wrapper.findAll('tbody tr.chunk td')[2].text()).toContain('5 种结构类型')
   })
 
   it('分块详情弹窗按原项目结构展示 Review 重点、四项事实、结构状态与原文', async () => {
@@ -509,12 +559,12 @@ describe('DOCCHUNK-001 文档详情分块', () => {
 
   it('版本页非当前版本提供回滚按钮，索引配置成对展示六项', async () => {
     api.fetchDocumentChunks.mockResolvedValue(firstPage)
-    api.fetchKbStats.mockResolvedValue({
-      indexVersions: [
-        { id: 'iv1', label: 'v2', chunkCount: 2, createdAt: '2026-11-21T00:00:00.000Z' },
-        { id: 'iv2', label: 'v1', chunkCount: 1, createdAt: '2026-11-20T00:00:00.000Z' },
-      ],
-    } as never)
+    api.fetchKbStats.mockResolvedValue(
+      kbStats([
+        version('iv1', 'v2', 2, '2026-11-21T00:00:00.000Z'),
+        version('iv2', 'v1', 1, '2026-11-20T00:00:00.000Z'),
+      ]),
+    )
     const wrapper = mountSheet()
     await flushPromises()
 
@@ -538,11 +588,9 @@ describe('DOCCHUNK-001 文档详情分块', () => {
 
   it('侧栏状态使用 v4 徽标，索引版本列表标注当前版本', async () => {
     api.fetchDocumentChunks.mockResolvedValueOnce(firstPage)
-    api.fetchKbStats.mockResolvedValue({
-      indexVersions: [
-        { id: 'iv1', label: 'v1', chunkCount: 442, createdAt: '2026-11-21T00:00:00.000Z' },
-      ],
-    } as never)
+    api.fetchKbStats.mockResolvedValue(
+      kbStats([version('iv1', 'v1', 442, '2026-11-21T00:00:00.000Z')]),
+    )
     const wrapper = mountSheet()
     await flushPromises()
 
@@ -562,17 +610,24 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     await wrapper.findAll('button[role="tab"]')[1].trigger('click')
     expect(wrapper.text()).toContain('删除')
     expect(wrapper.text()).toContain('查看分块 JSON')
-    // 原文档与分块都常驻挂载，只切显隐，避免 iframe/docx 反复重建
-    expect(wrapper.find('.orig').exists()).toBe(true)
-    expect(wrapper.find('.doc-wrap').exists()).toBe(true)
+    // 原文档与分块都常驻挂载，只切显隐；exists 对 v-show 隐藏节点恒为真，因此断言 v-show 写入的 display
+    expect((wrapper.find('.orig').element as HTMLElement).style.display).toBe('')
+    expect((wrapper.find('.doc-wrap').element as HTMLElement).style.display).toBe('none')
 
     await wrapper.findAll('button[role="tab"]')[2].trigger('click')
     expect(wrapper.text()).toContain('下载原文')
     expect(wrapper.text()).toContain('删除')
     expect(wrapper.text()).toContain('查看分块 JSON')
-    expect(wrapper.find('.orig').exists()).toBe(true)
-    expect(wrapper.find('.doc-wrap').exists()).toBe(true)
+    expect((wrapper.find('.orig').element as HTMLElement).style.display).toBe('none')
+    expect((wrapper.find('.doc-wrap').element as HTMLElement).style.display).toBe('')
     expect(wrapper.text()).toContain('索引配置')
+  })
+
+  it('分块表头不吸顶：滚动时表头随内容滚走，避免与行错位', () => {
+    const source = readFileSync(join(__dirname, 'DocumentDetailSheet.vue'), 'utf8')
+    const headRule = source.match(/\.ctable thead th \{[\s\S]*?\}/)?.[0] ?? ''
+    expect(headRule).not.toBe('')
+    expect(headRule).not.toContain('sticky')
   })
 
   it('底部按 v4 布局右对齐：查看分块 JSON 与重建索引在右，下载/删除在左', async () => {
@@ -602,12 +657,12 @@ describe('DOCCHUNK-001 文档详情分块', () => {
 
   it('版本页与分块页共用同一右侧栏', async () => {
     api.fetchDocumentChunks.mockResolvedValue(firstPage)
-    api.fetchKbStats.mockResolvedValue({
-      indexVersions: [
-        { id: 'iv1', label: 'v2', chunkCount: 2, createdAt: '2026-11-21T00:00:00.000Z' },
-        { id: 'iv2', label: 'v1', chunkCount: 1, createdAt: '2026-11-20T00:00:00.000Z' },
-      ],
-    } as never)
+    api.fetchKbStats.mockResolvedValue(
+      kbStats([
+        version('iv1', 'v2', 2, '2026-11-21T00:00:00.000Z'),
+        version('iv2', 'v1', 1, '2026-11-20T00:00:00.000Z'),
+      ]),
+    )
     const wrapper = mountSheet()
     await flushPromises()
 
@@ -621,12 +676,12 @@ describe('DOCCHUNK-001 文档详情分块', () => {
 
   it('版本按创建时间倒序展示，最新在前', async () => {
     api.fetchDocumentChunks.mockResolvedValue(firstPage)
-    api.fetchKbStats.mockResolvedValue({
-      indexVersions: [
-        { id: 'iv0', label: 'v1', chunkCount: 1, createdAt: '2026-11-19T00:00:00.000Z' },
-        { id: 'iv1', label: 'v2', chunkCount: 2, createdAt: '2026-11-21T00:00:00.000Z' },
-      ],
-    } as never)
+    api.fetchKbStats.mockResolvedValue(
+      kbStats([
+        version('iv0', 'v1', 1, '2026-11-19T00:00:00.000Z'),
+        version('iv1', 'v2', 2, '2026-11-21T00:00:00.000Z'),
+      ]),
+    )
     const wrapper = mountSheet()
     await flushPromises()
 
@@ -649,11 +704,9 @@ describe('DOCCHUNK-001 文档详情分块', () => {
 
   it('版本页按 v4 口径展示版本号/块数/当前徽标与索引配置', async () => {
     api.fetchDocumentChunks.mockResolvedValue(firstPage)
-    api.fetchKbStats.mockResolvedValue({
-      indexVersions: [
-        { id: 'iv1', label: 'v1', chunkCount: 442, createdAt: '2026-11-21T00:00:00.000Z' },
-      ],
-    } as never)
+    api.fetchKbStats.mockResolvedValue(
+      kbStats([version('iv1', 'v1', 442, '2026-11-21T00:00:00.000Z')]),
+    )
     const wrapper = mountSheet()
     await flushPromises()
 
@@ -665,20 +718,20 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     expect(wrapper.text()).toContain('当前版本')
   })
 
-  it('索引配置五项无来源显示「—」，只有距离度量是 cosine', async () => {
+  it('索引配置六项均无真实来源时全部显示「—」，不写死 cosine', async () => {
     api.fetchDocumentChunks.mockResolvedValue(firstPage)
-    api.fetchKbStats.mockResolvedValue({ indexVersions: [] } as never)
+    api.fetchKbStats.mockResolvedValue(kbStats([]))
     const wrapper = mountSheet()
     await flushPromises()
 
     await wrapper.findAll('button[role="tab"]')[2].trigger('click')
     const values = wrapper.findAll('.pcfg .v').map((item) => item.text())
-    expect(values).toEqual(['—', '—', '—', '—', '—', 'cosine'])
+    expect(values).toEqual(['—', '—', '—', '—', '—', '—'])
   })
 
   it('索引版本为空数组时显示暂无索引版本', async () => {
     api.fetchDocumentChunks.mockResolvedValue(firstPage)
-    api.fetchKbStats.mockResolvedValue({ indexVersions: [] } as never)
+    api.fetchKbStats.mockResolvedValue(kbStats([]))
     const wrapper = mountSheet()
     await flushPromises()
 
@@ -694,12 +747,12 @@ describe('DOCCHUNK-001 文档详情分块', () => {
       code: 'INTERNAL',
       message: '内部错误',
     })
-    api.fetchKbStats.mockResolvedValue({
-      indexVersions: [
-        { id: 'iv1', label: 'v2', chunkCount: 2, createdAt: '2026-11-21T00:00:00.000Z' },
-        { id: 'iv2', label: 'v1', chunkCount: 1, createdAt: '2026-11-20T00:00:00.000Z' },
-      ],
-    } as never)
+    api.fetchKbStats.mockResolvedValue(
+      kbStats([
+        version('iv1', 'v2', 2, '2026-11-21T00:00:00.000Z'),
+        version('iv2', 'v1', 1, '2026-11-20T00:00:00.000Z'),
+      ]),
+    )
     const wrapper = mountSheet()
     await flushPromises()
 
@@ -710,12 +763,12 @@ describe('DOCCHUNK-001 文档详情分块', () => {
 
   it('历史版本无文档级块数来源时显示「—」，不拿全库数冒充', async () => {
     api.fetchDocumentChunks.mockResolvedValue(firstPage)
-    api.fetchKbStats.mockResolvedValue({
-      indexVersions: [
-        { id: 'iv1', label: 'v2', chunkCount: 442, createdAt: '2026-11-21T00:00:00.000Z' },
-        { id: 'iv2', label: 'v1', chunkCount: 300, createdAt: '2026-11-20T00:00:00.000Z' },
-      ],
-    } as never)
+    api.fetchKbStats.mockResolvedValue(
+      kbStats([
+        version('iv1', 'v2', 442, '2026-11-21T00:00:00.000Z'),
+        version('iv2', 'v1', 300, '2026-11-20T00:00:00.000Z'),
+      ]),
+    )
     const wrapper = mountSheet()
     await flushPromises()
 
@@ -731,12 +784,12 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     api.fetchDocumentChunks
       .mockResolvedValueOnce(firstPage)
       .mockResolvedValue({ ...firstPage, currentIndexVersionId: 'iv2' })
-    api.fetchKbStats.mockResolvedValue({
-      indexVersions: [
-        { id: 'iv1', label: 'v2', chunkCount: 2, createdAt: '2026-11-21T00:00:00.000Z' },
-        { id: 'iv2', label: 'v1', chunkCount: 1, createdAt: '2026-11-20T00:00:00.000Z' },
-      ],
-    } as never)
+    api.fetchKbStats.mockResolvedValue(
+      kbStats([
+        version('iv1', 'v2', 2, '2026-11-21T00:00:00.000Z'),
+        version('iv2', 'v1', 1, '2026-11-20T00:00:00.000Z'),
+      ]),
+    )
     const wrapper = mountSheet()
     await flushPromises()
 
@@ -758,12 +811,12 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     api.fetchDocumentChunks
       .mockResolvedValueOnce(firstPage)
       .mockResolvedValue({ ...firstPage, totalChunks: 1, currentIndexVersionId: 'iv2' })
-    api.fetchKbStats.mockResolvedValue({
-      indexVersions: [
-        { id: 'iv1', label: 'v2', chunkCount: 2, createdAt: '2026-11-21T00:00:00.000Z' },
-        { id: 'iv2', label: 'v1', chunkCount: 1, createdAt: '2026-11-20T00:00:00.000Z' },
-      ],
-    } as never)
+    api.fetchKbStats.mockResolvedValue(
+      kbStats([
+        version('iv1', 'v2', 2, '2026-11-21T00:00:00.000Z'),
+        version('iv2', 'v1', 1, '2026-11-20T00:00:00.000Z'),
+      ]),
+    )
     const wrapper = mountSheet()
     await flushPromises()
 
@@ -811,9 +864,13 @@ describe('DOCCHUNK-001 文档详情分块', () => {
 
     await wrapper.findAll('button[role="tab"]')[1].trigger('click')
     expect(wrapper.get('.docx-shell').classes()).not.toContain('is-ready')
+    expect(wrapper.find('.docx-pending').exists()).toBe(true)
 
     wrapper.findComponent({ name: 'VueOfficeDocx' }).vm.$emit('rendered')
+    // 揭开遮罩要等一帧，让 docx 内部排版先稳定
+    await new Promise((resolve) => setTimeout(resolve, 0))
     await flushPromises()
     expect(wrapper.get('.docx-shell').classes()).toContain('is-ready')
+    expect(wrapper.find('.docx-pending').exists()).toBe(false)
   })
 })

@@ -68,6 +68,14 @@ describe('KNOWLEDGE-ORDER-001 列表排序稳定', () => {
     expect(versionSql).toBeDefined()
     expect(versionSql).toMatch(/ORDER BY iv\.created_at, iv\.id/)
   })
+
+  it('索引版本只取最近 5 个：详情页标签承诺的上限必须真实生效', async () => {
+    const { pool, queries } = recordingPool()
+    await service(pool).knowledgeBaseStats('kb-1')
+
+    const versionSql = queries.find((sql) => sql.includes('iv.label')) ?? ''
+    expect(versionSql).toMatch(/LIMIT 5/)
+  })
 })
 
 describe('KNOWLEDGE-ORDER-002 相同时间戳的行为级排序', () => {

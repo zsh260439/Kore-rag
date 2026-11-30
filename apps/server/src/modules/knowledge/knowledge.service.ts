@@ -581,13 +581,18 @@ export class KnowledgeService {
   }
 
   private async listIndexVersions(kbId: string): Promise<IndexVersionSummary[]> {
+    // 保留最近 5 个：详情页标签承诺了上限，这里必须真的裁剪；对外仍按创建时间升序返回。
     const result = await this.deps.pool.query(
-      `SELECT iv.id, iv.label, iv.created_at,
-              (SELECT count(DISTINCT c.document_id)::int FROM ${this.chunkTable} c WHERE c.index_version_id = iv.id) AS document_count,
-              (SELECT count(*)::int FROM ${this.chunkTable} c WHERE c.index_version_id = iv.id) AS chunk_count
-         FROM ${this.ivTable} iv
-        WHERE iv.knowledge_base_id = $1
-        ORDER BY iv.created_at, iv.id`,
+      `SELECT iv.* FROM (
+         SELECT iv.id, iv.label, iv.created_at,
+                (SELECT count(DISTINCT c.document_id)::int FROM ${this.chunkTable} c WHERE c.index_version_id = iv.id) AS document_count,
+                (SELECT count(*)::int FROM ${this.chunkTable} c WHERE c.index_version_id = iv.id) AS chunk_count
+           FROM ${this.ivTable} iv
+          WHERE iv.knowledge_base_id = $1
+          ORDER BY iv.created_at DESC, iv.id DESC
+          LIMIT 5
+       ) iv
+       ORDER BY iv.created_at, iv.id`,
       [kbId]
     )
     return (result.rows as Array<Record<string, unknown>>).map((row) => ({

@@ -83,7 +83,8 @@
               <p>读取原文件与文档信息</p>
             </div>
             <div v-else-if="isDocx && fileAvailable" :class="['docx-shell', { 'is-ready': docxRendered }]">
-              <VueOfficeDocx :src="fileUrl(false)" @rendered="docxRendered = true" />
+              <VueOfficeDocx :src="fileUrl(false)" @rendered="onDocxRendered" />
+              <div v-if="!docxRendered" class="docx-pending">正在排版原文档…</div>
             </div>
             <iframe
               v-else-if="previewable && fileAvailable"
@@ -235,7 +236,7 @@
                   <button
                     v-if="nextCursor !== null"
                     type="button"
-                    class="btn chunk-more more"
+                    class="btn chunk-more"
                     :disabled="loadingMore"
                     @click="load(nextCursor)"
                   >
@@ -253,7 +254,7 @@
               <div class="st">文档</div>
               <div class="kv">
                 <span>状态</span>
-                <b><span :class="['badge', statusToneClass]"><i class="b"></i>{{ statusLabel }}</span></b>
+                <b><StatusBadge :tone="statusToneClass" :label="statusLabel" /></b>
               </div>
               <div class="kv"><span>分块</span><b>{{ formatCount(total) }}</b></div>
               <div class="kv"><span>来源</span><b>{{ sourceLabel }}</b></div>
@@ -308,7 +309,7 @@
           <section class="cd-summary">
             <div class="cd-summary-copy">
               <div class="cd-sec-title">Review 重点</div>
-              <p class="cd-hint">当前 chunk 没有结构化 block 数据，页面只展示基础 chunk 信息。</p>
+              <p class="cd-hint">{{ reviewHint }}</p>
             </div>
             <dl class="cd-facts-grid">
               <div class="cd-fact">
@@ -355,10 +356,8 @@
 
           <section class="cd-section cd-section--empty">
             <div class="cd-sec-title">结构状态</div>
-            <p class="cd-empty-text">当前 chunk 没有结构化 block 数据。</p>
-            <p class="cd-empty-sub">
-              如果你要 review 结构化切分效果，这说明当前 chunk 只保留了基础文本，没有附带 block 级元数据。
-            </p>
+            <p class="cd-empty-text">{{ structureStatus }}</p>
+            <p class="cd-empty-sub">{{ structureStatusHint }}</p>
           </section>
 
           <details class="cd-details" open>
@@ -400,6 +399,7 @@ import type {
 import VueOfficeDocx from '@vue-office/docx/lib/v3/vue-office-docx.mjs'
 import '@vue-office/docx/lib/v3/index.css'
 import AppIcon from '@/components/ui/AppIcon.vue'
+import StatusBadge from './StatusBadge.vue'
 import {
   documentFileUrl,
   fetchDocumentChunks,
@@ -457,20 +457,39 @@ const isDocx = computed(() => (props.document.ext ?? '').toLowerCase() === 'docx
 const sortedVersions = computed(() =>
   [...versions.value].sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id))
 )
-/** 索引参数尚无真实来源，只保留已知的距离度量；其余显示「—」，不编造。 */
+/**
+ * 索引参数目前没有版本级真实来源：settings 只有全局默认值，且不含距离度量；
+ * pg schema 的 vector_cosine_ops 只是预留索引。按「无来源显示 —」的约定一律留空，不编造。
+ */
 const indexConfig = [
   { label: '解析器', value: '—' },
   { label: '分块策略', value: '—' },
   { label: 'chunk_size', value: '—' },
   { label: 'overlap', value: '—' },
   { label: '向量模型', value: '—' },
-  { label: '距离度量', value: 'cosine' }
+  { label: '距离度量', value: '—' }
 ]
 /** blockTypes 是空格分隔的真实类型串（如 heading paragraph list），按原项目拆成标签。 */
 const chunkTypeLabels = (chunk: KnowledgeDocumentChunk) =>
-  Array.from(new Set((chunk.blockTypes ?? '').split(/\s+/).filter(Boolean))).slice(0, 4)
+  Array.from(new Set((chunk.blockTypes ?? '').split(/\s+/).filter(Boolean)))
 const structurePath = (chunk: KnowledgeDocumentChunk) =>
   [chunk.primaryTitle, chunk.section].filter(Boolean).join(' / ') || '—'
+/** 弹窗文案随真实字段变化：有类型元数据时不能说「没有结构化数据」，否则结论与同屏字段自相矛盾。 */
+const reviewHint = computed(() =>
+  inspected.value && chunkTypeLabels(inspected.value).length
+    ? '当前 chunk 含结构类型元数据，但无 block 级明细。'
+    : '当前 chunk 没有结构化 block 数据，页面只展示基础 chunk 信息。'
+)
+const structureStatus = computed(() =>
+  inspected.value && chunkTypeLabels(inspected.value).length
+    ? `当前 chunk 记录了 ${chunkTypeLabels(inspected.value).join(' / ')} 类型，但没有 block 级明细。`
+    : '当前 chunk 没有结构化 block 数据。'
+)
+const structureStatusHint = computed(() =>
+  inspected.value && chunkTypeLabels(inspected.value).length
+    ? '如果你要 review 结构化切分效果，这说明当前索引只保存了类型标签，没有逐 block 的路径与偏移。'
+    : '如果你要 review 结构化切分效果，这说明当前 chunk 只保留了基础文本，没有附带 block 级元数据。'
+)
 const statusToneClass = computed(() => statusTone(props.document.status))
 const fileUrl = (download: boolean) =>
   documentFileUrl(props.kbId, props.document.id, download)
@@ -521,6 +540,16 @@ async function rollback(indexVersionId: string) {
 function rebuildDocument() {
   emit('rebuild', props.document)
   emit('close')
+}
+
+/**
+ * @rendered 触发时 docx 内部排版可能还没稳定（字体/分页会在下一帧重算），
+ * 直接淡入会闪出一帧塌缩的三段式版式；等一帧再揭开遮罩。
+ */
+function onDocxRendered() {
+  setTimeout(() => {
+    docxRendered.value = true
+  }, 0)
 }
 
 async function loadVersions() {
@@ -782,44 +811,6 @@ watch(activeView, (view) => {
   white-space: nowrap;
 }
 
-.badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 20px;
-  padding: 0 7px;
-  border-radius: 10px;
-  font-size: 11px;
-  white-space: nowrap;
-}
-
-.badge .b {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: currentColor;
-}
-
-.badge.ok {
-  background: var(--color-okbg);
-  color: var(--color-ok);
-}
-
-.badge.prog {
-  background: var(--color-soft);
-  color: var(--color-accent);
-}
-
-.badge.err {
-  background: var(--color-errbg, #fdeceb);
-  color: var(--color-err);
-}
-
-.badge.idle {
-  background: var(--color-sunk, #eef0f2);
-  color: var(--color-ink3);
-}
-
 .vmini {
   display: flex;
   align-items: baseline;
@@ -996,12 +987,17 @@ watch(activeView, (view) => {
   margin-top: 5px;
 }
 
+/* 对齐原项目 chunk-tag.css：描边标签，而不是填充色块。 */
 .tag {
-  padding: 1px 6px;
-  border-radius: 4px;
-  background: var(--color-soft);
-  color: var(--color-accent);
-  font-size: 10.5px;
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border: 1px solid var(--color-line2);
+  border-radius: 5px;
+  background: var(--color-subhead, #f7f7f3);
+  color: var(--color-ink3);
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .link {
@@ -1064,11 +1060,11 @@ watch(activeView, (view) => {
   flex: none;
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 14px;
   padding: 10px 0;
   border-bottom: 1px solid var(--color-line);
   color: var(--color-ink4);
-  font-size: 11px;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1126,7 +1122,7 @@ watch(activeView, (view) => {
 
 .cd-fact {
   min-width: 0;
-  padding: 12px 14px;
+  padding: 14px 16px;
 }
 
 .cd-fact:nth-child(odd) {
@@ -1147,7 +1143,7 @@ watch(activeView, (view) => {
   overflow: hidden;
   margin: 0;
   color: var(--color-ink2);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.7;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1156,14 +1152,15 @@ watch(activeView, (view) => {
 .cd-empty-text {
   margin: 0 0 4px;
   color: var(--color-ink2);
-  font-size: 12px;
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .cd-empty-sub {
   margin: 0;
-  color: var(--color-ink4);
-  font-size: 11.5px;
-  line-height: 1.7;
+  color: var(--color-ink3);
+  font-size: 13px;
+  line-height: 1.75;
 }
 
 .cd-details {
@@ -1173,8 +1170,7 @@ watch(activeView, (view) => {
 .cd-details-summary {
   margin-bottom: 8px;
   color: var(--color-ink);
-  font-size: 12px;
-  font-weight: 600;
+  font: 600 15px ui-serif, Georgia, 'Songti SC', serif;
   cursor: pointer;
 }
 
@@ -1182,9 +1178,9 @@ watch(activeView, (view) => {
   max-height: 300px;
   overflow: auto;
   margin-top: 10px;
-  border-left: 2px solid var(--color-soft, #e3efef);
+  border-left: 2px solid #d8d6ff;
   background: var(--color-subhead, #f7f7f3);
-  padding: 14px 16px;
+  padding: 16px;
   color: var(--color-ink2);
   font-size: 13px;
   line-height: 1.85;
@@ -1304,6 +1300,16 @@ watch(activeView, (view) => {
   opacity: 1;
 }
 
+.docx-pending {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #fff;
+  color: var(--color-ink4);
+  font-size: 12.5px;
+}
+
 .unsupported {
   display: grid;
   min-height: 320px;
@@ -1401,8 +1407,8 @@ watch(activeView, (view) => {
 }
 
 .btn.primary:hover:not(:disabled) {
-  border-color: var(--color-accent-2, var(--color-accent));
-  background: var(--color-accent-2, var(--color-accent));
+  border-color: var(--color-accent2);
+  background: var(--color-accent2);
   color: #fff;
 }
 

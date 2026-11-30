@@ -3,6 +3,7 @@ import {
   buildKbIndex,
   createKnowledgeBase,
   deleteKnowledgeBase,
+  documentFileUrl,
   fetchKbDetail,
   fetchKbStats,
   fetchKbTrash,
@@ -344,5 +345,21 @@ describe('KB-API-005 回收站 / 文档删除 / 恢复 / 命中测试', () => {
     expect(calls[0].init?.method).toBe('POST')
     expect(JSON.parse(String(calls[0].init?.body))).toEqual({ query: '温控', topK: 5 })
     expect(result).toEqual({ ok: true, query: '温控', hits: [] })
+  })
+})
+
+describe('KB-API-006 原文件地址', () => {
+  it('默认拼接后端绝对地址，避免同源相对路径打到前端端口 404', () => {
+    const url = documentFileUrl('kb-1', 'd 1')
+
+    expect(url).toMatch(/^https?:\/\/[^/]+\/api\/knowledge-bases\/kb-1\/documents\/d%201\/file$/)
+    expect(url).not.toMatch(/^\/api\//)
+  })
+
+  it('下载模式追加 download=1，仍保持绝对地址', () => {
+    const url = documentFileUrl('kb-1', 'd-1', true)
+
+    expect(url).toMatch(/\/api\/knowledge-bases\/kb-1\/documents\/d-1\/file\?download=1$/)
+    expect(url).not.toMatch(/^\/api\//)
   })
 })

@@ -132,6 +132,8 @@ describe('KBCONSOLE-004 状态文案派生', () => {
     expect(docDetailStatusLabel('failed')).toBe('失败')
     expect(docDetailStatusLabel('dirty')).toBe('待构建')
     expect(docDetailStatusLabel('weird')).toBe('weird')
+    // 与 statusLabel 保持同一空值契约：空串不渲染成空白徽标
+    expect(docDetailStatusLabel('')).toBe('—')
   })
 })
 
