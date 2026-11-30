@@ -402,7 +402,7 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     await flushPromises()
 
     const cells = wrapper.findAll('tbody tr.chunk td')
-    expect(cells[2].text()).toContain('1 类结构块')
+    expect(cells[2].text()).toContain('1 种结构类型')
     expect(cells[2].text()).toContain('父字段')
     expect(cells[2].text()).toContain('冷链规范')
     expect(cells[2].text()).toContain('主要路径')
@@ -435,7 +435,7 @@ describe('DOCCHUNK-001 文档详情分块', () => {
 
     const tags = wrapper.findAll('tbody tr.chunk .tag').map((item) => item.text())
     expect(tags).toEqual(['heading', 'paragraph'])
-    expect(wrapper.findAll('tbody tr.chunk td')[2].text()).toContain('2 类结构块')
+    expect(wrapper.findAll('tbody tr.chunk td')[2].text()).toContain('2 种结构类型')
   })
 
   it('分块详情弹窗按原项目结构展示 Review 重点、四项事实、结构状态与原文', async () => {

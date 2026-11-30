@@ -214,7 +214,7 @@
                         </td>
                         <td>
                         <div class="sstatus">
-                          {{ chunkTypeLabels(chunk).length ? `${chunkTypeLabels(chunk).length} 类结构块` : '无结构块元数据' }}
+                          {{ chunkTypeLabels(chunk).length ? `${chunkTypeLabels(chunk).length} 种结构类型` : '无结构块元数据' }}
                         </div>
                         <div class="sfield"><i>父字段</i>{{ chunk.primaryTitle ?? '—' }}</div>
                         <div class="sfield"><i>主要路径</i>{{ chunk.section ?? '—' }}</div>
