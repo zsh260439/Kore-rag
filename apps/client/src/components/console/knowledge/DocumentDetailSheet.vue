@@ -711,7 +711,8 @@ watch(activeView, (view) => {
   display: grid;
   flex: 1;
   min-height: 0;
-  grid-template-columns: minmax(0, 1fr) 232px;
+  /* 右侧栏 252px 对齐 v4 最终层叠值（.doc-wrap 706 行） */
+  grid-template-columns: minmax(0, 1fr) 252px;
   gap: 0;
   margin: -18px -22px -22px;
   border-top: 1px solid var(--color-line);
