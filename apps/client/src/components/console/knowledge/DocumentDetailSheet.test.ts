@@ -381,23 +381,28 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     await flushPromises()
 
     const cells = wrapper.findAll('tbody tr.chunk td')
-    expect(cells[2].text()).toContain('冷链规范 › 温控')
+    expect(cells[2].text()).toContain('1 类结构块')
+    expect(cells[2].text()).toContain('父字段')
+    expect(cells[2].text()).toContain('冷链规范')
+    expect(cells[2].text()).toContain('主要路径')
+    expect(cells[2].text()).toContain('温控')
+    expect(cells[2].text()).toContain('页码 2')
     expect(cells[2].text()).toContain('paragraph')
     expect(cells[4].text()).toBe('—')
   })
 
-  it('章节缺失时结构路径只保留已有层级，token 无来源显示「—」', async () => {
+  it('章节与块类型缺失时显示「—」与无结构块元数据，token 无来源显示「—」', async () => {
     api.fetchDocumentChunks.mockResolvedValueOnce(secondPage)
     const wrapper = mountSheet()
     await flushPromises()
 
     const cells = wrapper.findAll('tbody tr.chunk td')
-    expect(cells[2].get('.spath').text()).toBe('冷链规范')
-    expect(cells[2].findAll('.tag')).toHaveLength(1)
+    expect(cells[2].text()).toContain('无结构块元数据')
+    expect(cells[2].findAll('.tag')).toHaveLength(0)
     expect(cells[4].text()).toBe('—')
   })
 
-  it('标题与章节都缺失时结构路径显示「—」，不编造占位', async () => {
+  it('标题与章节都缺失时字段显示「—」，不编造占位', async () => {
     api.fetchDocumentChunks.mockResolvedValueOnce({
       ...firstPage,
       chunks: [{ ...firstPage.chunks[0], primaryTitle: null, section: null, blockTypes: null }],
@@ -406,8 +411,9 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     await flushPromises()
 
     const cells = wrapper.findAll('tbody tr.chunk td')
-    expect(cells[2].get('.spath').text()).toBe('—')
-    expect(cells[2].findAll('.tag').map((tag) => tag.text())).toEqual(['eval'])
+    expect(cells[2].text()).toContain('父字段—')
+    expect(cells[2].text()).toContain('主要路径—')
+    expect(cells[2].findAll('.tag')).toHaveLength(0)
   })
 
   it('详情弹窗展示真实分块字段，不只展示正文', async () => {
@@ -418,7 +424,10 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     await wrapper.get('tbody tr.chunk').trigger('click')
     const dialog = wrapper.get('.cdialog').text()
     expect(dialog).toContain('#1')
-    expect(dialog).toContain('冷链规范 › 温控')
+    expect(dialog).toContain('父字段')
+    expect(dialog).toContain('冷链规范')
+    expect(dialog).toContain('章节路径')
+    expect(dialog).toContain('温控')
     expect(dialog).toContain('paragraph')
     expect(dialog).toContain('12')
     expect(dialog).toContain('def456')
@@ -449,7 +458,7 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     await flushPromises()
 
     const labels = wrapper.findAll('.doc-side .st').map((item) => item.text())
-    expect(labels).toEqual(['文档', '引用与命中', '索引版本（全库）'])
+    expect(labels).toEqual(['文档', '引用与命中', '索引版本'])
     expect(wrapper.get('.doc-side').text()).toContain('所属')
     expect(wrapper.get('.doc-side').text()).toContain('召回冒烟集 · 40 份文档')
   })
@@ -489,7 +498,7 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     await wrapper.findAll('button[role="tab"]')[2].trigger('click')
     const labelsAfter = wrapper.findAll('.doc-side .st').map((item) => item.text())
 
-    expect(labelsBefore).toEqual(['文档', '引用与命中', '索引版本（全库）'])
+    expect(labelsBefore).toEqual(['文档', '引用与命中', '索引版本'])
     expect(labelsAfter).toEqual(labelsBefore)
   })
 
@@ -521,7 +530,7 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     expect(wrapper.text()).not.toContain('暂无索引版本')
   })
 
-  it('版本行与侧栏明确标注全库口径，不冒充文档级块数', async () => {
+  it('版本页按 v4 口径展示版本号/块数/当前徽标与索引配置', async () => {
     api.fetchDocumentChunks.mockResolvedValue(firstPage)
     api.fetchKbStats.mockResolvedValue({
       indexVersions: [
@@ -531,14 +540,15 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     const wrapper = mountSheet()
     await flushPromises()
 
-    expect(wrapper.get('.doc-side').text()).toBeTruthy()
+    expect(wrapper.get('.doc-side').text()).toContain('2 块')
     await wrapper.findAll('button[role="tab"]')[2].trigger('click')
-    expect(wrapper.text()).toContain('知识库索引版本 · 全库共用')
-    expect(wrapper.text()).toContain('全库 442 块')
-    expect(wrapper.text()).toContain('回滚后整库一起切换')
+    expect(wrapper.text()).toContain('索引版本 · 保留最近 5 个')
+    expect(wrapper.text()).toContain('v1 · 2 个分块')
+    expect(wrapper.text()).toContain('当前')
+    expect(wrapper.text()).toContain('当前版本')
   })
 
-  it('当前版本行显示本文档块数，历史版本无文档级来源显示「—」', async () => {
+  it('历史版本无文档级块数来源时显示「—」，不拿全库数冒充', async () => {
     api.fetchDocumentChunks.mockResolvedValue(firstPage)
     api.fetchKbStats.mockResolvedValue({
       indexVersions: [
@@ -553,7 +563,7 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     const rows = wrapper.findAll('.rev .ri b').map((item) => item.text())
     // firstPage.currentIndexVersionId = iv1，文档自身 2 块
     expect(rows[0]).toContain('2 个分块')
-    expect(rows[1]).toContain('本文档块数 —')
+    expect(rows[1]).toContain('— 个分块')
   })
 
   it('回滚成功后当前徽标与回滚按钮随之移动', async () => {

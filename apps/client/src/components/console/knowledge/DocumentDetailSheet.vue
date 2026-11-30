@@ -105,7 +105,7 @@
           <div class="doc-main">
             <div class="doc-bd">
               <template v-if="activeView === 'versions'">
-                <div class="lab">知识库索引版本 · 全库共用 · 保留最近 5 个</div>
+                <div class="lab">索引版本 · 保留最近 5 个</div>
                 <div v-if="versionsState === 'loading'" class="empty">
                   <b>正在加载索引版本</b>
                 </div>
@@ -122,16 +122,12 @@
                   <div class="ri">
                     <b>
                       {{ version.label }} ·
-                      {{
-                        version.id === currentIvId
-                          ? `${formatCount(document.chunkCount)} 个分块`
-                          : '本文档块数 —'
-                      }}
+                      {{ version.id === currentIvId ? `${formatCount(document.chunkCount)} 个分块` : '— 个分块' }}
                       <span v-if="version.id === currentIvId" class="cnt">当前</span>
                     </b>
                     <span>
-                      {{ formatDateTime(version.createdAt) }} · 全库
-                      {{ formatCount(version.chunkCount) }} 块 · 回滚后整库一起切换
+                      {{ formatDateTime(version.createdAt) }} ·
+                      {{ version.id === currentIvId ? '当前版本' : '历史版本' }}
                     </span>
                   </div>
                   <button
@@ -207,11 +203,17 @@
                           </div>
                         </td>
                         <td>
-                          <div class="spath">{{ structurePath(chunk) }}</div>
-                          <div class="stags">
-                            <span v-if="chunk.blockTypes" class="tag">{{ chunk.blockTypes }}</span>
-                            <span v-if="chunk.sourceKind" class="tag">{{ chunk.sourceKind }}</span>
-                            <span v-if="!chunk.blockTypes && !chunk.sourceKind" class="tag">—</span>
+                        <div class="sstatus">
+                          {{ chunkTypeLabels(chunk).length ? `${chunkTypeLabels(chunk).length} 类结构块` : '无结构块元数据' }}
+                        </div>
+                        <div class="sfield"><i>父字段</i>{{ chunk.primaryTitle ?? '—' }}</div>
+                        <div class="sfield"><i>主要路径</i>{{ chunk.section ?? '—' }}</div>
+                        <div class="smeta-line">
+                          <span>偏移 —</span>
+                          <span>页码 {{ chunk.page ?? '—' }}</span>
+                        </div>
+                        <div v-if="chunkTypeLabels(chunk).length" class="stags">
+                          <span v-for="label in chunkTypeLabels(chunk)" :key="label" class="tag">{{ label }}</span>
                           </div>
                         </td>
                         <td class="num">{{ chunk.charCount }}</td>
@@ -241,7 +243,7 @@
               <div class="kv"><span>平均相似度</span><b>—</b></div>
             </div>
             <div class="side-sec">
-              <div class="st">索引版本（全库）</div>
+              <div class="st">索引版本</div>
               <div v-for="version in sortedVersions" :key="version.id" class="vmini">
                 <span class="id">{{ version.label }}</span>
                 <span class="c">
@@ -259,19 +261,17 @@
           <b>#{{ inspected.sequence + 1 }}</b>
           <button type="button" class="x" @click="inspected = null">×</button>
         </div>
-        <div class="cd-meta">
-          <span>页码 {{ inspected.page ?? '—' }}</span>
-          <span>{{ inspected.charCount }} 字</span>
-          <span>{{ inspected.tokenCount === null ? 'Token —' : `≈${inspected.tokenCount} tokens` }}</span>
-          <span>{{ inspected.sourceKind ?? '—' }}</span>
-        </div>
-        <div class="cd-path">{{ structurePath(inspected) }}</div>
-        <div class="cd-tags">
-          <span class="tag">{{ inspected.blockTypes ?? '—' }}</span>
-          <span v-if="inspected.contentHash" class="tag" :title="inspected.contentHash">
-            {{ inspected.contentHash }}
-          </span>
-        </div>
+        <dl class="cd-facts">
+          <div><dt>父字段</dt><dd>{{ inspected.primaryTitle ?? '—' }}</dd></div>
+          <div><dt>章节路径</dt><dd>{{ inspected.section ?? '—' }}</dd></div>
+          <div><dt>结构类型</dt><dd>{{ chunkTypeLabels(inspected).join(' / ') || '无结构块元数据' }}</dd></div>
+          <div><dt>页码</dt><dd>{{ inspected.page ?? '—' }}</dd></div>
+          <div><dt>字数</dt><dd>{{ inspected.charCount }}</dd></div>
+          <div><dt>约 Token</dt><dd>{{ inspected.tokenCount === null ? '—' : `≈${inspected.tokenCount}` }}</dd></div>
+          <div><dt>来源类型</dt><dd>{{ inspected.sourceKind ?? '—' }}</dd></div>
+          <div><dt>内容指纹</dt><dd :title="inspected.contentHash ?? ''">{{ inspected.contentHash ?? '—' }}</dd></div>
+        </dl>
+        <div class="cd-sec-title">Chunk 原文</div>
         <pre class="cd-body">{{ inspected.content }}</pre>
       </div>
 
@@ -361,8 +361,9 @@ const indexConfig = [
   { label: '向量模型', value: '—' },
   { label: '距离度量', value: 'cosine' }
 ]
-const structurePath = (chunk: KnowledgeDocumentChunk) =>
-  [chunk.primaryTitle, chunk.section].filter(Boolean).join(' › ') || '—'
+/** blockTypes 是空格分隔的真实类型串（如 heading paragraph list），按原项目拆成标签。 */
+const chunkTypeLabels = (chunk: KnowledgeDocumentChunk) =>
+  (chunk.blockTypes ?? '').split(/\s+/).filter(Boolean).slice(0, 4)
 const fileUrl = (download: boolean) =>
   documentFileUrl(props.kbId, props.document.id, download)
 const statusLabel = computed(() => {
@@ -493,7 +494,8 @@ watch(activeView, (view) => {
 .sheet {
   display: flex;
   flex-direction: column;
-  width: 900px;
+  /* 六列表格 + 右侧栏需要更宽的版心；三个页签共用同一宽度 */
+  width: 1100px;
   max-width: calc(100vw - 48px);
   /* 固定高度：三个页签与加载过程都不随内容伸缩，避免切换时窗口抖动 */
   height: min(80vh, 860px);
@@ -776,7 +778,7 @@ watch(activeView, (view) => {
 }
 
 .ctable .w-struct {
-  width: 190px;
+  width: 230px;
 }
 
 .ctable .w-num {
@@ -811,11 +813,35 @@ watch(activeView, (view) => {
   font-variant-numeric: tabular-nums;
 }
 
-.spath {
-  color: var(--color-ink3);
+
+.sstatus {
+  margin-bottom: 5px;
+  color: var(--color-ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.sfield {
+  color: var(--color-ink2);
   font-size: 11.5px;
-  line-height: 1.6;
+  line-height: 1.65;
   word-break: break-word;
+}
+
+.sfield i {
+  margin-right: 5px;
+  color: var(--color-ink4);
+  font-style: normal;
+}
+
+.smeta-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 3px;
+  color: var(--color-ink4);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
 }
 
 .stags {
@@ -859,27 +885,46 @@ watch(activeView, (view) => {
   justify-content: space-between;
 }
 
-.cd-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin: 6px 0;
+
+.cd-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  margin: 10px 0 12px;
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-r2);
+  background: var(--color-line);
+}
+
+.cd-facts > div {
+  min-width: 0;
+  padding: 8px 10px;
+  background: var(--color-panel);
+}
+
+.cd-facts dt {
+  margin-bottom: 3px;
+  color: var(--color-ink4);
+  font-size: 10.5px;
+}
+
+.cd-facts dd {
+  overflow: hidden;
+  margin: 0;
+  color: var(--color-ink2);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cd-sec-title {
+  margin-bottom: 6px;
   color: var(--color-ink4);
   font-size: 11px;
 }
 
-.cd-path {
-  margin-bottom: 6px;
-  color: var(--color-ink3);
-  font-size: 12px;
-}
 
-.cd-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin-bottom: 8px;
-}
 
 .cd-body {
   max-height: 300px;
