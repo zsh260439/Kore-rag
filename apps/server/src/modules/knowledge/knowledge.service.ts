@@ -212,32 +212,11 @@ export class KnowledgeService {
     await this.assertKbExists(kbId)
     const docResult = await this.deps.pool.query(
       `SELECT d.id, d.knowledge_base_id, d.name, d.ext, d.created_at, d.updated_at,
+              d.active_revision_id,
               ${this.docStatusSql()} AS status,
               d.source_path, d.size_bytes, r.source_hash,
               (SELECT name FROM ${this.kbTable} WHERE id = d.knowledge_base_id) AS kb_name,
-              (SELECT count(*)::int
-                 FROM ${this.chunkTable} c
-                WHERE c.document_id = d.id
-                  AND c.revision_id = (
-                    SELECT i.revision_id FROM ${this.deps.schema}.index_version_items i
-                     WHERE i.document_id = d.id
-                       AND i.index_version_id = COALESCE(
-                         (SELECT kb.current_index_version_id FROM ${this.kbTable} kb
-                           WHERE kb.id = d.knowledge_base_id),
-                         (SELECT iv.id FROM ${this.ivTable} iv
-                           WHERE iv.knowledge_base_id = d.knowledge_base_id
-                           ORDER BY iv.created_at DESC, iv.id DESC
-                           LIMIT 1)
-                       )
-                  )
-                  AND c.index_version_id = COALESCE(
-                    (SELECT kb.current_index_version_id FROM ${this.kbTable} kb
-                      WHERE kb.id = d.knowledge_base_id),
-                    (SELECT iv.id FROM ${this.ivTable} iv
-                      WHERE iv.knowledge_base_id = d.knowledge_base_id
-                      ORDER BY iv.created_at DESC, iv.id DESC
-                      LIMIT 1)
-                  )) AS chunk_count
+              ${this.docChunkCountSql()} AS chunk_count
          FROM ${this.docTable} d
          LEFT JOIN ${this.deps.schema}.knowledge_document_revisions r ON r.id = d.active_revision_id
         WHERE d.id = $1 AND d.knowledge_base_id = $2 AND d.deleted_at IS NULL`,
@@ -283,15 +262,19 @@ export class KnowledgeService {
               c.content_hash, c.source_kind
          FROM ${this.chunkTable} c
         WHERE c.document_id = $1
-          AND c.revision_id = (
-            SELECT revision_id FROM ${this.deps.schema}.index_version_items
-             WHERE index_version_id = $2 AND document_id = $1
-          )
-          AND c.index_version_id = $2
-          AND ($3::int IS NULL OR (c.sequence, c.id) > ($3::int, $4::uuid))
+          AND c.revision_id = $2
+          AND c.index_version_id = $3
+          AND ($4::int IS NULL OR (c.sequence, c.id) > ($4::int, $5::uuid))
         ORDER BY c.sequence, c.id
-        LIMIT $5`,
-      [documentId, String(ivId), cursor?.sequence ?? null, cursor?.id ?? null, limit + 1]
+        LIMIT $6`,
+      [
+        documentId,
+        docRow.active_revision_id,
+        String(ivId),
+        cursor?.sequence ?? null,
+        cursor?.id ?? null,
+        limit + 1
+      ]
     )
     const rows = page.rows as Array<Record<string, unknown>>
     const visible = rows.slice(0, limit)
@@ -300,13 +283,10 @@ export class KnowledgeService {
     const original = await this.deps.pool.query(
       `SELECT c.content FROM ${this.chunkTable} c
         WHERE c.document_id = $1
-          AND c.revision_id = (
-            SELECT revision_id FROM ${this.deps.schema}.index_version_items
-             WHERE index_version_id = $2 AND document_id = $1
-          )
-          AND c.index_version_id = $2
+          AND c.revision_id = $2
+          AND c.index_version_id = $3
         ORDER BY c.sequence, c.id`,
-      [documentId, String(ivId)]
+      [documentId, docRow.active_revision_id, String(ivId)]
     )
     return {
       document,

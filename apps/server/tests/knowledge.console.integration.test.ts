@@ -586,6 +586,60 @@ describe('Console 知识库端点（真实 kore 表计数）', () => {
     }
   })
 
+  it('索引版本登记表残留旧 revision 时，详情仍按文档当前 revision 返回分块', async () => {
+    if (!dbAvailable) return
+    const isolatedSchema = await createIsolatedSchema()
+    const kbId = randomUUID()
+    const docId = randomUUID()
+    const staleRevId = randomUUID()
+    const activeRevId = randomUUID()
+    const ivId = randomUUID()
+    const chunkId = randomUUID()
+    try {
+      const isolatedService = new KnowledgeService({ pool, schema: isolatedSchema })
+      await pool.query(
+        `INSERT INTO ${isolatedSchema}.knowledge_bases
+           (id, name, status, current_index_version_id)
+         VALUES ($1, '残留绑定库', 'active', $2)`,
+        [kbId, ivId]
+      )
+      await pool.query(
+        `INSERT INTO ${isolatedSchema}.knowledge_documents
+           (id, knowledge_base_id, name, ext, status, active_revision_id)
+         VALUES ($1, $2, 'stale.md', 'md', 'indexed', $3)`,
+        [docId, kbId, activeRevId]
+      )
+      await pool.query(
+        `INSERT INTO ${isolatedSchema}.knowledge_document_revisions (id, document_id, chunk_count)
+         VALUES ($1, $2, 0), ($3, $2, 1)`,
+        [staleRevId, docId, activeRevId]
+      )
+      await pool.query(
+        `INSERT INTO ${isolatedSchema}.index_versions (id, knowledge_base_id, label) VALUES ($1, $2, 'v1')`,
+        [ivId, kbId]
+      )
+      // 索引构建用的是 ON CONFLICT DO NOTHING：重建后登记行仍指向旧 revision。
+      await pool.query(
+        `INSERT INTO ${isolatedSchema}.index_version_items (index_version_id, document_id, revision_id)
+         VALUES ($1, $2, $3)`,
+        [ivId, docId, staleRevId]
+      )
+      await pool.query(
+        `INSERT INTO ${isolatedSchema}.knowledge_chunks
+           (id, document_id, revision_id, index_version_id, knowledge_base_id, content, sequence)
+         VALUES ($1, $2, $3, $4, $5, '当前 revision 的块', 0)`,
+        [chunkId, docId, activeRevId, ivId, kbId]
+      )
+
+      const detail = await isolatedService.documentChunks(kbId, docId, null, 50)
+      expect(detail.totalChunks).toBe(1)
+      expect(detail.chunks.map((chunk) => chunk.id)).toEqual([chunkId])
+      expect(detail.originalText).toBe('当前 revision 的块')
+    } finally {
+      await dropIsolatedSchema(isolatedSchema)
+    }
+  })
+
   it('KB 列表的最近更新取 KB / 文档 / 索引版本的最近活动时间', async () => {
     if (!dbAvailable) return
     const isolatedSchema = await createIsolatedSchema()
