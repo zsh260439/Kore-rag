@@ -444,6 +444,43 @@ describe('重排：CE 主导与排除词下沉（保留算法，provider 接线�
   })
 })
 
+describe('RET-011 上下文预算按 topK × targetChars 生效', () => {
+  it('单块接近 targetChars 时仍能保留 topK 条，不会只留一条', async () => {
+    const chars = 1000
+    const rows: ChunkRow[] = []
+    for (let index = 0; index < 9; index += 1) {
+      rows.push({
+        chunkId: `budget-${index}`,
+        documentId: `dbudget-${index}`,
+        revisionId: `rbudget-${index}`,
+        indexVersionId: 'idx-7',
+        knowledgeBaseId: 'kb-1',
+        documentName: `budget-${index}.md`,
+        ext: 'md',
+        page: null,
+        section: null,
+        content: `片段${index}`.padEnd(chars, '字'),
+        documentRole: null,
+        tags: [],
+        bm25Score: 1 - index / 100,
+        vectorDistance: null,
+        deletedAt: null
+      })
+    }
+
+    const service = new RetrievalService(createPort(rows), { nowMs: () => 0 })
+    const outcome = await service.retrieve(
+      makePlan({ finalK: 9, targetChars: 1400 }, { requirements: [] }),
+      signal
+    )
+
+    // 预算口径是 topK × targetChars（9 × 1400 = 12600），不是单个 targetChars。
+    expect(outcome.kept).toBe(9)
+    expect(outcome.drops.budget).toBe(0)
+    expect(outcome.evidence.chars).toBeLessThanOrEqual(9 * 1400)
+  })
+})
+
 describe('gate 与证据需求', () => {
   it('同名章节跨文档时，作用域词命中的文档排在前面', async () => {
     const section = '3 异常件验收标准'

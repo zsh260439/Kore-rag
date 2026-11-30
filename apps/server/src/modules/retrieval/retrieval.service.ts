@@ -112,7 +112,9 @@ export class RetrievalService {
     const candidates = toFunnelCandidates(ordered, rows)
     const evidence = buildEvidence(candidates, {
       topK: plan.retrieval.finalK,
-      targetChars: plan.retrieval.targetChars,
+      // 上下文预算是「条数 × 单块目标」：设置页与 03 §6 CFG-05 都按 topK × targetChars 展示。
+      // 只传 targetChars 会让预算退化成单块大小，topK 条里只留得下一条。
+      targetChars: plan.retrieval.finalK * plan.retrieval.targetChars,
       lowScoreThreshold: plan.retrieval.lowScoreThreshold,
       requirements: plan.requirements
     })
