@@ -47,7 +47,7 @@ function toCandidate(
     primaryTitle: row.primaryTitle ?? null,
     bm25Score: channel === 'bm25' ? row.bm25Score : null,
     // 与 pipeline 的向量通道同一口径：余弦距离 → 相似度百分比（0~100）。
-    // pipeline 的 SEMANTIC_FIELD_VECTOR_FLOOR 等阈值都按这个量纲写，不能在这里改成 0~1。
+    // 融合器的 maxFusedScore 归一与排序比较都按这个量纲写，不能在这里改成 0~1。
     vectorScore: channel === 'vector' && row.vectorDistance !== null
       ? Number(((1 - row.vectorDistance) * 100).toFixed(4))
       : null,
@@ -155,7 +155,7 @@ export function toOutcomeCandidate(input: {
     documentRole: row.documentRole,
     tags: row.tags,
     bm25Score: hit.scoreDetail?.bm25Score ?? null,
-    // pipeline 内部向量分是 0~100 的相似度百分比（`SEMANTIC_FIELD_VECTOR_FLOOR` 等阈值按它写），
+    // pipeline 内部向量分是 0~100 的相似度百分比（融合器按它排序与归一），
     // 对外契约 `Candidate.vectorScore` / `RetrievalHit.vec` / `lowScoreThreshold` 仍是 0~1，在此折算一次。
     vectorScore: toSimilarityScale(hit.scoreDetail?.vectorScore),
     rrfScore: hit.scoreDetail?.fusedScore ?? hit.score,

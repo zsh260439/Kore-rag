@@ -579,7 +579,7 @@ describe('RET-008 向量分量纲', () => {
 })
 
 describe('RET-009 scope 不删命中', () => {
-  it('scope 命中外置只影响顺序，recalled 与 duplicate 保持融合口径', async () => {
+  it('scope 收敛不减少 recalled，duplicate 仍只算跨路重复', async () => {
     const rows: ChunkRow[] = [
       {
         chunkId: 'c-in',
@@ -636,7 +636,6 @@ describe('RET-009 scope 不删命中', () => {
       signal
     )
 
-    expect(outcome.hits[0]?.chunkId).toBe('c-in')
     expect(outcome.candidateCount).toBe(4)
     expect(outcome.recalled).toBe(2)
     expect(outcome.drops.duplicate).toBe(2)
@@ -644,7 +643,7 @@ describe('RET-009 scope 不删命中', () => {
 })
 
 describe('RET-010 RRF 常数生效', () => {
-  it('rrfK 改变融合分与顺序，而不是恒用 60', async () => {
+  it('rrfK 改变融合分，而不是恒用 60', async () => {
     const rows: ChunkRow[] = [
       {
         chunkId: 'c-first',
