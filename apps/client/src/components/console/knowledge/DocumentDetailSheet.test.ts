@@ -208,6 +208,15 @@ describe('DOCCHUNK-001 文档详情分块', () => {
 
     await wrapper.findAll('button[role="tab"]')[1].trigger('click')
     expect(wrapper.get('.facts').text()).toContain('239.5 KB')
+
+    api.fetchDocumentChunks.mockResolvedValueOnce({
+      ...firstPage,
+      documentFacts: { ...firstPage.documentFacts, fileSizeBytes: null },
+    })
+    const empty = mountSheet()
+    await flushPromises()
+    await empty.findAll('button[role="tab"]')[1].trigger('click')
+    expect(empty.get('.facts').text()).toContain('文件大小—')
   })
 
   it('加载更多失败保留已加载分块并提示原因', async () => {
@@ -416,16 +425,29 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     expect(structure).toContain('paragraph')
   })
 
-  it('分块详情弹窗展示父字段/章节路径/结构类型/页码/字数/来源类型/指纹七项', async () => {
+  it('重复结构类型去重后只展示一枚标签', async () => {
+    api.fetchDocumentChunks.mockResolvedValueOnce({
+      ...firstPage,
+      chunks: [{ ...firstPage.chunks[0], blockTypes: 'heading heading paragraph' }],
+    })
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    const tags = wrapper.findAll('tbody tr.chunk .tag').map((item) => item.text())
+    expect(tags).toEqual(['heading', 'paragraph'])
+    expect(wrapper.findAll('tbody tr.chunk td')[2].text()).toContain('2 类结构块')
+  })
+
+  it('分块详情弹窗展示父字段/章节路径/结构类型/页码/偏移/字数/来源/指纹九项', async () => {
     api.fetchDocumentChunks.mockResolvedValueOnce(firstPage)
     const wrapper = mountSheet()
     await flushPromises()
 
     await wrapper.get('tbody tr.chunk').trigger('click')
     const dt = wrapper.findAll('.cd-facts dt').map((item) => item.text())
-    expect(dt).toEqual(['父字段', '章节路径', '结构类型', '页码', '字数', '约 Token', '来源类型', '内容指纹'])
+    expect(dt).toEqual(['父字段', '章节路径', '结构类型', '页码', '偏移', '字数', '约 Token', '来源类型', '内容指纹'])
     const dd = wrapper.findAll('.cd-facts dd').map((item) => item.text())
-    expect(dd).toEqual(['冷链规范', '温控', 'paragraph', '2', '12', '—', 'eval', 'def456'])
+    expect(dd).toEqual(['冷链规范', '温控', 'paragraph', '2', '—', '12', '—', 'eval', 'def456'])
   })
 
   it('章节与块类型缺失时显示「—」与无结构块元数据，token 无来源显示「—」', async () => {
@@ -585,6 +607,49 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     expect(wrapper.text()).toContain('当前版本')
   })
 
+  it('索引配置五项无来源显示「—」，只有距离度量是 cosine', async () => {
+    api.fetchDocumentChunks.mockResolvedValue(firstPage)
+    api.fetchKbStats.mockResolvedValue({ indexVersions: [] } as never)
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    await wrapper.findAll('button[role="tab"]')[2].trigger('click')
+    const values = wrapper.findAll('.pcfg .v').map((item) => item.text())
+    expect(values).toEqual(['—', '—', '—', '—', '—', 'cosine'])
+  })
+
+  it('索引版本为空数组时显示暂无索引版本', async () => {
+    api.fetchDocumentChunks.mockResolvedValue(firstPage)
+    api.fetchKbStats.mockResolvedValue({ indexVersions: [] } as never)
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    await wrapper.findAll('button[role="tab"]')[2].trigger('click')
+    expect(wrapper.text()).toContain('暂无索引版本')
+    expect(wrapper.find('button.rollback').exists()).toBe(false)
+  })
+
+  it('分块加载失败时版本页不显示回滚按钮，并提示当前版本未知', async () => {
+    api.fetchDocumentChunks.mockResolvedValueOnce({
+      ok: false,
+      status: 500,
+      code: 'INTERNAL',
+      message: '内部错误',
+    })
+    api.fetchKbStats.mockResolvedValue({
+      indexVersions: [
+        { id: 'iv1', label: 'v2', chunkCount: 2, createdAt: '2026-11-21T00:00:00.000Z' },
+        { id: 'iv2', label: 'v1', chunkCount: 1, createdAt: '2026-11-20T00:00:00.000Z' },
+      ],
+    } as never)
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    await wrapper.findAll('button[role="tab"]')[2].trigger('click')
+    expect(wrapper.findAll('button.rollback')).toHaveLength(0)
+    expect(wrapper.text()).toContain('当前索引版本未知')
+  })
+
   it('历史版本无文档级块数来源时显示「—」，不拿全库数冒充', async () => {
     api.fetchDocumentChunks.mockResolvedValue(firstPage)
     api.fetchKbStats.mockResolvedValue({
@@ -629,6 +694,28 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     expect(rows[1].find('.cnt').exists()).toBe(true)
     expect(rows[0].find('button.rollback').exists()).toBe(true)
     expect(rows[1].find('button.rollback').exists()).toBe(false)
+  })
+
+  it('回滚到块数不同的版本后，当前行显示新块数而不是旧快照', async () => {
+    api.fetchDocumentChunks
+      .mockResolvedValueOnce(firstPage)
+      .mockResolvedValue({ ...firstPage, totalChunks: 1, currentIndexVersionId: 'iv2' })
+    api.fetchKbStats.mockResolvedValue({
+      indexVersions: [
+        { id: 'iv1', label: 'v2', chunkCount: 2, createdAt: '2026-11-21T00:00:00.000Z' },
+        { id: 'iv2', label: 'v1', chunkCount: 1, createdAt: '2026-11-20T00:00:00.000Z' },
+      ],
+    } as never)
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    await wrapper.findAll('button[role="tab"]')[2].trigger('click')
+    await wrapper.get('button.rollback').trigger('click')
+    await flushPromises()
+
+    const rows = wrapper.findAll('.rev .ri b').map((item) => item.text())
+    expect(rows[1]).toContain('1 个分块')
+    expect(wrapper.get('.doc-side').text()).toContain('1 块')
   })
 
   it('docx 切走再切回原文档时重新等待渲染，不闪现半成品', async () => {

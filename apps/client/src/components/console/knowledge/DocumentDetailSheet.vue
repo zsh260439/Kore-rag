@@ -118,34 +118,39 @@
                   <b>暂无索引版本</b>
                   <p>该知识库还没有构建过索引</p>
                 </div>
-                <div v-for="version in sortedVersions" :key="version.id" class="rev">
-                  <div class="ri">
-                    <b>
-                      {{ version.label }} ·
-                      {{ version.id === currentIvId ? `${formatCount(document.chunkCount)} 个分块` : '— 个分块' }}
-                      <span v-if="version.id === currentIvId" class="cnt">当前</span>
-                    </b>
-                    <span>
-                      {{ formatDateTime(version.createdAt) }} ·
-                      {{ version.id === currentIvId ? '当前版本' : '历史版本' }}
-                    </span>
+                <template v-else>
+                  <div v-for="version in sortedVersions" :key="version.id" class="rev">
+                    <div class="ri">
+                      <b>
+                        {{ version.label }} ·
+                        {{ version.id === currentIvId ? `${formatCount(total)} 个分块` : '— 个分块' }}
+                        <span v-if="version.id === currentIvId" class="cnt">当前</span>
+                      </b>
+                      <span>
+                        {{ formatDateTime(version.createdAt) }} ·
+                        {{ version.id === currentIvId ? '当前版本' : '历史版本' }}
+                      </span>
+                    </div>
+                    <button
+                      v-if="currentIvId !== null && version.id !== currentIvId"
+                      type="button"
+                      class="rollback"
+                      :disabled="rollingBack"
+                      @click="rollback(version.id)"
+                    >
+                      回滚
+                    </button>
                   </div>
-                  <button
-                    v-if="version.id !== currentIvId"
-                    type="button"
-                    class="rollback"
-                    :disabled="rollingBack"
-                    @click="rollback(version.id)"
-                  >
-                    回滚
-                  </button>
-                </div>
+                </template>
                 <div class="lab pcfg-lab">索引配置</div>
                 <div class="pcfg">
                   <div v-for="item in indexConfig" :key="item.label">
                     <span class="k">{{ item.label }}</span><span class="v">{{ item.value }}</span>
                   </div>
                 </div>
+                <p v-if="versionsState === 'ready' && currentIvId === null" class="err">
+                  当前索引版本未知，暂不能回滚
+                </p>
                 <p v-if="notice" class="err">{{ notice }}</p>
               </template>
 
@@ -247,7 +252,7 @@
               <div v-for="version in sortedVersions" :key="version.id" class="vmini">
                 <span class="id">{{ version.label }}</span>
                 <span class="c">
-                  {{ version.id === currentIvId ? `${formatCount(document.chunkCount)} 块` : '—' }}
+                  {{ version.id === currentIvId ? `${formatCount(total)} 块` : '—' }}
                 </span>
               </div>
               <div v-if="sortedVersions.length === 0" class="kv"><span>—</span></div>
@@ -266,6 +271,7 @@
           <div><dt>章节路径</dt><dd>{{ inspected.section ?? '—' }}</dd></div>
           <div><dt>结构类型</dt><dd>{{ chunkTypeLabels(inspected).join(' / ') || '无结构块元数据' }}</dd></div>
           <div><dt>页码</dt><dd>{{ inspected.page ?? '—' }}</dd></div>
+          <div><dt>偏移</dt><dd>—</dd></div>
           <div><dt>字数</dt><dd>{{ inspected.charCount }}</dd></div>
           <div><dt>约 Token</dt><dd>{{ inspected.tokenCount === null ? '—' : `≈${inspected.tokenCount}` }}</dd></div>
           <div><dt>来源类型</dt><dd>{{ inspected.sourceKind ?? '—' }}</dd></div>
@@ -304,7 +310,11 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import type { KnowledgeDocumentChunk, KnowledgeDocumentSummary } from '@kore/share-type'
+import type {
+  IndexVersionSummary,
+  KnowledgeDocumentChunk,
+  KnowledgeDocumentSummary
+} from '@kore/share-type'
 import VueOfficeDocx from '@vue-office/docx/lib/v3/vue-office-docx.mjs'
 import '@vue-office/docx/lib/v3/index.css'
 import {
@@ -324,7 +334,7 @@ const emit = defineEmits<{ close: []; delete: [document: KnowledgeDocumentSummar
 const chunks = ref<KnowledgeDocumentChunk[]>([])
 const total = ref<number | null>(null)
 const activeView = ref<'chunks' | 'original' | 'versions'>('chunks')
-const versions = ref<Array<{ id: string; label: string; chunkCount: number; createdAt: string }>>([])
+const versions = ref<IndexVersionSummary[]>([])
 const versionsState = ref<'loading' | 'ready' | 'failed'>('loading')
 const currentIvId = ref<string | null>(null)
 const originalText = ref('')
@@ -363,7 +373,7 @@ const indexConfig = [
 ]
 /** blockTypes 是空格分隔的真实类型串（如 heading paragraph list），按原项目拆成标签。 */
 const chunkTypeLabels = (chunk: KnowledgeDocumentChunk) =>
-  (chunk.blockTypes ?? '').split(/\s+/).filter(Boolean).slice(0, 4)
+  Array.from(new Set((chunk.blockTypes ?? '').split(/\s+/).filter(Boolean))).slice(0, 4)
 const fileUrl = (download: boolean) =>
   documentFileUrl(props.kbId, props.document.id, download)
 const statusLabel = computed(() => {
@@ -1175,7 +1185,7 @@ watch(activeView, (view) => {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 2px;
+  padding: 11px 2px;
   border-bottom: 1px solid var(--color-line);
 }
 
@@ -1188,7 +1198,7 @@ watch(activeView, (view) => {
   display: block;
   color: var(--color-ink);
   font-size: 12.5px;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .rev .ri span {
@@ -1199,10 +1209,10 @@ watch(activeView, (view) => {
 
 .cnt {
   margin-left: 6px;
-  padding: 1px 5px;
-  border-radius: 3px;
-  background: var(--color-soft);
-  color: var(--color-accent);
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--color-sunk, #eef0f2);
+  color: var(--color-ink4);
   font-size: 10px;
 }
 
