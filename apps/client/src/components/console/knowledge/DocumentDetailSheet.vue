@@ -21,37 +21,37 @@
         <button type="button" class="x" aria-label="关闭文档详情" @click="emit('close')">×</button>
       </header>
 
-      <div class="dtabs" role="tablist">
-        <button
-          type="button"
-          role="tab"
-          :aria-selected="activeView === 'chunks'"
-          :class="['dtab', { on: activeView === 'chunks' }]"
-          @click="activeView = 'chunks'"
-        >
-          分块<span class="n">{{ formatCount(total) }}</span>
-        </button>
-        <button
-          type="button"
-          role="tab"
-          :aria-selected="activeView === 'original'"
-          :class="['dtab', { on: activeView === 'original' }]"
-          @click="activeView = 'original'"
-        >
-          原文档
-        </button>
-        <button
-          type="button"
-          role="tab"
-          :aria-selected="activeView === 'versions'"
-          :class="['dtab', { on: activeView === 'versions' }]"
-          @click="activeView = 'versions'"
-        >
-          版本<span class="n">{{ versions.length }}</span>
-        </button>
-      </div>
-
       <div class="sheet-b">
+        <div class="dtabs" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="activeView === 'chunks'"
+            :class="['dtab', { on: activeView === 'chunks' }]"
+            @click="activeView = 'chunks'"
+          >
+            分块<span class="n">{{ formatCount(total) }}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="activeView === 'original'"
+            :class="['dtab', { on: activeView === 'original' }]"
+            @click="activeView = 'original'"
+          >
+            原文档
+          </button>
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="activeView === 'versions'"
+            :class="['dtab', { on: activeView === 'versions' }]"
+            @click="activeView = 'versions'"
+          >
+            版本<span class="n">{{ versions.length }}</span>
+          </button>
+        </div>
+
         <!-- 原文档首次进入后常驻挂载：之后切页签只切显隐，iframe/docx 不重建，避免闪烁与高度抖动 -->
         <div v-if="originalMounted" v-show="activeView === 'original'" class="orig">
           <aside class="orig-meta">
@@ -82,9 +82,8 @@
               <b>正在加载原文档</b>
               <p>读取原文件与文档信息</p>
             </div>
-            <div v-else-if="isDocx && fileAvailable" :class="['docx-shell', { 'is-ready': docxRendered }]">
-              <VueOfficeDocx :src="fileUrl(false)" @rendered="onDocxRendered" />
-              <div v-if="!docxRendered" class="docx-pending">正在排版原文档…</div>
+            <div v-else-if="isDocx && fileAvailable" class="docx-shell">
+              <VueOfficeDocx :src="fileUrl(false)" />
             </div>
             <iframe
               v-else-if="previewable && fileAvailable"
@@ -299,7 +298,7 @@
         <div class="cd-meta">
           <span>字数 {{ inspected.charCount }}</span>
           <span>约 Token {{ inspected.tokenCount === null ? '—' : `≈${inspected.tokenCount}` }}</span>
-          <span>块数 —</span>
+          <span>块数 {{ chunkTypeLabels(inspected).length || '—' }}</span>
           <span>偏移 —</span>
           <span>路径 {{ structurePath(inspected) }}</span>
           <span>类型 {{ chunkTypeLabels(inspected).join(' / ') || '—' }}</span>
@@ -444,7 +443,6 @@ const notice = ref('')
 const inspected = ref<KnowledgeDocumentChunk | null>(null)
 const exporting = ref(false)
 const rollingBack = ref(false)
-const docxRendered = ref(false)
 /** 原文档首次打开后才挂载；之后切页签仅切显隐，避免 iframe/docx 反复重建。 */
 const originalMounted = ref(activeView.value === 'original')
 
@@ -453,13 +451,19 @@ const previewable = computed(() =>
   ['pdf', 'txt', 'md', 'html'].includes((props.document.ext ?? '').toLowerCase())
 )
 const isDocx = computed(() => (props.document.ext ?? '').toLowerCase() === 'docx')
-/** 最新版本在前（服务端按创建时间升序返回）；同刻按 id 兜底，避免抖动。 */
+/**
+ * 最新版本在前（服务端按创建时间升序返回）；同刻按 id 兜底，避免抖动。
+ * 「保留最近 5 个」是页面明写的承诺，所以这里再裁一次：服务端裁剪失效时也不会多渲染。
+ */
 const sortedVersions = computed(() =>
-  [...versions.value].sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id))
+  [...versions.value]
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id))
+    .slice(0, 5)
 )
 /**
- * 索引参数目前没有版本级真实来源：settings 只有全局默认值，且不含距离度量；
- * pg schema 的 vector_cosine_ops 只是预留索引。按「无来源显示 —」的约定一律留空，不编造。
+ * 索引参数目前没有版本级真实来源：settings 里的 chunk.* 是运行配置（可被后续修改、也可按 KB 覆盖），
+ * 不是某个 index_version 构建时的快照，无法归因到具体版本；距离度量同样没有版本级字段
+ * （pg schema 的 vector_cosine_ops 只是预留索引）。按「无来源显示 —」的约定一律留空，不编造。
  */
 const indexConfig = [
   { label: '解析器', value: '—' },
@@ -471,7 +475,7 @@ const indexConfig = [
 ]
 /** blockTypes 是空格分隔的真实类型串（如 heading paragraph list），按原项目拆成标签。 */
 const chunkTypeLabels = (chunk: KnowledgeDocumentChunk) =>
-  Array.from(new Set((chunk.blockTypes ?? '').split(/\s+/).filter(Boolean)))
+  Array.from(new Set((chunk.blockTypes ?? '').split(/[,\s]+/).filter(Boolean)))
 const structurePath = (chunk: KnowledgeDocumentChunk) =>
   [chunk.primaryTitle, chunk.section].filter(Boolean).join(' / ') || '—'
 /** 弹窗文案随真实字段变化：有类型元数据时不能说「没有结构化数据」，否则结论与同屏字段自相矛盾。 */
@@ -540,16 +544,6 @@ async function rollback(indexVersionId: string) {
 function rebuildDocument() {
   emit('rebuild', props.document)
   emit('close')
-}
-
-/**
- * @rendered 触发时 docx 内部排版可能还没稳定（字体/分页会在下一帧重算），
- * 直接淡入会闪出一帧塌缩的三段式版式；等一帧再揭开遮罩。
- */
-function onDocxRendered() {
-  setTimeout(() => {
-    docxRendered.value = true
-  }, 0)
 }
 
 async function loadVersions() {
@@ -692,7 +686,8 @@ watch(activeView, (view) => {
 
 .dtabs {
   display: flex;
-  flex: none;
+  grid-column: 1;
+  grid-row: 1;
   gap: 2px;
   padding: 0 22px;
   border-bottom: 1px solid var(--color-line);
@@ -726,25 +721,22 @@ watch(activeView, (view) => {
   content: '';
 }
 
-/* 三个视图共用同一高度，切换页签不改变窗口尺寸 */
+/* 三个视图共用同一高度，切换页签不改变窗口尺寸。
+   v4 结构：页签只在主列，右侧栏从页签这一行开始向下贯穿，
+   所以这里用网格；doc-wrap 用 display:contents 把主列与侧栏提升为直接网格项。 */
 .sheet-b {
-  display: flex;
-  flex: 1;
-  min-height: 0;
-  flex-direction: column;
-  overflow: hidden;
-  padding: 18px 22px 22px;
-}
-
-.doc-wrap {
   display: grid;
   flex: 1;
   min-height: 0;
-  /* 右侧栏 252px 对齐 v4 最终层叠值（.doc-wrap 706 行） */
   grid-template-columns: minmax(0, 1fr) 252px;
-  gap: 0;
-  margin: -18px -22px -22px;
-  border-top: 1px solid var(--color-line);
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden;
+  padding: 0;
+}
+
+/* 提升为 sheet-b 的网格项：主列占第 2 行第 1 列，侧栏跨两行。 */
+.doc-wrap {
+  display: contents;
 }
 
 .doc-main {
@@ -753,7 +745,8 @@ watch(activeView, (view) => {
   min-height: 0;
   flex-direction: column;
   overflow: hidden;
-  padding: 0;
+  grid-column: 1;
+  grid-row: 2;
 }
 
 .doc-bd {
@@ -764,6 +757,8 @@ watch(activeView, (view) => {
 }
 
 .doc-side {
+  grid-column: 2;
+  grid-row: 1 / span 2;
   overflow: auto;
   padding: 14px 16px 22px;
   border-left: 1px solid var(--color-line);
@@ -1017,7 +1012,8 @@ watch(activeView, (view) => {
 
 .cdialog {
   width: min(980px, calc(100vw - 48px));
-  max-height: min(80vh, 760px);
+  /* 按视口收口而不是写死 760px：矮屏上仍能完整看到「Chunk 原文」 */
+  max-height: calc(100vh - 48px);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -1140,13 +1136,11 @@ watch(activeView, (view) => {
 }
 
 .cd-facts-grid dd {
-  overflow: hidden;
   margin: 0;
   color: var(--color-ink2);
   font-size: 13px;
   line-height: 1.7;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  word-break: break-word;
 }
 
 .cd-empty-text {
@@ -1175,9 +1169,8 @@ watch(activeView, (view) => {
 }
 
 .cd-raw {
-  max-height: 300px;
-  overflow: auto;
   margin-top: 10px;
+  /* 取自原项目 chunk-tag.css 的 --strong 变体描边色，用于标记「这里是原文块」；不是 v4 主题 token。 */
   border-left: 2px solid #d8d6ff;
   background: var(--color-subhead, #f7f7f3);
   padding: 16px;
@@ -1190,12 +1183,12 @@ watch(activeView, (view) => {
 
 .orig {
   display: grid;
-  flex: 1;
   min-height: 0;
   grid-template-columns: 236px minmax(0, 1fr);
+  /* 原文档视图没有右侧栏：跨满两列，否则右边会空出一条 252px 的空白列 */
+  grid-column: 1 / -1;
+  grid-row: 2;
   overflow: hidden;
-  margin: -18px -22px -22px;
-  border-top: 1px solid var(--color-line);
   background: var(--color-bg, #f1f1ed);
 }
 
@@ -1286,28 +1279,28 @@ watch(activeView, (view) => {
   background: #fff;
 }
 
-/* docx 渲染是异步的：先占住版面再淡入，避免切换瞬间的三段式塌缩 */
+/* docx 渲染是异步的，但不再用遮罩/淡入：切换瞬间闪一下「正在排版」再揭开，
+   会被看成页面上冒出几条线。这里直接按真实版面铺开，由库自己完成排版。 */
 .docx-shell {
-  position: relative;
   flex: 1;
   min-height: 100%;
   background: #fff;
-  opacity: 0;
-  transition: opacity 0.18s ease-out;
+  overflow: auto;
 }
 
-.docx-shell.is-ready {
-  opacity: 1;
+/* 容器比 A4 窄时，库把页面 flex 居中会裁掉两侧、留下横向滚动条；
+   改成按容器宽度重排（与库自身的窄屏规则一致），内容不出横向滚动条、也不被裁。
+   库把页宽写成内联 style（595.3pt），所以这里必须用 !important 才盖得住。 */
+.docx-shell :deep(.docx-wrapper) {
+  align-items: stretch !important;
+  padding: 16px;
+  background: transparent;
 }
 
-.docx-pending {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  background: #fff;
-  color: var(--color-ink4);
-  font-size: 12.5px;
+.docx-shell :deep(.docx-wrapper > section.docx) {
+  width: 100% !important;
+  min-height: 0 !important;
+  box-shadow: none;
 }
 
 .unsupported {
@@ -1574,12 +1567,13 @@ watch(activeView, (view) => {
 }
 
 @media (max-width: 720px) {
-  .doc-wrap {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
   .doc-side {
     display: none;
+  }
+
+  /* 窄屏只剩主列：页签与内容都回到第 1 列 */
+  .sheet-b {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .orig {

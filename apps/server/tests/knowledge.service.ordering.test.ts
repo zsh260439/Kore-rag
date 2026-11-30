@@ -156,5 +156,33 @@ describe('KNOWLEDGE-ORDER-002 相同时间戳的行为级排序', () => {
       (await isolated.knowledgeBaseStats(kbId)).indexVersions.map((version) => version.id),
     ).toEqual([ivEarlierId, ivLaterId])
   })
+
+  it('库内超过 5 个索引版本时只返回最近 5 个，且仍按创建时间升序', async () => {
+    if (schema === null) return
+    const kbId = '99999999-9999-4999-8999-999999999999'
+    await pool.query(
+      `INSERT INTO ${schema}.knowledge_bases (id, name, status, created_at)
+       VALUES ($1, 'many-versions-kb', 'active', '2026-11-29T00:00:00Z')`,
+      [kbId]
+    )
+    // 7 个版本，创建时间递增（iv-1 最早，iv-7 最新）；应只保留最近 5 个 iv-3..iv-7
+    const ids = Array.from({ length: 7 }, (_, index) =>
+      `bbbbbbb${index + 1}-bbbb-4bbb-8bbb-bbbbbbbbbbbb`
+    )
+    await pool.query(
+      `INSERT INTO ${schema}.index_versions (id, knowledge_base_id, label, created_at)
+       SELECT t.id, $1, 'iv-' || t.ordinality,
+              '2026-11-01T00:00:00Z'::timestamptz + (t.ordinality || ' days')::interval
+         FROM unnest($2::uuid[]) WITH ORDINALITY AS t(id, ordinality)`,
+      [kbId, ids]
+    )
+
+    const isolated = new KnowledgeService({ pool, schema })
+    const labels = (await isolated.knowledgeBaseStats(kbId)).indexVersions.map(
+      (version) => version.label
+    )
+    // 最近 5 个是 iv-3..iv-7；升序返回
+    expect(labels).toEqual(['iv-3', 'iv-4', 'iv-5', 'iv-6', 'iv-7'])
+  })
 })
 

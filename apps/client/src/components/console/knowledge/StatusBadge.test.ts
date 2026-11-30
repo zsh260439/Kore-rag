@@ -15,16 +15,29 @@ describe('KBCONSOLE-005 状态徽标单一来源', () => {
     expect(duplicated).toEqual([])
   })
 
-  it('按 v4 知识库页徽标度量渲染：7px 内边距、10px 圆角、5px 圆点', () => {
+  it('按仓库实测基线渲染徽标度量：8px 内边距、999px 圆角、16.5px 行高', () => {
     const style = sourceOf('StatusBadge.vue')
-    expect(style).toContain('padding: 0 7px')
-    expect(style).toContain('border-radius: 10px')
-    expect(style).toMatch(/\.badge \.b \{[^}]*width: 5px/)
+    expect(style).toContain('padding: 0 8px')
+    expect(style).toContain('border-radius: 999px')
+    expect(style).toContain('line-height: 16.5px')
+  })
+
+  it('圆点按 v4 特异度分层：基础 4px，处理中 5px', () => {
+    const style = sourceOf('StatusBadge.vue')
+    expect(style).toMatch(/\.badge \.b \{[^}]*width: 4px/)
+    expect(style).toMatch(/\.badge\.prog \.b \{[^}]*width: 5px/)
+  })
+
+  it('处理中沿用基准色 accent，不引入 accent2', () => {
+    const style = sourceOf('StatusBadge.vue')
+    const progRule = style.match(/\.badge\.prog \{[^}]*\}/)?.[0] ?? ''
+    expect(progRule).toContain('var(--color-accent)')
+    expect(style).not.toContain('--color-accent2')
   })
 
   it('处理中沿用 v4 的呼吸点动画，避免状态看起来静止', () => {
     const style = sourceOf('StatusBadge.vue')
-    expect(style).toMatch(/\.badge\.prog \.b \{[^}]*animation/)
+    expect(style).toMatch(/\.badge\.prog \.b \{[^}]*animation: pulse 1\.8s/)
     expect(style).toContain('@keyframes pulse')
   })
 

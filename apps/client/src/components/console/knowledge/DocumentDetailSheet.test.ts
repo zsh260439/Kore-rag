@@ -138,6 +138,11 @@ const version = (
   status: chunkCount > 0 ? 'ready' : 'dirty',
 })
 
+/**
+ * 说明：本文件里凡是 readFileSync + 正则匹配 .vue 源码的用例，都是「源码守卫」而不是渲染断言。
+ * happy-dom 不计算 scoped CSS，量不到真实布局，只能靠源码把关键值钉住。
+ * 它们能防「值被改回去」，防不住「选择器写错导致规则不生效」；真正验证行为的是 mount 后的结构/文案断言。
+ */
 describe('DOCCHUNK-001 文档详情分块', () => {
   beforeEach(() => {
     api.fetchDocumentChunks.mockReset()
@@ -630,6 +635,117 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     expect(headRule).not.toContain('sticky')
   })
 
+  it('页签只占主列、侧栏跨页签行：右侧栏顶部与页签齐平，不被整行页签压到下面', async () => {
+    api.fetchDocumentChunks.mockResolvedValueOnce(firstPage)
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    // 页签必须与右侧栏同属一个网格容器，才能被 CSS 放进第 1 列第 1 行
+    expect(wrapper.find('.sheet-b > .dtabs').exists()).toBe(true)
+
+    const source = readFileSync(join(__dirname, 'DocumentDetailSheet.vue'), 'utf8')
+    const bodyRule = source.match(/\.sheet-b \{[\s\S]*?\}/)?.[0] ?? ''
+    expect(bodyRule).toContain('grid-template-columns')
+    // doc-wrap 用 display:contents 把主列与侧栏提升为 sheet-b 的网格项
+    const wrapRule = source.match(/\.doc-wrap \{[\s\S]*?\}/)?.[0] ?? ''
+    expect(wrapRule).toContain('display: contents')
+    const sideRule = source.match(/\.doc-side \{[\s\S]*?\}/)?.[0] ?? ''
+    expect(sideRule).toContain('grid-row: 1 / span 2')
+    // 原文档视图没有右侧栏，必须跨满两列，否则右边会空出一条 252px 的空白列
+    const origRule = source.match(/\.orig \{[\s\S]*?\}/)?.[0] ?? ''
+    expect(origRule).toContain('grid-column: 1 / -1')
+  })
+
+  it('切到原文档时占满整宽：不会被残留的侧栏列挤窄', async () => {
+    api.fetchDocumentChunks.mockResolvedValueOnce(firstPage)
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    await wrapper.findAll('button[role="tab"]')[1].trigger('click')
+    // 原文档视图与侧栏互斥：原文档打开时，右侧栏所在的 doc-wrap 被 v-show 收起
+    expect((wrapper.find('.doc-wrap').element as HTMLElement).style.display).toBe('none')
+    expect(wrapper.find('.orig').exists()).toBe(true)
+  })
+
+  it('分块弹窗高度按视口收口、原文区不再被 300px 硬上限截断', () => {
+    const source = readFileSync(join(__dirname, 'DocumentDetailSheet.vue'), 'utf8')
+    const dialogRule = source.match(/\.cdialog \{[\s\S]*?\}/)?.[0] ?? ''
+    expect(dialogRule).toContain('calc(100vh - 48px)')
+    // 锁住「移除硬上限」这个意图：max-height 必须按视口算，不能退回写死的 760px
+    const maxHeight = dialogRule.match(/max-height:[^;]+;/)?.[0] ?? ''
+    expect(maxHeight).toContain('calc(100vh - 48px)')
+    expect(maxHeight).not.toContain('760px')
+    const rawRule = source.match(/\.cd-raw \{[\s\S]*?\}/)?.[0] ?? ''
+    expect(rawRule).not.toContain('max-height: 300px')
+  })
+
+  it('分块弹窗字段值不截断：长指纹与长章节路径换行完整显示', () => {
+    const source = readFileSync(join(__dirname, 'DocumentDetailSheet.vue'), 'utf8')
+    const ddRule = source.match(/\.cd-facts-grid dd \{[\s\S]*?\}/)?.[0] ?? ''
+    expect(ddRule).not.toBe('')
+    expect(ddRule).not.toContain('text-overflow: ellipsis')
+    expect(ddRule).not.toContain('white-space: nowrap')
+  })
+
+  it('docx 页面按容器宽度重排：不横向溢出，A4 页左右都不被裁', () => {
+    const source = readFileSync(join(__dirname, 'DocumentDetailSheet.vue'), 'utf8')
+    const shellRule = source.match(/\.docx-shell \{[\s\S]*?\}/)?.[0] ?? ''
+    // 真正决定「不被裁」的是下面两条：让页面按容器宽度重排，而不是让它溢出后靠滚动补救
+    expect(shellRule).not.toContain('overflow-x: auto')
+    // 库把 .docx-wrapper 设成 align-items:center，容器窄于 A4 时页面会被居中裁掉两侧
+    const wrapperRule = source.match(/\.docx-shell :deep\(\.docx-wrapper\) \{[\s\S]*?\}/)?.[0] ?? ''
+    expect(wrapperRule).toContain('align-items: stretch')
+    const pageRule = source.match(/\.docx-shell :deep\(\.docx-wrapper > section\.docx\) \{[\s\S]*?\}/)?.[0] ?? ''
+    expect(pageRule).toContain('width: 100%')
+  })
+
+  it('版本页回滚按钮与 v4 同款：复用 .btn.sm，不另造一套按钮样式', async () => {
+    api.fetchDocumentChunks.mockResolvedValue(firstPage)
+    api.fetchKbStats.mockResolvedValue(
+      kbStats([
+        version('iv1', 'v2', 2, '2026-11-21T00:00:00.000Z'),
+        version('iv2', 'v1', 1, '2026-11-20T00:00:00.000Z'),
+      ]),
+    )
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    await wrapper.findAll('button[role="tab"]')[2].trigger('click')
+    const rollback = wrapper.get('.rev .rollback')
+    expect(rollback.classes()).toEqual(expect.arrayContaining(['btn', 'sm']))
+
+    // 回滚按钮不能有第二套度量：v4 的 .btn.sm 是 26px 高、12px 字号
+    const source = readFileSync(join(__dirname, 'DocumentDetailSheet.vue'), 'utf8')
+    expect(source).not.toMatch(/\.rollback \{/)
+  })
+
+  it('chunk 弹窗「块数」按真实 block 类型数展示，不写死占位', async () => {
+    api.fetchDocumentChunks.mockResolvedValueOnce({
+      ...firstPage,
+      chunks: [{ ...firstPage.chunks[0], blockTypes: 'paragraph,table' }],
+    })
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    await wrapper.get('tbody tr.chunk').trigger('click')
+    const meta = wrapper.get('.cd-meta').text()
+    expect(meta).toContain('块数 2')
+    expect(meta).not.toContain('块数 —')
+  })
+
+  it('blockTypes 同时兼容逗号与空白分隔，不把 "a,b" 当成一种类型', async () => {
+    api.fetchDocumentChunks.mockResolvedValueOnce({
+      ...firstPage,
+      chunks: [{ ...firstPage.chunks[0], blockTypes: 'paragraph, table  heading' }],
+    })
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    const tags = wrapper.findAll('tbody tr.chunk .tag').map((item) => item.text())
+    expect(tags).toEqual(['paragraph', 'table', 'heading'])
+    expect(wrapper.get('tbody tr.chunk .sstatus').text()).toContain('3 种结构类型')
+  })
+
   it('底部按 v4 布局右对齐：查看分块 JSON 与重建索引在右，下载/删除在左', async () => {
     api.fetchDocumentChunks.mockResolvedValueOnce(firstPage)
     const wrapper = mountSheet()
@@ -689,6 +805,31 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     const labels = wrapper.findAll('.rev .ri b').map((item) => item.text())
     expect(labels[0]).toContain('v2')
     expect(labels[1]).toContain('v1')
+  })
+
+  it('超过五个版本时只渲染最近五个，与「保留最近 5 个」的承诺一致', async () => {
+    api.fetchDocumentChunks.mockResolvedValue(firstPage)
+    // 接口若返回 7 条（例如服务端裁剪失效），前端仍须只渲染最近 5 个，
+    // 否则「保留最近 5 个」的标签就成了谎话。
+    api.fetchKbStats.mockResolvedValue(
+      kbStats([
+        version('iv1', 'v1', 1, '2026-11-21T00:00:00.000Z'),
+        version('iv2', 'v2', 2, '2026-11-22T00:00:00.000Z'),
+        version('iv3', 'v3', 3, '2026-11-23T00:00:00.000Z'),
+        version('iv4', 'v4', 4, '2026-11-24T00:00:00.000Z'),
+        version('iv5', 'v5', 5, '2026-11-25T00:00:00.000Z'),
+        version('iv6', 'v6', 6, '2026-11-26T00:00:00.000Z'),
+        version('iv7', 'v7', 7, '2026-11-27T00:00:00.000Z'),
+      ]),
+    )
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    await wrapper.findAll('button[role="tab"]')[2].trigger('click')
+    const rows = wrapper.findAll('.rev .ri b').map((item) => item.text())
+    expect(rows).toHaveLength(5)
+    expect(rows[0]).toContain('v7')
+    expect(rows[4]).toContain('v3')
   })
 
   it('索引版本读取失败显示失败态而不是空态', async () => {
@@ -829,7 +970,7 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     expect(wrapper.get('.doc-side').text()).toContain('1 块')
   })
 
-  it('docx 切走再切回原文档时保持已渲染状态，不重新挂载闪烁', async () => {
+  it('docx 切走再切回原文档时常驻挂载，不重建实例', async () => {
     api.fetchDocumentChunks.mockResolvedValue({
       ...firstPage,
       document: { ...document, name: '联调大纲.docx', ext: 'docx' },
@@ -842,16 +983,17 @@ describe('DOCCHUNK-001 文档详情分块', () => {
 
     const tabs = wrapper.findAll('button[role="tab"]')
     await tabs[1].trigger('click')
-    wrapper.findComponent({ name: 'VueOfficeDocx' }).vm.$emit('rendered')
     await flushPromises()
-    expect(wrapper.get('.docx-shell').classes()).toContain('is-ready')
+    expect(wrapper.find('.docx-shell').exists()).toBe(true)
 
     await tabs[0].trigger('click')
     await tabs[1].trigger('click')
-    expect(wrapper.get('.docx-shell').classes()).toContain('is-ready')
+    // 原文档常驻挂载：切走再切回仍是同一个节点，不重建、不重新请求
+    expect(wrapper.find('.docx-shell').exists()).toBe(true)
+    expect(wrapper.findAllComponents({ name: 'VueOfficeDocx' })).toHaveLength(1)
   })
 
-  it('docx 渲染完成前隐藏正文，rendered 后才显示', async () => {
+  it('docx 直接按真实版面渲染，不叠加「正在排版」遮罩造成切换闪动', async () => {
     api.fetchDocumentChunks.mockResolvedValueOnce({
       ...firstPage,
       document: { ...document, name: '联调大纲.docx', ext: 'docx' },
@@ -863,14 +1005,10 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     await flushPromises()
 
     await wrapper.findAll('button[role="tab"]')[1].trigger('click')
-    expect(wrapper.get('.docx-shell').classes()).not.toContain('is-ready')
-    expect(wrapper.find('.docx-pending').exists()).toBe(true)
-
-    wrapper.findComponent({ name: 'VueOfficeDocx' }).vm.$emit('rendered')
-    // 揭开遮罩要等一帧，让 docx 内部排版先稳定
-    await new Promise((resolve) => setTimeout(resolve, 0))
-    await flushPromises()
-    expect(wrapper.get('.docx-shell').classes()).toContain('is-ready')
+    expect(wrapper.find('.docx-shell').exists()).toBe(true)
     expect(wrapper.find('.docx-pending').exists()).toBe(false)
+    const source = readFileSync(join(__dirname, 'DocumentDetailSheet.vue'), 'utf8')
+    expect(source).not.toContain('docx-pending')
+    expect(source).not.toContain("'is-ready'")
   })
 })
