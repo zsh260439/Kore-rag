@@ -62,6 +62,8 @@ function mapChunkRow(row: Record<string, unknown>): ChunkRow {
     ext: String(row.ext ?? ''),
     page: (row.page as number | null) ?? null,
     section: (row.section as string | null) ?? null,
+    sequence: (row.sequence as number | null) ?? null,
+    primaryTitle: (row.primaryTitle as string | null) ?? null,
     content: String(row.content),
     documentRole: (row.documentRole as string | null) ?? null,
     tags: Array.isArray(row.tags) ? (row.tags as string[]) : [],

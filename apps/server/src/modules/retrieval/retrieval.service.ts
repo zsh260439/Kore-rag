@@ -1,4 +1,3 @@
-import type { RetrievalHit } from '@kore/share-type'
 import { API_ERROR } from '@kore/share-type'
 import type {
   Candidate,
@@ -8,14 +7,49 @@ import type {
   RetrievalPort
 } from './retrieval.types.js'
 import { normalizeQueryText, effectiveQuery, shapeQueryText } from '../../common/query-text.js'
-import { buildEvidence } from './context-builder.js'
-import { extractStructuredTerms, evaluateGate } from './evidence-policy.js'
-import { fuseChannels } from './fusion.js'
-import { rerankCandidates } from './reranker.js'
+import {
+  evaluateOutcomeGate,
+  fetchChannels,
+  rankByPipeline,
+  toOutcomeCandidate,
+  toRetrievalHit,
+  type RowRegistry
+} from './pipeline-bridge.js'
+import { assembleKnowledgeQueryPlan } from './pipeline/query-understanding/knowledge-query-engine.plan.js'
+import { detectKnowledgeQueryRuleSignal } from './pipeline/query-understanding/knowledge-query-rule-router.js'
+import type { KnowledgeQueryAnalysis } from './pipeline/query-understanding/knowledge-query-plan.types.js'
+import type { KnowledgeQueryAnalysisService } from './pipeline/query-understanding/knowledge-query-analysis.service.js'
 import { resolveCandidateLimit } from './pipeline/candidate-retrieval/knowledge-retrieval.limits.js'
+import { buildEvidence } from './context-builder.js'
+import type { KnowledgeSearchHit } from './pipeline/contracts.js'
 
 export interface RetrievalClock {
   nowMs(): number
+}
+
+/**
+ * 流水线命中 → 漏斗候选。
+ *
+ * 这里只做形状转换：`kept/drop` 留空，交给 `buildEvidence` 按已发布口径赋值
+ * （阈值只作用于向量相似度、topK 与字符预算决定 kept/budget）。
+ */
+function toFunnelCandidates(
+  ordered: KnowledgeSearchHit[],
+  rows: RowRegistry
+): Candidate[] {
+  return ordered.map((hit) => {
+    const row = rows.get(hit.chunkId)
+    if (row === undefined) {
+      throw new Error(`检索命中缺少取数行：${hit.chunkId}`)
+    }
+
+    return toOutcomeCandidate({ hit, row, kept: false, drop: null })
+  })
+}
+
+/** 检索依赖：查询分析（可选，缺省走纯规则信号）。 */
+export interface RetrievalDeps {
+  analysis?: KnowledgeQueryAnalysisService
 }
 
 export class RetrievalScopeError extends Error {
@@ -34,7 +68,8 @@ export class RetrievalScopeError extends Error {
 export class RetrievalService {
   constructor(
     private readonly port: RetrievalPort,
-    private readonly clock: RetrievalClock
+    private readonly clock: RetrievalClock,
+    private readonly deps: RetrievalDeps = {}
   ) {}
 
   async retrieve(plan: FixedRetrievalPlan, signal: AbortSignal): Promise<RetrievalOutcome> {
@@ -47,23 +82,34 @@ export class RetrievalService {
 
     const startedAt = this.clock.nowMs()
     const search = this.toSearchQuery(plan)
-    const [bm25Rows, vectorRows] = await Promise.all([this.port.bm25(search), this.port.vector(search)])
+    const effectivePlan = await this.buildPipelinePlan(plan, search.query)
 
+    const rows: RowRegistry = new Map()
+    const recalled = await fetchChannels({
+      port: this.port,
+      search: {
+        query: search.query,
+        kbIds: search.kbIds,
+        documentIds: search.documentIds,
+        indexVersions: search.indexVersions
+      },
+      limit: search.limit,
+      signal,
+      rows
+    })
     signal.throwIfAborted()
 
-    const fusion = fuseChannels([{ channel: 'bm25', rows: bm25Rows }, { channel: 'vector', rows: vectorRows }], {
-      rrfK: plan.retrieval.rrfK,
-      bm25Weight: plan.retrieval.bm25Weight,
-      vectorWeight: plan.retrieval.vectorWeight
+    const { ordered } = rankByPipeline({
+      bm25Candidates: recalled.bm25Candidates,
+      vectorCandidates: recalled.vectorCandidates,
+      plan: effectivePlan,
+      // 两路取数的条数就是 SQL 的 LIMIT；这里不再二次截断，
+      // 否则 recalled 会小于合并后唯一数，破坏 duplicate/recalled 守恒。
+      limit: recalled.bm25Candidates.length + recalled.vectorCandidates.length
     })
 
-    const reranked = rerankCandidates(fusion.candidates, {
-      structuredTerms: extractStructuredTerms(search.query),
-      excludedTerms: [],
-      ceScores: null
-    })
-
-    const evidence = buildEvidence(reranked, {
+    const candidates = toFunnelCandidates(ordered, rows)
+    const evidence = buildEvidence(candidates, {
       topK: plan.retrieval.finalK,
       targetChars: plan.retrieval.targetChars,
       lowScoreThreshold: plan.retrieval.lowScoreThreshold,
@@ -71,7 +117,7 @@ export class RetrievalService {
     })
 
     const kept = evidence.candidates.filter((candidate) => candidate.kept)
-    const gate = evaluateGate(evidence.candidates, kept, plan.requirements)
+    const gate = evaluateOutcomeGate(evidence.candidates, kept, plan.requirements)
 
     return {
       planId: plan.planId,
@@ -79,18 +125,52 @@ export class RetrievalService {
       candidates: evidence.candidates,
       evidence,
       gate,
-      hits: toHits([...kept, ...evidence.candidates.filter((candidate) => !candidate.kept)]),
+      hits: [...kept, ...evidence.candidates.filter((candidate) => !candidate.kept)]
+        .map((candidate, index) => toRetrievalHit(candidate, index + 1)),
       candidateLimit: search.limit,
-      candidateCount: fusion.candidateCount,
-      recalled: fusion.recalled,
+      candidateCount: recalled.bm25Candidates.length + recalled.vectorCandidates.length,
+      recalled: ordered.length,
       kept: evidence.keptCount,
       drops: {
         low_score: evidence.droppedByThreshold,
-        duplicate: fusion.duplicate,
+        duplicate: recalled.bm25Candidates.length + recalled.vectorCandidates.length - ordered.length,
         budget: evidence.droppedByBudget
       },
       ms: this.clock.nowMs() - startedAt
     }
+  }
+
+  /**
+   * 由固定计划的真实配置装配流水线计划：范围、意图、证据计划与召回提示全部来自它。
+   * 查询分析是可选增强，失败已在分析服务内部降级为 null，不阻断检索。
+   */
+  private async buildPipelinePlan(plan: FixedRetrievalPlan, query: string) {
+    const runtimeConfig = {
+      retrieval: {
+        previewTopK: plan.retrieval.finalK,
+        workspaceTopK: plan.retrieval.finalK,
+        candidateMultiplier: plan.retrieval.candidateMultiplier,
+        minCandidateLimit: plan.retrieval.minCandidateLimit,
+        maxCandidateLimit: plan.retrieval.maxCandidateLimit,
+        bm25Weight: plan.retrieval.bm25Weight,
+        vectorWeight: plan.retrieval.vectorWeight,
+        queryAnalysisEnabled: plan.retrieval.queryAnalysisEnabled,
+        queryAnalysisTemperature: 0
+      },
+      answer: { temperature: 0 }
+    }
+    const analysis: KnowledgeQueryAnalysis | null =
+      plan.retrieval.queryAnalysisEnabled && this.deps.analysis !== undefined
+        ? await this.deps.analysis.analyze({ originalQuery: query, normalizedQuery: query })
+        : null
+
+    return assembleKnowledgeQueryPlan({
+      originalQuery: plan.query,
+      normalizedQuery: query,
+      ruleSignal: detectKnowledgeQueryRuleSignal(query),
+      rawAnalysis: analysis,
+      options: { runtimeConfig, requestedTopK: plan.retrieval.finalK }
+    })
   }
 
   private toSearchQuery(plan: FixedRetrievalPlan): KnowledgeSearchQuery {
@@ -114,27 +194,4 @@ export class RetrievalService {
       limit: candidateLimit
     }
   }
-}
-
-/** 命中表：kept 在前（引用编号 1..k），被丢弃候选在后，编号唯一且不重叠。 */
-function toHits(ordered: Candidate[]): RetrievalHit[] {
-  return ordered.map((candidate, index) => ({
-    n: index + 1,
-    chunkId: candidate.chunkId,
-    documentId: candidate.documentId,
-    revisionId: candidate.revisionId,
-    indexVersionId: candidate.indexVersionId,
-    doc: candidate.documentName,
-    ext: candidate.ext,
-    page: candidate.page,
-    section: candidate.section,
-    text: candidate.content,
-    bm25: candidate.bm25Score,
-    vec: candidate.vectorScore,
-    rrf: candidate.rrfScore,
-    ce: candidate.ceScore,
-    kept: candidate.kept,
-    drop: candidate.drop,
-    matchedBy: candidate.matchedBy
-  }))
 }

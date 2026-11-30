@@ -32,6 +32,11 @@
 | D-14 | `knowledge/ingestion/knowledge-pdf-parser.service.ts`、`knowledge-ingestion-config.ts`、`knowledge-pdf-parser.types.ts` | 恢复本地 MinerU 通道（`MINERU_BASE_URL` → `/file_parse` 表单直传），`hasMineruProvider` 改为「本地地址或云端密钥任一存在」 | 移植时只保留云端 API | 恢复基准行为；云端路径不变 |
 | D-15 | `scripts/rebuild-kb-chunks.ts` | 重建事务内同步 `index_version_items`（`ON CONFLICT (index_version_id, document_id) DO UPDATE SET revision_id`） | Console 文档详情按 manifest 取 revision；不同步会让重建片段在 Console 里查不到 | 修集成缺口。**口径冲突需知悉**：`a-index-builder.ts` 用 `ON CONFLICT DO NOTHING` 保持 manifest 不可变；重建脚本则改写同一 indexVersion 的 manifest。二者目标不同（重建=让新片段可见，构建=不可变追加）。若要严格不可变，应改为「重建即新建 indexVersion」，属待裁决项 |
 | D-16 | `retrieval/retrieval.service.ts` | 调用 `resolveCandidateLimit` 时改传计划自身的 `bm25Weight` / `vectorWeight`，不再写死 1 | 原写法为复用函数而伪造入参；该函数只读倍数与上下限，数值等价 | 无（仅去掉假数据） |
+| D-17 | `retrieval/retrieval.service.ts`、`retrieval/pipeline-bridge.ts`（新增） | 生产检索改由 pipeline 承担「计划 / 融合 / 确定性重排 / 范围收敛」；**取数仍走 `RetrievalPort`**，**漏斗统计与证据门禁仍用 `RetrievalOutcome` 旧口径** | 见下方 B-2 的接线结论 | 有：同名章节跨文档时，正确文档靠前 |
+| D-18 | `retrieval/pipeline-bridge.ts` | 进入融合前把 `vectorScore` 由 0~100 折算回 0~1，`RetrievalHit.vec` 与 `lowScoreThreshold` 仍用 0~1 | 流水线内部用相似度百分比，`@kore/share-type` 的 `RetrievalHit.vec` 与 `retrieval.types.ts` 的 `lowScoreThreshold` 都是 0~1 相似度；融合只用相对大小，折算不改排序 | 无（量纲对齐，避免两套口径混用） |
+| D-19 | `retrieval/bm25-search.ts`、`retrieval/vector-search.ts`、`pg/pg-retrieval-port.ts`、`retrieval.types.ts` | `ChunkRow` 增可选 `sequence` / `primaryTitle`，两条 SQL 同步取 `c.sequence` / `c.primary_title` | pipeline 的兄弟片段补全、证据打分与重排要读这两个字段；不补则 `KnowledgeSearchHit.sequence/primaryTitle` 恒为 `null` | 无（只加字段，不改既有列与过滤） |
+| D-20 | `retrieval/pipeline-bridge.ts` | 显式单对象 scope 下**只把 scope 命中前置，不剔除 scope 外命中**；未复用 `constrainFinalEvidenceToExplicitScope` | 该函数会真的删命中，而 `RetrievalOutcome.recalled` 的已发布定义是「融合后唯一 chunk 数」（`06` §5.1），`duplicate = candidateCount - recalled` 也只算跨路重复。直接复用会让两项指标混入 scope 剔除量，破坏 RunTrace 与回放口径 | 有：scope 外命中仍进候选表（可能被 `budget` 丢弃），不再被提前删除 |
+| D-21 | `retrieval/pipeline-bridge.ts` | pipeline 内部向量分保持 0~100（`SEMANTIC_FIELD_VECTOR_FLOOR=0.7` 等阈值按此量纲），只在 `toOutcomeCandidate` 出口折算成 0~1 | `@kore/share-type` 的 `RetrievalHit.vec` 与 `retrieval.types.ts` 的 `lowScoreThreshold` 都是 0~1 相似度；若在入口就折成 0~1，pipeline 的语义字段槽位覆盖会被系统性漏计（阈值 0.7 永远达不到） | 无（量纲在边界一次折算，排序与阈值都按原量纲） |
 
 ### 其他已登记但无行为影响的项
 
@@ -50,13 +55,16 @@
 - 证据：`apps/server/tests/retrieval-pipeline/knowledge-ce-ranker.test.ts` 的「a failed later batch keeps the scores already returned by earlier batches」（81 条命中触发两个 batch，第二批抛错）。
 - **请确认**：是否认可偏离基准实现、对齐其注释契约。若不认可，回滚点是把 `Promise.allSettled` 换回 `Promise.all` 并删除该用例。
 
-### B-2 检索 pipeline 尚未接入生产运行路径
+### B-2 检索 pipeline 接入生产运行路径（已实施，记录接线边界）
 
-- 现状：`RetrievalService`（`modules/retrieval/retrieval.service.ts`）仍是对话/评测的真实执行路径，走 `bm25-search.ts` + `vector-search.ts` + `fusion.ts` + `reranker.ts` + `context-builder.ts` + `evidence-policy.ts`。
-- 迁移来的 `pipeline/**` 目前只被测试引用，**没有任何生产 import**（`retrieval.service.ts` 只借用了 `resolveCandidateLimit`）。
-- 原因：`pipeline` 自持一份与基准逐字一致的 `KnowledgeSearchHit` 契约，与 `@kore/share-type` 的 `KnowledgeSearchHit` 形状不同；接线需要在边界做一次适配，属于集成决策，未擅自实施。
-- **请确认**：是「接线让 pipeline 成为生产路径」，还是「保留两套、pipeline 仅作参考实现」。
-- 已做的保障：新增 `apps/server/tests/retrieval-pipeline/pipeline-sql.schema.test.ts`，在真实 PG 隔离 schema 上执行 BM25 / 向量 / 参考召回 / 兄弟片段四条 SQL，防止再退回不可运行的写法。
+- 决策：**接线，pipeline 成为生产路径**（用户已确认方案 A）。
+- 边界划分（`retrieval/pipeline-bridge.ts` 文件头有同样说明）：
+  - **取数**保留 `RetrievalPort`。它的两条 SQL 带 `index_version_id` 与 `deleted_at IS NULL`，是 Console 与对话共用的版本口径；pipeline 自带 SQL 只有 `revision_id = active_revision_id`，直接替换会丢掉 indexVersion 约束。
+  - **计划 / 融合 / 确定性重排 / scope 优先**交给 pipeline 纯函数：`mergeKnowledgeRetrievalCandidates`、`applyDeterministicRerank`、`filterHitsForScope`。
+  - **漏斗统计**（`candidateCount` / `recalled` / `duplicate` / `low_score` / `budget`）与**证据门禁**（`gate.reasonCodes` / `coverage` 百分数）保持 `RetrievalOutcome` 旧口径。这两组是已发布字段，RunTrace 与回放依赖它们；pipeline 的 `evidencePlan` 门禁是另一套语义，直接替换会让 `plan.requirements` 失效。
+- 与基准的差异：pipeline 自持的 `RetrievalExecutionStage` 编排（多查询域二段 RRF、CE 打分、兄弟片段补全、弱证据扩张）**未接线**，本次只接纯排序函数。原因是它要求 pipeline 自建的 `DataSource` 与 embedding 环境变量，且会把单 attempt 扩成多轮召回，与 `RetrievalOutcome` 的固定单 attempt 契约冲突。
+- 计划分析模式：基准首轮传 `analysisMode: 'extract'`，本接线**不传**（等同 `full`）。实测 `extract` 会清空 `searchPhrases / semanticQueries / requiredTerms / optionalTerms / excludedTerms`，把复杂度从 `reference_required` 降成 `single_fact`，`scopeTerms` 不变但重排信号弱化——真实库实测「冷链物流园异常件验收标准是什么」时 F159 从第 1 掉回第 2。基准能靠下游 CE 精排与上下文补位把 F159 拉回，本次未接这些阶段，故保留 `full`。
+- 行为验证：真实库实测「冷链物流园异常件验收标准是什么」，接入前 F159 排在第 2 且模型答「没有直接对应条款」；接入后 F159 为第 1 条引用，`gate.status=pass`。
 
 ### B-3 章节级粗切是基准行为，不是本次回归
 
@@ -64,9 +72,16 @@
 - 这是基准导入脚本的行为；`chunk-builder` 的 1400/1800/600/0 参数只在**重新解析**时才生效。
 - 若要真正得到结构分块，必须重跑解析与入库（用户已明确「不用你来解析」）。
 
+### B-4 融合的 `rrfK` 与权重：基准同款，配置项当前不生效
+
+- 现状：`mergeKnowledgeRetrievalCandidates` 内部硬编码 `RRF_K = 60`（`knowledge-hybrid-ranker.ts:10`），不读 `plan.retrieval.rrfK`；权重走 `plan.retrieval` → `buildRetrievalHints` 的 `resolveModeWeights` 乘模式系数并 clamp 到 `[0.4, 3]`，融合用的是变换后的值。
+- 基准同款：`C:\Users\123\Desktop\Mustfollow-prompt` 的同一函数也是 `const RRF_K = 60`，`RetrievalExecutionStage` 也传 `input.hints.bm25Weight/vectorWeight`（变换后的值）。
+- 因此这不是接线引入的漂移，而是基准既有行为：`RetrievalConfig.rrfK` 与 `bm25Weight/vectorWeight` 在 RunTrace 快照里记录的是**配置原值**，实际融合用的是**模式变换后的值**。
+- **未擅自改**：改成读 `plan.retrieval.rrfK` 会让本项目行为偏离基准，且 `rrfK` 从未被真实验证过非 60 的取值。**请用户裁决**：保持基准（配置项仅作快照）还是让配置真正生效。
+
 ## 4. 未做（明确不擅自做）
 
 - 未修改 `@kore/share-type` 的 `KnowledgeSearchHit`（跨端契约，属共享文件）。
-- 未改 `retrieval.service.ts` 的编排算法，只把候选上限计算换成迁移来的 `resolveCandidateLimit`（行为等价）。
+- 未接入 pipeline 的 `RetrievalExecutionStage` 编排（多查询域二段 RRF / CE 打分 / 兄弟片段补全 / 弱证据扩张），理由见 B-2。
 - 未改 `pg/test-schema.sql`、`index_manifest`、`currentIndexVersionId` 等 DB schema。
 - 未重跑全量数据重建。

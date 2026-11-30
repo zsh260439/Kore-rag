@@ -12,6 +12,8 @@ SELECT
   d.ext AS "ext",
   c.page AS "page",
   c.section_path AS "section",
+  c.sequence AS "sequence",
+  c.primary_title AS "primaryTitle",
   c.content AS "content",
   c.document_role AS "documentRole",
   c.tags AS "tags",

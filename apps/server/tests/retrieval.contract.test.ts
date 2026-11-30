@@ -11,6 +11,8 @@ import { rerankCandidates } from '../src/modules/retrieval/reranker.js'
 import { buildBm25Sql } from '../src/modules/retrieval/bm25-search.js'
 import { buildVectorSql, cosineSimilarity } from '../src/modules/retrieval/vector-search.js'
 import { createFixedPlan, decideRoute } from '../src/modules/query/fixed-plan.js'
+import { KnowledgeQueryAnalysisService } from '../src/modules/retrieval/pipeline/query-understanding/knowledge-query-analysis.service.js'
+import type { KnowledgeQueryAnalysis } from '../src/modules/retrieval/pipeline/query-understanding/knowledge-query-plan.types.js'
 import { rewriteOnce } from '../src/modules/query/rewrite.service.js'
 import { mapCitations } from '../src/modules/runs/internal/run-payload.js'
 import { CORPUS } from './fixtures/corpus.js'
@@ -439,6 +441,205 @@ describe('重排：CE 主导与排除词下沉（保留算法，provider 接线�
 
     expect(ordered.map((item) => item.chunkId)).toEqual(['y', 'x'])
     expect(ordered).toHaveLength(2)
+  })
+})
+
+describe('gate 与证据需求', () => {
+  it('同名章节跨文档时，作用域词命中的文档排在前面', async () => {
+    const section = '3 异常件验收标准'
+    const rows: ChunkRow[] = [
+      {
+        chunkId: 'c-cold',
+        documentId: 'd-cold',
+        revisionId: 'r-cold',
+        indexVersionId: 'idx-7',
+        knowledgeBaseId: 'kb-1',
+        documentName: 'F159-冷链物流园入库货物验收标准.pdf',
+        ext: 'pdf',
+        page: null,
+        section,
+        content: `${section}\n异常件验收分资料与实体两部分，实体抽检20%，申报提前量须满足2小时，否则复盘调账。`,
+        documentRole: null,
+        tags: [],
+        bm25Score: 1.2,
+        vectorDistance: 0.2,
+        deletedAt: null
+      },
+      {
+        chunkId: 'c-fresh',
+        documentId: 'd-fresh',
+        revisionId: 'r-fresh',
+        indexVersionId: 'idx-7',
+        knowledgeBaseId: 'kb-1',
+        documentName: 'F174-华东生鲜供应链冷藏车验收标准.pdf',
+        ext: 'pdf',
+        page: null,
+        section,
+        content: `${section}\n异常件验收分资料与实体两部分，实体抽检10%，温度下限须满足12摄氏度，否则拒收登记。`,
+        documentRole: null,
+        tags: [],
+        bm25Score: 1.4,
+        vectorDistance: 0.1,
+        deletedAt: null
+      }
+    ]
+
+    const analysis: KnowledgeQueryAnalysis = {
+      intent: 'hybrid',
+      task: 'fact_lookup',
+      requestedFields: ['验收标准'],
+      intentReason: '',
+      needsExactMatch: false,
+      needsProcedure: false,
+      searchPhrases: [],
+      semanticQueries: [],
+      requiredTerms: ['冷链物流园'],
+      optionalTerms: [],
+      excludedTerms: [],
+      entities: [
+        { kind: 'term', surface: '冷链物流园', canonicalForm: '冷链物流园' },
+        { kind: 'term', surface: '异常件', canonicalForm: '异常件' },
+        { kind: 'term', surface: '验收标准', canonicalForm: '验收标准' }
+      ],
+      constraints: []
+    }
+    const service = new RetrievalService(createPort(rows), { nowMs: () => 0 }, {
+      analysis: new KnowledgeQueryAnalysisService(async () => JSON.stringify(analysis))
+    })
+
+    const outcome = await service.retrieve(
+      createFixedPlan(
+        {
+          query: '冷链物流园异常件验收标准是什么',
+          kbIds: ['kb-1'],
+          documentIds: [],
+          indexVersions: ['idx-7'],
+          web: false,
+          rewrite: false,
+          config: DEFAULT_RETRIEVAL_CONFIG,
+          requirements: [],
+          createdAt: '2026-11-23T00:00:00.000Z'
+        },
+        null
+      ),
+      signal
+    )
+
+    const firstKept = outcome.hits.find((hit) => hit.kept)
+    expect(firstKept?.doc).toContain('冷链物流园')
+    expect(outcome.recalled).toBe(outcome.kept + outcome.drops.low_score + outcome.drops.budget)
+  })
+
+  it('查询分析抛错时降级到规则信号，检索仍返回完整 outcome', async () => {
+    const service = new RetrievalService(createPort(CORPUS), { nowMs: () => 0 }, {
+      analysis: new KnowledgeQueryAnalysisService(async () => {
+        throw new Error('provider 502')
+      })
+    })
+
+    const outcome = await service.retrieve(makePlan(), signal)
+
+    expect(outcome.candidateCount).toBe(6)
+    expect(outcome.recalled).toBe(3)
+    expect(outcome.recalled).toBe(outcome.kept + outcome.drops.low_score + outcome.drops.budget)
+    expect(outcome.hits).toHaveLength(outcome.recalled)
+  })
+})
+
+describe('RAG-008 向量分量纲', () => {
+  it('对外 vec 是 0~1 相似度，pipeline 内部仍按 0~100 阈值判语义覆盖', async () => {
+    const rows: ChunkRow[] = [
+      {
+        chunkId: 'c-vec',
+        documentId: 'd-vec',
+        revisionId: 'r-vec',
+        indexVersionId: 'idx-7',
+        knowledgeBaseId: 'kb-1',
+        documentName: '冷链药品运输规范.md',
+        ext: 'md',
+        page: null,
+        section: '温度要求',
+        content: '冷链药品运输温度应保持在 2-8 摄氏度。',
+        documentRole: null,
+        tags: [],
+        bm25Score: null,
+        vectorDistance: 0.1,
+        deletedAt: null
+      }
+    ]
+    const service = new RetrievalService(createPort(rows), { nowMs: () => 0 })
+
+    const outcome = await service.retrieve(makePlan({ lowScoreThreshold: 0.5 }), signal)
+
+    const hit = outcome.hits[0]
+    expect(hit.vec).toBeCloseTo(0.9, 6)
+    expect(hit.kept).toBe(true)
+    expect(outcome.drops.low_score).toBe(0)
+  })
+})
+
+describe('RAG-009 显式 scope 只改顺序', () => {
+  it('scope 命中前置，但不减少 recalled，duplicate 仍只算跨路重复', async () => {
+    const rows: ChunkRow[] = [
+      {
+        chunkId: 'c-in',
+        documentId: 'd-in',
+        revisionId: 'r-in',
+        indexVersionId: 'idx-7',
+        knowledgeBaseId: 'kb-1',
+        documentName: 'F159-冷链物流园入库货物验收标准.pdf',
+        ext: 'pdf',
+        page: null,
+        section: '3 异常件验收标准',
+        content: '异常件验收分资料与实体两部分，实体抽检20%。',
+        documentRole: null,
+        tags: [],
+        bm25Score: 0.9,
+        vectorDistance: 0.3,
+        deletedAt: null
+      },
+      {
+        chunkId: 'c-out',
+        documentId: 'd-out',
+        revisionId: 'r-out',
+        indexVersionId: 'idx-7',
+        knowledgeBaseId: 'kb-1',
+        documentName: 'F174-华东生鲜供应链冷藏车验收标准.pdf',
+        ext: 'pdf',
+        page: null,
+        section: '2 异常件验收标准',
+        content: '异常件验收分资料与实体两部分，实体抽检10%。',
+        documentRole: null,
+        tags: [],
+        bm25Score: 1.5,
+        vectorDistance: 0.1,
+        deletedAt: null
+      }
+    ]
+    const service = new RetrievalService(createPort(rows), { nowMs: () => 0 })
+
+    const outcome = await service.retrieve(
+      createFixedPlan(
+        {
+          query: 'F159 异常件验收标准',
+          kbIds: ['kb-1'],
+          documentIds: [],
+          indexVersions: ['idx-7'],
+          web: false,
+          rewrite: false,
+          config: DEFAULT_RETRIEVAL_CONFIG,
+          requirements: [],
+          createdAt: '2026-11-23T00:00:00.000Z'
+        },
+        null
+      ),
+      signal
+    )
+
+    expect(outcome.hits[0]?.chunkId).toBe('c-in')
+    expect(outcome.candidateCount).toBe(4)
+    expect(outcome.recalled).toBe(2)
+    expect(outcome.drops.duplicate).toBe(2)
   })
 })
 

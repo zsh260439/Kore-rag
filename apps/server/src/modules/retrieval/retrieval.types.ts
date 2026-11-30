@@ -11,6 +11,10 @@ export interface ChunkRow {
   ext: string
   page: number | null
   section: string | null
+  /** 文档内分块顺序；pipeline 的兄弟片段补全与去重按它稳定推进。 */
+  sequence?: number | null
+  /** 章节主标题；pipeline 的证据打分与重排会读。 */
+  primaryTitle?: string | null
   content: string
   documentRole: string | null
   tags: string[]
