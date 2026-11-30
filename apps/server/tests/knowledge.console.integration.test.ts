@@ -118,7 +118,9 @@ describe('Console 知识库端点（真实 kore 表计数）', () => {
     const docs = await controller.listDocuments(SEED_KB)
     const docsBody = docs.body as { documents: Array<{ name: string; status: string; chunkCount: number }> }
     expect(docsBody.documents).toHaveLength(1)
-    expect(docsBody.documents[0]).toMatchObject({ name: '冷链规范.md', status: 'dirty', chunkCount: 0 })
+    // 只登记元数据、没有分块：状态必须是「处理中」（未就绪），不能自称已索引，
+    // 否则列表会出现「已索引 0 块」。依据 v4 基准：0 块文档状态就是 processing。
+    expect(docsBody.documents[0]).toMatchObject({ name: '冷链规范.md', status: 'processing', chunkCount: 0 })
 
     const renamed = await controller.updateKb(SEED_KB, {
       name: '测试种子知识库-改名',

@@ -175,19 +175,9 @@ export class KnowledgeService {
   async listDocuments(kbId: string): Promise<KnowledgeDocumentSummary[]> {
     await this.assertKbExists(kbId)
     const result = await this.deps.pool.query(
-      `SELECT d.id, d.knowledge_base_id, d.name, d.ext, d.status, d.created_at, d.updated_at,
-              (SELECT count(*)::int
-                 FROM ${this.chunkTable} c
-                WHERE c.document_id = d.id
-                  AND c.revision_id = d.active_revision_id
-                  AND c.index_version_id = COALESCE(
-                    (SELECT kb.current_index_version_id FROM ${this.kbTable} kb
-                      WHERE kb.id = d.knowledge_base_id),
-                    (SELECT iv.id FROM ${this.ivTable} iv
-                      WHERE iv.knowledge_base_id = d.knowledge_base_id
-                      ORDER BY iv.created_at DESC, iv.id DESC
-                      LIMIT 1)
-                  )) AS chunk_count
+      `SELECT d.id, d.knowledge_base_id, d.name, d.ext, d.created_at, d.updated_at,
+              ${this.docStatusSql()} AS status,
+              ${this.docChunkCountSql()} AS chunk_count
          FROM ${this.docTable} d
         WHERE d.knowledge_base_id = $1 AND d.deleted_at IS NULL
         ORDER BY d.created_at, d.id`,
@@ -241,7 +231,8 @@ export class KnowledgeService {
   ): Promise<KnowledgeDocumentChunks> {
     await this.assertKbExists(kbId)
     const docResult = await this.deps.pool.query(
-      `SELECT d.id, d.knowledge_base_id, d.name, d.ext, d.status, d.created_at, d.updated_at,
+      `SELECT d.id, d.knowledge_base_id, d.name, d.ext, d.created_at, d.updated_at,
+              ${this.docStatusSql()} AS status,
               d.source_path, d.size_bytes, r.source_hash,
               (SELECT name FROM ${this.kbTable} WHERE id = d.knowledge_base_id) AS kb_name,
               (SELECT count(*)::int
@@ -456,15 +447,16 @@ export class KnowledgeService {
     }
   }
 
-  async uploadDocument(kbId: string, name: string): Promise<KnowledgeDocumentSummary> {
+  async uploadDocument(kbId: string, name: string, sizeBytes: number): Promise<KnowledgeDocumentSummary> {
     await this.assertKbExists(kbId)
     const id = randomUUID()
     const ext = extensionOf(name)
     const result = await this.deps.pool.query(
-      `INSERT INTO ${this.docTable} (id, knowledge_base_id, name, ext, status)
-       VALUES ($1, $2, $3, $4, 'dirty')
+      // 只登记元数据：没有 revision 与 chunk，状态必须是「未就绪」，不能沿用 schema 默认值 indexed
+      `INSERT INTO ${this.docTable} (id, knowledge_base_id, name, ext, status, size_bytes)
+       VALUES ($1, $2, $3, $4, 'processing', $5)
        RETURNING id, knowledge_base_id, name, ext, status, created_at, updated_at`,
-      [id, kbId, name, ext]
+      [id, kbId, name, ext, sizeBytes]
     )
     const row = result.rows[0] as Record<string, unknown>
     return { ...mapDocSummary(row), chunkCount: 0 }
@@ -478,7 +470,7 @@ export class KnowledgeService {
       this.countRow(this.docTable, `deleted_at IS NULL AND ${liveKb}`),
       this.activeManifestChunkCount(),
       this.countRow(this.ivTable, liveKb),
-      this.statusBuckets(this.docTable, `deleted_at IS NULL AND ${liveKb}`)
+      this.statusBuckets(`d.deleted_at IS NULL AND d.${liveKb}`)
     ])
     return {
       knowledgeBaseCount: kb,
@@ -500,7 +492,7 @@ export class KnowledgeService {
       this.readyDocChunkAggregate(kbId)
     ])
     // 状态桶只统计未删除文档，否则软删除文档会把「就绪」计数虚高。
-    const buckets = await this.statusBuckets(this.docTable, 'knowledge_base_id = $1 AND deleted_at IS NULL', [kbId])
+    const buckets = await this.statusBuckets('d.knowledge_base_id = $1 AND d.deleted_at IS NULL', [kbId])
     return {
       kbId,
       documentCount: documents,
@@ -554,11 +546,43 @@ export class KnowledgeService {
               ORDER BY iv.created_at DESC, iv.id DESC
               LIMIT 1)
           )
-        WHERE d.knowledge_base_id = $1 AND d.deleted_at IS NULL AND d.status = 'indexed'`,
+        WHERE d.knowledge_base_id = $1 AND d.deleted_at IS NULL AND ${this.docStatusSql()} = 'indexed'`,
       [kbId]
     )
     const row = result.rows[0] as Record<string, unknown>
     return { docs: Number(row.docs), chunks: Number(row.chunks) }
+  }
+
+  /**
+   * 文档在当前 manifest（KB 当前版本 × active revision）下的真实片段数。
+   * 列表、统计、详情三处必须同一口径，否则会出现「已索引 0 块」这类自相矛盾的状态。
+   */
+  private docChunkCountSql(): string {
+    return `(SELECT count(*)::int
+               FROM ${this.chunkTable} c
+              WHERE c.document_id = d.id
+                AND c.revision_id = d.active_revision_id
+                AND c.index_version_id = COALESCE(
+                  (SELECT kb.current_index_version_id FROM ${this.kbTable} kb
+                    WHERE kb.id = d.knowledge_base_id),
+                  (SELECT iv.id FROM ${this.ivTable} iv
+                    WHERE iv.knowledge_base_id = d.knowledge_base_id
+                    ORDER BY iv.created_at DESC, iv.id DESC
+                    LIMIT 1)
+                ))`
+  }
+
+  /**
+   * 对外状态由真实片段数派生：只有「当前 manifest 下确有片段」才算已索引。
+   * failed 是显式失败，保留；其余 0 片段一律视为处理中（已登记但还不可检索）。
+   * 依据：v4 基准里 0 块文档就是 processing 状态，且这样统计桶之和恒等于文档总数。
+   */
+  private docStatusSql(): string {
+    return `CASE
+              WHEN d.status = 'failed' THEN 'failed'
+              WHEN ${this.docChunkCountSql()} > 0 THEN 'indexed'
+              ELSE 'processing'
+            END`
   }
 
   private async countRow(table: string, where: string, params: string[] = []): Promise<number> {
@@ -592,9 +616,13 @@ export class KnowledgeService {
     return Number((result.rows[0] as Record<string, unknown>).n)
   }
 
-  private async statusBuckets(table: string, where: string, params: string[] = []): Promise<StatusBucket> {
+  /** 文档状态分桶：状态取自 docStatusSql，保证三桶之和恒等于文档总数。 */
+  private async statusBuckets(where: string, params: string[] = []): Promise<StatusBucket> {
     const result = await this.deps.pool.query(
-      `SELECT status, count(*)::int AS n FROM ${table} WHERE ${where} GROUP BY status`,
+      `SELECT ${this.docStatusSql()} AS status, count(*)::int AS n
+         FROM ${this.docTable} d
+        WHERE ${where}
+        GROUP BY 1`,
       params
     )
     const buckets: StatusBucket = { indexed: 0, processing: 0, failed: 0 }
