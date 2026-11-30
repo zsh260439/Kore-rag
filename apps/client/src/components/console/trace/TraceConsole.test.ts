@@ -102,7 +102,7 @@ const hit = (n: number, kept: boolean) => ({
   ext: 'pdf',
   page: n,
   section: `第 ${n} 节`,
-  text: `片段正文 ${n}`,
+  text: n === 1 ? '片段正文 1，阈值 4 小时。' : '片段正文 2，第 2 节规定阈值 4 小时。',
   bm25: 0.9,
   vec: 0.8,
   rrf: 0.02,
@@ -114,6 +114,7 @@ const hit = (n: number, kept: boolean) => ({
 
 const payloadWithHits = (runId: string) => ({
   ...payload(runId),
+  retrieval: { candidateLimit: 54, attempts: [{ ms: 264 }] },
   hits: [hit(1, true), hit(2, false)],
 })
 
@@ -882,6 +883,42 @@ describe('TRACE-UI-009 命中片段与证据原文', () => {
     wrapper.unmount()
   })
 
+  it('详情头不再渲染用户名与工作区两个占位小字', async () => {
+    const wrapper = mountConsole()
+    await flushPromises()
+
+    const meta = wrapper.find('.tr-meta')
+    expect(meta.exists()).toBe(true)
+    expect(meta.text()).not.toContain('local-user')
+    expect(meta.text()).not.toContain('Kore-Rag')
+    wrapper.unmount()
+  })
+
+  it('大屏展示检索明细：检索耗时、通道命中与丢弃构成', async () => {
+    const wrapper = mountConsole()
+    await flushPromises()
+
+    const rows = [...wrapper.findAll('[data-trace-retrieval] .iv')].map((row) => row.text())
+    expect(rows.join('\n')).toContain('检索耗时')
+    expect(rows.join('\n')).toContain('264ms')
+    expect(rows.join('\n')).toContain('BM25 命中')
+    expect(rows.join('\n')).toContain('向量命中')
+    expect(rows.join('\n')).toContain('去重')
+    wrapper.unmount()
+  })
+
+  it('证据原文高亮命中的确定性字段，未命中片段不高亮', async () => {
+    const wrapper = mountConsole()
+    await flushPromises()
+    await wrapper.findAll('.hit-row')[1].trigger('click')
+    await flushPromises()
+
+    const marks = [...document.body.querySelectorAll('[data-trace-evidence-body] mark')]
+    expect(marks.length).toBeGreaterThan(0)
+    expect(marks.map((mark) => mark.textContent)).toContain('第 2 节')
+    wrapper.unmount()
+  })
+
   it('Enter / Space 也能打开证据原文', async () => {
     const wrapper = mountConsole()
     await flushPromises()
@@ -912,7 +949,7 @@ describe('TRACE-UI-009 命中片段与证据原文', () => {
     copy?.click()
     await flushPromises()
 
-    expect(writeText).toHaveBeenCalledWith('片段正文 1')
+    expect(writeText).toHaveBeenCalledWith('片段正文 1，阈值 4 小时。')
     expect(api.push).toHaveBeenCalledWith('片段已复制')
     wrapper.unmount()
   })
@@ -938,7 +975,7 @@ describe('TRACE-UI-009 命中片段与证据原文', () => {
       doc: '规格.docx',
       page: 2,
       section: '第 2 节',
-      text: '片段正文 2',
+      text: '片段正文 2，第 2 节规定阈值 4 小时。',
     })
     wrapper.unmount()
   })

@@ -31,18 +31,25 @@
             <div class="mb-3.5">
               <div class="mb-1 text-[10px] text-ink4">定位</div>
               <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-ink2">
-                <span>p.{{ hit.page ?? PLACEHOLDER }}</span>
+                <span>p.<b class="rounded-[2px] bg-soft px-[3px] font-medium text-accent"> {{ hit.page ?? PLACEHOLDER }} </b></span>
                 <span class="text-line3">·</span>
-                <span>{{ hit.section ?? PLACEHOLDER }}</span>
-                <span data-trace-evidence-chunk class="ml-auto rounded-[3px] bg-tag px-[5px] py-[1px] font-mono text-[10.5px] text-ink4">{{ hit.chunkId }}</span>
+                <b class="rounded-[2px] bg-soft px-[3px] font-medium text-accent">{{ hit.section ?? PLACEHOLDER }}</b>
+                <span data-trace-evidence-chunk class="ml-auto rounded-[3px] bg-soft px-[5px] py-[1px] font-mono text-[10.5px] text-accent2">{{ hit.chunkId }}</span>
               </div>
               <div class="mt-1 break-all font-mono text-[10.5px] text-ink4">
-                document {{ hit.documentId }} · revision {{ hit.revisionId }}
+                document <b class="bg-soft px-[2px] font-medium text-accent2">{{ hit.documentId }}</b> · revision
+                <b class="bg-soft px-[2px] font-medium text-accent2">{{ hit.revisionId }}</b>
               </div>
             </div>
 
             <div class="rounded-r2 border border-line bg-subhead px-3 py-2.5 text-[12.5px] leading-[1.75] text-ink2">
-              {{ hit.text === '' ? PLACEHOLDER : hit.text }}
+              <template v-if="hit.text === ''">{{ PLACEHOLDER }}</template>
+              <template v-else>
+                <template v-for="(segment, index) in textSegments" :key="index">
+                  <mark v-if="segment.hit" class="rounded-[2px] bg-[rgba(23,107,117,0.12)] px-[1px] text-inherit">{{ segment.text }}</mark>
+                  <template v-else>{{ segment.text }}</template>
+                </template>
+              </template>
             </div>
 
             <div v-if="hit.matchedBy.length" class="mt-3 flex flex-wrap items-center gap-1.5 text-[11px] text-ink4">
@@ -89,7 +96,7 @@ import { DialogContent, DialogPortal } from 'reka-ui'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogDescription, DialogOverlay, DialogTitle } from '@/components/ui/dialog'
-import { PLACEHOLDER, type HitRowModel } from './trace-view'
+import { PLACEHOLDER, evidenceHighlightTerms, highlightSegments, type HitRowModel } from './trace-view'
 
 const props = defineProps<{ hit: HitRowModel | null; canOpenDocument?: boolean }>()
 const emit = defineEmits<{
@@ -105,6 +112,16 @@ const scoreText = computed(() => {
 })
 
 const canOpen = computed(() => props.canOpenDocument === true && props.hit !== null && props.hit.documentId !== PLACEHOLDER)
+
+/** 高亮只认这条命中真实带出的定位字段与正文数字事实，不做同义词推断。 */
+const textSegments = computed(() => {
+  const row = props.hit
+  if (row === null) return []
+  return highlightSegments(
+    row.text,
+    evidenceHighlightTerms(row.text, [row.section, row.page === null ? null : `第 ${row.page} 页`]),
+  )
+})
 
 const openTitle = computed(() => {
   if (props.hit === null) return ''

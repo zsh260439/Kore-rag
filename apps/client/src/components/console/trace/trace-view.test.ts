@@ -7,6 +7,8 @@ import {
   filterRows,
   formatPayload,
   formatStartedAt,
+  evidenceHighlightTerms,
+  highlightSegments,
   jsonTokens,
   metricMotionOf,
   modeLabelOf,
@@ -141,8 +143,10 @@ const fakePayload = {
     kept: 6,
     cites: 3,
     citedDocumentCount: 2,
+    drops: { duplicate: 2, low_score: 1, budget: 4 },
     gate: { status: 'pass', coverage: null, scopeCoverage: null, factCoverage: null, matchedRequirementIds: [], missingRequirementIds: [], reasonCodes: [] },
   },
+  retrieval: { candidateLimit: 50, attempts: [{ ms: 120 }] },
   stages: [
     {
       name: '检索',
@@ -187,7 +191,7 @@ const fakePayload = {
   ],
   hits: [
     { n: 1, doc: '手册.pdf', page: 3, section: '温度', bm25: 0.86, vec: 0.82, rrf: 0.72, ce: 0.91, kept: true, drop: null, matchedBy: ['bm25'] },
-    { n: 2, doc: '规格.docx', page: null, section: null, bm25: 0.4, vec: 0.3, rrf: 0.2, ce: 0.1, kept: false, drop: 'low_score', matchedBy: [] },
+    { n: 2, doc: '规格.docx', page: null, section: null, bm25: 0.4, vec: 0.3, rrf: 0.2, ce: 0.1, kept: false, drop: 'low_score', matchedBy: ['vector'] },
   ],
   citations: [{ n: 1 }],
   error: null,
@@ -387,8 +391,6 @@ describe('TRACE-VIEW-008 详情头与五项指标', () => {
     expect(detail.runId).toBe('run-1')
     expect(detail.status).toBe('ok')
     expect(detail.startedLabel).not.toBe('—')
-    expect(detail.user).toBe('local-user')
-    expect(detail.ws).toBe('Kore-Rag')
     expect(detail.model).toBe('qwen-max')
     expect(detail.stopLabel).toBe('证据充分')
     expect(detail.question).toBe('温度要求是多少')
@@ -409,6 +411,67 @@ describe('TRACE-VIEW-008 详情头与五项指标', () => {
     expect(recall.sub).toBe('保留率 33%')
     expect(cite.value).toBe('3 处')
     expect(cite.sub).toBe('覆盖 2 篇文档')
+  })
+})
+
+describe('TRACE-VIEW-019 检索明细取真实字段', () => {
+  it('检索耗时、通道命中、候选上限与丢弃构成全部来自 payload', () => {
+    const detail = summarizeTraceDetail('run-1', { status: 'ok', payload: fakePayload })
+    const rows = Object.fromEntries(detail.retrievalRows.map((row) => [row.k, row.v]))
+
+    expect(rows['检索耗时']).toBe('120ms')
+    expect(rows['候选上限']).toBe('50 条')
+    expect(rows['BM25 命中']).toBe('1 条')
+    expect(rows['向量命中']).toBe('1 条')
+    expect(rows['去重']).toBe('2 条')
+    expect(rows['低分淘汰']).toBe('1 条')
+    expect(rows['预算淘汰']).toBe('4 条')
+  })
+
+  it('后端未采集的字段显示「—」，不用 0 补齐', () => {
+    const detail = summarizeTraceDetail('run-1', {
+      status: 'ok',
+      payload: { ...fakePayload, retrieval: null },
+    })
+    const rows = Object.fromEntries(detail.retrievalRows.map((row) => [row.k, row.v]))
+
+    expect(rows['检索耗时']).toBe('—')
+    expect(rows['候选上限']).toBe('—')
+  })
+})
+
+describe('TRACE-VIEW-020 证据定位高亮', () => {
+  it('只切分真实命中的确定性字段，不做同义词或模糊推断', () => {
+    const segments = highlightSegments('首次处置时限为 4 小时，复核人 regional_manager。', [
+      '4 小时',
+      'regional_manager',
+      '',
+    ])
+
+    expect(segments.map((seg) => seg.text)).toEqual([
+      '首次处置时限为 ',
+      '4 小时',
+      '，复核人 ',
+      'regional_manager',
+      '。',
+    ])
+    expect(segments.map((seg) => seg.hit)).toEqual([false, true, false, true, false])
+  })
+
+  it('没有可用关键词时整段原样返回，不插入空高亮', () => {
+    const segments = highlightSegments('普通正文', ['', '   '])
+    expect(segments).toEqual([{ text: '普通正文', hit: false }])
+  })
+
+  it('只高亮带单位的阈值与三位以上裸数字，跳过序号、日期与年份噪声', () => {
+    const terms = evidenceHighlightTerms('v1.1 2026-09-08 弃用保留期由 3 个月延长为 6 个月，6 个月后返回 410。', [])
+
+    expect(terms).toContain('3 个月')
+    expect(terms).toContain('6 个月')
+    expect(terms).toContain('410')
+    expect(terms).not.toContain('1.1')
+    expect(terms).not.toContain('2026')
+    expect(terms).not.toContain('09')
   })
 })
 

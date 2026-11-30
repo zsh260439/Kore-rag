@@ -233,6 +233,10 @@ async function main() {
       if (!main || !document.querySelector('.insp')) return null
       return {
         metricValues: [...main.querySelectorAll('.mx-i .v')].map((el) => el.textContent.trim()),
+        headMeta: main.querySelector('.tr-meta')?.textContent?.replace(/\\s+/g, ' ').trim() ?? '',
+        retrievalRows: [...main.querySelectorAll('[data-trace-retrieval] .iv')].map((el) =>
+          el.textContent.replace(/\\s+/g, ' ').trim(),
+        ),
         animating: document.querySelectorAll('.trace-enter, .tl-enter, .hit-enter').length,
         timelineRows: main.querySelectorAll('.tl-row, .tl-sub').length,
         hits: main.querySelectorAll('.hit-row').length,
@@ -396,6 +400,11 @@ async function main() {
           copyToast: document.body.innerText.includes('片段已复制'),
           hasOpen: open !== undefined,
           hasOpenData: open?.hasAttribute('data-trace-open-document') ?? false,
+          highlightTexts: [...sheet.querySelectorAll('[data-trace-evidence-body] mark')].map((el) => el.textContent),
+          highlightBackground: (() => {
+            const mark = sheet.querySelector('[data-trace-evidence-body] mark')
+            return mark ? getComputedStyle(mark).backgroundColor : null
+          })(),
           openDisabled: open ? open.disabled : null,
           openTitle: open?.title ?? '',
           chunkChipText: sheet.querySelector('[data-trace-evidence-chunk]')?.textContent?.trim() ?? '',
@@ -406,6 +415,44 @@ async function main() {
   if (evidenceFacts === undefined || evidenceFacts.error !== undefined) {
     throw new Error('证据原文探针失败：' + JSON.stringify(evidenceFacts))
   }
+
+  // 「在文档中打开」端到端：点击后必须切到知识库，并按真实 chunkId 落到该文档的同一分块。
+  // 若当前库没有该文档，应用必须给出诚实提示并停在原页，不能静默无反应。
+  const openFacts = await client.evaluate(`(() => {
+    const button = document.querySelector('[data-trace-open-document]')
+    if (!button) return { error: '未找到文档入口按钮' }
+    button.click()
+    const deadline = Date.now() + 15000
+    return new Promise((resolve) => {
+      const tick = () => {
+        const chunk = document.getElementById(${JSON.stringify(`chunk-${targetHit.chunkId}`)})
+        const dialog = document.querySelector('.cdialog')
+        if (chunk) {
+          return resolve({
+            landed: true,
+            chunkText: chunk.textContent.replace(/\\s+/g, ' ').trim().slice(0, 80),
+            dialogTitle: dialog?.querySelector('b')?.textContent?.trim() ?? '',
+          })
+        }
+        const text = document.body.innerText
+        if (text.includes('无法定位该文档所属的知识库')) {
+          return resolve({ landed: false, honestNotice: '无法定位该文档所属的知识库' })
+        }
+        if (Date.now() > deadline) {
+          return resolve({
+            landed: false,
+            bodyText: text.replace(/\\s+/g, ' ').trim().slice(0, 200),
+          })
+        }
+        setTimeout(tick, 120)
+      }
+      tick()
+    })
+  })()`)
+  if (openFacts === undefined || openFacts.error !== undefined) {
+    throw new Error('文档跳转探针失败：' + JSON.stringify(openFacts))
+  }
+
   await client.evaluate(`document.querySelector('[aria-label="关闭"]')?.click()`)
   await sleep(300)
   await client.evaluate(`(() => {
@@ -555,8 +602,25 @@ async function main() {
   }
   caseQuestion = heading
 
+  // 只有存在真实 runId 的 Case 才渲染入口；当前评测数据全为未判定（runId=null），入口本就不应出现。
   const openedTrace = await client.evaluate(clickButton('在链路追踪中查看'))
-  if (!openedTrace) throw new Error('Case 页缺少「在链路追踪中查看」')
+  if (!openedTrace) {
+    const hasRunCase = await fetch(`${API_BASE}/api/eval/cases`)
+      .then((response) => response.json())
+      .then(async (body) => {
+        for (const row of (body.cases ?? []).slice(0, 12)) {
+          const detail = await fetch(`${API_BASE}/api/eval/cases/${encodeURIComponent(row.id)}`).then((r) => r.json())
+          if (detail.runId) return true
+        }
+        return false
+      })
+    if (hasRunCase) throw new Error('Case 存在真实 runId，但页面未渲染「在链路追踪中查看」')
+    if (process.env.ALLOW_EVAL_CASE_UNAVAILABLE !== '1') {
+      throw new Error('评测数据没有带 runId 的 Case，来源条段未覆盖；确认与 trace 无关后可设置 ALLOW_EVAL_CASE_UNAVAILABLE=1 跳过')
+    }
+    evalProbe = 'skipped-no-case-with-run'
+    break evalBlock
+  }
 
   // 列表加载完成后才可能定位到 run 或给出「没有找到」空态，不能刚看到来源条就取样。
   evalCtxFacts = await waitFor(async () =>
@@ -627,6 +691,7 @@ async function main() {
     settledMetrics,
     motionFacts,
     evidenceFacts,
+    openFacts,
     tipFacts,
     keyboardFacts,
     failureFacts,
@@ -660,6 +725,22 @@ async function main() {
   check(unknownSearch.matched === 0, '未知限定筛选总数不为 0')
   check(detailFacts.timelineRows > 0, '时间线无阶段行')
   check(detailFacts.hasShare === true, '耗时构成条缺失')
+  check(
+    !detailFacts.headMeta.includes('local-user') && !detailFacts.headMeta.includes('Kore-Rag'),
+    `详情头仍有占位用户名 / 工作区小字：${detailFacts.headMeta}`,
+  )
+  check(
+    detailFacts.retrievalRows.some((row) => row.includes('检索耗时')) &&
+      detailFacts.retrievalRows.some((row) => row.includes('BM25 命中')) &&
+      detailFacts.retrievalRows.some((row) => row.includes('向量命中')) &&
+      detailFacts.retrievalRows.some((row) => row.includes('去重')) &&
+      detailFacts.retrievalRows.some((row) => row.includes('预算淘汰')),
+    `大屏未展示真实检索明细：${JSON.stringify(detailFacts.retrievalRows)}`,
+  )
+  check(
+    detailFacts.retrievalRows.some((row) => /检索耗时\d+ms/.test(row)),
+    `检索耗时未取到真实毫秒值：${JSON.stringify(detailFacts.retrievalRows)}`,
+  )
   check(detailFacts.animating > 0, '进入动效类未挂到任何节点')
   check(detailFacts.animName !== 'none' && detailFacts.duration !== '0s', '进入动效未生效')
   check(
@@ -697,6 +778,15 @@ async function main() {
     '证据原文缺少真实 document / revision 标识',
   )
   check(evidenceFacts.chunkChipText === expected.chunkId, `证据原文 chunkId 与真实数据不符：${evidenceFacts.chunkChipText}`)
+  check(evidenceFacts.highlightTexts.length > 0, '证据正文没有高亮任何确定性字段')
+  check(
+    evidenceFacts.highlightBackground === 'rgba(23, 107, 117, 0.12)',
+    `证据高亮底色与基准 --hl 不符：${evidenceFacts.highlightBackground}`,
+  )
+  check(
+    openFacts.landed === true || openFacts.honestNotice !== undefined,
+    `「在文档中打开」既未落到真实分块，也没有诚实提示：${JSON.stringify(openFacts).slice(0, 300)}`,
+  )
   check(
     expected.normalizedText !== '' && evidenceFacts.sheetText.includes(expected.normalizedText),
     '证据原文正文与真实命中片段不一致',
@@ -708,8 +798,8 @@ async function main() {
     '复制片段写入的正文与当前证据不一致，或缺少提示',
   )
   check(evidenceFacts.hasOpen === true && evidenceFacts.hasOpenData === true, '「在文档中打开」缺少 trace 集成标记')
-  check(evidenceFacts.openDisabled === true, '父级未接入文档入口时按钮不应可点')
-  check(evidenceFacts.openTitle.includes('集成层接入'), `文档入口禁用原因缺失：${evidenceFacts.openTitle}`)
+  check(evidenceFacts.openDisabled === false, '集成层已接入，文档入口仍被禁用')
+  check(evidenceFacts.openTitle.includes('定位'), `文档入口提示未说明定位行为：${evidenceFacts.openTitle}`)
   check(tipFacts !== null && tipFacts.visible === '1', 'span 浮层未显示')
   check(keyboardFacts.afterDown !== null && keyboardFacts.afterDown !== keyboardFacts.afterSecondDown, '时间线键盘导航未移动')
   check(keyboardFacts.focusedRun !== null, '列表键盘导航未聚焦到 run')

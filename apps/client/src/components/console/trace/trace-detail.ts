@@ -57,8 +57,6 @@ function emptyDetail(runId: string, status: string | null): TraceDetailModel {
     runId,
     status,
     startedLabel: PLACEHOLDER,
-    user: PLACEHOLDER,
-    ws: PLACEHOLDER,
     model: PLACEHOLDER,
     stopLabel: null,
     question: '',
@@ -69,6 +67,7 @@ function emptyDetail(runId: string, status: string | null): TraceDetailModel {
     stageCount: 0,
     subCount: 0,
     funnel: [],
+    retrievalRows: [],
     hits: [],
     hitsEmpty: true,
     hitsEmptyReason: '没有命中片段',
@@ -279,6 +278,27 @@ export function summarizeTraceDetail(runId: string, detail: TraceDetailInput): T
     },
   ]
 
+  /* 检索明细：只列后端真实采集的字段。BM25 / 向量各自耗时后端未拆分，这里不出现，避免用 0 冒充。 */
+  const retrieval = asRecord(payload.retrieval)
+  const retrievalAttempt = asRecord(asArray(retrieval?.attempts)[0])
+  const retrievalMs = asNumber(retrievalAttempt?.ms)
+  const candidateLimit = asNumber(retrieval?.candidateLimit)
+  const drops = asRecord(trace.drops)
+  const duplicate = asNumber(drops?.duplicate)
+  const lowScore = asNumber(drops?.low_score)
+  const budget = asNumber(drops?.budget)
+  const bm25Hits = hitsRaw.filter((raw) => asArray(asRecord(raw)?.matchedBy).includes('bm25')).length
+  const vectorHits = hitsRaw.filter((raw) => asArray(asRecord(raw)?.matchedBy).includes('vector')).length
+  const retrievalRows = [
+    { k: '检索耗时', v: msText(retrievalMs) },
+    { k: '候选上限', v: candidateLimit === null ? PLACEHOLDER : `${candidateLimit} 条` },
+    { k: 'BM25 命中', v: `${bm25Hits} 条` },
+    { k: '向量命中', v: `${vectorHits} 条` },
+    { k: '去重', v: duplicate === null ? PLACEHOLDER : `${duplicate} 条` },
+    { k: '低分淘汰', v: lowScore === null ? PLACEHOLDER : `${lowScore} 条` },
+    { k: '预算淘汰', v: budget === null ? PLACEHOLDER : `${budget} 条` },
+  ]
+
   /* 命中表：四列分数 BM25 / 向量 / RRF / CE。各列量纲不同（BM25 原始分可 >1、RRF 约 0.01），
      条宽按本列最大值归一，避免整列被压成细线或溢出。 */
   const scoreLabels = ['BM25', '向量', 'RRF', 'CE'] as const
@@ -335,8 +355,6 @@ export function summarizeTraceDetail(runId: string, detail: TraceDetailInput): T
     runId,
     status,
     startedLabel: formatStartedAt(asString(trace.started)),
-    user: asString(trace.user) ?? PLACEHOLDER,
-    ws: asString(trace.ws) ?? PLACEHOLDER,
     model: asString(trace.model) ?? PLACEHOLDER,
     stopLabel: trace.stopEnum !== undefined ? STOP_LABELS[String(trace.stopEnum)] ?? null : null,
     question: asString(trace.q) ?? '',
@@ -347,6 +365,7 @@ export function summarizeTraceDetail(runId: string, detail: TraceDetailInput): T
     stageCount: stagesRaw.length,
     subCount,
     funnel,
+    retrievalRows,
     hits,
     hitsEmpty: hits.length === 0,
     hitsEmptyReason,

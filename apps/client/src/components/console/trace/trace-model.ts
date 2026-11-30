@@ -167,3 +167,48 @@ export function nf(value: number | null): string {
 export function msText(ms: number | null): string {
   return ms === null ? PLACEHOLDER : `${ms}ms`
 }
+
+export interface HighlightSegment {
+  text: string
+  hit: boolean
+}
+
+/**
+ * 证据高亮：只按调用方传入的确定性字段做字面量切分，不做同义词、分词或模糊推断。
+ * 空白关键词丢弃，避免把整段正文切成空片段。
+ */
+export function highlightSegments(text: string, keywords: string[]): HighlightSegment[] {
+  const terms = keywords.map((item) => item.trim()).filter((item) => item !== '')
+  if (text === '' || terms.length === 0) return [{ text, hit: false }]
+
+  const pattern = terms
+    .sort((left, right) => right.length - left.length)
+    .map((item) => item.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    .join('|')
+  const segments: HighlightSegment[] = []
+  let cursor = 0
+  for (const match of text.matchAll(new RegExp(pattern, 'g'))) {
+    const index = match.index ?? 0
+    if (index > cursor) segments.push({ text: text.slice(cursor, index), hit: false })
+    segments.push({ text: match[0], hit: true })
+    cursor = index + match[0].length
+  }
+  if (cursor < text.length) segments.push({ text: text.slice(cursor), hit: false })
+  return segments
+}
+
+/**
+ * 证据高亮词：只取本条命中真实带出的定位字段与正文里可正则判定的数字事实（阈值 / 时限 / 比例），
+ * 与基准页高亮 650、500、4 小时、50% 的做法一致；不做同义词扩展。
+ */
+export function evidenceHighlightTerms(text: string, fields: Array<string | null>): string[] {
+  const unit = '(?:小时|分钟|天|个月|年|%|毫米|厘米|兆帕|伏|摄氏度|℃|次|条|篇|处)'
+  // 日期先摘掉，避免 2026-09-08 被拆成 2026 / 09 / 08 三个噪声高亮。
+  const withoutDates = text.replace(/\d{4}[-/年]\d{1,2}[-/月]\d{1,2}日?/g, ' ')
+  const withUnit = withoutDates.match(new RegExp(`\\d+(?:\\.\\d+)?\\s*${unit}`, 'g')) ?? []
+  // 裸数字只收三位以上：410 / 500 这类阈值有意义，序号 1、2 和版本号不标。
+  const bare = (withoutDates.match(/\d+(?:\.\d+)?/g) ?? []).filter(
+    (item) => !item.includes('.') && item.length >= 3,
+  )
+  return [...fields.filter((item): item is string => item !== null), ...withUnit, ...bare]
+}

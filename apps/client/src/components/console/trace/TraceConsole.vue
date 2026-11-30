@@ -181,10 +181,6 @@
                   <div class="tr-meta mt-[7px] flex flex-wrap items-center gap-[7px] text-[11.5px] tabular-nums text-ink4">
                     <span class="whitespace-nowrap">{{ detail.startedLabel }}</span>
                     <span class="sep2 text-line3">·</span>
-                    <b class="font-medium text-ink3">{{ detail.user }}</b>
-                    <span class="sep2 text-line3">·</span>
-                    <span>{{ detail.ws }}</span>
-                    <span class="sep2 text-line3">·</span>
                     <span>{{ detail.model }}</span>
                     <template v-if="detail.stopLabel">
                       <span class="sep2 text-line3">·</span>
@@ -350,6 +346,20 @@
                     class="funnel-grow absolute bottom-0 left-0 h-[2px] bg-accent"
                     :style="{ width: `${cell.ratio * 100}%`, animationDelay: `${index * 40}ms` }"
                   />
+                </div>
+              </div>
+              <div
+                v-if="detail.retrievalRows.length"
+                data-trace-retrieval
+                class="mb-5 grid grid-cols-2 gap-x-6 gap-y-[2px] rounded-r4 border border-line bg-panel px-4 py-3 sm:grid-cols-3 lg:grid-cols-4"
+              >
+                <div
+                  v-for="row in detail.retrievalRows"
+                  :key="row.k"
+                  class="iv flex items-baseline justify-between gap-2 border-b border-line/60 py-[3px] text-[12px] leading-[1.6] last:border-b-0"
+                >
+                  <span class="k text-[11px] text-ink4">{{ row.k }}</span>
+                  <span class="v tabular-nums text-ink2">{{ row.v }}</span>
                 </div>
               </div>
               <div class="hits overflow-hidden rounded-r2 border border-line bg-panel">
