@@ -906,6 +906,11 @@ watch(activeView, (view) => {
   background: var(--color-panel);
 }
 
+/* 字段数为奇数时最后一项占满整行，避免右侧留一块空白单元格 */
+.cd-facts > div:last-child:nth-child(odd) {
+  grid-column: span 2;
+}
+
 .cd-facts dt {
   margin-bottom: 3px;
   color: var(--color-ink4);
