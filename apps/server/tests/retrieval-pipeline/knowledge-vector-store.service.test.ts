@@ -36,6 +36,7 @@ test('vector search keeps cosine score SQL and parameter order (vector, kb, limi
   assert.equal(calls.length, 1)
   assert.match(calls[0].sql, /WHERE chunk\.embedding IS NOT NULL/)
   assert.match(calls[0].sql, /AND document\.status = 'indexed'/)
+  assert.match(calls[0].sql, /AND document\.deleted_at IS NULL/)
   assert.match(calls[0].sql, /AND chunk\.revision_id = document\.active_revision_id/)
   assert.match(calls[0].sql, /INNER JOIN knowledge_documents AS document ON document\.id = chunk\.document_id/)
   assert.match(calls[0].sql, /1 - \(chunk\.embedding <=> \$1::vector\) AS score/)

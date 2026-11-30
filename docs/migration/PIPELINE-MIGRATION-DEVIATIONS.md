@@ -26,10 +26,11 @@
 | D-9 | `query-understanding/knowledge-query.rules.ts` | 裁剪 Web/mixed、Agentic 相关分支 | D-25 未批准、Agentic 冻结 | **部分**：冻结范围内不产生分支 |
 | D-10 | `internal/llm-json.ts` | 删除 `isPlainObject` / `normalizeChatContent` / `normalizeLlmBaseUrl` | 只服务 ChatOpenAI 响应归一；改注入后无消费方 | 无 |
 | D-11 | `candidate-retrieval/knowledge-bm25.service.ts`、`knowledge-vector-store.service.ts`、`knowledge-retrieval.reference-recall.stage.ts`、`knowledge-retrieval.context.stage.ts` | SQL 标识符改成本项目 schema：表 `knowledge_chunks` / `knowledge_documents`（复数），列 `document_id` / `revision_id` / `active_revision_id` / `document_name` / `section_path` / `primary_title` / `knowledge_base_id`（蛇形）；`ORDER BY chunk."updatedAt"` → `chunk.created_at`（本表无 `updated_at`）；向量 SQL 的 `chunk.metadata` 改为 `jsonb_build_object(...)` 现拼同名字段 | 基准走 TypeORM 实体，驼峰表/列是实体映射产物；本项目 schema 是复数 + 蛇形，原样 SQL 实测报 `column chunk.documentId does not exist` | **必须**：不改则 SQL 完全跑不通。别名（`"chunkId"` / `"bm25Score"` 等）、过滤条件、排序语义均保持不变 |
+| D-11b | 同上四处 SQL | 追加 `document.deleted_at IS NULL` | 本项目有软删（Console 回收站），生产 `bm25-search.ts` / `vector-search.ts` 均有该过滤；基准无此概念 | **必须**：缺则回收站里的文档仍会被召回。属本项目 schema 语义，不是基准行为 |
 | D-12 | `query-understanding/knowledge-query-analysis.service.ts` | 恢复基准的 `try/catch → warn + return null` 降级 | 移植时漏掉，导致分析器抛错会让整轮规划失败 | 恢复基准行为 |
 | D-13 | `knowledge/ingestion/knowledge-ingestion-config.ts` | 恢复 `OCR_ENABLED` 开关（缺省开启，显式 false/0/no/off 关闭） | 移植时漏读该变量，运维关闭 OCR 后仍会发请求 | 恢复基准行为 |
 | D-14 | `knowledge/ingestion/knowledge-pdf-parser.service.ts`、`knowledge-ingestion-config.ts`、`knowledge-pdf-parser.types.ts` | 恢复本地 MinerU 通道（`MINERU_BASE_URL` → `/file_parse` 表单直传），`hasMineruProvider` 改为「本地地址或云端密钥任一存在」 | 移植时只保留云端 API | 恢复基准行为；云端路径不变 |
-| D-15 | `scripts/rebuild-kb-chunks.ts` | 重建事务内同步 `index_version_items`（upsert revision_id） | Console 文档详情按 manifest 取 revision；不同步会让重建片段在 Console 里查不到 | 修集成缺口 |
+| D-15 | `scripts/rebuild-kb-chunks.ts` | 重建事务内同步 `index_version_items`（`ON CONFLICT (index_version_id, document_id) DO UPDATE SET revision_id`） | Console 文档详情按 manifest 取 revision；不同步会让重建片段在 Console 里查不到 | 修集成缺口。**口径冲突需知悉**：`a-index-builder.ts` 用 `ON CONFLICT DO NOTHING` 保持 manifest 不可变；重建脚本则改写同一 indexVersion 的 manifest。二者目标不同（重建=让新片段可见，构建=不可变追加）。若要严格不可变，应改为「重建即新建 indexVersion」，属待裁决项 |
 | D-16 | `retrieval/retrieval.service.ts` | 调用 `resolveCandidateLimit` 时改传计划自身的 `bm25Weight` / `vectorWeight`，不再写死 1 | 原写法为复用函数而伪造入参；该函数只读倍数与上下限，数值等价 | 无（仅去掉假数据） |
 
 ### 其他已登记但无行为影响的项

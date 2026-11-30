@@ -256,6 +256,7 @@ export class RetrievalContextStage {
         INNER JOIN knowledge_documents AS document ON document.id = chunk.document_id
         WHERE chunk.document_id = $1::uuid
           AND document.status = 'indexed'
+          AND document.deleted_at IS NULL
           AND chunk.revision_id = document.active_revision_id
         ORDER BY chunk.sequence ASC
       `,

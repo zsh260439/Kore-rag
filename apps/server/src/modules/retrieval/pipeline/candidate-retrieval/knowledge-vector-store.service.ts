@@ -56,6 +56,7 @@ export class KnowledgeVectorStoreService {
         INNER JOIN knowledge_documents AS document ON document.id = chunk.document_id
         WHERE chunk.embedding IS NOT NULL
           AND document.status = 'indexed'
+          AND document.deleted_at IS NULL
           AND chunk.revision_id = document.active_revision_id
           AND ($2::uuid IS NULL OR chunk.knowledge_base_id = $2::uuid)
         ORDER BY chunk.embedding <=> $1::vector

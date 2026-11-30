@@ -112,6 +112,7 @@ export class RetrievalReferenceRecallStage {
         FROM knowledge_chunks AS chunk
         INNER JOIN knowledge_documents AS document ON document.id = chunk.document_id
         WHERE document.status = 'indexed'
+          AND document.deleted_at IS NULL
           AND chunk.revision_id = document.active_revision_id
           AND ($1::uuid IS NULL OR chunk.knowledge_base_id = $1::uuid)
           AND (
@@ -165,6 +166,7 @@ export class RetrievalReferenceRecallStage {
         FROM knowledge_chunks AS chunk
         INNER JOIN knowledge_documents AS document ON document.id = chunk.document_id
         WHERE document.status = 'indexed'
+          AND document.deleted_at IS NULL
           AND chunk.revision_id = document.active_revision_id
           AND ($1::uuid IS NULL OR chunk.knowledge_base_id = $1::uuid)
           AND (

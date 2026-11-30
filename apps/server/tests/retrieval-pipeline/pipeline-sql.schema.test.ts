@@ -212,6 +212,50 @@ describe('迁移检索 SQL 必须能在 kore 蛇形 schema 上执行', () => {
     assert.equal(candidates[0].chunkId, CHUNK_ID)
   })
 
+  it('软删文档不再被 BM25 / 向量 / 参考召回 / 兄弟片段召回', async () => {
+    if (schema === null) return
+    await pool.query(
+      `UPDATE ${schema}.knowledge_documents SET deleted_at = now() WHERE id = $1`,
+      [DOC_ID]
+    )
+
+    try {
+      const bm25Hits = await new KnowledgeBm25Service(asDataSource(pool)).search('冷链 温控', KB_ID, 10)
+      const embedding = {
+        embedQuery: async () => Array.from({ length: 1024 }, (_, index) => (index === 0 ? 1 : 0)),
+        getAccumulatedEmbedMs: () => 0,
+        getQueryEmbedStats: () => ({ embeds: 0, cacheHits: 0 })
+      }
+      const vectorHits = await new KnowledgeVectorStoreService(embedding as never, asDataSource(pool))
+        .similaritySearchWithScore('冷链 温控', 5, KB_ID)
+      const referenceHits = await new RetrievalReferenceRecallStage(asDataSource(pool)).recall({
+        knowledgeBaseId: KB_ID,
+        plan: referencePlan(),
+        limit: 10
+      })
+      const siblingHits = await new RetrievalContextStage(asDataSource(pool)).assembleEvidenceContext(
+        [{
+          chunkId: CHUNK_ID,
+          documentId: DOC_ID,
+          documentName: 'S04-生鲜冷链配送温控标准.pdf',
+          content: '生鲜冷链配送温控作业标准',
+          score: 1
+        }],
+        referencePlan()
+      )
+
+      assert.deepEqual(bm25Hits, [])
+      assert.deepEqual(vectorHits, [])
+      assert.deepEqual(referenceHits, [])
+      assert.deepEqual(siblingHits.map((item) => item.chunkId), [CHUNK_ID])
+    } finally {
+      await pool.query(
+        `UPDATE ${schema}.knowledge_documents SET deleted_at = NULL WHERE id = $1`,
+        [DOC_ID]
+      )
+    }
+  })
+
   it('兄弟片段 SQL 能在隔离 schema 上按文档取片段', async () => {
     if (schema === null) return
     const stage = new RetrievalContextStage(asDataSource(pool))

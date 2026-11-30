@@ -36,6 +36,7 @@ test('BM25 search keeps pdb.parse SQL and parameter order (query, kb, limit)', a
   const sql = calls[0].sql
   assert.match(sql, /WHERE chunk\.id @@@ pdb\.parse\(\$1, lenient => true\)/)
   assert.match(sql, /AND document\.status = 'indexed'/)
+  assert.match(sql, /AND document\.deleted_at IS NULL/)
   assert.match(sql, /AND chunk\.revision_id = document\.active_revision_id/)
   assert.match(sql, /AND \(\$2::uuid IS NULL OR chunk\.knowledge_base_id = \$2::uuid\)/)
   assert.match(sql, /INNER JOIN knowledge_documents AS document ON document\.id = chunk\.document_id/)
