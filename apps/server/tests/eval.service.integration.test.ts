@@ -235,24 +235,107 @@ describe('EVAL-SERVICE-001 评测台读模型', () => {
     const summary = await service.costSummary()
     expect(summary.days.length).toBeGreaterThan(0)
     expect(summary.days.reduce((sum, row) => sum + row.costCny, 0)).toBeCloseTo(summary.monthCostCny, 4)
-    expect(summary.runCount).toBe(6)
-    expect(summary.costPerQuestionCny).toBeCloseTo(1.79 / 30, 4)
-    expect(summary.runs).toHaveLength(6)
-    expect(summary.monthOverMonthCny).toBeNull()
-    expect(summary.forecastCny).toBeNull()
-    const breakdownSource = await pool.query(
-      `SELECT operation, sum(cost_micros)::numeric / 1_000_000 AS cost
-         FROM ${EVAL_TEST_SCHEMA}.eval_usage_records
-        WHERE occurred_at >= date_trunc('month', now())
-        GROUP BY operation`
+    // 种子横跨两个自然日，落在哪个月取决于跑测试的日期，因此不能写死次数；
+    // 期望值也不能照抄实现表达式（同源 SQL 会一起错），改用语义等价的手算：
+    // 先把时间换成本地日期，再判断是否落在同一个本地月份里。
+    const seedRows = await pool.query(
+      `SELECT id, (started_at AT TIME ZONE 'Asia/Shanghai')::date::text AS local_day
+         FROM ${EVAL_TEST_SCHEMA}.eval_tasks`
     )
-    for (const row of breakdownSource.rows as Array<{ operation: string; cost: string }>) {
-      const actual = summary.breakdown.find((item) => item.operation === row.operation)
-      expect(actual?.costCny).toBeCloseTo(Number(row.cost), 6)
+    const todayLocal = await pool.query(
+      `SELECT (now() AT TIME ZONE 'Asia/Shanghai')::date::text AS d`
+    )
+    const currentMonth = String((todayLocal.rows[0] as { d: string }).d).slice(0, 7)
+    const allRuns = seedRows.rows as Array<{ id: string; local_day: string }>
+    const inMonth = allRuns.filter((row) => row.local_day.startsWith(currentMonth))
+    expect(summary.runCount).toBe(inMonth.length)
+    // runs 是「最近 N 次」全量归集，不按月份过滤；只有 runCount 是本月口径。
+    expect(summary.runs.map((row) => row.taskId).sort()).toEqual(allRuns.map((row) => row.id).sort())
+    const monthCost = Number(
+      (
+        await pool.query(
+          `SELECT coalesce(sum(cost_micros), 0)::numeric / 1_000_000 AS cost
+             FROM ${EVAL_TEST_SCHEMA}.eval_usage_records
+            WHERE (occurred_at AT TIME ZONE 'Asia/Shanghai')::date::text LIKE $1`,
+          [`${currentMonth}%`]
+        )
+      ).rows[0].cost
+    )
+    expect(summary.monthCostCny).toBeCloseTo(monthCost, 4)
+    if (inMonth.length === 0) {
+      expect(summary.costPerQuestionCny).toBeNull()
+    } else {
+      const caseCount = Number(
+        (
+          await pool.query(
+            `SELECT count(*)::int AS n FROM ${EVAL_TEST_SCHEMA}.eval_case_runs r
+               JOIN ${EVAL_TEST_SCHEMA}.eval_tasks t ON t.id = r.task_id
+              WHERE t.id = ANY($1)`,
+            [inMonth.map((row) => row.id)]
+          )
+        ).rows[0].n
+      )
+      expect(summary.costPerQuestionCny).toBeCloseTo(caseCount === 0 ? 0 : monthCost / caseCount, 4)
     }
+    expect(summary.forecastCny).toBeNull()
     expect(summary.breakdown.reduce((sum, row) => sum + row.share, 0)).toBeCloseTo(1, 6)
+    for (const row of summary.days) {
+      expect(row.date.startsWith(currentMonth)).toBe(true)
+    }
     for (const row of summary.runs) {
       expect(row.generationCny + row.judgeCny + row.retrievalCny).toBeCloseTo(row.totalCny, 4)
+    }
+  })
+
+  it('月度边界按业务时区：本地月初首小时与月末最后一小时都算本月', async () => {
+    // 直接用本地日期构造边界，不复刻实现里的 date_trunc/interval 表达式。
+    const bounds = await pool.query(
+      `SELECT
+         (date_trunc('month', now() AT TIME ZONE 'Asia/Shanghai'))::date::text AS first_day,
+         (date_trunc('month', now() AT TIME ZONE 'Asia/Shanghai') + interval '1 month' - interval '1 day')::date::text AS last_day`
+    )
+    const { first_day: firstDay, last_day: lastDay } = bounds.rows[0] as {
+      first_day: string
+      last_day: string
+    }
+    // 本地月初 00:30 与本地月末 23:30，用上海偏移显式写进 timestamptz 字面量。
+    const firstHour = `${firstDay}T00:30:00+08:00`
+    const lastHour = `${lastDay}T23:30:00+08:00`
+    const ids = ['E-TZ-FIRST', 'E-TZ-LAST']
+    try {
+      for (const [index, id] of ids.entries()) {
+        const at = index === 0 ? firstHour : lastHour
+        await pool.query(
+          `INSERT INTO ${EVAL_TEST_SCHEMA}.eval_tasks
+             (id, status, progress, config_label, index_label, dataset_label, cost_cny, started_at, stage)
+           VALUES ($1, 'ok', 100, 'v3', 'v7', 'v4', 0, $2, '')`,
+          [id, at]
+        )
+        await pool.query(
+          `INSERT INTO ${EVAL_TEST_SCHEMA}.eval_usage_records
+             (run_id, task_id, operation, provider, model, cost_micros, occurred_at)
+           VALUES ($1, $1, 'generation', 'test', 'test-model', 1000000, $2)`,
+          [id, at]
+        )
+      }
+      const summary = await service.costSummary()
+      // 只数「同样落在本月」的其它 run：种子里有上个月的记录，不能直接总数相加。
+      const others = await pool.query(
+        `SELECT count(*)::int AS n FROM ${EVAL_TEST_SCHEMA}.eval_tasks
+          WHERE id <> ALL($1)
+            AND (started_at AT TIME ZONE 'Asia/Shanghai')::date::text LIKE $2`,
+        [ids, `${firstDay.slice(0, 7)}%`]
+      )
+      expect(summary.runCount).toBe(Number((others.rows[0] as { n: number }).n) + ids.length)
+      expect(summary.runs.filter((row) => ids.includes(row.taskId))).toHaveLength(ids.length)
+      // 两条各 1 元，必须都计入本月成本与日柱；漏掉月末那一条时 cost 只有 1。
+      for (const day of [firstDay, lastDay]) {
+        expect(summary.days.some((row) => row.date === day)).toBe(true)
+      }
+      expect(summary.monthCostCny).toBeGreaterThanOrEqual(2)
+    } finally {
+      await pool.query(`DELETE FROM ${EVAL_TEST_SCHEMA}.eval_usage_records WHERE task_id = ANY($1)`, [ids])
+      await pool.query(`DELETE FROM ${EVAL_TEST_SCHEMA}.eval_tasks WHERE id = ANY($1)`, [ids])
     }
   })
 

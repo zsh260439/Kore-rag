@@ -14,6 +14,28 @@ const COST_LABELS: Record<string, string> = {
 
 const OPERATIONS = ['generation', 'judge', 'embedding', 'rerank'] as const
 
+/**
+ * 业务时区固定 UTC+8。DB 存 UTC，月度与「日」必须按本地自然月/自然日切分，
+ * 否则每月 1 日 0–8 点会把上个月算进「本月」。见 06 §2。
+ */
+const BIZ_TZ = 'Asia/Shanghai'
+/**
+ * 本地月初的墙上时钟（无时区）。加减月份必须在墙上时钟里做：对已转成 timestamptz 的值
+ * 做 `+ interval '1 month'` 会按会话时区（UTC）加月，11-30 16:00 加一月被钳到 12-30 16:00，
+ * 每月末最后一天会漏算。比较时才转回 timestamptz。
+ */
+const MONTH_LOCAL = `date_trunc('month', now() AT TIME ZONE '${BIZ_TZ}')`
+/** 把本地墙上时钟转回可比较的 timestamptz。 */
+const atBiz = (localWallClock: string): string => `(${localWallClock} AT TIME ZONE '${BIZ_TZ}')`
+/** 本月区间：左闭右开，直接与 timestamptz 列比较。 */
+const MONTH_START = atBiz(MONTH_LOCAL)
+const MONTH_END = atBiz(`(${MONTH_LOCAL} + interval '1 month')`)
+const PREV_MONTH_START = atBiz(`(${MONTH_LOCAL} - interval '1 month')`)
+/** 本地自然日，用于日柱分组与「是否完整日」判断。 */
+const LOCAL_DAY = (column: string): string => `(${column} AT TIME ZONE '${BIZ_TZ}')::date`
+/** 本地今天，用于判断日柱是否为完整日。 */
+const TODAY_LOCAL = LOCAL_DAY('now()')
+
 /** 用量与账单：月度汇总、按 run 归集、单价与日柱。 */
 export class EvalCosts extends EvalRepo {
   constructor(
@@ -32,18 +54,18 @@ export class EvalCosts extends EvalRepo {
       this.pool.query(
         `SELECT
            (SELECT count(*)::int FROM ${this.table('eval_tasks')}
-             WHERE started_at >= date_trunc('month', now())
-               AND started_at < date_trunc('month', now()) + interval '1 month') AS run_count,
+             WHERE started_at >= ${MONTH_START}
+               AND started_at < ${MONTH_END}) AS run_count,
            (SELECT coalesce(sum(cost_micros), 0)::bigint FROM ${this.table('eval_usage_records')}
-             WHERE occurred_at >= date_trunc('month', now())
-               AND occurred_at < date_trunc('month', now()) + interval '1 month') AS micros,
+             WHERE occurred_at >= ${MONTH_START}
+               AND occurred_at < ${MONTH_END}) AS micros,
            (SELECT coalesce(sum(cost_micros), 0)::bigint FROM ${this.table('eval_usage_records')}
-             WHERE occurred_at >= date_trunc('month', now()) - interval '1 month'
-               AND occurred_at < date_trunc('month', now())) AS previous_micros,
+             WHERE occurred_at >= ${PREV_MONTH_START}
+               AND occurred_at < ${MONTH_START}) AS previous_micros,
            (SELECT count(*)::int FROM ${this.table('eval_case_runs')} r
              JOIN ${this.table('eval_tasks')} t ON t.id = r.task_id
-             WHERE t.started_at >= date_trunc('month', now())
-               AND t.started_at < date_trunc('month', now()) + interval '1 month') AS case_count`
+             WHERE t.started_at >= ${MONTH_START}
+               AND t.started_at < ${MONTH_END}) AS case_count`
       ),
       readUsageByTask(this.pool, this.table('eval_usage_records'), runs.map((run) => run.id)),
       this.pool.query(
@@ -111,14 +133,14 @@ export class EvalCosts extends EvalRepo {
 
   async costDays(): Promise<EvalCostSummary['days']> {
     const result = await this.pool.query(
-      `SELECT occurred_at::date::text AS day,
+      `SELECT ${LOCAL_DAY('occurred_at')}::text AS day,
               sum(cost_micros)::numeric / 1_000_000 AS cost_cny,
-              (occurred_at::date < current_date) AS complete
+              (${LOCAL_DAY('occurred_at')} < ${TODAY_LOCAL}) AS complete
          FROM ${this.table('eval_usage_records')}
-        WHERE occurred_at >= date_trunc('month', now())
-          AND occurred_at < date_trunc('month', now()) + interval '1 month'
-        GROUP BY occurred_at::date
-        ORDER BY occurred_at::date`
+        WHERE occurred_at >= ${MONTH_START}
+          AND occurred_at < ${MONTH_END}
+        GROUP BY ${LOCAL_DAY('occurred_at')}
+        ORDER BY ${LOCAL_DAY('occurred_at')}`
     )
     return (result.rows as Row[]).map((row) => ({
       date: String(row.day),
@@ -131,8 +153,8 @@ export class EvalCosts extends EvalRepo {
     const result = await this.pool.query(
       `SELECT operation, sum(cost_micros)::numeric / 1_000_000 AS cost_cny
          FROM ${this.table('eval_usage_records')}
-        WHERE occurred_at >= date_trunc('month', now())
-          AND occurred_at < date_trunc('month', now()) + interval '1 month'
+        WHERE occurred_at >= ${MONTH_START}
+          AND occurred_at < ${MONTH_END}
         GROUP BY operation`
     )
     const rows = result.rows as Row[]
@@ -157,8 +179,8 @@ export class EvalCosts extends EvalRepo {
               coalesce(sum(output_tokens), 0)::bigint AS output_tokens,
               coalesce(sum(cost_micros), 0)::bigint AS micros
          FROM ${this.table('eval_usage_records')}
-        WHERE occurred_at >= date_trunc('month', now())
-          AND occurred_at < date_trunc('month', now()) + interval '1 month'
+        WHERE occurred_at >= ${MONTH_START}
+          AND occurred_at < ${MONTH_END}
         GROUP BY operation, provider, model`
     )
     const usage = new Map<string, { label: string; costCny: number }>()
