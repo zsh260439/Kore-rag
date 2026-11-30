@@ -17,6 +17,7 @@ import type {
   InspSlot,
   MetricModel,
   MetricMotion,
+  RetrievalRowModel,
   ShareSegment,
   TimelineSpanModel,
   TraceDetailInput,
@@ -57,8 +58,6 @@ function emptyDetail(runId: string, status: string | null): TraceDetailModel {
     runId,
     status,
     startedLabel: PLACEHOLDER,
-    user: PLACEHOLDER,
-    ws: PLACEHOLDER,
     model: PLACEHOLDER,
     stopLabel: null,
     question: '',
@@ -69,6 +68,7 @@ function emptyDetail(runId: string, status: string | null): TraceDetailModel {
     stageCount: 0,
     subCount: 0,
     funnel: [],
+    retrievalRows: [],
     hits: [],
     hitsEmpty: true,
     hitsEmptyReason: '没有命中片段',
@@ -279,6 +279,36 @@ export function summarizeTraceDetail(runId: string, detail: TraceDetailInput): T
     },
   ]
 
+  /* 检索明细：只列后端真实采集的字段。BM25 / 向量各自耗时后端未拆分，这里不出现，避免用 0 冒充。 */
+  const retrieval = asRecord(payload.retrieval)
+  const retrievalAttempt = asRecord(asArray(retrieval?.attempts)[0])
+  const drops = asRecord(trace.drops)
+  const matchedCount = (channel: string): number =>
+    hitsRaw.filter((raw) => asArray(asRecord(raw)?.matchedBy).includes(channel)).length
+  // gate 只解析一次：明细行与答案结论共用同一个值。
+  const gateStatus = asString(asRecord(trace.gate)?.status)
+  // 检索明细行统一走这里：null 一律「—」，不把未采集渲染成 0。
+  const row = (k: string, value: number | null, fmt: (n: number) => string = (n) => `${n} 条`): RetrievalRowModel => ({
+    k,
+    v: value === null ? PLACEHOLDER : fmt(value),
+  })
+  const retrievalRows = [
+    { k: '检索耗时', v: msText(asNumber(retrievalAttempt?.ms)) },
+    row('候选上限', asNumber(retrieval?.candidateLimit)),
+    row('候选倍率', asNumber(retrieval?.candidateMultiplier), (n) => `×${n}`),
+    row('返回 TopK', asNumber(retrieval?.topK)),
+    row('BM25 权重', asNumber(retrieval?.bm25Weight), String),
+    row('向量权重', asNumber(retrieval?.vectorWeight), String),
+    row('RRF k', asNumber(retrieval?.rrfK), String),
+    // direct 运行没有 attempt：通道命中数属未采集，不能渲染成「0 条」。
+    row('BM25 命中', retrievalAttempt === null ? null : matchedCount('bm25')),
+    row('向量命中', retrievalAttempt === null ? null : matchedCount('vector')),
+    row('去重', asNumber(drops?.duplicate)),
+    row('低分淘汰', asNumber(drops?.low_score)),
+    row('预算淘汰', asNumber(drops?.budget)),
+    { k: '证据门禁', v: gateStatus ?? PLACEHOLDER },
+  ]
+
   /* 命中表：四列分数 BM25 / 向量 / RRF / CE。各列量纲不同（BM25 原始分可 >1、RRF 约 0.01），
      条宽按本列最大值归一，避免整列被压成细线或溢出。 */
   const scoreLabels = ['BM25', '向量', 'RRF', 'CE'] as const
@@ -318,7 +348,6 @@ export function summarizeTraceDetail(runId: string, detail: TraceDetailInput): T
 
   const answer = asString(trace.ans) ?? ''
   const status = detail.status
-  const gateStatus = asString(asRecord(trace.gate)?.status)
   const answerNote = answerNoteOf(status, answer, gateStatus)
   const hitsEmptyReason =
     status === 'err'
@@ -335,8 +364,6 @@ export function summarizeTraceDetail(runId: string, detail: TraceDetailInput): T
     runId,
     status,
     startedLabel: formatStartedAt(asString(trace.started)),
-    user: asString(trace.user) ?? PLACEHOLDER,
-    ws: asString(trace.ws) ?? PLACEHOLDER,
     model: asString(trace.model) ?? PLACEHOLDER,
     stopLabel: trace.stopEnum !== undefined ? STOP_LABELS[String(trace.stopEnum)] ?? null : null,
     question: asString(trace.q) ?? '',
@@ -347,6 +374,7 @@ export function summarizeTraceDetail(runId: string, detail: TraceDetailInput): T
     stageCount: stagesRaw.length,
     subCount,
     funnel,
+    retrievalRows,
     hits,
     hitsEmpty: hits.length === 0,
     hitsEmptyReason,

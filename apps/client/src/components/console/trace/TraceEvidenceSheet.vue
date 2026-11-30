@@ -28,31 +28,42 @@
           </header>
 
           <div data-trace-evidence-body class="min-h-0 flex-1 overflow-auto px-5 py-[18px]">
-            <div class="mb-3.5">
+            <div data-trace-evidence-locate class="mb-3.5">
               <div class="mb-1 text-[10px] text-ink4">定位</div>
               <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-ink2">
-                <span>p.{{ hit.page ?? PLACEHOLDER }}</span>
+                <span>
+                  p.<mark v-if="hit.page !== null" class="ev-hl">{{ hit.page }}</mark>
+                  <template v-else>{{ PLACEHOLDER }}</template>
+                </span>
                 <span class="text-line3">·</span>
-                <span>{{ hit.section ?? PLACEHOLDER }}</span>
-                <span data-trace-evidence-chunk class="ml-auto rounded-[3px] bg-tag px-[5px] py-[1px] font-mono text-[10.5px] text-ink4">{{ hit.chunkId }}</span>
+                <mark v-if="hit.section !== null" class="ev-hl">{{ hit.section }}</mark>
+                <template v-else>{{ PLACEHOLDER }}</template>
+                <span data-trace-evidence-chunk class="ml-auto rounded-[3px] bg-soft px-[5px] py-[1px] font-mono text-[10.5px] text-accent2">{{ hit.chunkId }}</span>
               </div>
               <div class="mt-1 break-all font-mono text-[10.5px] text-ink4">
-                document {{ hit.documentId }} · revision {{ hit.revisionId }}
+                document
+                <mark v-if="hit.documentId !== PLACEHOLDER" class="ev-hl">{{ hit.documentId }}</mark>
+                <template v-else>{{ PLACEHOLDER }}</template>
+                · revision
+                <mark v-if="hit.revisionId !== PLACEHOLDER" class="ev-hl">{{ hit.revisionId }}</mark>
+                <template v-else>{{ PLACEHOLDER }}</template>
               </div>
             </div>
 
-            <div class="rounded-r2 border border-line bg-subhead px-3 py-2.5 text-[12.5px] leading-[1.75] text-ink2">
-              {{ hit.text === '' ? PLACEHOLDER : hit.text }}
+            <div data-trace-evidence-text class="rounded-r2 border border-line bg-subhead px-3 py-2.5 text-[12.5px] leading-[1.75] text-ink2">
+              <template v-if="hit.text === ''">{{ PLACEHOLDER }}</template>
+              <template v-else>
+                <template v-for="(segment, index) in textSegments" :key="index">
+                  <mark v-if="segment.hit" class="ev-hl-text">{{ segment.text }}</mark>
+                  <template v-else>{{ segment.text }}</template>
+                </template>
+              </template>
             </div>
 
             <div v-if="hit.matchedBy.length" class="mt-3 flex flex-wrap items-center gap-1.5 text-[11px] text-ink4">
               <span>命中</span>
               <span v-for="item in hit.matchedBy" :key="item" class="rounded-[3px] bg-tag px-[5px] py-[1px] font-mono text-[10.5px]">{{ item }}</span>
             </div>
-
-            <p class="mt-3 text-[11px] leading-[1.6] text-ink4">
-              文档正文由知识库模块提供；入口由集成层接入后按同一 revision / 页 / 章节定位到该片段。
-            </p>
           </div>
 
           <footer class="flex flex-none items-center justify-end gap-2 border-t border-line bg-subhead px-5 py-3">
@@ -89,7 +100,7 @@ import { DialogContent, DialogPortal } from 'reka-ui'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogDescription, DialogOverlay, DialogTitle } from '@/components/ui/dialog'
-import { PLACEHOLDER, type HitRowModel } from './trace-view'
+import { PLACEHOLDER, evidenceHighlightTerms, highlightSegments, type HitRowModel } from './trace-view'
 
 const props = defineProps<{ hit: HitRowModel | null; canOpenDocument?: boolean }>()
 const emit = defineEmits<{
@@ -106,9 +117,38 @@ const scoreText = computed(() => {
 
 const canOpen = computed(() => props.canOpenDocument === true && props.hit !== null && props.hit.documentId !== PLACEHOLDER)
 
+/** 高亮只认这条命中真实带出的定位字段与正文数字事实，不做同义词推断。 */
+const textSegments = computed(() => {
+  const row = props.hit
+  if (row === null) return []
+  return highlightSegments(
+    row.text,
+    evidenceHighlightTerms(row.text, [row.section, row.page === null ? null : `第 ${row.page} 页`]),
+  )
+})
+
 const openTitle = computed(() => {
   if (props.hit === null) return ''
   if (props.canOpenDocument !== true) return '文档入口由集成层接入后开放'
   return props.hit.documentId === PLACEHOLDER ? '该片段缺少文档定位信息' : '在知识库中打开并定位到该片段'
 })
 </script>
+
+<style scoped>
+/* 基准 koreai-app.html 的 .hl：只标确定性字段，不用第二套色值。 */
+.ev-hl {
+  border-radius: 2px;
+  background: rgba(23, 107, 117, 0.12);
+  box-shadow: 0 0 0 2px rgba(23, 107, 117, 0.06);
+  padding: 0 1px;
+  color: inherit;
+}
+
+/* 基准 .qbox mark：证据正文里的确定性事实用同一套黄色高亮。 */
+.ev-hl-text {
+  border-radius: 2px;
+  background: rgba(255, 214, 102, 0.45);
+  padding: 0 1px;
+  color: inherit;
+}
+</style>

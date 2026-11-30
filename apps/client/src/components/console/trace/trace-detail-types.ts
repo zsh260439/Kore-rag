@@ -69,6 +69,12 @@ export interface KvRowModel {
   mono: boolean
 }
 
+/** 检索明细：只收后端真实采集到的字段，缺字段给「—」由渲染层统一处理。 */
+export interface RetrievalRowModel {
+  k: string
+  v: string
+}
+
 export interface InspModel {
   name: string
   spanId: string
@@ -92,8 +98,6 @@ export interface TraceDetailModel {
   runId: string
   status: string | null
   startedLabel: string
-  user: string
-  ws: string
   model: string
   stopLabel: string | null
   question: string
@@ -104,6 +108,7 @@ export interface TraceDetailModel {
   stageCount: number
   subCount: number
   funnel: FunnelCellModel[]
+  retrievalRows: RetrievalRowModel[]
   hits: HitRowModel[]
   hitsEmpty: boolean
   hitsEmptyReason: string
