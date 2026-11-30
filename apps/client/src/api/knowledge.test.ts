@@ -3,6 +3,7 @@ import {
   buildKbIndex,
   createKnowledgeBase,
   deleteKnowledgeBase,
+  documentFileUrl,
   fetchKbDetail,
   fetchKbStats,
   fetchKbTrash,
@@ -114,6 +115,48 @@ describe('KB-API-003 单 KB 统计', () => {
     stubFetch(async () => ({ ok: false, status: 404, json: async () => ({ ok: false }) }))
 
     expect(await fetchKbStats('missing')).toBeNull()
+  })
+
+  it('透传索引版本的 manifest 快照，供详情页渲染索引配置', async () => {
+    const manifest = {
+      parser: '按扩展名匹配',
+      chunkStrategy: 'heading_recursive',
+      chunkSize: 1400,
+      chunkOverlap: 0,
+      embeddingModel: null,
+      embeddingDimensions: null,
+      distanceMetric: 'cosine',
+    }
+    stubFetch(async () => ({
+      ok: true,
+      json: async () => ({
+        ok: true,
+        kbId: 'kb-1',
+        documentCount: 1,
+        chunkCount: 2,
+        indexVersionCount: 1,
+        documents: { indexed: 1, processing: 0, failed: 0, deleted: 0 },
+        indexVersions: [
+          {
+            id: 'iv-1',
+            label: 'v1',
+            createdAt: '2026-11-21T00:00:00.000Z',
+            documentCount: 1,
+            chunkCount: 2,
+            status: 'ready',
+            manifest,
+          },
+        ],
+        averageChunks: 2,
+        readyPercent: 100,
+      }),
+    }))
+
+    const result = await fetchKbStats('kb-1')
+
+    // 锁「字段不被 API 层吃掉」：漏了 manifest，详情页六项会全部退化成「—」，
+    // 而组件测试用的是手写 fixture，抓不到这一层。
+    expect(result?.indexVersions[0].manifest).toEqual(manifest)
   })
 })
 
@@ -344,5 +387,21 @@ describe('KB-API-005 回收站 / 文档删除 / 恢复 / 命中测试', () => {
     expect(calls[0].init?.method).toBe('POST')
     expect(JSON.parse(String(calls[0].init?.body))).toEqual({ query: '温控', topK: 5 })
     expect(result).toEqual({ ok: true, query: '温控', hits: [] })
+  })
+})
+
+describe('KB-API-006 原文件地址', () => {
+  it('默认拼接后端绝对地址，避免同源相对路径打到前端端口 404', () => {
+    const url = documentFileUrl('kb-1', 'd 1')
+
+    expect(url).toMatch(/^https?:\/\/[^/]+\/api\/knowledge-bases\/kb-1\/documents\/d%201\/file$/)
+    expect(url).not.toMatch(/^\/api\//)
+  })
+
+  it('下载模式追加 download=1，仍保持绝对地址', () => {
+    const url = documentFileUrl('kb-1', 'd-1', true)
+
+    expect(url).toMatch(/\/api\/knowledge-bases\/kb-1\/documents\/d-1\/file\?download=1$/)
+    expect(url).not.toMatch(/^\/api\//)
   })
 })

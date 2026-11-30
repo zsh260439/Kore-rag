@@ -137,7 +137,7 @@
               <div class="num" role="cell"><span class="dash">—</span></div>
               <div class="src" role="cell">—</div>
               <div role="cell">
-                <span :class="['badge', statusTone(entry.data.status)]"><i class="b"></i>{{ entry.data.statusLabel }}</span>
+                <StatusBadge :tone="statusTone(entry.data.status)" :label="entry.data.statusLabel" />
               </div>
               <div class="num" role="cell"><span class="dash">—</span></div>
               <div class="num" role="cell" :title="entry.data.updatedLabel">
@@ -341,6 +341,7 @@
       :focus="selectedDocument.id === initialDocumentId ? focus : null"
       @close="selectedDocument = null"
       @delete="askDeleteFromSheet"
+      @rebuild="rebuildFromSheet"
     />
   </section>
 </template>
@@ -378,6 +379,7 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { useToast } from '@/composables/use-toast'
+import StatusBadge from './StatusBadge.vue'
 import {
   formatCount,
   formatDateTime,
@@ -524,6 +526,11 @@ async function rebuildDocument(documentId: string) {
   }
   push(indexBuildNotice(result))
   if (result.status === 'ready') await load()
+}
+
+/** 详情弹层里的「重建索引」复用同一构建入口，完成后回读文档列表。 */
+async function rebuildFromSheet(document: KnowledgeDocumentSummary) {
+  await rebuildDocument(document.id)
 }
 
 function openSearch() {
@@ -1012,42 +1019,6 @@ function extLabel(ext: string): string {
 
 .dash {
   color: var(--color-ink4);
-}
-
-.badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 20px;
-  padding: 0 8px;
-  border-radius: 999px;
-  background: var(--color-sunk);
-  color: var(--color-ink3);
-  font-size: 11px;
-  line-height: 16.5px;
-  white-space: nowrap;
-}
-
-.badge .b {
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: currentColor;
-}
-
-.badge.ok {
-  background: var(--color-okbg);
-  color: var(--color-ok);
-}
-
-.badge.prog {
-  background: var(--color-soft);
-  color: var(--color-accent);
-}
-
-.badge.err {
-  background: var(--color-errbg);
-  color: var(--color-err);
 }
 
 .acts2 {

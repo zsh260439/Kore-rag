@@ -10,6 +10,7 @@ import {
   formatDocDate,
   formatDateTime,
   formatFileSize,
+  docDetailStatusLabel,
   formatShortDateTime,
   indexBuildNotice,
   matchesTab,
@@ -123,6 +124,16 @@ describe('KBCONSOLE-004 状态文案派生', () => {
     expect(statusLabel('ready')).toBe('就绪')
     expect(statusLabel('weird')).toBe('weird')
     expect(statusLabel('')).toBe('—')
+  })
+
+  it('docDetailStatusLabel：详情页按 v4 用「就绪 / 待构建」，未知原样透传', () => {
+    expect(docDetailStatusLabel('indexed')).toBe('就绪')
+    expect(docDetailStatusLabel('processing')).toBe('处理中')
+    expect(docDetailStatusLabel('failed')).toBe('失败')
+    expect(docDetailStatusLabel('dirty')).toBe('待构建')
+    expect(docDetailStatusLabel('weird')).toBe('weird')
+    // 与 statusLabel 保持同一空值契约：空串不渲染成空白徽标
+    expect(docDetailStatusLabel('')).toBe('—')
   })
 })
 

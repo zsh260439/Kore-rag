@@ -15,6 +15,33 @@ import type {
   KnowledgeTrashDocument
 } from '@kore/share-type'
 
+/**
+ * 索引版本的构建参数快照；share-type 属共享契约，这里用模块内扩展承载新增列。
+ * 逐字段可空：一个版本可能混多个文档格式（解析器是文档级属性），也可能尚未写入向量
+ * （向量模型根本没被应用过）。缺哪个就留 null 由 UI 显示「—」，不拿运行配置补齐。
+ */
+export interface IndexVersionManifest {
+  parser: string | null
+  chunkStrategy: string | null
+  chunkSize: number | null
+  chunkOverlap: number | null
+  embeddingModel: string | null
+  embeddingDimensions: number | null
+  distanceMetric: string | null
+}
+
+export type IndexVersionSummaryWithManifest = IndexVersionSummary & {
+  manifest: IndexVersionManifest | null
+}
+
+/**
+ * 统计接口的对外形状：在共享契约之上叠加 manifest。
+ * share-type 属共享契约（本 lane 禁改），解冻后应把 manifest 迁进 IndexVersionSummary。
+ */
+export type KnowledgeBaseStatsWithManifest = Omit<KnowledgeBaseStats, 'indexVersions'> & {
+  indexVersions: IndexVersionSummaryWithManifest[]
+}
+
 /** KB / 文档不存在；控制器映射 404 NOT_FOUND。 */
 export class KnowledgeNotFoundError extends Error {
   constructor(message = '知识库或文档不存在') {
@@ -474,7 +501,7 @@ export class KnowledgeService {
     }
   }
 
-  async knowledgeBaseStats(kbId: string): Promise<KnowledgeBaseStats> {
+  async knowledgeBaseStats(kbId: string): Promise<KnowledgeBaseStatsWithManifest> {
     await this.assertKbExists(kbId)
     const [documents, deleted, chunks, indexVersions, readyAgg] = await Promise.all([
       this.countRow(this.docTable, 'knowledge_base_id = $1 AND deleted_at IS NULL', [kbId]),
@@ -591,24 +618,66 @@ export class KnowledgeService {
     return buckets
   }
 
-  private async listIndexVersions(kbId: string): Promise<IndexVersionSummary[]> {
+  private async listIndexVersions(kbId: string): Promise<IndexVersionSummaryWithManifest[]> {
+    // 保留最近 5 个：详情页标签承诺了上限，这里必须真的裁剪；对外仍按创建时间升序返回。
     const result = await this.deps.pool.query(
-      `SELECT iv.id, iv.label, iv.created_at,
-              (SELECT count(DISTINCT c.document_id)::int FROM ${this.chunkTable} c WHERE c.index_version_id = iv.id) AS document_count,
-              (SELECT count(*)::int FROM ${this.chunkTable} c WHERE c.index_version_id = iv.id) AS chunk_count
-         FROM ${this.ivTable} iv
-        WHERE iv.knowledge_base_id = $1
-        ORDER BY iv.created_at, iv.id`,
+      `SELECT iv.* FROM (
+         SELECT iv.id, iv.label, iv.created_at,
+                iv.parser, iv.chunk_strategy, iv.chunk_size, iv.chunk_overlap,
+                iv.embedding_model, iv.embedding_dimensions, iv.distance_metric,
+                (SELECT count(DISTINCT c.document_id)::int FROM ${this.chunkTable} c WHERE c.index_version_id = iv.id) AS document_count,
+                (SELECT count(*)::int FROM ${this.chunkTable} c WHERE c.index_version_id = iv.id) AS chunk_count
+           FROM ${this.ivTable} iv
+          WHERE iv.knowledge_base_id = $1
+          ORDER BY iv.created_at DESC, iv.id DESC
+          LIMIT 5
+       ) iv
+       ORDER BY iv.created_at, iv.id`,
       [kbId]
     )
-    return (result.rows as Array<Record<string, unknown>>).map((row) => ({
-      id: String(row.id),
-      label: String(row.label),
-      createdAt: iso(row.created_at),
-      documentCount: Number(row.document_count),
-      chunkCount: Number(row.chunk_count),
-      status: Number(row.chunk_count) > 0 ? 'ready' : 'dirty'
-    }))
+    return (result.rows as Array<Record<string, unknown>>).map((row) => {
+      const version: IndexVersionSummary = {
+        id: String(row.id),
+        label: String(row.label),
+        createdAt: iso(row.created_at),
+        documentCount: Number(row.document_count),
+        chunkCount: Number(row.chunk_count),
+        status: Number(row.chunk_count) > 0 ? 'ready' : 'dirty'
+      }
+      // manifest 是版本级快照：整行全空才整体置 null，其余逐字段如实返回
+      const manifest = mapIndexManifest(row)
+      return { ...version, manifest }
+    })
+  }
+}
+
+/**
+ * 版本级 manifest 快照。整行七列全空说明该版本建于加列之前、从未写入快照，
+ * 整体返回 null；否则逐字段映射，缺的字段保留 null，由 UI 单独显示「—」。
+ */
+function mapIndexManifest(row: Record<string, unknown>): IndexVersionManifest | null {
+  const values = [
+    row.parser,
+    row.chunk_strategy,
+    row.chunk_size,
+    row.chunk_overlap,
+    row.embedding_model,
+    row.embedding_dimensions,
+    row.distance_metric
+  ]
+  // SELECT 显式列出七列，未命中的行只有 null；undefined 只可能来自假连接池的残缺行。
+  if (values.every((value) => value === null)) return null
+
+  const text = (value: unknown) => (value === null ? null : String(value))
+  const int = (value: unknown) => (value === null ? null : Number(value))
+  return {
+    parser: text(row.parser),
+    chunkStrategy: text(row.chunk_strategy),
+    chunkSize: int(row.chunk_size),
+    chunkOverlap: int(row.chunk_overlap),
+    embeddingModel: text(row.embedding_model),
+    embeddingDimensions: int(row.embedding_dimensions),
+    distanceMetric: text(row.distance_metric)
   }
 }
 

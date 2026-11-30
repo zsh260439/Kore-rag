@@ -75,6 +75,17 @@ CREATE TABLE IF NOT EXISTS kore.index_versions (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
+-- 不可变 manifest：构建该版本时的解析 / 切块 / 向量参数快照。
+-- 只有版本级快照能回答「这一版的 46 个块是怎么切出来的」；当前运行配置会被后续修改，
+-- 不能反推历史版本。缺列时服务层整体返回 null，不拿运行配置冒充快照。
+ALTER TABLE kore.index_versions ADD COLUMN IF NOT EXISTS parser varchar(100);
+ALTER TABLE kore.index_versions ADD COLUMN IF NOT EXISTS chunk_strategy varchar(100);
+ALTER TABLE kore.index_versions ADD COLUMN IF NOT EXISTS chunk_size integer;
+ALTER TABLE kore.index_versions ADD COLUMN IF NOT EXISTS chunk_overlap integer;
+ALTER TABLE kore.index_versions ADD COLUMN IF NOT EXISTS embedding_model varchar(200);
+ALTER TABLE kore.index_versions ADD COLUMN IF NOT EXISTS embedding_dimensions integer;
+ALTER TABLE kore.index_versions ADD COLUMN IF NOT EXISTS distance_metric varchar(50);
+
 -- 不可变 manifest：每个 IndexVersion 固定引用每个文档当时的 revision，不被后续重建回写。
 CREATE TABLE IF NOT EXISTS kore.index_version_items (
   index_version_id uuid NOT NULL REFERENCES kore.index_versions(id),

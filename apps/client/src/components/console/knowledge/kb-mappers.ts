@@ -68,6 +68,19 @@ export function statusTone(status: string): StatusTone {
   return TONE_BY_STATUS[status] ?? 'idle'
 }
 
+/** 文档详情状态文案：v4 demo 用「就绪 / 待构建」，与列表页「已索引 / 待索引」口径不同，集中在此避免两处漂移。 */
+const DOC_DETAIL_STATUS_LABELS: Record<string, string> = {
+  indexed: '就绪',
+  processing: '处理中',
+  failed: '失败',
+  dirty: '待构建',
+}
+
+export function docDetailStatusLabel(status: string): string {
+  if (!status) return '—'
+  return DOC_DETAIL_STATUS_LABELS[status] ?? status
+}
+
 /** 时间展示：空值 / 非法时间兜底「—」。 */
 export function formatDateTime(value: string | null | undefined): string {
   if (!value) return '—'

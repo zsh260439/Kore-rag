@@ -134,7 +134,7 @@
           <span class="nm">{{ activity.label }}</span>
           <span class="rs">{{ formatCount(activity.chunkCount) }} 块</span>
           <span class="st">
-            <span class="badge" :class="activity.tone"><i class="b"></i>{{ activity.statusLabel }}</span>
+            <StatusBadge :tone="activity.tone" :label="activity.statusLabel" />
           </span>
         </div>
       </div>
@@ -230,6 +230,7 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { useToast } from '@/composables/use-toast'
+import StatusBadge from './StatusBadge.vue'
 import {
   formatCount,
   indexBuildNotice,
@@ -852,42 +853,6 @@ const subtitle = computed(() => {
 .act .st {
   display: flex;
   justify-content: flex-end;
-}
-
-.badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 20px;
-  padding: 0 8px;
-  border-radius: 999px;
-  background: var(--color-sunk);
-  color: var(--color-ink3);
-  font-size: 11px;
-  line-height: 16.5px;
-  white-space: nowrap;
-}
-
-.badge .b {
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: currentColor;
-}
-
-.badge.ok {
-  background: var(--color-okbg);
-  color: var(--color-ok);
-}
-
-.badge.prog {
-  background: var(--color-soft);
-  color: var(--color-accent);
-}
-
-.badge.err {
-  background: var(--color-errbg);
-  color: var(--color-err);
 }
 
 .loadwarn {

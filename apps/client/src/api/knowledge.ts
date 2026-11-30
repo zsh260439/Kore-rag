@@ -1,6 +1,7 @@
 import type {
   BuildIndexVersionBody,
   IndexBuildResult,
+  IndexVersionSummary,
   KnowledgeBaseStats,
   KnowledgeBaseSummary,
   KnowledgeDocumentChunks,
@@ -11,6 +12,27 @@ import type {
 } from '@kore/share-type'
 import { resolveBaseUrl } from './chat-transport'
 import { getJson } from './http-get'
+
+/**
+ * 索引版本的构建参数快照。share-type 属共享契约（本 lane 禁改），
+ * 所以新增列在消费端就地扩展；服务端 `modules/knowledge` 返回同名结构。
+ */
+export interface IndexVersionManifest {
+  parser: string | null
+  chunkStrategy: string | null
+  chunkSize: number | null
+  chunkOverlap: number | null
+  embeddingModel: string | null
+  embeddingDimensions: number | null
+  distanceMetric: string | null
+}
+
+/** 带 manifest 的索引版本；manifest 为 null 表示该版本建于加列之前、无快照。 */
+export type IndexVersionWithManifest = IndexVersionSummary & { manifest: IndexVersionManifest | null }
+
+export interface KbStatsWithManifest extends Omit<KnowledgeBaseStats, 'indexVersions'> {
+  indexVersions: IndexVersionWithManifest[]
+}
 
 export interface KnowledgeListResult {
   ok: boolean
@@ -58,8 +80,8 @@ export async function fetchKnowledgeBases(baseUrl?: string): Promise<KnowledgeLi
 export async function fetchKbStats(
   kbId: string,
   baseUrl?: string,
-): Promise<KnowledgeBaseStats | null> {
-  return getJson<KnowledgeBaseStats>(
+): Promise<KbStatsWithManifest | null> {
+  return getJson<KbStatsWithManifest>(
     `/api/knowledge-bases/${encodeURIComponent(kbId)}/stats`,
     baseUrl,
   )
@@ -69,7 +91,7 @@ export async function fetchKbStats(
 export async function fetchKbDetail(kbId: string, baseUrl?: string): Promise<KbDetailResult> {
   const id = encodeURIComponent(kbId)
   const [statsRaw, docsRaw] = await Promise.all([
-    getJson<KnowledgeBaseStats>(`/api/knowledge-bases/${id}/stats`, baseUrl),
+    getJson<KbStatsWithManifest>(`/api/knowledge-bases/${id}/stats`, baseUrl),
     getJson<{ documents?: unknown }>(`/api/knowledge-bases/${id}/documents`, baseUrl),
   ])
 
