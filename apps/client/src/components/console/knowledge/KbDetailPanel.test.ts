@@ -526,4 +526,38 @@ describe('KBDETAIL-003 链路追踪深链', () => {
 
     expect(wrapper.get('[data-sheet]').attributes('data-focus')).toBe('')
   })
+
+  it('新深链到达另一份文档时重新启用 focus', async () => {
+    api.fetchKbDetail.mockResolvedValue({
+      ok: true,
+      stats,
+      documents: [document, { ...document, id: 'doc-2', name: '手册二.pdf' }],
+    })
+    const focusStub = {
+      props: ['kbId', 'document', 'focus'],
+      template: '<div data-sheet :data-doc="document.id" :data-focus="focus ? focus.chunkId : \'\'" />',
+    }
+    const wrapper = mount(KbDetailPanel, {
+      props: {
+        kbId: 'kb-1',
+        initialDocumentId: 'doc-1',
+        focus: { chunkId: 'c1', page: null, section: null },
+      },
+      global: { stubs: { DocumentDetailSheet: focusStub } },
+    })
+    await flushPromises()
+    expect(wrapper.get('[data-sheet]').attributes('data-focus')).toBe('c1')
+
+    wrapper.findComponent(focusStub).vm.$emit('close')
+    await flushPromises()
+
+    await wrapper.setProps({
+      initialDocumentId: 'doc-2',
+      focus: { chunkId: 'c9', page: null, section: null },
+    })
+    await flushPromises()
+
+    expect(wrapper.get('[data-sheet]').attributes('data-doc')).toBe('doc-2')
+    expect(wrapper.get('[data-sheet]').attributes('data-focus')).toBe('c9')
+  })
 })

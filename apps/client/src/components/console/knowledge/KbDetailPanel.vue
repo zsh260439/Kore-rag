@@ -434,7 +434,7 @@ function closeSheet() {
 }
 
 function askDeleteFromSheet(document: KnowledgeDocumentSummary) {
-  selectedDocument.value = null
+  closeSheet()
   removingDoc.value = { id: document.id, name: document.name }
 }
 
