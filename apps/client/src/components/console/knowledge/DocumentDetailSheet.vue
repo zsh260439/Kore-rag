@@ -316,6 +316,7 @@ import type {
   KnowledgeDocumentChunk,
   KnowledgeDocumentSummary
 } from '@kore/share-type'
+import type { ChunkFocus } from '@/types/knowledge'
 import VueOfficeDocx from '@vue-office/docx/lib/v3/vue-office-docx.mjs'
 import '@vue-office/docx/lib/v3/index.css'
 import {
@@ -329,7 +330,7 @@ import { formatCount, formatDateTime, formatFileSize } from './kb-mappers'
 const props = defineProps<{
   kbId: string
   document: KnowledgeDocumentSummary
-  focus?: { chunkId: string; page: number | null; section: string | null } | null
+  focus?: ChunkFocus | null
 }>()
 const emit = defineEmits<{ close: []; delete: [document: KnowledgeDocumentSummary] }>()
 

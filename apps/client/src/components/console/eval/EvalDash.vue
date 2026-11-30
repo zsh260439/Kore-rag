@@ -188,8 +188,8 @@
                 <b class="text-[12.5px] font-semibold text-ink">{{ group.label }}</b>
                 <span class="eval-mono text-[11px] text-ink4">{{ group.weight }}</span>
                 <span class="eval-mono ml-auto text-[15px] font-semibold text-ink">
-                  {{ group.score === null ? '—' : group.score.toFixed(1) }}
-                  <i v-if="group.delta !== null" class="ml-[7px] text-[10.5px] not-italic" :class="group.delta >= 0 ? 'text-ok' : 'text-[#a4632f]'">{{ group.delta >= 0 ? '+' : '' }}{{ group.delta.toFixed(1) }}</i>
+                  {{ typeof group.score === 'number' ? group.score.toFixed(1) : '—' }}
+                  <i v-if="typeof group.delta === 'number'" class="ml-[7px] text-[10.5px] not-italic" :class="group.delta >= 0 ? 'text-ok' : 'text-[#a4632f]'">{{ group.delta >= 0 ? '+' : '' }}{{ group.delta.toFixed(1) }}</i>
                 </span>
               </header>
               <div

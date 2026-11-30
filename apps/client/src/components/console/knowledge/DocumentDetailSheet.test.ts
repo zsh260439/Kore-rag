@@ -767,6 +767,8 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     await flushPromises()
 
     expect(wrapper.find('#chunk-c1').exists()).toBe(true)
+    expect(wrapper.find('.cdialog').exists()).toBe(true)
+    expect(wrapper.get('.cdialog').text()).toContain('#1')
     expect(wrapper.text()).not.toContain('旧版本')
   })
 

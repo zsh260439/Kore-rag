@@ -17,24 +17,17 @@
 import { ref, watch } from 'vue'
 import ModuleShell from '@/components/console/ModuleShell.vue'
 import { useModuleNav } from '@/modules/module-nav'
+import type { ChunkFocus, KnowledgeOpenTarget } from '@/types/knowledge'
 import KbDetailPanel from './KbDetailPanel.vue'
 import KbListPanel from './KbListPanel.vue'
 
 type KbSection = 'list' | 'docs'
 
-const props = defineProps<{
-  openTarget?: {
-    kbId: string
-    documentId: string
-    chunkId?: string
-    page?: number | null
-    section?: string | null
-  } | null
-}>()
+const props = defineProps<{ openTarget?: KnowledgeOpenTarget | null }>()
 const emit = defineEmits<{ openConsumed: [] }>()
 const { detailId, open, back } = useModuleNav<KbSection>('list')
 const targetDocumentId = ref<string | null>(null)
-const targetFocus = ref<{ chunkId: string; page: number | null; section: string | null } | null>(null)
+const targetFocus = ref<ChunkFocus | null>(null)
 
 function onOpen(id: string) {
   targetDocumentId.value = null

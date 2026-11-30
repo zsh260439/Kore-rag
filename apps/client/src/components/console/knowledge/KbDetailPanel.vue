@@ -338,7 +338,7 @@
       v-if="selectedDocument"
       :kb-id="kbId"
       :document="selectedDocument"
-      :focus="focus"
+      :focus="selectedDocument.id === initialDocumentId ? focus : null"
       @close="selectedDocument = null"
       @delete="askDeleteFromSheet"
     />
@@ -354,6 +354,7 @@ import type {
   KnowledgeSearchHit,
   KnowledgeTrashDocument,
 } from '@kore/share-type'
+import type { ChunkFocus } from '@/types/knowledge'
 import {
   buildKbIndex,
   deleteDocument,
@@ -393,7 +394,7 @@ import {
 const props = defineProps<{
   kbId: string
   initialDocumentId?: string | null
-  focus?: { chunkId: string; page: number | null; section: string | null } | null
+  focus?: ChunkFocus | null
 }>()
 const emit = defineEmits<{ back: [] }>()
 

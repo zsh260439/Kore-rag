@@ -53,6 +53,7 @@ import type { EvalCaseDetail } from '@kore/share-type'
 import { useSidebar } from './composables/use-sidebar'
 import { useToast } from './composables/use-toast'
 import type { ThreadMessage } from './types/thread'
+import type { KnowledgeOpenTarget } from './types/knowledge'
 import { fetchDocumentLocation } from './api/knowledge'
 
 let sequence = 0
@@ -73,13 +74,7 @@ provide('toastPush', push)
 const evalContext = ref<EvalCaseDetail | null>(null)
 const evalRef = ref<InstanceType<typeof EvalConsole> | null>(null)
 /** 链路追踪命中项 → 知识库文档：kbId 由服务端按 documentId 反查，前端不猜。 */
-const documentTarget = ref<{
-  kbId: string
-  documentId: string
-  chunkId?: string
-  page?: number | null
-  section?: string | null
-} | null>(null)
+const documentTarget = ref<KnowledgeOpenTarget | null>(null)
 
 function openTraceFromCase(detail: EvalCaseDetail) {
   evalContext.value = detail
