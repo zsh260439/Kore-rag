@@ -36,7 +36,7 @@
 | D-18 | `retrieval/bm25-search.ts`、`retrieval/vector-search.ts`、`pg/pg-retrieval-port.ts`、`retrieval.types.ts` | `ChunkRow` 增可选 `sequence` / `primaryTitle`，两条 SQL 同步取 `c.sequence` / `c.primary_title` | pipeline 的兄弟片段补全、证据打分与重排要读这两个字段；不补则 `KnowledgeSearchHit.sequence/primaryTitle` 恒为 `null` | 无（只加字段，不改既有列与过滤） |
 | D-19 | `retrieval/pipeline-bridge.ts` | **不采用** pipeline 的 `constrainFinalEvidenceToExplicitScope`（它会真删 scope 外命中）；scope 前置由 `applyDeterministicRerank` 的 scope 信号完成，集合大小不变 | 该函数会让 `RetrievalOutcome.recalled` 不再是「融合后唯一 chunk 数」（`06` §5.1），并让 `duplicate = candidateCount - recalled` 混入 scope 剔除量，破坏 RunTrace 与回放口径 | 有：scope 外命中仍进候选表（可能被 `budget` 丢弃），不再被提前删除 |
 | D-20 | `retrieval/pipeline-bridge.ts` | pipeline 内部向量分保持 0~100，只在 `toOutcomeCandidate` 出口折算成 0~1 | 融合器 `knowledge-hybrid-ranker` 的排序比较与 `maxFusedScore` 归一都按 0~100 写；`@kore/share-type` 的 `RetrievalHit.vec` 与 `retrieval.types.ts` 的 `lowScoreThreshold` 是 0~1 相似度。两侧量纲不同，只能在边界折算一次 | 无（排序按原量纲，对外按 0~1） |
-| D-21 | `retrieval/pipeline/candidate-retrieval/knowledge-hybrid-ranker.ts`、`retrieval/pipeline-bridge.ts` | 融合器新增可选 `rrfK`，`rankByPipeline` 传 `FixedRetrievalPlan.retrieval.rrfK`；缺省仍是基准的 60 | 基准硬编码 `RRF_K = 60`，但本项目 `RetrievalConfig.rrfK` 是可配置字段、进 plan 指纹，且旧生产路径 `fusion.ts` 读它。不读会让该配置在接线后失效，违反 SPEC RAG-006「rrf 真实生效并固化」 | 有：`rrfK` 非 60 时融合分与顺序会随之变化（RET-010 覆盖） |
+| D-21 | `retrieval/pipeline/candidate-retrieval/knowledge-hybrid-ranker.ts`、`retrieval/pipeline-bridge.ts` | 融合器新增可选 `rrfK`，`rankByPipeline` 传 `FixedRetrievalPlan.retrieval.rrfK`；缺省仍是基准的 60 | 基准硬编码 `RRF_K = 60`，但本项目 `RetrievalConfig.rrfK` 是可配置字段、进 plan 指纹，且旧生产路径 `fusion.ts` 读它。不读会让该配置在接线后失效，违反 SPEC RAG-006「rrf 真实生效并固化」 | 有：`rrfK` 非 60 时融合分随之变化（RET-010 覆盖）；顺序是否变化取决于两路名次差，单通道固定名次时不变 |
 
 ### 其他已登记但无行为影响的项
 
