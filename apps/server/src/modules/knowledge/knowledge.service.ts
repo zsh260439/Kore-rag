@@ -464,7 +464,9 @@ export class KnowledgeService {
         kbIds: [kbId],
         indexVersions: [indexVersionId],
         topK,
-        rewrite
+        rewrite,
+        // fixed-plan 的 rewrite 字段不参与执行；真正控制查询分析的是这个开关。
+        config: { queryAnalysisEnabled: rewrite }
       })
       return {
         query,

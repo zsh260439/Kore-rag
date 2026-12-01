@@ -57,6 +57,10 @@ async function insertChunk(charCount: number, indexVersionId: string, sequence: 
 }
 
 describe('KNOWLEDGE-CHUNK-STATS 分块大小分布', () => {
+  it('数据库必须可用：分块统计用例不得静默跳过', () => {
+    expect(schema).not.toBeNull()
+  })
+
   it('按当前 manifest × active revision 聚合，旧版本不混入', async () => {
     if (schema === null) return
     await pool.query(
@@ -78,6 +82,48 @@ describe('KNOWLEDGE-CHUNK-STATS 分块大小分布', () => {
     for (const [index, chars] of [80, 120, 300, 2000].entries()) await insertChunk(chars, IV, index)
     // 旧索引版本里的 9999 字不能进入当前分布
     await insertChunk(9999, OLD_IV, 0)
+    // 旧 revision（同一文档、同一当前版本）不能混入
+    await pool.query(
+      `INSERT INTO ${schema}.knowledge_document_revisions (id, document_id, chunk_count)
+       VALUES ($1, $2, 1)`,
+      ['61000000-0000-4000-8000-000000000009', '51000000-0000-4000-8000-000000000001']
+    )
+    await pool.query(
+      `INSERT INTO ${schema}.knowledge_chunks
+         (id, document_id, revision_id, index_version_id, knowledge_base_id,
+          content, char_count, source_kind, sequence)
+       VALUES (gen_random_uuid(), $1, $2, $3, $4, 'x', 5000, 'text', 0)`,
+      [
+        '51000000-0000-4000-8000-000000000001',
+        '61000000-0000-4000-8000-000000000009',
+        IV,
+        KB,
+      ]
+    )
+    // 已删除文档的片段也不混入
+    await pool.query(
+      `INSERT INTO ${schema}.knowledge_documents
+         (id, knowledge_base_id, name, ext, status, active_revision_id, deleted_at)
+       VALUES ($1, $2, '已删除.md', 'md', 'indexed', $3, now())`,
+      ['51000000-0000-4000-8000-000000000002', KB, '61000000-0000-4000-8000-000000000002']
+    )
+    await pool.query(
+      `INSERT INTO ${schema}.knowledge_document_revisions (id, document_id, chunk_count)
+       VALUES ($1, $2, 1)`,
+      ['61000000-0000-4000-8000-000000000002', '51000000-0000-4000-8000-000000000002']
+    )
+    await pool.query(
+      `INSERT INTO ${schema}.knowledge_chunks
+         (id, document_id, revision_id, index_version_id, knowledge_base_id,
+          content, char_count, source_kind, sequence)
+       VALUES (gen_random_uuid(), $1, $2, $3, $4, 'x', 4000, 'text', 0)`,
+      [
+        '51000000-0000-4000-8000-000000000002',
+        '61000000-0000-4000-8000-000000000002',
+        IV,
+        KB,
+      ]
+    )
 
     const stats = await new KnowledgeService({ pool, schema }).knowledgeBaseStats(KB)
 

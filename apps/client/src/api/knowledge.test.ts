@@ -412,6 +412,18 @@ describe('KB-API-005 回收站 / 文档删除 / 恢复 / 命中测试', () => {
     expect(JSON.parse(String(calls[0].init?.body))).toEqual({ query: '温控', topK: 5 })
     expect(result).toEqual({ ok: true, query: '温控', hits: [] })
   })
+
+  it('命中测试：rewrite 开关透传到请求体', async () => {
+    const calls = recordCalls({ ok: true, query: '温控', hits: [] })
+
+    await searchKb('kb-1', { query: '温控', topK: 5, rewrite: false })
+
+    expect(JSON.parse(String(calls[0].init?.body))).toEqual({
+      query: '温控',
+      topK: 5,
+      rewrite: false,
+    })
+  })
 })
 
 describe('KB-API-006 原文件地址', () => {

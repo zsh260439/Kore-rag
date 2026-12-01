@@ -280,7 +280,7 @@
         <DialogHeader class="gap-1 px-[18px] pb-3 pt-4">
           <DialogTitle class="text-[15px] font-semibold text-ink">命中测试</DialogTitle>
           <DialogDescription class="text-[12px] text-ink4">
-            复用线上双通道 BM25 + 向量 → RRF 融合 → 重排；不生成答案、不写状态
+            检索侧按当前装配执行：完整管线走 BM25 + 向量 → RRF → 重排，未接入时回退关键词通道
           </DialogDescription>
         </DialogHeader>
         <div class="search-work">
@@ -340,8 +340,8 @@
             </div>
             <div v-else class="res-list">
               <article v-for="hit in searchHits" :key="hit.chunkId" class="hit">
-                <div class="hit-score" :class="scoreTone(hit.score ?? 0)">
-                  {{ (hit.score ?? 0).toFixed(2) }}
+                <div class="hit-score" :class="scoreTone(hit.score)">
+                  {{ scoreLabel(hit) }}
                 </div>
                 <div class="hit-main">
                   <div class="hit-top">
@@ -360,7 +360,7 @@
                     <span v-if="hit.page !== null">P{{ hit.page }}</span>
                   </div>
                   <div class="hit-scores">
-                    <span>BM25 {{ scoreText(hit.scoreDetail?.bm25) }}</span>
+                    <span>BM25 {{ bm25Text(hit) }}</span>
                     <span>向量 {{ scoreText(hit.scoreDetail?.vector) }}</span>
                     <span>RRF {{ scoreText(hit.scoreDetail?.rrf) }}</span>
                     <span v-if="hit.scoreDetail?.ce !== null && hit.scoreDetail?.ce !== undefined">
@@ -782,25 +782,27 @@ async function confirmBulkRemove() {
   if (ids.length === 0) return
   busy.value = true
   const failures: string[] = []
+  const failedIds: string[] = []
   for (const id of ids) {
     const result = await deleteDocument(props.kbId, id)
-    if (!result.ok) failures.push(result.message)
+    if (!result.ok) {
+      failures.push(result.message)
+      failedIds.push(id)
+    }
   }
   busy.value = false
   push(
     failures.length === 0
       ? `已移入回收站 ${ids.length} 份文档`
-      : `${ids.length - failures.length} 份已移入回收站，${failures.length} 份失败：${failures[0]}`,
+      : `${ids.length - failures.length} 份已移入回收站，${failures.length} 份失败：${failures.slice(0, 3).join('；')}${failures.length > 3 ? ' 等' : ''}`,
   )
   await load()
+  // 刷新会清空选择；把失败的留在选中态，用户可以直接重试
+  if (failedIds.length > 0) selectedIds.value = new Set(failedIds)
 }
 
 function openSearch() {
   searching.value = true
-  searchNotice.value = ''
-  searchHits.value = []
-  searchDebug.value = null
-  searchSearched.value = false
 }
 
 function clearSearch() {
@@ -812,6 +814,7 @@ function clearSearch() {
 }
 
 async function runSearch() {
+  if (searchBusy.value) return
   const query = searchQuery.value.trim()
   if (!query) return
   searchBusy.value = true
@@ -829,7 +832,12 @@ async function runSearch() {
   }
   searchHits.value = result.hits
   searchDebug.value = result.debug ?? null
-  searchNotice.value = result.hits.length === 0 ? '该关键词在当前索引版本下没有命中' : ''
+  searchNotice.value =
+    result.hits.length === 0
+      ? '该关键词在当前索引版本下没有命中'
+      : result.debug === null || result.debug === undefined
+        ? '当前走关键词通道兜底；完整管线接入后显示融合分数与漏斗'
+        : ''
 }
 
 function openHitDocument(hit: KnowledgeSearchHit) {
@@ -843,17 +851,27 @@ function openHitDocument(hit: KnowledgeSearchHit) {
   selectedDocument.value = doc
 }
 
-function scoreTone(score: number): string {
+function scoreTone(score: number | undefined): string {
+  if (score === undefined) return 'muted'
   if (score >= 80) return 'success'
   if (score >= 60) return 'warn'
   return 'muted'
+}
+
+function scoreLabel(hit: KnowledgeSearchHit): string {
+  return hit.score === undefined ? '—' : hit.score.toFixed(2)
 }
 
 function scoreText(value: number | null | undefined): string {
   return typeof value === 'number' ? value.toFixed(4) : '-'
 }
 
+function bm25Text(hit: KnowledgeSearchHit): string {
+  return hit.scoreDetail === undefined ? scoreText(hit.bm25Score) : scoreText(hit.scoreDetail.bm25)
+}
+
 function matchLabel(hit: KnowledgeSearchHit): string {
+  if (hit.scoreDetail === undefined) return 'BM25'
   const bm25 = hit.scoreDetail?.bm25 !== null && hit.scoreDetail?.bm25 !== undefined
   const vector = hit.scoreDetail?.vector !== null && hit.scoreDetail?.vector !== undefined
   if (bm25 && vector) return 'BM25 + 向量'
@@ -922,7 +940,13 @@ const configItems = computed(() => {
     { label: '分块策略', value: manifest?.chunkStrategy ?? '—' },
     { label: 'chunk_size', value: manifest?.chunkSize === null || manifest?.chunkSize === undefined ? '—' : String(manifest.chunkSize) },
     { label: 'overlap', value: manifest?.chunkOverlap === null || manifest?.chunkOverlap === undefined ? '—' : String(manifest.chunkOverlap) },
-    { label: '向量模型', value: manifest?.embeddingModel ?? '—' },
+    {
+      label: '向量模型',
+      value:
+        manifest?.embeddingModel === null || manifest?.embeddingModel === undefined
+          ? '—'
+          : `${manifest.embeddingModel}${manifest.embeddingDimensions === null || manifest.embeddingDimensions === undefined ? '' : ` · ${manifest.embeddingDimensions}`}`,
+    },
     { label: '距离度量', value: manifest?.distanceMetric ?? '—' },
   ]
 })

@@ -65,6 +65,10 @@ function candidate(overrides: Partial<Candidate> = {}): Candidate {
 }
 
 describe('KNOWLEDGE-HIT-TEST 命中测试接线', () => {
+  it('数据库必须可用：命中测试接线用例不得静默跳过', () => {
+    expect(schema).not.toBeNull()
+  })
+
   it('注入完整管线后映射四路分数、kept/drop 与漏斗', async () => {
     if (schema === null) return
     const calls: unknown[] = []
@@ -106,6 +110,7 @@ describe('KNOWLEDGE-HIT-TEST 命中测试接线', () => {
       indexVersions: [IV],
       topK: 10,
       rewrite: false,
+      config: { queryAnalysisEnabled: false },
     })
     expect(result.hits[0]).toMatchObject({
       chunkId: 'c-1',

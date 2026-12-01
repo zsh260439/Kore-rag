@@ -69,13 +69,13 @@ const stats = {
   indexVersions: [],
   averageChunks: 2.5,
   chunkSize: {
-    count: 3,
-    avg: 300,
+    count: 2,
+    avg: 400,
     min: 100,
     max: 700,
-    median: 200,
+    median: 400,
     buckets: [
-      { label: '0–300', from: 0, to: 300, count: 2 },
+      { label: '0–300', from: 0, to: 300, count: 1 },
       { label: '300–600', from: 300, to: 600, count: 0 },
       { label: '600–1000', from: 600, to: 1000, count: 1 },
     ],
@@ -272,7 +272,50 @@ describe('KBDETAIL-004 多选与索引配置入口', () => {
 
     expect(wrapper.text()).toContain('索引配置')
     expect(wrapper.text()).toContain('heading_recursive')
-    expect(wrapper.text()).toContain('Qwen/Qwen3-Embedding-0.6B')
+    expect(wrapper.text()).toContain('Qwen/Qwen3-Embedding-0.6B · 1024')
+  })
+})
+
+describe('KBDETAIL-005 批量删除', () => {
+  async function openBulkRemove(wrapper: ReturnType<typeof mountPanel>) {
+    await wrapper.findAll('input[type="checkbox"]')[0].setValue(true)
+    const buttons = wrapper.findAll('button').filter((item) => item.text().trim() === '移入回收站')
+    await buttons[0].trigger('click')
+    await flushPromises()
+    const confirm = wrapper.findAll('button').filter((item) => item.text().trim() === '移入回收站').at(-1)
+    if (confirm === undefined) throw new Error('未找到批量删除确认按钮')
+    return confirm
+  }
+
+  it('批量删除逐份调用接口并提示总数', async () => {
+    api.fetchKbDetail.mockResolvedValue({ ok: true, stats, documents: [document, document2] })
+    api.deleteDocument.mockResolvedValue({ ok: true, documentId: 'doc-1', deleted: true })
+    const wrapper = mountPanel()
+    await flushPromises()
+
+    const confirm = await openBulkRemove(wrapper)
+    await confirm.trigger('click')
+    await flushPromises()
+
+    expect(api.deleteDocument).toHaveBeenCalledTimes(2)
+    expect(api.push).toHaveBeenCalledWith('已移入回收站 2 份文档')
+  })
+
+  it('批量删除部分失败时如实提示失败数量', async () => {
+    api.fetchKbDetail.mockResolvedValue({ ok: true, stats, documents: [document, document2] })
+    api.deleteDocument
+      .mockResolvedValueOnce({ ok: true, documentId: 'doc-1', deleted: true })
+      .mockResolvedValueOnce({ ok: false, status: 404, code: 'NOT_FOUND', message: '文档不存在' })
+    const wrapper = mountPanel()
+    await flushPromises()
+
+    const confirm = await openBulkRemove(wrapper)
+    await confirm.trigger('click')
+    await flushPromises()
+
+    expect(api.push).toHaveBeenCalledWith('1 份已移入回收站，1 份失败：文档不存在')
+    // 失败项保留选中态，方便直接重试
+    expect(wrapper.text()).toContain('已选 1 项')
   })
 })
 
@@ -355,7 +398,7 @@ describe('KBDETAIL-002 统计缺失', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('最小 100')
-    expect(wrapper.text()).toContain('中位 200')
+    expect(wrapper.text()).toContain('中位 400')
     expect(wrapper.text()).toContain('最大 700')
     expect(wrapper.text()).toContain('0–300')
     expect(wrapper.text()).not.toContain('暂无分布数据')
@@ -650,6 +693,50 @@ describe('KBDETAIL-004 命中测试与单文档重建', () => {
     await flushPromises()
 
     expect(wrapper.get('[data-sheet]').attributes('data-focus')).toBe('c-1')
+  })
+
+  it('关键词兜底时分数显示「—」和真实 BM25，不补 0', async () => {
+    api.searchKb.mockResolvedValue({
+      ok: true,
+      query: '温控',
+      hits: [
+        {
+          chunkId: 'c-1',
+          documentId: 'doc-1',
+          documentName: '手册.pdf',
+          section: '温控',
+          page: 3,
+          content: '冷藏车厢温度应保持在 2-8 摄氏度',
+          bm25Score: 0.75,
+        },
+      ],
+      debug: null,
+    })
+    const wrapper = mountPanel()
+    await flushPromises()
+
+    await buttonByText(wrapper, '命中测试').trigger('click')
+    await wrapper.find('[aria-label="命中测试检索词"]').setValue('温控')
+    await buttonByText(wrapper, '检索').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('BM25 0.7500')
+    expect(wrapper.text()).toContain('当前走关键词通道兜底')
+    expect(wrapper.find('.hit-score').text()).toBe('—')
+  })
+
+  it('LLM 改写关闭后重新挂载仍保持关闭', async () => {
+    api.searchKb.mockResolvedValue({ ok: true, query: '温控', hits: [], debug: null })
+    const first = mountPanel()
+    await flushPromises()
+    await buttonByText(first, '命中测试').trigger('click')
+    await first.find('[aria-label="LLM 改写"]').setValue(false)
+    first.unmount()
+
+    const second = mountPanel()
+    await flushPromises()
+    await buttonByText(second, '命中测试').trigger('click')
+    expect((second.find('[aria-label="LLM 改写"]').element as HTMLInputElement).checked).toBe(false)
   })
 
   it('单文档重建只提交该文档 ID', async () => {
