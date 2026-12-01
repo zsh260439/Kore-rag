@@ -819,7 +819,8 @@ async function runSearch() {
   if (!query) return
   searchBusy.value = true
   searchSearched.value = true
-  const result = await searchKb(props.kbId, { query, topK: 10, rewrite: searchRewrite.value })
+  // 不传 topK：由服务端按当前生效设置（retrieval.previewTopK）决定命中条数
+  const result = await searchKb(props.kbId, { query, rewrite: searchRewrite.value })
   searchBusy.value = false
   if (!result.ok) {
     searchNotice.value =

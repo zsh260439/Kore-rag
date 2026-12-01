@@ -612,7 +612,7 @@ describe('KBDETAIL-004 命中测试与单文档重建', () => {
     await buttonByText(wrapper, '检索').trigger('click')
     await flushPromises()
 
-    expect(api.searchKb).toHaveBeenCalledWith('kb-1', { query: '温控', topK: 10, rewrite: true })
+    expect(api.searchKb).toHaveBeenCalledWith('kb-1', { query: '温控', rewrite: true })
     expect(wrapper.text()).toContain('BM25 0.7500')
     expect(wrapper.text()).toContain('向量 0.7020')
     expect(wrapper.text()).toContain('RRF 0.0344')
@@ -652,7 +652,7 @@ describe('KBDETAIL-004 命中测试与单文档重建', () => {
     await buttonByText(wrapper, '检索').trigger('click')
     await flushPromises()
 
-    expect(api.searchKb).toHaveBeenCalledWith('kb-1', { query: '温控', topK: 10, rewrite: false })
+    expect(api.searchKb).toHaveBeenCalledWith('kb-1', { query: '温控', rewrite: false })
   })
 
   it('命中结果可以跳进文档并定位到该 chunk', async () => {

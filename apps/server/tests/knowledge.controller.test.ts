@@ -99,7 +99,7 @@ describe('KNOWLEDGE-INPUT-001 知识库 / 文档名称长度边界', () => {
     const spied = new KnowledgeController({ search } as unknown as KnowledgeService)
 
     await spied.search('kb-1', { query: '温控', rewrite: false })
-    expect(search).toHaveBeenCalledWith('kb-1', '温控', 10, false)
+    expect(search).toHaveBeenCalledWith('kb-1', '温控', undefined, false)
 
     const bad = await spied.search('kb-1', { query: '温控', rewrite: 'no' as never })
     expect(bad.status).toBe(400)

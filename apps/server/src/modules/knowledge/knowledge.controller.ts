@@ -213,8 +213,9 @@ export class KnowledgeController {
     const query = typeof body.query === 'string' ? body.query.trim() : ''
     if (!query) return this.invalidInput('检索词不能为空')
     if (query.length > 500) return this.invalidInput('检索词不能超过 500 个字符')
-    const topK = body.topK === undefined ? 10 : body.topK
-    if (!Number.isInteger(topK) || topK < 1 || topK > 50) {
+    const topK = body.topK
+    // 不传就交给服务端按当前生效设置（retrieval.previewTopK）决定
+    if (topK !== undefined && (!Number.isInteger(topK) || topK < 1 || topK > 50)) {
       return this.invalidInput('topK 必须是 1-50 的整数')
     }
     const rewrite = body.rewrite === undefined ? true : body.rewrite

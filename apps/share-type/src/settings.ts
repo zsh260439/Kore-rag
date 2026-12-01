@@ -92,8 +92,8 @@ export const RUNTIME_SETTING_GROUPS: RuntimeSettingGroup[] = [
         max: 50,
         unit: '条',
         subsystem: 'retrieval',
-        effect: 'pending',
-        note: '命中测试当前固定 10 条，尚未读取本项'
+        effect: 'active',
+        note: '命中测试的默认条数，未显式传 topK 时读取'
       },
       {
         key: 'retrieval.queryAnalysisEnabled',
@@ -138,7 +138,7 @@ export const RUNTIME_SETTING_GROUPS: RuntimeSettingGroup[] = [
     label: '索引与解析',
     code: 'chunking',
     description:
-      '分块长度与解析方式；目标分块当前作为证据上下文预算直接生效，其余需索引管线接入后才会生效。',
+      '分块长度与解析方式；长度四项在上传与重建索引时生效，解析器与 OCR 仍待接入。',
     fields: [
       {
         key: 'chunk.targetChars',
@@ -163,8 +163,8 @@ export const RUNTIME_SETTING_GROUPS: RuntimeSettingGroup[] = [
         max: 4000,
         unit: '字符',
         subsystem: 'index',
-        effect: 'pending',
-        note: '文档解析 / 切块管线未接入，暂不生效'
+        effect: 'active',
+        note: '上传与重建索引时读取，改动后需重建才作用于已有片段'
       },
       {
         key: 'chunk.minChars',
@@ -176,8 +176,8 @@ export const RUNTIME_SETTING_GROUPS: RuntimeSettingGroup[] = [
         max: 2000,
         unit: '字符',
         subsystem: 'index',
-        effect: 'pending',
-        note: '文档解析 / 切块管线未接入，暂不生效'
+        effect: 'active',
+        note: '上传与重建索引时读取，改动后需重建才作用于已有片段'
       },
       {
         key: 'chunk.overlapChars',
@@ -189,8 +189,8 @@ export const RUNTIME_SETTING_GROUPS: RuntimeSettingGroup[] = [
         max: 500,
         unit: '字符',
         subsystem: 'index',
-        effect: 'pending',
-        note: '文档解析 / 切块管线未接入，暂不生效'
+        effect: 'active',
+        note: '上传与重建索引时读取，改动后需重建才作用于已有片段'
       },
       {
         key: 'chunk.parser',

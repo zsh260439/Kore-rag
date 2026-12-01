@@ -418,13 +418,14 @@ export class KnowledgeService {
   async search(
     kbId: string,
     query: string,
-    topK: number,
+    topK: number | undefined,
     rewrite = true
   ): Promise<KnowledgeSearchResult> {
     await this.assertKbExists(kbId)
     if (this.deps.hitTest === undefined && this.deps.retrieval === undefined) {
       throw new IndexBuilderPendingError('检索端口未接入')
     }
+    const limit = topK ?? (await this.previewTopK(kbId))
     const ivResult = await this.deps.pool.query(
       `SELECT COALESCE(
                 (SELECT current_index_version_id FROM ${this.kbTable} WHERE id = $1),
@@ -442,7 +443,7 @@ export class KnowledgeService {
         query,
         kbIds: [kbId],
         indexVersions: [indexVersionId],
-        topK,
+        topK: limit,
         rewrite,
         // fixed-plan 的 rewrite 字段不参与执行；真正控制查询分析的是这个开关。
         config: { queryAnalysisEnabled: rewrite }
@@ -484,7 +485,7 @@ export class KnowledgeService {
       kbIds: [kbId],
       documentIds: [],
       indexVersions: [indexVersionId],
-      limit: topK
+      limit
     })
     return {
       query,
@@ -603,6 +604,14 @@ export class KnowledgeService {
       minChars: values['chunk.minChars'],
       overlapChars: values['chunk.overlapChars']
     })
+  }
+
+  /** 命中测试的默认条数取当前生效设置（retrieval.previewTopK）；未接设置端口时用 10。 */
+  private async previewTopK(kbId: string): Promise<number> {
+    if (this.deps.settings === undefined) return 10
+    const { values } = await this.deps.settings.readState(kbId)
+    const value = Number(values['retrieval.previewTopK'])
+    return Number.isFinite(value) && value > 0 ? Math.min(Math.floor(value), 50) : 10
   }
 
   /** 上传前确保 KB 有可用索引版本：没有就新建 v{n} 并把 manifest 写成真实解析 / 切块配置。 */
