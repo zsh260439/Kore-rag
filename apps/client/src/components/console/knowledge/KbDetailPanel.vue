@@ -32,9 +32,9 @@
         <button
           type="button"
           class="btn"
-          disabled
-          title="检索参数由设置模块管理，本页未开放编辑"
-          aria-label="检索参数（未开放）"
+          title="查看当前索引配置"
+          aria-label="查看当前索引配置"
+          @click="configOpen = true"
         >
           <AppIcon name="i-gear" />
           <span>检索参数</span>
@@ -74,6 +74,19 @@
       </button>
     </div>
 
+    <div v-if="selectedIds.size > 0" class="bulk">
+      <span class="cnt">已选 {{ selectedIds.size }} 项</span>
+      <button type="button" class="btn sm" :disabled="busy" @click="rebuildSelected">
+        <AppIcon name="i-sync" />
+        <span>批量重建</span>
+      </button>
+      <button type="button" class="btn sm danger" :disabled="busy" @click="bulkRemoving = true">
+        <AppIcon name="i-trash" />
+        <span>移入回收站</span>
+      </button>
+      <button type="button" class="linkbtn" @click="clearSelection">取消选择</button>
+    </div>
+
     <div v-if="detailFailed" class="loadwarn">
       <span>部分数据加载失败，展示内容可能不完整</span>
       <button type="button" @click="load">重试</button>
@@ -85,15 +98,17 @@
       <p>正在读取真实统计与文档列表</p>
     </div>
 
-    <div v-else class="tblwrap">
+    <div v-else :key="activeTab" class="tblwrap kb-pane">
       <div class="doc-table" role="table" aria-label="文档列表">
         <div class="doc-head" role="row">
           <div class="cb" role="columnheader">
             <input
               type="checkbox"
-              aria-label="全选（批量操作未开放）"
-              title="批量操作未开放"
-              disabled
+              aria-label="全选文档"
+              :checked="allSelected"
+              :indeterminate.prop="partlySelected"
+              :disabled="busy || filtered.length === 0"
+              @change="toggleSelectAll"
             />
           </div>
           <div role="columnheader">文档</div>
@@ -126,9 +141,11 @@
               <div class="cb" role="cell">
                 <input
                   type="checkbox"
-                  :aria-label="`选择 ${entry.data.name}（批量操作未开放）`"
-                  title="批量操作未开放"
-                  disabled
+                  :aria-label="`选择 ${entry.data.name}`"
+                  :checked="selectedIds.has(entry.data.id)"
+                  :disabled="busy"
+                  @click.stop
+                  @change="toggleSelect(entry.data.id)"
                 />
               </div>
               <div role="cell">
@@ -190,12 +207,24 @@
         <div class="dc-h">
           <h4>分块大小分布</h4>
           <span class="n">{{ formatCount(stats?.chunkCount) }} 块</span>
-          <span class="r">平均 — 块/文档</span>
+          <span class="r">平均 {{ stats?.averageChunks ?? '—' }} 块/文档</span>
         </div>
-        <div class="empty panel-empty">
+        <div v-if="chunkSize" class="dist">
+          <div class="dist-meta">
+            <span>最小 {{ chunkSize.min }}</span>
+            <span>中位 {{ chunkSize.median }}</span>
+            <span>最大 {{ chunkSize.max }}</span>
+          </div>
+          <div v-for="bucket in chunkSize.buckets" :key="bucket.label" class="dist-row">
+            <span class="dl">{{ bucket.label }}</span>
+            <div class="dbar"><i :style="{ width: bucketWidth(bucket.count) }"></i></div>
+            <span class="dn">{{ formatCount(bucket.count) }}</span>
+          </div>
+        </div>
+        <div v-else class="empty panel-empty">
           <div class="ei"><AppIcon name="i-chart" /></div>
           <b>暂无分布数据</b>
-          <p>分块大小分布需解析端口接入后提供</p>
+          <p>当前索引版本下还没有分块</p>
         </div>
       </div>
       <div class="dcard">
@@ -342,6 +371,44 @@
       </DialogContent>
     </Dialog>
 
+    <Dialog :open="configOpen" @update:open="(open: boolean) => { if (!open) configOpen = false }">
+      <DialogContent class="w-[min(460px,calc(100vw-32px))] gap-0 rounded-r4 border-line bg-panel p-0 shadow-sh3">
+        <DialogHeader class="gap-1 px-[18px] pb-3 pt-4">
+          <DialogTitle class="text-[15px] font-semibold text-ink">索引配置</DialogTitle>
+          <DialogDescription class="text-[12px] text-ink4">
+            {{ currentVersion ? `${currentVersion.label} · 只读快照` : '当前没有索引版本' }}；修改请到设置模块
+          </DialogDescription>
+        </DialogHeader>
+        <div class="px-[18px] pb-4">
+          <div class="pcfg">
+            <div v-for="item in configItems" :key="item.label">
+              <span class="k">{{ item.label }}</span><span class="v">{{ item.value }}</span>
+            </div>
+          </div>
+        </div>
+        <DialogFooter class="gap-2 border-t border-line px-[18px] py-3">
+          <Button variant="outline" size="sm" @click="configOpen = false">关闭</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+
+    <Dialog :open="bulkRemoving" @update:open="(open: boolean) => { if (!open) bulkRemoving = false }">
+      <DialogContent class="w-[min(400px,calc(100vw-32px))] gap-0 rounded-r4 border-line bg-panel p-0 shadow-sh3">
+        <DialogHeader class="gap-1 px-[18px] pb-3 pt-4">
+          <DialogTitle class="text-[15px] font-semibold text-ink">移入回收站</DialogTitle>
+          <DialogDescription class="text-[12px] text-ink4">
+            已选 {{ selectedIds.size }} 份文档将不再参与检索，可在回收站逐份恢复。
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter class="gap-2 border-t border-line px-[18px] py-3">
+          <Button variant="outline" size="sm" @click="bulkRemoving = false">取消</Button>
+          <Button variant="destructive" size="sm" :disabled="busy" @click="confirmBulkRemove">
+            移入回收站
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+
     <DocumentDetailSheet
       v-if="selectedDocument"
       :kb-id="kbId"
@@ -358,7 +425,6 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useVirtualList } from '@vueuse/core'
 import type {
-  KnowledgeBaseStats,
   KnowledgeDocumentSummary,
   KnowledgeSearchHit,
   KnowledgeTrashDocument,
@@ -373,6 +439,7 @@ import {
   restoreDocument,
   searchKb,
   uploadDocument,
+  type KbStats,
 } from '@/api/knowledge'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import DocumentDetailSheet from './DocumentDetailSheet.vue'
@@ -408,7 +475,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ back: [] }>()
 
-const stats = ref<KnowledgeBaseStats | null>(null)
+const stats = ref<KbStats | null>(null)
 const documents = ref<KnowledgeDocumentSummary[]>([])
 const kbName = ref(props.kbId)
 const loaded = ref(false)
@@ -428,6 +495,9 @@ const searchHits = ref<KnowledgeSearchHit[]>([])
 const searchBusy = ref(false)
 const searchNotice = ref('')
 const selectedDocument = ref<KnowledgeDocumentSummary | null>(null)
+const selectedIds = ref(new Set<string>())
+const bulkRemoving = ref(false)
+const configOpen = ref(false)
 /** 深链 focus 只消费一次：关掉详情后从列表重开同一文档应回到顶部，而不是再弹上次的命中分块。 */
 const focusConsumed = ref(false)
 const { push } = useToast()
@@ -459,6 +529,7 @@ async function load() {
   kbName.value = matched?.name ?? props.kbId
   loaded.value = true
   detailLoading.value = false
+  selectedIds.value = new Set()
   if (props.initialDocumentId) openDocument(props.initialDocumentId)
 }
 
@@ -578,6 +649,64 @@ async function rebuildFromSheet(document: KnowledgeDocumentSummary) {
   await rebuildDocument(document.id)
 }
 
+function toggleSelect(id: string) {
+  const next = new Set(selectedIds.value)
+  if (next.has(id)) next.delete(id)
+  else next.add(id)
+  selectedIds.value = next
+}
+
+function clearSelection() {
+  selectedIds.value = new Set()
+}
+
+const allSelected = computed(() => {
+  const rows = filtered.value
+  return rows.length > 0 && rows.every((row) => selectedIds.value.has(row.id))
+})
+
+const partlySelected = computed(() => selectedIds.value.size > 0 && !allSelected.value)
+
+function toggleSelectAll() {
+  selectedIds.value = allSelected.value
+    ? new Set()
+    : new Set(filtered.value.map((row) => row.id))
+}
+
+/** 批量重建沿用当前版本：一次请求重切选中文档，失败文档沿用旧片段。 */
+async function rebuildSelected() {
+  const ids = [...selectedIds.value]
+  if (ids.length === 0) return
+  busy.value = true
+  const result = await buildKbIndex(props.kbId, { documentIds: ids })
+  busy.value = false
+  if (!result.ok) {
+    push(writeFailureNotice(result))
+    return
+  }
+  push(indexBuildNotice(result))
+  await load()
+}
+
+async function confirmBulkRemove() {
+  const ids = [...selectedIds.value]
+  bulkRemoving.value = false
+  if (ids.length === 0) return
+  busy.value = true
+  const failures: string[] = []
+  for (const id of ids) {
+    const result = await deleteDocument(props.kbId, id)
+    if (!result.ok) failures.push(result.message)
+  }
+  busy.value = false
+  push(
+    failures.length === 0
+      ? `已移入回收站 ${ids.length} 份文档`
+      : `${ids.length - failures.length} 份已移入回收站，${failures.length} 份失败：${failures[0]}`,
+  )
+  await load()
+}
+
 function openSearch() {
   searching.value = true
   searchNotice.value = ''
@@ -639,11 +768,36 @@ const docViewHeight = computed(() =>
 )
 
 watch(filtered, () => {
+  clearSelection()
   void nextTick(() => scrollTo(0))
 })
 
-const indexVer = computed(() => formatCount(stats.value?.indexVersionCount))
+const currentVersion = computed(() => {
+  const versions = stats.value?.indexVersions ?? []
+  const currentId = stats.value?.currentIndexVersionId
+  return (currentId ? versions.find((version) => version.id === currentId) : undefined) ?? versions.at(-1) ?? null
+})
+const indexVer = computed(() => currentVersion.value?.label ?? '—')
+const configItems = computed(() => {
+  const manifest = currentVersion.value?.manifest
+  return [
+    { label: '解析器', value: manifest?.parser ?? '—' },
+    { label: '分块策略', value: manifest?.chunkStrategy ?? '—' },
+    { label: 'chunk_size', value: manifest?.chunkSize === null || manifest?.chunkSize === undefined ? '—' : String(manifest.chunkSize) },
+    { label: 'overlap', value: manifest?.chunkOverlap === null || manifest?.chunkOverlap === undefined ? '—' : String(manifest.chunkOverlap) },
+    { label: '向量模型', value: manifest?.embeddingModel ?? '—' },
+    { label: '距离度量', value: manifest?.distanceMetric ?? '—' },
+  ]
+})
 const trashCount = computed(() => stats.value?.documents.deleted ?? null)
+const chunkSize = computed(() => stats.value?.chunkSize ?? null)
+const maxBucketCount = computed(() =>
+  Math.max(1, ...(chunkSize.value?.buckets.map((bucket) => bucket.count) ?? [0])),
+)
+
+function bucketWidth(count: number): string {
+  return `${Math.round((count / maxBucketCount.value) * 100)}%`
+}
 
 function extClass(ext: string): string {
   if (ext === 'md') return 'md'
@@ -777,6 +931,77 @@ function extLabel(ext: string): string {
   border-color: var(--color-line2);
   background: var(--color-panel);
   color: var(--color-ink2);
+}
+
+.btn.sm {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+.btn.danger {
+  border-color: #e8c9c5;
+  color: #a63b32;
+}
+
+.linkbtn {
+  height: 28px;
+  padding: 0 6px;
+  border: 0;
+  background: transparent;
+  font-size: 12px;
+  color: var(--color-ink3);
+}
+
+.linkbtn:hover {
+  color: var(--color-accent);
+}
+
+.bulk {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-r2);
+  background: var(--color-sunk);
+  font-size: 12px;
+  color: var(--color-ink2);
+}
+
+.bulk .cnt {
+  margin-right: auto;
+  color: var(--color-ink3);
+}
+
+.pcfg {
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-r2);
+}
+
+.pcfg > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 11px;
+  border-bottom: 1px solid var(--color-line);
+  font-size: 12px;
+}
+
+.pcfg > div:last-child {
+  border-bottom: 0;
+}
+
+.pcfg .k {
+  color: var(--color-ink3);
+}
+
+.pcfg .v {
+  color: var(--color-ink);
+  text-align: right;
 }
 
 .cnt {
@@ -923,6 +1148,27 @@ function extLabel(ext: string): string {
   border-top: 0;
   border-radius: 0 0 var(--radius-r4) var(--radius-r4);
   background: var(--color-panel);
+}
+
+.kb-pane {
+  animation: kb-pane-in 0.18s ease;
+}
+
+@keyframes kb-pane-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kb-pane {
+    animation: none;
+  }
 }
 
 .doc-table {
@@ -1166,6 +1412,52 @@ function extLabel(ext: string): string {
 
 .panel-dc-h {
   margin: 14px 0 8px;
+}
+
+.dist {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.dist-meta {
+  display: flex;
+  gap: 12px;
+  font-size: 10.5px;
+  color: var(--color-ink4);
+}
+
+.dist-row {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 9px;
+  font-size: 11px;
+  color: var(--color-ink3);
+}
+
+.dist-row .dl {
+  font-variant-numeric: tabular-nums;
+}
+
+.dist-row .dbar {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--color-sunk);
+}
+
+.dist-row .dbar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-accent);
+  transition: width 0.35s cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+
+.dist-row .dn {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 .wlist {

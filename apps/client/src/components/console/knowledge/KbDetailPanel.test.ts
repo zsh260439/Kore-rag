@@ -67,6 +67,19 @@ const stats = {
   indexVersionCount: 1,
   documents: { indexed: 1, processing: 0, failed: 0, deleted: 0 },
   indexVersions: [],
+  averageChunks: 2.5,
+  chunkSize: {
+    count: 3,
+    avg: 300,
+    min: 100,
+    max: 700,
+    median: 200,
+    buckets: [
+      { label: '0–300', from: 0, to: 300, count: 2 },
+      { label: '300–600', from: 300, to: 600, count: 0 },
+      { label: '600–1000', from: 600, to: 1000, count: 1 },
+    ],
+  },
 }
 
 const document = {
@@ -80,6 +93,16 @@ const document = {
   sourceKind: 'pdf-copyable',
   createdAt: '2026-11-20T09:00:00.000Z',
   updatedAt: '2026-11-26T10:00:00.000Z',
+}
+
+const document2 = {
+  ...document,
+  id: 'doc-2',
+  name: '规范.md',
+  ext: 'md',
+  chunkCount: 1,
+  charCount: 300,
+  sourceKind: 'text',
 }
 
 function mountPanel() {
@@ -174,6 +197,84 @@ describe('KBDETAIL-001 上传文档', () => {
   })
 })
 
+describe('KBDETAIL-004 多选与索引配置入口', () => {
+  it('行内多选后批量重建只提交选中的文档', async () => {
+    api.fetchKbDetail.mockResolvedValue({ ok: true, stats, documents: [document, document2] })
+    api.buildKbIndex.mockResolvedValue({
+      ok: true,
+      indexVersionId: 'iv-1',
+      label: 'v1',
+      documentCount: 2,
+      chunkCount: 3,
+      status: 'ready',
+      failedDocuments: [],
+    })
+    const wrapper = mountPanel()
+    await flushPromises()
+
+    const checkboxes = wrapper.findAll('input[type="checkbox"]')
+    await checkboxes[1].setValue(true)
+    expect(wrapper.text()).toContain('已选 1 项')
+
+    await buttonByText(wrapper, '批量重建').trigger('click')
+    await flushPromises()
+
+    expect(api.buildKbIndex).toHaveBeenCalledWith('kb-1', { documentIds: ['doc-1'] })
+  })
+
+  it('表头全选勾选当前筛选结果，再次点击清空', async () => {
+    api.fetchKbDetail.mockResolvedValue({ ok: true, stats, documents: [document, document2] })
+    const wrapper = mountPanel()
+    await flushPromises()
+
+    const header = wrapper.findAll('input[type="checkbox"]')[0]
+    await header.setValue(true)
+    expect(wrapper.text()).toContain('已选 2 项')
+
+    await header.setValue(false)
+    expect(wrapper.text()).not.toContain('已选')
+  })
+
+  it('检索参数按钮打开当前版本 manifest，不再禁用', async () => {
+    api.fetchKbDetail.mockResolvedValue({
+      ok: true,
+      stats: {
+        ...stats,
+        currentIndexVersionId: 'iv-2',
+        indexVersions: [
+          {
+            id: 'iv-2',
+            label: 'v2',
+            createdAt: '2026-11-26T10:00:00.000Z',
+            documentCount: 1,
+            chunkCount: 2,
+            status: 'ready',
+            manifest: {
+              parser: '按扩展名匹配',
+              chunkStrategy: 'heading_recursive',
+              chunkSize: 1400,
+              chunkOverlap: 0,
+              embeddingModel: 'Qwen/Qwen3-Embedding-0.6B',
+              embeddingDimensions: 1024,
+              distanceMetric: 'cosine',
+            },
+          },
+        ],
+      },
+      documents: [document],
+    })
+    const wrapper = mountPanel()
+    await flushPromises()
+
+    await buttonByText(wrapper, '检索参数').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('索引配置')
+    expect(wrapper.text()).toContain('heading_recursive')
+    expect(wrapper.text()).toContain('Qwen/Qwen3-Embedding-0.6B')
+  })
+})
+
 describe('KBDETAIL-002 统计缺失', () => {
   it('页签计数显示「—」而不是 0', async () => {
     api.fetchKbDetail.mockResolvedValue({ ok: false, stats: null, documents: [] })
@@ -242,8 +343,33 @@ describe('KBDETAIL-002 统计缺失', () => {
     const wrapper = mountPanel()
     await flushPromises()
 
-    expect(wrapper.text()).toContain('平均 — 块/文档')
-    expect(wrapper.text()).not.toContain('平均 3 块/文档')
+    // 10 块 / 3 篇 = 3.33，但页面必须显示服务端算好的 2.5，而不是自己除
+    expect(wrapper.text()).toContain('平均 2.5 块/文档')
+    expect(wrapper.text()).not.toContain('平均 3.33 块/文档')
+  })
+
+  it('分块大小分布使用服务端桶，不在前端造数', async () => {
+    api.fetchKbDetail.mockResolvedValue({ ok: true, stats, documents: [document] })
+    const wrapper = mountPanel()
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('最小 100')
+    expect(wrapper.text()).toContain('中位 200')
+    expect(wrapper.text()).toContain('最大 700')
+    expect(wrapper.text()).toContain('0–300')
+    expect(wrapper.text()).not.toContain('暂无分布数据')
+  })
+
+  it('没有分块时分布卡显示空态，而不是全 0 柱子', async () => {
+    api.fetchKbDetail.mockResolvedValue({
+      ok: true,
+      stats: { ...stats, chunkSize: null },
+      documents: [document],
+    })
+    const wrapper = mountPanel()
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('暂无分布数据')
   })
 })
 
