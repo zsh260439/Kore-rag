@@ -244,6 +244,7 @@
           :index-dirty="indexDirty"
           :changes="changes"
           :target-label="targetLabel"
+          @rebuild="emit('rebuild')"
         />
       </div>
     </div>
@@ -270,6 +271,8 @@ import SettingsAside from './SettingsAside.vue'
 import { fetchKnowledgeBases } from '@/api/knowledge'
 import { fetchSettings, saveSettings } from '@/api/settings'
 import { useToast } from '@/composables/use-toast'
+
+const emit = defineEmits<{ rebuild: [] }>()
 import {
   SCOPE_OPTIONS,
   clampDraftValue,

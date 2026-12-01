@@ -27,6 +27,15 @@
         <span>索引参数</span>
         <b :class="indexDirty ? 'text-warn' : ''">{{ indexDirty ? '已改 · 需重建' : '未改动' }}</b>
       </div>
+      <!-- 切块参数改动后必须重建才生效；重建按知识库粒度执行，这里只负责把用户带到入口 -->
+      <button
+        type="button"
+        class="mt-2 w-full rounded-r2 border border-line bg-sunk px-3 py-1.5 text-[11.5px] text-ink2 transition-opacity hover:opacity-80"
+        data-action="rebuild-index"
+        @click="emit('rebuild')"
+      >
+        去重建索引
+      </button>
     </div>
 
     <div class="rounded-r4 border border-line bg-panel px-[15px] py-3.5">
@@ -81,6 +90,8 @@ import { RUNTIME_SETTING_FIELDS } from '@kore/share-type'
 import { formatSettingValue, type SettingChange } from './settings-model'
 
 const indexFieldCount = RUNTIME_SETTING_FIELDS.filter((field) => field.group === 'chunking').length
+
+const emit = defineEmits<{ rebuild: [] }>()
 
 defineProps<{
   candidateLimit: number

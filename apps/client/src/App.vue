@@ -36,7 +36,7 @@
           @back-to-case="backToCase"
           @open-document="openDocumentFromTrace"
         />
-        <SettingsConsole v-else-if="view === 'set'" />
+        <SettingsConsole v-else-if="view === 'set'" @rebuild="goRebuildFromSettings" />
         <EvalConsole v-else ref="evalRef" @exit="go('chat')" @open-trace="openTraceFromCase" />
       </div>
     </Transition>
@@ -115,6 +115,12 @@ async function backToCase() {
   // 模块切换有 out-in 淡出，EvalConsole 要等过渡结束才挂载：等 ref 出现再定位原 case。
   const consoleRef = await waitForEvalConsole()
   consoleRef?.openCase(detail.id)
+}
+
+/** 设置页改了切块参数：重建按知识库粒度执行，跳到知识库并说明下一步。 */
+function goRebuildFromSettings() {
+  push('切块参数已保存，需重建才生效：在知识库选择目标库后点「重建索引」')
+  go('kb')
 }
 
 /** out-in 过渡期间新模块尚未挂载；最多等 400ms，拿不到就放弃定位而不是卡住页面。 */
