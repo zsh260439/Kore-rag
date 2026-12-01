@@ -28,6 +28,8 @@ describe('HITTEST-001 命中测试复用线上检索管线', () => {
     expect(bothChannels?.rrfScore).toBeGreaterThan(0)
     expect(bothChannels?.bm25Score).not.toBeNull()
     expect(bothChannels?.vectorScore).not.toBeNull()
+    // 命中测试不带证据需求，展示分要回填成 CE/RRF，不能全是 0
+    expect(result.candidates.every((candidate) => candidate.evidenceScore > 0)).toBe(true)
   })
 
   it('漏斗守恒：candidateCount - duplicate = recalled', async () => {

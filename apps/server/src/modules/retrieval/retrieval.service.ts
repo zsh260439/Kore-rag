@@ -177,7 +177,14 @@ export class RetrievalService {
     )
     return {
       query: options.query,
-      candidates: outcome.candidates,
+      /**
+       * 命中测试不传证据需求，evidenceScore 恒为 0（它是按 requirements 算的）；
+       * 这里回填展示分：CE 有值取 CE，否则取 RRF，界面才能显示「为什么排在这」。
+       */
+      candidates: outcome.candidates.map((candidate) => ({
+        ...candidate,
+        evidenceScore: candidate.ceScore ?? candidate.rrfScore
+      })),
       candidateCount: outcome.candidateCount,
       recalled: outcome.recalled,
       kept: outcome.kept,
