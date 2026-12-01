@@ -611,20 +611,26 @@ import {
   defaultTraceRunId,
   filterRows,
   jsonTokens,
-  metricMotionOf,
   parseTraceQuery,
   sortRowsNewestFirst,
-  statusStyleOf,
   summarizeRow,
   summarizeTraceDetail,
-  type JsonTokenKind,
   type HitRowModel,
-  type MetricModel,
   type TraceDetailModel,
   type TraceFilterKey,
   type TraceRow,
   type TimelineSpanModel,
 } from './trace-view'
+import {
+  costSegmentsOf,
+  stageTotalMsOf,
+  tickTransform,
+  timelineTicksOf,
+  tokenClass,
+  traceChipOf as chipOf,
+  traceDotClass as dotClass,
+} from './trace-render'
+import { useTraceMetrics } from './use-trace-metrics'
 
 type TraceSection = 'list' | 'detail'
 
@@ -684,15 +690,12 @@ const scrolled = ref(false)
 const mainRef = ref<HTMLElement | null>(null)
 const headRef = ref<HTMLElement | null>(null)
 
-/** 指标滚动：每次打开一条已完成 run 时从 0 滚到真实值；运行中不启动。 */
-const animatedMetrics = ref<Record<string, number>>({})
-const motionSignature = ref('')
-let motionRaf = 0
-let metricStart = 0
 let detailPoll = 0
 let detailPollCount = 0
 const DETAIL_POLL_LIMIT = 40
-const METRIC_DURATION = 480
+
+/** 指标滚动：每次打开一条已完成 run 时从 0 滚到真实值；运行中不启动。 */
+const { metricText, startMetricMotion, stopMetricMotion } = useTraceMetrics()
 
 const SHARE_OPACITY = [0.92, 0.74, 0.58, 0.44, 0.32]
 
@@ -709,38 +712,12 @@ const selectedIndex = computed(() => {
   return index < 0 ? 0 : index
 })
 
-/** 顶层阶段总耗时：时间线刻度、占比条、检查器共用同一份求和。 */
-const stageTotalMs = computed(() => {
-  const model = detail.value
-  if (model === null) return 0
-  return model.stages
-    .filter((span) => span.level === 0)
-    .reduce((sum, span) => sum + (span.ms ?? 0), 0)
-})
-
-const costSegments = computed(() => {
-  const top = (detail.value?.stages ?? []).filter((span) => span.level === 0)
-  const total = stageTotalMs.value
-  return top
-    .filter((span) => (span.ms ?? 0) > 0)
-    .map((span) => ({
-      label: span.name,
-      ms: span.ms ?? 0,
-      pct: total > 0 ? Math.round(((span.ms ?? 0) / total) * 100) : 0,
-      bad: span.status === 'error',
-    }))
-})
+const stageTotalMs = computed(() => stageTotalMsOf(detail.value?.stages ?? []))
+const costSegments = computed(() => costSegmentsOf(detail.value?.stages ?? [], stageTotalMs.value))
 
 const payloadTokens = computed(() => (selectedSlot.value ? jsonTokens(selectedSlot.value.insp.payloadText) : []))
 
-const timelineTicks = computed(() => {
-  const total = stageTotalMs.value
-  if (total <= 0) return []
-  return [0, 0.25, 0.5, 0.75, 1].map((ratio) => ({
-    left: ratio * 100,
-    text: ratio === 1 ? `${(total / 1000).toFixed(2)}s` : `${Math.round(total * ratio)}ms`,
-  }))
-})
+const timelineTicks = computed(() => timelineTicksOf(stageTotalMs.value))
 
 const spanTip = ref<{ name: string; spanId: string; start: number | null; ms: number | null; pct: number | null; service: string; bad: boolean; x: number; y: number; below: boolean } | null>(null)
 
@@ -761,12 +738,6 @@ function showSpanTip(span: TimelineSpanModel, event: MouseEvent | FocusEvent) {
     y: box.top < 170 ? box.bottom + 7 : box.top - 7,
     below: box.top < 170,
   }
-}
-
-function tickTransform(index: number, count: number): string {
-  if (index === 0) return 'none'
-  if (index === count - 1) return 'translateX(-100%)'
-  return 'translateX(-50%)'
 }
 
 async function loadRuns() {
@@ -807,7 +778,7 @@ async function loadDetail(id: string, silent = false) {
   mainRef.value?.scrollTo({ top: 0 })
   scrolled.value = false
   await measureHead()
-  startMetricMotion()
+  startMetricMotion(detail.value)
   if (detail.value.status === 'run') {
     schedulePoll(id)
   } else if (silent) {
@@ -828,42 +799,6 @@ function schedulePoll(id: string) {
   detailPoll = window.setTimeout(() => {
     void loadDetail(id, true)
   }, 1500)
-}
-
-function metricText(metric: MetricModel): string {
-  const current = animatedMetrics.value[metric.key]
-  if (current === undefined) return metric.value
-  if (metric.format === 's2') return `${(current / 1000).toFixed(2)}s`
-  if (metric.format === 'ms') return `${Math.round(current)}ms`
-  if (metric.format === 'cite') return `${Math.round(current)} 处`
-  if (metric.format === 'pair') return `${Math.round(current)} → ${metric.suffix}`
-  return Math.round(current).toLocaleString('zh-CN')
-}
-
-function startMetricMotion() {
-  cancelAnimationFrame(motionRaf)
-  animatedMetrics.value = {}
-  const model = detail.value
-  if (model === null) return
-  const motions = model.metrics.map((metric) => ({ key: metric.key, motion: metricMotionOf(metric, model.status) }))
-  const signature = `${model.runId}|${model.status}`
-  if (motions.every((item) => item.motion === null) || signature === motionSignature.value) return
-  motionSignature.value = signature
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-
-  metricStart = performance.now()
-  const frame = (now: number) => {
-    const progress = Math.min(1, (now - metricStart) / METRIC_DURATION)
-    const eased = 1 - (1 - progress) ** 3
-    const next: Record<string, number> = {}
-    for (const item of motions) {
-      if (item.motion !== null) next[item.key] = item.motion.target * eased
-    }
-    animatedMetrics.value = next
-    if (progress < 1) motionRaf = requestAnimationFrame(frame)
-    else animatedMetrics.value = {}
-  }
-  motionRaf = requestAnimationFrame(frame)
 }
 
 watch(
@@ -1024,37 +959,13 @@ function navInsp(delta: number) {
   selectedKey.value = slots[next].key
 }
 
-function dotClass(status: string | null): string {
-  return statusStyleOf(status).dot
-}
-
-function chipOf(status: string | null): { label: string; cls: string } {
-  const style = statusStyleOf(status)
-  return { label: style.chipLabel, cls: style.chipClass }
-}
-
-function tokenClass(kind: JsonTokenKind): string {
-  switch (kind) {
-    case 'key':
-      return 'text-code-key'
-    case 'str':
-      return 'text-code-str'
-    case 'num':
-      return 'text-accent'
-    case 'lit':
-      return 'text-code-lit'
-    default:
-      return 'text-ink3'
-  }
-}
-
 watch([visibleRows, filter], () => {
   void nextTick(() => scrollTo(0))
 })
 
 onMounted(loadRuns)
 onBeforeUnmount(() => {
-  cancelAnimationFrame(motionRaf)
+  stopMetricMotion()
   window.clearTimeout(detailPoll)
 })
 </script>

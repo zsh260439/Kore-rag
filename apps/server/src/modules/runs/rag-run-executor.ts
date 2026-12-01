@@ -1,102 +1,34 @@
-import type {
-  GenerationTrace,
-  ProcessKind,
-  PublicError,
-  RunSnapshot,
-  RunSpan,
-  RunStatus,
-  StopReason,
-  TokenUsage
-} from '@kore/share-type'
+/**
+ * 负责：RAG 唯一执行器的流程编排（固定计划 → 单次检索 → 生成 → 引用 → 终态）。
+ * 不负责：契约类型（run-contracts）、阶段 span（run-spans）、错误与流式指标（run-projection）。
+ */
+import type { RunSnapshot, RunSpan } from '@kore/share-type'
 import { API_ERROR, NARRATIVE_VERSION, assertRunOptions, processKindOf } from '@kore/share-type'
-import { RetrievalScopeError } from '../retrieval/retrieval.service.js'
-import type { RetrievalService } from '../retrieval/retrieval.service.js'
-import type { EvidenceItem, FixedRetrievalPlan, RetrievalConfig, RetrievalOutcome } from '../retrieval/retrieval.types.js'
+import type { FixedRetrievalPlan, RetrievalConfig, RetrievalOutcome } from '../retrieval/retrieval.types.js'
 import type { PlanInput } from '../query/fixed-plan.js'
-import type { RunEvent, RunEventType } from './run-event-writer.js'
+import type { RunEventType } from './run-event-writer.js'
 import { RunEventWriter } from './run-event-writer.js'
 import { buildGapAnswer, buildRunPayload, mapCitations } from './internal/run-payload.js'
 import type { CitationMapping } from './internal/run-payload.js'
 import { buildNarrative } from './internal/process-narrative.js'
+import {
+  emptyGeneration,
+  type RagRunDeps,
+  type RunContext,
+  type RunExecution,
+  type RunState
+} from './internal/run-contracts.js'
+import { beginStage, endStage } from './internal/run-spans.js'
+import { buildStreamTrace, toPublicError } from './internal/run-projection.js'
 
-export interface GenerateInput {
-  question: string
-  evidence: EvidenceItem[]
-  grounded: boolean
-  signal: AbortSignal
-  onDelta: (text: string) => void
-}
-
-export interface GenerateResult {
-  text: string
-  model: string
-  usage: TokenUsage
-  ttftMs: number | null
-  chunks: number
-  genMs: number | null
-  aborted: boolean
-  /** provider 真实返回的思考内容；无真实 reasoning 时省略，禁止模板补造。 */
-  reasoning?: string
-}
-
-export interface AnswerGenerator {
-  generate(input: GenerateInput): Promise<GenerateResult>
-}
-
-export type Planner = (input: PlanInput, rewrittenQuery: string | null) => FixedRetrievalPlan
-
-export interface RagRunDeps {
-  retrieval: RetrievalService
-  generator: AnswerGenerator
-  planner: Planner
-  rewrite: (query: string) => string | null
-  config: RetrievalConfig
-  /** 每次 run 读取当前发布配置；缺省用装配时的 config。 */
-  configProvider?: () => Promise<RetrievalConfig>
-  now: () => string
-  nowMs: () => number
-  /** 事件挂点：writer.emit 即逐条回调（live 广播 / 持久化），不在终态批量回灌。 */
-  onEvent?: (event: RunEvent) => void
-}
-
-export interface RunExecution {
-  payload: ReturnType<typeof buildRunPayload>
-  events: RunEvent[]
-}
-
-interface RunContext {
-  snapshot: RunSnapshot
-  writer: RunEventWriter
-  kind: ProcessKind
-  started: string
-  startedAt: number
-  stages: RunSpan[]
-  spanSequence: number
-}
-
-interface RunState {
-  status: RunStatus
-  stopEnum: StopReason | null
-  answer: string
-  retrieval: RetrievalOutcome | null
-  generation: GenerationTrace
-  model: string | null
-  error: PublicError | null
-  deltaSamples: Array<{ at: number; chars: number }>
-}
-
-function emptyGeneration(promptVersionId: string): GenerationTrace {
-  return {
-    model: null,
-    promptVersionId,
-    temperature: 0,
-    maxTokens: null,
-    ttft: null,
-    genMs: null,
-    usage: { input: null, output: null, total: null, source: 'unknown' },
-    stream: { chunks: 0, batches: null, chars: 0, ms: null, rate: null, peak: null }
-  }
-}
+export type {
+  AnswerGenerator,
+  GenerateInput,
+  GenerateResult,
+  Planner,
+  RagRunDeps,
+  RunExecution
+} from './internal/run-contracts.js'
 
 /**
  * RAG 唯一执行器：固定计划 → 单次检索 → 证据门禁 → 流式生成 → 引用校验 → 持久化。
@@ -394,31 +326,11 @@ export class RagRunExecutor {
     service: string,
     params: Record<string, unknown>
   ): RunSpan {
-    ctx.spanSequence += 1
-    const span: RunSpan = {
-      name,
-      service,
-      ms: null,
-      start: this.deps.nowMs() - ctx.startedAt,
-      status: 'running',
-      span: `span-${ctx.snapshot.runId}-${ctx.spanSequence}`,
-      params,
-      input: {},
-      output: {},
-      error: null,
-      subs: []
-    }
-    ctx.stages.push(span)
-    ctx.writer.emit('stage.started', { name, service, span: span.span, start: span.start })
-
-    return span
+    return beginStage(ctx, name, service, params, this.deps.nowMs())
   }
 
   private endStage(ctx: RunContext, span: RunSpan, status: RunSpan['status'], output: Record<string, unknown>): void {
-    span.status = status
-    span.output = output
-    span.ms = status === 'skipped' ? 0 : this.deps.nowMs() - ctx.startedAt - (span.start ?? 0)
-    ctx.writer.emit('stage.completed', { span: span.span, name: span.name, status, ms: span.ms, output })
+    endStage(ctx, span, status, output, this.deps.nowMs())
   }
 
   private toPlanInput(snapshot: RunSnapshot, createdAt: string, config: RetrievalConfig): PlanInput {
@@ -434,53 +346,4 @@ export class RagRunExecutor {
       createdAt
     }
   }
-}
-
-function toPublicError(cause: unknown): PublicError {
-  if (cause instanceof RetrievalScopeError) {
-    return { code: cause.code, message: cause.message, stage: '检索', details: null, requestId: null, spanId: null }
-  }
-
-  return {
-    code: API_ERROR.providerError,
-    message: cause instanceof Error ? cause.message : '执行失败',
-    stage: null,
-    details: null,
-    requestId: null,
-    spanId: null
-  }
-}
-
-/** 流式指标：ttft 取首个 delta 相对 run 起点；ms 取首末 delta 间隔；rate/peak 由真实字符与时间窗计算。 */
-function buildStreamTrace(state: RunState): GenerationTrace['stream'] {
-  const chars = [...state.answer].length
-  const samples = state.deltaSamples
-  const first = samples[0]?.at ?? null
-  const last = samples.at(-1)?.at ?? null
-  const ms = first !== null && last !== null ? last - first : null
-
-  return {
-    chunks: samples.length,
-    batches: null,
-    chars,
-    ms,
-    rate: ms !== null && ms > 0 ? Number((chars / (ms / 1000)).toFixed(2)) : null,
-    peak: computePeak(samples)
-  }
-}
-
-function computePeak(samples: Array<{ at: number; chars: number }>): number | null {
-  if (samples.length === 0) return null
-
-  let peak = 0
-  for (const [index, sample] of samples.entries()) {
-    let windowChars = 0
-    for (const later of samples.slice(index)) {
-      if (later.at - sample.at > 1000) break
-      windowChars += later.chars
-    }
-    peak = Math.max(peak, windowChars)
-  }
-
-  return peak
 }

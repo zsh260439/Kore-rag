@@ -42,6 +42,28 @@ function createHarness(
 }
 
 describe('RAG-008 流终态与事件序号', () => {
+  it('stage.started/completed 成对覆盖四个阶段，payload.stages 与事件一致', async () => {
+    const { executor } = createHarness()
+    const execution = await executor.execute(makeSnapshot(), new AbortController().signal)
+    const started = execution.events.filter((event) => event.type === 'stage.started')
+    const completed = execution.events.filter((event) => event.type === 'stage.completed')
+    const names = ['prepare_run', 'rewrite_query', 'hybrid_retrieval', 'answer_generation']
+
+    expect(started.map((event) => event.data.name)).toEqual(names)
+    expect(completed.map((event) => event.data.name)).toEqual(names)
+    started.forEach((event, index) => {
+      expect(completed[index]?.data.span).toBe(event.data.span)
+    })
+
+    const stages = execution.payload.stages
+    expect(stages.map((stage) => stage.name)).toEqual(names)
+    expect(stages.map((stage) => stage.span)).toEqual(started.map((event) => event.data.span))
+    for (const stage of stages) {
+      expect(['ok', 'skipped', 'error']).toContain(stage.status)
+      expect(stage.ms).not.toBeNull()
+    }
+  })
+
   it('seq 从 1 连续递增，终态唯一且位于末尾', async () => {
     const { executor } = createHarness()
     const execution = await executor.execute(makeSnapshot(), new AbortController().signal)
