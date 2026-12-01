@@ -93,7 +93,7 @@ export const RUNTIME_SETTING_GROUPS: RuntimeSettingGroup[] = [
         unit: '条',
         subsystem: 'retrieval',
         effect: 'active',
-        note: '命中测试的默认条数，未显式传 topK 时读取'
+        note: '命中测试的默认条数，未显式传 topK 时读取；超过检索硬上限 12 时按 12 执行'
       },
       {
         key: 'retrieval.queryAnalysisEnabled',

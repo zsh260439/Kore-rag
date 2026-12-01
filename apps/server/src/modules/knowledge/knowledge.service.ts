@@ -5,6 +5,7 @@ import type { Pool } from 'pg'
 import type { RetrievalPort } from '../retrieval/retrieval.types.js'
 import type { RetrievalService } from '../retrieval/retrieval.service.js'
 import type { KnowledgeIndexBuilder } from '../retrieval/pg/index-builder.js'
+import { HARD_LIMITS } from '../retrieval/retrieval.constants.js'
 import { createEmbeddingPort } from '../llm/embedding/create-embedding-port.js'
 import {
   createDefaultParseOptions,
@@ -611,7 +612,9 @@ export class KnowledgeService {
     if (this.deps.settings === undefined) return 10
     const { values } = await this.deps.settings.readState(kbId)
     const value = Number(values['retrieval.previewTopK'])
-    return Number.isFinite(value) && value > 0 ? Math.min(Math.floor(value), 50) : 10
+    return Number.isFinite(value) && value > 0
+      ? Math.min(Math.floor(value), HARD_LIMITS.topK)
+      : HARD_LIMITS.topK
   }
 
   /** 上传前确保 KB 有可用索引版本：没有就新建 v{n} 并把 manifest 写成真实解析 / 切块配置。 */
