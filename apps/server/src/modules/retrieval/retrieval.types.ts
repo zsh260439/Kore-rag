@@ -164,3 +164,29 @@ export interface RetrievalOutcome {
   drops: { low_score: number; duplicate: number; budget: number }
   ms: number | null
 }
+
+/**
+ * 命中测试入参：只给一次查询 + 范围，不给计划。
+ * rewrite 打开时走与线上同一套查询分析；config 只覆盖需要演示的项，其余用默认值。
+ */
+export interface HitTestOptions {
+  query: string
+  kbIds: string[]
+  indexVersions: string[]
+  documentIds?: string[]
+  topK?: number
+  rewrite?: boolean
+  config?: Partial<RetrievalConfig>
+  signal?: AbortSignal
+}
+
+/** 命中测试结果：保留双通道分数与 kept/drop 标记，UI 能还原「为什么这条排在这里」。 */
+export interface HitTestResult {
+  query: string
+  candidates: Candidate[]
+  candidateCount: number
+  recalled: number
+  kept: number
+  drops: { low_score: number; duplicate: number; budget: number }
+  ms: number | null
+}

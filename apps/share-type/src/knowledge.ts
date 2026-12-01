@@ -161,6 +161,16 @@ export interface KnowledgeTrashDocument {
 export interface KnowledgeSearchBody {
   query: string
   topK?: number
+  /** 是否走查询改写（与原项目 rewrite 开关一致）；缺省 true。 */
+  rewrite?: boolean
+}
+
+/** 单条命中的分数明细：四路分数各自保留，UI 才能说明「为什么排在这」。 */
+export interface KnowledgeSearchScoreDetail {
+  bm25: number | null
+  vector: number | null
+  rrf: number
+  ce: number | null
 }
 
 /** 命中测试结果：只含真实命中的片段与分数，未命中时 hits 为空数组。 */
@@ -171,12 +181,36 @@ export interface KnowledgeSearchHit {
   section: string | null
   page: number | null
   content: string
+  /**
+   * 综合排序分与四路明细：走完整检索管线（hitTest）时必填；
+   * 旧的关键词通道暂不提供，保持可选以免破坏既有调用方。
+   */
+  score?: number
+  scoreDetail?: KnowledgeSearchScoreDetail
+  /** 关键词通道分数；走完整管线时若该条未被 BM25 命中则为 0。 */
   bm25Score: number
+  sectionPath?: string | null
+  primaryTitle?: string | null
+  sequence?: number | null
+  /** false 表示被低分阈值或上下文预算淘汰，仅用于展示，不参与答案。 */
+  kept?: boolean
+  dropReason?: 'low_score' | 'budget' | null
+}
+
+/** 命中测试漏斗：候选、召回、保留与丢弃的真实计数。 */
+export interface KnowledgeSearchDebug {
+  candidateCount: number
+  recalled: number
+  kept: number
+  drops: { low_score: number; duplicate: number; budget: number }
+  ms: number | null
 }
 
 export interface KnowledgeSearchResult {
   query: string
   hits: KnowledgeSearchHit[]
+  /** 走完整管线时回填；关键词通道没有漏斗统计时为 null。 */
+  debug?: KnowledgeSearchDebug | null
 }
 
 /** POST /api/knowledge-bases/:kbId/documents/:docId/chunks 请求体：游标分页。 */

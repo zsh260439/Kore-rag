@@ -2,6 +2,8 @@ import { API_ERROR } from '@kore/share-type'
 import type {
   Candidate,
   FixedRetrievalPlan,
+  HitTestOptions,
+  HitTestResult,
   KnowledgeSearchQuery,
   RetrievalOutcome,
   RetrievalPort
@@ -16,6 +18,8 @@ import {
   type RowRegistry
 } from './pipeline-bridge.js'
 import { assembleKnowledgeQueryPlan } from './pipeline/query-understanding/knowledge-query-engine.plan.js'
+import { createFixedPlan } from '../query/fixed-plan.js'
+import { DEFAULT_RETRIEVAL_CONFIG, HARD_LIMITS } from './retrieval.constants.js'
 import { detectKnowledgeQueryRuleSignal } from './pipeline/query-understanding/knowledge-query-rule-router.js'
 import type { KnowledgeQueryAnalysis } from './pipeline/query-understanding/knowledge-query-plan.types.js'
 import type { KnowledgeQueryAnalysisService } from './pipeline/query-understanding/knowledge-query-analysis.service.js'
@@ -140,6 +144,45 @@ export class RetrievalService {
         budget: evidence.droppedByBudget
       },
       ms: this.clock.nowMs() - startedAt
+    }
+  }
+
+  /**
+   * 命中测试：与线上检索同一套管线（双通道 → RRF → 重排 → 选段），但只返回候选表。
+   * 与 run 的区别只有两点：不生成答案、不跑证据门禁（requirements 为空）。
+   * 寒暄路由在这里被强制走 knowledge —— 用户点「命中测试」就是明确要检索，不该被 direct 短路。
+   */
+  async hitTest(options: HitTestOptions): Promise<HitTestResult> {
+    if (options.indexVersions.length === 0) {
+      throw new RetrievalScopeError('命中测试未绑定 indexVersion')
+    }
+    const topK = Math.min(Math.max(1, Math.floor(options.topK ?? 10)), HARD_LIMITS.topK)
+    const plan = createFixedPlan(
+      {
+        query: options.query,
+        kbIds: options.kbIds,
+        documentIds: options.documentIds ?? [],
+        indexVersions: options.indexVersions,
+        web: false,
+        rewrite: options.rewrite ?? true,
+        config: { ...DEFAULT_RETRIEVAL_CONFIG, ...options.config, finalK: topK },
+        requirements: [],
+        createdAt: new Date(this.clock.nowMs()).toISOString()
+      },
+      null
+    )
+    const outcome = await this.retrieve(
+      { ...plan, route: 'knowledge', channels: ['knowledge'] },
+      options.signal ?? AbortSignal.timeout(60_000)
+    )
+    return {
+      query: options.query,
+      candidates: outcome.candidates,
+      candidateCount: outcome.candidateCount,
+      recalled: outcome.recalled,
+      kept: outcome.kept,
+      drops: outcome.drops,
+      ms: outcome.ms
     }
   }
 
