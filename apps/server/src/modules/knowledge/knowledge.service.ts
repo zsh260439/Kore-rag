@@ -13,6 +13,7 @@ import {
   type DocumentIndexResult
 } from './ingestion/index.js'
 import type {
+  ChunkSizeStats,
   ConsoleStats,
   IndexVersionManifest,
   IndexVersionSummary,
@@ -94,28 +95,6 @@ export interface SettingsReader {
 
 /** 解析抖动是单篇问题：同一篇最多尝试 3 次，仍失败才记入失败清单。 */
 const INDEX_BUILD_MAX_ATTEMPTS = 3
-
-export interface ChunkSizeBucket {
-  label: string
-  from: number
-  to: number | null
-  count: number
-}
-
-export interface ChunkSizeStats {
-  count: number
-  avg: number
-  min: number
-  max: number
-  median: number
-  buckets: ChunkSizeBucket[]
-}
-
-/** 单库统计 + 分块大小分布；分布和主统计共用同一份 manifest 过滤。 */
-export type KnowledgeBaseStatsPayload = KnowledgeBaseStats & {
-  chunkSize: ChunkSizeStats | null
-  currentIndexVersionId: string | null
-}
 
 interface StatusBucket {
   indexed: number
@@ -690,7 +669,7 @@ export class KnowledgeService {
     }
   }
 
-  async knowledgeBaseStats(kbId: string): Promise<KnowledgeBaseStatsPayload> {
+  async knowledgeBaseStats(kbId: string): Promise<KnowledgeBaseStats> {
     await this.assertKbExists(kbId)
     const [documents, deleted, chunks, indexVersions, readyAgg, chunkSize, pointer] = await Promise.all([
       this.countRow(this.docTable, 'knowledge_base_id = $1 AND deleted_at IS NULL', [kbId]),

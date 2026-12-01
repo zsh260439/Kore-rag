@@ -139,7 +139,9 @@ export function createChatModule(config: ChatModuleConfig = {}) {
         builder: createAIndexBuilder({ pool: real.pool, schema: knowledgeSchema, indexBuilder: real.indexBuilder }),
         retrieval: real.port,
         embeddings: real.indexBuilder,
-        settings: settingsModule?.service
+        settings: settingsModule?.service,
+        // 命中测试走与线上同一套管线（双通道 + RRF + 重排），不再只查关键词
+        hitTest: real.service
       })
   const evalModule = fixtureMode
     ? undefined

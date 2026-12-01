@@ -19,28 +19,8 @@ export interface KnowledgeListResult {
   knowledgeBases: KnowledgeBaseSummary[]
 }
 
-export interface ChunkSizeBucket {
-  label: string
-  from: number
-  to: number | null
-  count: number
-}
-
-export interface ChunkSizeStats {
-  count: number
-  avg: number
-  min: number
-  max: number
-  median: number
-  buckets: ChunkSizeBucket[]
-}
-
-/** 单库统计：共享契约 + 服务端已返回的分块大小分布。 */
-export type KbStats = KnowledgeBaseStats & {
-  chunkSize?: ChunkSizeStats | null
-  /** KB 当前指针；历史接口没有该字段时退回 indexVersions 末项。 */
-  currentIndexVersionId?: string | null
-}
+/** 单库统计：直接消费共享契约，不再维护第二份本地扩展。 */
+export type KbStats = KnowledgeBaseStats
 
 export interface KbDetailResult {
   ok: boolean

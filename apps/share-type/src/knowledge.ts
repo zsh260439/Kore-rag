@@ -45,6 +45,24 @@ export interface IndexVersionSummary {
 }
 
 /** 单 KB 统计：文档 / 片段 / 索引版本计数与状态分桶。 */
+/** 分块字符数分布的一个区间；to 为 null 表示开口区间。 */
+export interface ChunkSizeBucket {
+  label: string
+  from: number
+  to: number | null
+  count: number
+}
+
+/** 当前 manifest 下的分块字符数分布：没有片段时由接口返回 null，UI 显示「—」。 */
+export interface ChunkSizeStats {
+  count: number
+  avg: number
+  min: number
+  max: number
+  median: number
+  buckets: ChunkSizeBucket[]
+}
+
 export interface KnowledgeBaseStats {
   kbId: string
   documentCount: number
@@ -56,6 +74,10 @@ export interface KnowledgeBaseStats {
   averageChunks: number | null
   /** ready active docs / active docs ×100；0 文档为 null（06 §4）。 */
   readyPercent: number | null
+  /** 分块字符数分布；无片段为 null。 */
+  chunkSize: ChunkSizeStats | null
+  /** KB 当前索引版本指针；从未建过版本为 null。 */
+  currentIndexVersionId: string | null
 }
 
 /** 聚合看板总览（GET /api/console/stats）。 */

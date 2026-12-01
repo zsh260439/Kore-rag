@@ -125,6 +125,8 @@ const kbStats = (indexVersions: (IndexVersionSummary & { manifest: IndexVersionM
   indexVersions,
   averageChunks: 2,
   readyPercent: 100,
+  chunkSize: null,
+  currentIndexVersionId: indexVersions.at(-1)?.id ?? null,
 })
 
 const version = (

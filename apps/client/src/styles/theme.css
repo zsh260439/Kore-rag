@@ -163,6 +163,28 @@
   }
 }
 
+/**
+ * 主导航模块切换：只做透明度过渡。
+ * 不用 transform：模块内的弹层/浮层是 fixed 定位，祖先有 transform 会让它们相对该祖先定位。
+ */
+.module-layer {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.module-fade-enter-active,
+.module-fade-leave-active {
+  transition: opacity 140ms ease;
+}
+
+.module-fade-enter-from,
+.module-fade-leave-to {
+  opacity: 0;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

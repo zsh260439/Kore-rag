@@ -14,34 +14,39 @@
       @remove="remove"
     />
 
-    <ChatPage
-      v-if="view === 'chat'"
-      :key="active.id"
-      :conversation="active"
-      @rename="renameActive"
-      @touch="touchActive"
-    />
-    <KnowledgeConsole
-      v-else-if="view === 'kb'"
-      :open-target="documentTarget"
-      @open-consumed="documentTarget = null"
-    />
-    <TraceConsole
-      v-else-if="view === 'trace'"
-      :eval-context="evalContext"
-      :can-open-document="true"
-      @back-to-case="backToCase"
-      @open-document="openDocumentFromTrace"
-    />
-    <SettingsConsole v-else-if="view === 'set'" />
-    <EvalConsole v-else ref="evalRef" @exit="go('chat')" @open-trace="openTraceFromCase" />
+    <!-- out-in：先淡出旧模块再挂载新模块；只动 opacity，不动 transform -->
+    <Transition name="module-fade" mode="out-in">
+      <div :key="view" class="module-layer">
+        <ChatPage
+          v-if="view === 'chat'"
+          :key="active.id"
+          :conversation="active"
+          @rename="renameActive"
+          @touch="touchActive"
+        />
+        <KnowledgeConsole
+          v-else-if="view === 'kb'"
+          :open-target="documentTarget"
+          @open-consumed="documentTarget = null"
+        />
+        <TraceConsole
+          v-else-if="view === 'trace'"
+          :eval-context="evalContext"
+          :can-open-document="true"
+          @back-to-case="backToCase"
+          @open-document="openDocumentFromTrace"
+        />
+        <SettingsConsole v-else-if="view === 'set'" />
+        <EvalConsole v-else ref="evalRef" @exit="go('chat')" @open-trace="openTraceFromCase" />
+      </div>
+    </Transition>
 
     <AppToast />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, inject, nextTick, provide, ref } from 'vue'
+import { computed, inject, provide, ref } from 'vue'
 import ChatPage from './components/chat/ChatPage.vue'
 import AppSidebar from './components/layout/AppSidebar.vue'
 import EvalConsole from './components/console/eval/EvalConsole.vue'
@@ -107,9 +112,18 @@ async function backToCase() {
   evalContext.value = null
   go('eval')
   if (detail === null) return
-  // EvalConsole 在切回时才重新挂载，等一帧再定位到原 case。
-  await nextTick()
-  evalRef.value?.openCase(detail.id)
+  // 模块切换有 out-in 淡出，EvalConsole 要等过渡结束才挂载：等 ref 出现再定位原 case。
+  const consoleRef = await waitForEvalConsole()
+  consoleRef?.openCase(detail.id)
+}
+
+/** out-in 过渡期间新模块尚未挂载；最多等 400ms，拿不到就放弃定位而不是卡住页面。 */
+async function waitForEvalConsole(): Promise<InstanceType<typeof EvalConsole> | null> {
+  for (let attempt = 0; attempt < 25; attempt += 1) {
+    if (evalRef.value !== null) return evalRef.value
+    await new Promise((resolve) => setTimeout(resolve, 16))
+  }
+  return null
 }
 
 active.value.messages.push(...inject<ThreadMessage[]>('demoSeed', []))

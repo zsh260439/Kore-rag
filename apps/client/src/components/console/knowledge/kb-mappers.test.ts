@@ -44,6 +44,8 @@ const detailStats: KnowledgeBaseStats = {
   indexVersions: [],
   averageChunks: 7.3,
   readyPercent: 100,
+  chunkSize: null,
+  currentIndexVersionId: null,
 }
 
 describe('KBCONSOLE-001 概览统计卡映射', () => {
