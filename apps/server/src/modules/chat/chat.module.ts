@@ -133,7 +133,8 @@ export function createChatModule(config: ChatModuleConfig = {}) {
         pool: real.pool,
         schema: knowledgeSchema,
         builder: createAIndexBuilder({ pool: real.pool, schema: knowledgeSchema, indexBuilder: real.indexBuilder }),
-        retrieval: real.port
+        retrieval: real.port,
+        embeddings: real.indexBuilder
       })
   const evalModule = fixtureMode
     ? undefined

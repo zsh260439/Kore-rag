@@ -150,7 +150,15 @@ describe('KBDETAIL-001 上传文档', () => {
     api.uploadDocument.mockResolvedValue({
       ok: true,
       document: { ...document, id: 'doc-2', name: 'a.pdf' },
-      indexing: { status: 'indexed', chunks: 4, blockTypes: ['paragraph'], sourceKind: 'spec', reason: null },
+      indexing: {
+        status: 'indexed',
+        chunks: 4,
+        embeddedChunks: 4,
+        embeddingError: null,
+        blockTypes: ['paragraph'],
+        sourceKind: 'spec',
+        reason: null,
+      },
     })
     const wrapper = mountPanel()
     await flushPromises()
@@ -161,7 +169,7 @@ describe('KBDETAIL-001 上传文档', () => {
     await flushPromises()
 
     expect(api.fetchKbDetail).toHaveBeenCalledTimes(2)
-    expect(api.push).toHaveBeenCalledWith('已上传并切分 4 块')
+    expect(api.push).toHaveBeenCalledWith('已上传并切分 4 块，向量已生成')
     expect(wrapper.findAll('button').some((item) => item.text().includes('上传'))).toBe(false)
   })
 })

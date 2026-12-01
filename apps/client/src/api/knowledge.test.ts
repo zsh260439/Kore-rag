@@ -246,7 +246,15 @@ describe('KB-API-004 KB 写操作', () => {
           json: async () => ({
             ok: true,
             document: { id: 'doc-9', name: '手册.pdf' },
-            indexing: { status: 'indexed', chunks: 3, blockTypes: ['paragraph'], sourceKind: 'spec', reason: null },
+            indexing: {
+              status: 'indexed',
+              chunks: 3,
+              embeddedChunks: 3,
+              embeddingError: null,
+              blockTypes: ['paragraph'],
+              sourceKind: 'spec',
+              reason: null,
+            },
           }),
         }
       }),

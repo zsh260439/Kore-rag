@@ -5,6 +5,8 @@ import { join } from 'node:path'
 import { Pool } from 'pg'
 import { DEFAULT_PG_URL } from '../src/modules/retrieval/pg/kore-constants.js'
 import { KnowledgeService } from '../src/modules/knowledge/knowledge.service.js'
+import { createIndexBuilder } from '../src/modules/retrieval/pg/index-builder.js'
+import type { EmbeddingPort } from '../src/modules/llm/embedding/embedding.port.js'
 import {
   createIsolatedKnowledgeSchema,
   dropIsolatedKnowledgeSchema,
@@ -121,6 +123,9 @@ describe('KNOWLEDGE-DOC-STATUS 状态与块数必须自洽', () => {
     expect(created.document.status).toBe('indexed')
     expect(created.document.chunkCount).toBe(created.indexResult.chunks)
     expect(created.document.chunkCount).toBeGreaterThan(0)
+    // 没有注入 embedding 端口时不编造向量，但要如实说明原因
+    expect(created.embeddedChunks).toBe(0)
+    expect(created.embeddingError).toBe('向量通道未接入')
 
     const row = await pool.query(
       `SELECT size_bytes, status, source_path FROM ${schema}.knowledge_documents WHERE id = $1`,
@@ -130,5 +135,43 @@ describe('KNOWLEDGE-DOC-STATUS 状态与块数必须自洽', () => {
     expect(row.rows[0].status).toBe('indexed')
     // 原文件必须真落盘，详情页与下载都依赖这条路径
     expect(statSync(String(row.rows[0].source_path)).size).toBe(Buffer.byteLength(body))
+  })
+
+  it('注入 embedding 端口后，上传的每个片段都写入真实向量', async () => {
+    if (schema === null) return
+    const vector = new Array(1024).fill(0.01)
+    const port: EmbeddingPort = {
+      available: true,
+      fingerprint: 'fake:1024',
+      model: 'fake-embedding',
+      dimensions: 1024,
+      async embed() {
+        return vector
+      },
+      async embedMany(texts: string[]) {
+        return texts.map(() => vector)
+      }
+    }
+    const svc = new KnowledgeService({
+      pool,
+      schema,
+      embeddings: createIndexBuilder({ pool, schema, port })
+    })
+
+    const created = await svc.uploadDocument(
+      KB,
+      '向量补全.md',
+      Buffer.from('# 向量补全\n\n这条文档需要真的生成向量。', 'utf8')
+    )
+
+    expect(created.indexResult.status).toBe('indexed')
+    expect(created.embeddedChunks).toBe(created.indexResult.chunks)
+    expect(created.embeddingError).toBeNull()
+    const row = await pool.query(
+      `SELECT count(*)::int AS n FROM ${schema}.knowledge_chunks
+        WHERE document_id = $1 AND embedding IS NOT NULL`,
+      [created.document.id]
+    )
+    expect(Number(row.rows[0].n)).toBe(created.indexResult.chunks)
   })
 })

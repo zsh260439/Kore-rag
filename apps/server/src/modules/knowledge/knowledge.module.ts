@@ -1,5 +1,6 @@
 import type { Pool } from 'pg'
 import type { RetrievalPort } from '../retrieval/retrieval.types.js'
+import type { KnowledgeIndexBuilder } from '../retrieval/pg/index-builder.js'
 import { KnowledgeService, type IndexBuilderPort } from './knowledge.service.js'
 import { KnowledgeController } from './knowledge.controller.js'
 
@@ -10,6 +11,8 @@ export interface KnowledgeModuleDeps {
   builder?: IndexBuilderPort
   /** 命中测试复用检索端口；缺省未接入，端点返回待接。 */
   retrieval?: RetrievalPort
+  /** 上传后补向量；缺省时只切块不嵌向量。 */
+  embeddings?: KnowledgeIndexBuilder
 }
 
 /**

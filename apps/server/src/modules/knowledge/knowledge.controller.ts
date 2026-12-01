@@ -258,7 +258,8 @@ export class KnowledgeController {
       }
     }
     try {
-      const { document, indexResult } = await this.service.uploadDocument(kbId, name, bytes)
+      const { document, indexResult, embeddedChunks, embeddingError } =
+        await this.service.uploadDocument(kbId, name, bytes)
       return {
         status: 201,
         body: {
@@ -267,6 +268,8 @@ export class KnowledgeController {
           indexing: {
             status: indexResult.status,
             chunks: indexResult.chunks,
+            embeddedChunks,
+            embeddingError,
             blockTypes: indexResult.blockTypes,
             sourceKind: indexResult.sourceKind,
             reason: indexResult.reason ?? null

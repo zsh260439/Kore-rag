@@ -105,6 +105,10 @@ export interface UploadDocumentResult {
   indexing: {
     status: 'indexed' | 'failed'
     chunks: number
+    /** 本次真正写入 embedding 的片段数；provider 不可用或未接入时为 0。 */
+    embeddedChunks: number
+    /** 向量未补齐时的原因；全部补齐为 null。 */
+    embeddingError: string | null
     blockTypes: string[]
     sourceKind: string | null
     /** 失败原因；成功时为 null。 */

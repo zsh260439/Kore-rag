@@ -486,7 +486,10 @@ async function submitUpload() {
   const { indexing } = result
   push(
     indexing.status === 'indexed'
-      ? `已上传并切分 ${indexing.chunks} 块`
+      ? `已上传并切分 ${indexing.chunks} 块` +
+        (indexing.embeddedChunks === indexing.chunks
+          ? '，向量已生成'
+          : `；向量未生成：${indexing.embeddingError ?? '未知原因'}`)
       : `已上传，但解析失败：${indexing.reason ?? '未知原因'}`
   )
   await load()

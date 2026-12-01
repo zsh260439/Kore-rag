@@ -3,6 +3,7 @@ import { mkdirSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve, sep } from 'node:path'
 import type { Pool } from 'pg'
 import type { RetrievalPort } from '../retrieval/retrieval.types.js'
+import type { KnowledgeIndexBuilder } from '../retrieval/pg/index-builder.js'
 import { createEmbeddingPort } from '../llm/embedding/create-embedding-port.js'
 import {
   createDefaultParseOptions,
@@ -73,6 +74,8 @@ export interface KnowledgeServiceDeps {
   builder?: IndexBuilderPort
   /** 命中测试复用检索分区的关键词通道；未注入时端点诚实返回待接。 */
   retrieval?: RetrievalPort
+  /** 上传后给新片段补向量；缺省时只写片段，向量通道对该文档为空。 */
+  embeddings?: KnowledgeIndexBuilder
 }
 
 interface StatusBucket {
@@ -438,7 +441,12 @@ export class KnowledgeService {
     kbId: string,
     name: string,
     bytes: Buffer
-  ): Promise<{ document: KnowledgeDocumentSummary; indexResult: DocumentIndexResult }> {
+  ): Promise<{
+    document: KnowledgeDocumentSummary
+    indexResult: DocumentIndexResult
+    embeddedChunks: number
+    embeddingError: string | null
+  }> {
     await this.assertKbExists(kbId)
     const id = randomUUID()
     const ext = extensionOf(name)
@@ -470,8 +478,29 @@ export class KnowledgeService {
       )
     }
 
+    // 切块成功后补向量：连不上 provider 只记录原因，不回滚已入库的片段（BM25 仍可用）。
+    let embeddedChunks = 0
+    let embeddingError: string | null = null
+    if (indexResult.status === 'indexed' && this.deps.embeddings !== undefined) {
+      try {
+        const embedded = await this.deps.embeddings.buildKnowledgeIndex({
+          kbId,
+          indexVersionId,
+          documentIds: [id]
+        })
+        embeddedChunks = embedded.embedded
+        if (embedded.embedded < embedded.total) {
+          embeddingError = `向量只补齐 ${embedded.embedded}/${embedded.total} 块`
+        }
+      } catch (error) {
+        embeddingError = error instanceof Error ? error.message : String(error)
+      }
+    } else if (indexResult.status === 'indexed') {
+      embeddingError = '向量通道未接入'
+    }
+
     const document = await this.documentSummary(kbId, id)
-    return { document, indexResult }
+    return { document, indexResult, embeddedChunks, embeddingError }
   }
 
   /** 单篇摘要在当前 manifest 下的真实计数，供上传响应直接回读，避免前端二次查询。 */
