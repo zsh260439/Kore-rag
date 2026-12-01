@@ -58,6 +58,42 @@ describe('KNOWLEDGE-CACHE 读缓存', () => {
     expect(loaderB).toHaveBeenCalledTimes(1)
   })
 
+  it('读取返回前发生失效时，旧结果不得回填缓存', async () => {
+    let resolve: (value: string) => void = () => {}
+    const slow = cachedKnowledgeRead(
+      knowledgeCacheKey('kb', 'kb-1', 'stats'),
+      () => new Promise<string>((done) => {
+        resolve = done
+      })
+    )
+
+    invalidateKnowledgeCache(knowledgeCacheKey('kb', 'kb-1'))
+    resolve('old')
+    await slow
+
+    const loader = vi.fn(async () => 'new')
+    expect(await cachedKnowledgeRead(knowledgeCacheKey('kb', 'kb-1', 'stats'), loader)).toBe('new')
+    expect(loader).toHaveBeenCalledTimes(1)
+  })
+
+  it('失效后新读者不加入已在途的旧请求', async () => {
+    let resolveOld: (value: string) => void = () => {}
+    const oldRead = cachedKnowledgeRead(
+      knowledgeCacheKey('kb', 'kb-1', 'detail'),
+      () => new Promise<string>((done) => {
+        resolveOld = done
+      })
+    )
+    invalidateKnowledgeCache(knowledgeCacheKey('kb', 'kb-1'))
+
+    const loader = vi.fn(async () => 'fresh')
+    expect(await cachedKnowledgeRead(knowledgeCacheKey('kb', 'kb-1', 'detail'), loader)).toBe('fresh')
+    expect(loader).toHaveBeenCalledTimes(1)
+
+    resolveOld('stale')
+    expect(await oldRead).toBe('stale')
+  })
+
   it('失败结果不落缓存，下次仍然回源', async () => {
     const loader = vi.fn(async () => null)
     expect(await cachedKnowledgeRead('k', loader)).toBeNull()

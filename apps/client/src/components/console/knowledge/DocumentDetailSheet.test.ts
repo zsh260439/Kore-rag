@@ -372,6 +372,38 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     expect(api.fetchDocumentChunks).toHaveBeenCalledTimes(2)
   })
 
+  it('新建版本成功后版本列表立即出现新版本，不需要重新打开文档', async () => {
+    api.fetchDocumentChunks.mockResolvedValue(firstPage)
+    api.fetchKbStats
+      .mockResolvedValueOnce(kbStats([version('iv1', 'v1', 2, '2026-11-21T00:00:00.000Z')]))
+      .mockResolvedValue(
+        kbStats([
+          version('iv1', 'v1', 2, '2026-11-21T00:00:00.000Z'),
+          version('iv2', 'v2', 2, '2026-11-22T00:00:00.000Z'),
+        ]),
+      )
+    api.buildKbIndex.mockResolvedValue({
+      ok: true,
+      indexVersionId: 'iv2',
+      label: 'v2',
+      documentCount: 1,
+      chunkCount: 2,
+      status: 'ready',
+      failedDocuments: [],
+    })
+    const wrapper = mountSheet()
+    await flushPromises()
+    await wrapper.findAll('button[role="tab"]')[2].trigger('click')
+
+    const create = wrapper.findAll('button').find((item) => item.text().trim() === '新建版本')
+    if (create === undefined) throw new Error('未找到新建版本按钮')
+    await create.trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('v2')
+    expect(wrapper.emitted('versionsChanged')).toHaveLength(1)
+  })
+
   it('新建版本 partial 时列出失败文档，不假装全部成功', async () => {
     api.fetchDocumentChunks.mockResolvedValue(firstPage)
     api.fetchKbStats.mockResolvedValue(

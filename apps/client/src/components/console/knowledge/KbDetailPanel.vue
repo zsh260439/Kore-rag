@@ -478,6 +478,7 @@
       @close="closeSheet"
       @delete="askDeleteFromSheet"
       @rebuild="rebuildFromSheet"
+      @versions-changed="refreshAfterVersionChange"
     />
   </section>
 </template>
@@ -734,6 +735,11 @@ async function rebuildAll() {
 /** 详情弹层里的「重建索引」复用同一构建入口，完成后回读文档列表。 */
 async function rebuildFromSheet(document: KnowledgeDocumentSummary) {
   await rebuildDocument(document.id)
+}
+
+/** 弹层里新建版本或回滚后，页头的版本徽标与检索参数也要跟着换，不能等下次进库。 */
+function refreshAfterVersionChange() {
+  void load()
 }
 
 function toggleSelect(id: string) {

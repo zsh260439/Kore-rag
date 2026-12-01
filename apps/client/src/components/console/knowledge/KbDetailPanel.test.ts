@@ -847,6 +847,22 @@ describe('KBDETAIL-003 链路追踪深链', () => {
     template: '<div data-sheet :data-doc="document.id" />',
   }
 
+  const statsWithVersion = (id: string, label: string) => ({
+    ...stats,
+    currentIndexVersionId: id,
+    indexVersions: [
+      {
+        id,
+        label,
+        createdAt: '2026-11-20T00:00:00.000Z',
+        documentCount: 1,
+        chunkCount: 2,
+        status: 'ready',
+        manifest: null,
+      },
+    ],
+  })
+
   it('组件已挂载后再次收到 initialDocumentId 也会打开该文档', async () => {
     const wrapper = mount(KbDetailPanel, {
       props: { kbId: 'kb-1' },
@@ -940,5 +956,23 @@ describe('KBDETAIL-003 链路追踪深链', () => {
     expect(api.deleteDocument).toHaveBeenCalledWith('kb-1', 'doc-1')
     expect(api.fetchKbDetail).toHaveBeenCalledTimes(2)
     expect(wrapper.find('[data-sheet]').exists()).toBe(false)
+  })
+
+  it('弹层里新建版本后，页头版本徽标立即更新，不需要重新进库', async () => {
+    api.fetchKbDetail
+      .mockResolvedValueOnce({ ok: true, stats: statsWithVersion('iv1', 'v1'), documents: [document] })
+      .mockResolvedValue({ ok: true, stats: statsWithVersion('iv2', 'v2'), documents: [document] })
+    const wrapper = mount(KbDetailPanel, {
+      props: { kbId: 'kb-1', initialDocumentId: 'doc-1' },
+      global: { stubs: { DocumentDetailSheet: sheetStub } },
+    })
+    await flushPromises()
+    expect(wrapper.text()).toContain('v1')
+
+    wrapper.findComponent(sheetStub).vm.$emit('versionsChanged')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('v2')
+    expect(api.fetchKbDetail).toHaveBeenCalledTimes(2)
   })
 })

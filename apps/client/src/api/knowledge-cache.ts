@@ -20,6 +20,11 @@ interface CacheEntry {
 const DEFAULT_TTL_MS = 60_000
 const entries = new Map<string, CacheEntry>()
 const inflight = new Map<string, Promise<unknown>>()
+/**
+ * 失效代次：读请求发出后若发生过失效，它带回来的旧数据不能再写回缓存。
+ * 否则「打开页面时发出的慢请求」会在重建成功后落地，把新版本盖回旧列表。
+ */
+let invalidationEpoch = 0
 
 export function knowledgeCacheKey(...parts: Array<string | null>): string {
   return parts.filter((part): part is string => part !== null).join('|')
@@ -36,16 +41,18 @@ export async function cachedKnowledgeRead<T>(
   const pending = inflight.get(key)
   if (pending !== undefined) return pending as Promise<T>
 
+  const epoch = invalidationEpoch
   const task = loader()
     .then((value) => {
       const failed = typeof value === 'object' && value !== null && (value as { ok?: unknown }).ok === false
-      if (value !== null && value !== undefined && !failed) {
+      if (value !== null && value !== undefined && !failed && epoch === invalidationEpoch) {
         entries.set(key, { at: Date.now(), value })
       }
       return value
     })
     .finally(() => {
-      inflight.delete(key)
+      // 只清理自己；失效后同 key 可能已经换成了新的请求
+      if (inflight.get(key) === task) inflight.delete(key)
     })
   inflight.set(key, task)
   return task
@@ -53,8 +60,12 @@ export async function cachedKnowledgeRead<T>(
 
 /** 按前缀失效：`kb:<id>` 会清掉该库的统计 / 详情 / 回收站。 */
 export function invalidateKnowledgeCache(prefix: string): void {
+  invalidationEpoch += 1
   for (const key of entries.keys()) {
     if (key.startsWith(prefix)) entries.delete(key)
+  }
+  for (const key of inflight.keys()) {
+    if (key.startsWith(prefix)) inflight.delete(key)
   }
 }
 
@@ -62,4 +73,5 @@ export function invalidateKnowledgeCache(prefix: string): void {
 export function clearKnowledgeCache(): void {
   entries.clear()
   inflight.clear()
+  invalidationEpoch += 1
 }

@@ -433,6 +433,7 @@ const emit = defineEmits<{
   close: []
   delete: [document: KnowledgeDocumentSummary]
   rebuild: [document: KnowledgeDocumentSummary]
+  versionsChanged: []
 }>()
 
 const chunks = ref<KnowledgeDocumentChunk[]>([])
@@ -602,6 +603,7 @@ async function rollback(indexVersionId: string) {
   currentIvId.value = indexVersionId
   await loadVersions()
   await load(null)
+  emit('versionsChanged')
 }
 
 /** 新建版本名沿用 v{n} 序列：取最近版本里最大的编号 + 1，避免重名。 */
@@ -632,6 +634,7 @@ async function createVersion() {
         : ''
   await loadVersions()
   await load(null)
+  emit('versionsChanged')
   // 重载本身可能写入失败原因，不能用构建提示把它盖掉
   if (buildNotice !== '' && notice.value === '') notice.value = buildNotice
 }
