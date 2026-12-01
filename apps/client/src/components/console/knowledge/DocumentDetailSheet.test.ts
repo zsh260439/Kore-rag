@@ -113,6 +113,11 @@ const secondPage = {
 const mountSheet = () =>
   mount(DocumentDetailSheet, { props: { kbId: 'kb1', document } })
 
+/** 样式已抽到同名 .css；源码守卫同时核对组件与样式文件。 */
+const sheetSource = () =>
+  readFileSync(join(__dirname, 'DocumentDetailSheet.vue'), 'utf8') +
+  readFileSync(join(__dirname, 'DocumentDetailSheet.css'), 'utf8')
+
 /**
  * 完整 KB 统计 fixture：接口契约变化时这里会直接类型报错，避免用 as never 静默漂移。
  */
@@ -785,7 +790,7 @@ describe('DOCCHUNK-001 文档详情分块', () => {
   })
 
   it('分块表头不吸顶：滚动时表头随内容滚走，避免与行错位', () => {
-    const source = readFileSync(join(__dirname, 'DocumentDetailSheet.vue'), 'utf8')
+    const source = sheetSource()
     const headRule = source.match(/\.ctable thead th \{[\s\S]*?\}/)?.[0] ?? ''
     expect(headRule).not.toBe('')
     expect(headRule).not.toContain('sticky')
@@ -802,7 +807,7 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     expect(wrapper.find('.sheet-b > .doc-main').exists()).toBe(true)
     expect(wrapper.find('.sheet-b > .doc-side').exists()).toBe(true)
 
-    const source = readFileSync(join(__dirname, 'DocumentDetailSheet.vue'), 'utf8')
+    const source = sheetSource()
     const bodyRule = source.match(/\.sheet-b \{[\s\S]*?\}/)?.[0] ?? ''
     expect(bodyRule).toContain('grid-template-columns')
     const sideRule = source.match(/\.doc-side \{[\s\S]*?\}/)?.[0] ?? ''
@@ -826,7 +831,7 @@ describe('DOCCHUNK-001 文档详情分块', () => {
   })
 
   it('分块弹窗高度按视口收口、原文区不再被 300px 硬上限截断', () => {
-    const source = readFileSync(join(__dirname, 'DocumentDetailSheet.vue'), 'utf8')
+    const source = sheetSource()
     const dialogRule = source.match(/\.cdialog \{[\s\S]*?\}/)?.[0] ?? ''
     expect(dialogRule).toContain('calc(100vh - 48px)')
     // 锁住「移除硬上限」这个意图：max-height 必须按视口算，不能退回写死的 760px
@@ -838,7 +843,7 @@ describe('DOCCHUNK-001 文档详情分块', () => {
   })
 
   it('分块弹窗字段值不截断：长指纹与长章节路径换行完整显示', () => {
-    const source = readFileSync(join(__dirname, 'DocumentDetailSheet.vue'), 'utf8')
+    const source = sheetSource()
     const ddRule = source.match(/\.cd-facts-grid dd \{[\s\S]*?\}/)?.[0] ?? ''
     expect(ddRule).not.toBe('')
     expect(ddRule).not.toContain('text-overflow: ellipsis')
@@ -846,7 +851,7 @@ describe('DOCCHUNK-001 文档详情分块', () => {
   })
 
   it('docx 页面按容器宽度重排：不横向溢出，A4 页左右都不被裁', () => {
-    const source = readFileSync(join(__dirname, 'DocumentDetailSheet.vue'), 'utf8')
+    const source = sheetSource()
     const shellRule = source.match(/\.docx-shell \{[\s\S]*?\}/)?.[0] ?? ''
     // 真正决定「不被裁」的是页宽规则：让页面按容器宽度重排，而不是溢出后靠滚动补救
     expect(shellRule).not.toContain('overflow-x: auto')
@@ -889,7 +894,7 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     expect(rollback.classes()).toEqual(expect.arrayContaining(['btn', 'sm']))
 
     // 回滚按钮不能有第二套度量：v4 的 .btn.sm 是 26px 高、12px 字号
-    const source = readFileSync(join(__dirname, 'DocumentDetailSheet.vue'), 'utf8')
+    const source = sheetSource()
     expect(source).not.toMatch(/\.rollback \{/)
   })
 
@@ -1229,7 +1234,7 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     await wrapper.findAll('button[role="tab"]')[1].trigger('click')
     expect(wrapper.find('.docx-shell').exists()).toBe(true)
     expect(wrapper.find('.docx-pending').exists()).toBe(false)
-    const source = readFileSync(join(__dirname, 'DocumentDetailSheet.vue'), 'utf8')
+    const source = sheetSource()
     expect(source).not.toContain('docx-pending')
     expect(source).not.toContain("'is-ready'")
   })

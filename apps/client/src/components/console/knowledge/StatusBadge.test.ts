@@ -1,11 +1,17 @@
 // @vitest-environment happy-dom
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 import StatusBadge from './StatusBadge.vue'
 
-const sourceOf = (name: string) => readFileSync(join(__dirname, name), 'utf8')
+/** 样式可能抽到同名 .css；扫源码守卫时两处都看，避免样式中转后漏检。 */
+const sourceOf = (name: string) => {
+  const base = readFileSync(join(__dirname, name), 'utf8')
+  if (!name.endsWith('.vue')) return base
+  const cssPath = join(__dirname, name.replace(/\.vue$/, '.css'))
+  return existsSync(cssPath) ? base + readFileSync(cssPath, 'utf8') : base
+}
 
 describe('KBCONSOLE-005 状态徽标单一来源', () => {
   it('三个面板不再各自定义 .badge，样式只保留一份', () => {

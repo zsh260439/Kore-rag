@@ -18,93 +18,25 @@
       </button>
     </div>
     <div class="tw grid min-h-0 min-w-0 flex-1 grid-cols-[252px_minmax(0,1fr)]">
-    <aside class="runs flex min-h-0 flex-col border-r border-line bg-side" aria-label="运行列表">
-      <div class="rh flex h-[42px] items-center gap-2 border-b border-line px-3">
-        <label class="ssearch flex h-7 flex-1 items-center gap-1.5 rounded-r2 border border-line bg-panel px-2 focus-within:border-line2">
-          <AppIcon name="i-search" class="size-3.5 shrink-0 text-ink4" />
-          <input
-            v-model="query"
-            type="text"
-            class="h-full min-w-0 flex-1 bg-transparent text-xs text-ink outline-none placeholder:text-ink4"
-            placeholder="搜索问题 / ID / status:ok"
-            aria-label="搜索运行：问题、ID、模型或字段限定（status / mode / model / id / conv）"
-            @keydown.enter.prevent="openFirstMatch"
-            @keydown.esc="query = ''"
-          />
-        </label>
-      </div>
-
-      <div class="rfilt flex flex-wrap gap-[3px] border-b border-line px-2.5 py-2">
-        <button
-          v-for="option in TRACE_FILTERS"
-          :key="option.key"
-          type="button"
-          class="rf flex h-6 items-center rounded-full px-2 text-[11.5px] text-ink4 transition-colors hover:bg-sunk hover:text-ink"
-          :class="filter === option.key ? 'bg-panel font-semibold text-ink shadow-[inset_0_0_0_1px_var(--color-line)]' : ''"
-          @click="filter = option.key"
-        >
-          {{ option.label }}
-          <span class="c ml-1 font-mono text-[10px] text-ink4">{{ counts[option.key] }}</span>
-        </button>
-      </div>
-
-      <div v-if="searchHint" class="search-hint flex items-center gap-2 border-b border-line px-2.5 py-1.5 text-[10.5px] text-ink4">
-        <span class="min-w-0 truncate">{{ searchHint }}</span>
-        <span class="ml-auto flex-none tabular-nums">{{ visibleRows.length }} / {{ rows.length }}</span>
-      </div>
-      <div v-if="droppedRuns > 0" class="flex items-center gap-1.5 border-b border-line px-2.5 py-1.5 text-[10.5px] text-warn">
-        <AppIcon name="i-alert" class="size-3 flex-none" />
-        <span>{{ droppedRuns }} 条运行字段不合法，已隐藏</span>
-      </div>
-
-      <div
-        v-bind="containerProps"
-        class="runlist min-h-0 flex-1 overflow-auto overscroll-contain p-1.5"
-        role="list"
-        aria-label="运行列表"
-        @keydown="onRunListKeydown"
-      >
-        <div v-if="listLoading" class="runlist-empty px-2 py-[26px] text-center text-[11.5px] text-ink4">加载中…</div>
-        <div v-else-if="visibleRows.length === 0" class="runlist-empty px-2 py-[26px] text-center text-[11.5px] text-ink4">
-          没有匹配的运行
-        </div>
-        <div v-else v-bind="wrapperProps">
-          <button
-            v-for="entry in virtualRows"
-            :key="entry.data.runId"
-            type="button"
-            class="run relative block w-full overflow-hidden rounded-r2 px-2.5 py-[9px] text-left transition-colors hover:bg-sunk"
-            :class="detailId === entry.data.runId ? 'bg-panel shadow-[inset_0_0_0_1px_var(--color-line)]' : ''"
-            :style="{ height: `${RUN_ROW_HEIGHT}px` }"
-            :data-run-id="entry.data.runId"
-            role="listitem"
-            :aria-current="detailId === entry.data.runId ? 'true' : undefined"
-            :title="entry.data.title"
-            @click="openRow(entry.data)"
-            @keydown.enter.prevent="openRow(entry.data)"
-            @keydown.space.prevent="openRow(entry.data)"
-          >
-            <div class="l1 flex items-center gap-1.5 text-[12.5px] font-semibold leading-[18px] text-ink">
-              <i class="sdot size-[5px] flex-none rounded-full" :class="dotClass(entry.data.status)" />
-              <span class="ttl min-w-0 flex-1 truncate">{{ entry.data.title }}</span>
-              <span class="ml-auto flex-none font-mono text-[10px] font-normal tabular-nums text-ink4">{{ entry.data.timeLabel }}</span>
-            </div>
-            <div class="l2 mt-[3px] flex items-center gap-1.5 overflow-hidden whitespace-nowrap pl-3 font-mono text-[10.5px] leading-[14px] text-ink4">
-              <span class="id min-w-0 truncate">{{ entry.data.runId }}</span>
-              <span v-if="entry.data.status === 'err'" class="flex-none text-err">失败</span>
-            </div>
-            <div class="l3 mt-[3px] flex items-center gap-1.5 overflow-hidden whitespace-nowrap pl-3 font-mono text-[10px] leading-[14px] text-ink4">
-              <span class="flex-none">{{ entry.data.modeLabel }}{{ entry.data.think ? ' · 深度思考' : '' }}</span>
-              <span class="min-w-0 truncate">{{ entry.data.model }}</span>
-              <span v-if="entry.data.status === 'run'" class="live-pill ml-auto flex flex-none items-center gap-1 text-accent">
-                <i class="size-[4px] rounded-full bg-accent animate-[dotp_1.4s_infinite]" />
-                检索中
-              </span>
-            </div>
-          </button>
-        </div>
-      </div>
-    </aside>
+    <TraceRunList
+      v-model:query="query"
+      v-model:filter="filter"
+      :counts="counts"
+      :filters="TRACE_FILTERS"
+      :search-hint="searchHint"
+      :visible-rows="visibleRows"
+      :rows="rows"
+      :dropped-runs="droppedRuns"
+      :list-loading="listLoading"
+      :virtual-rows="virtualRows"
+      :container-props="containerProps"
+      :wrapper-props="wrapperProps"
+      :detail-id="detailId"
+      :run-row-height="RUN_ROW_HEIGHT"
+      @open-first-match="openFirstMatch"
+      @open-row="openRow"
+      @run-keydown="onRunListKeydown"
+    />
 
     <section class="rd grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)_340px] overflow-hidden bg-bg">
       <div class="rd-pick items-center gap-2 border-b border-line px-[22px] py-2.5">
@@ -432,131 +364,16 @@
         </template>
       </div>
 
-      <aside v-if="detail && detail.hasData && selectedSlot" class="insp min-h-0 min-w-0 overflow-auto border-l border-line bg-panel">
-        <div class="insp-h sticky top-0 z-[2] border-b border-line bg-subhead px-4 py-[14px]">
-          <div class="t flex items-center gap-[7px] text-[12.5px] font-semibold text-ink">
-            {{ selectedSlot.name }}
-            <span class="ichip inline-flex h-[18px] items-center gap-1 rounded-[3px] px-[5px] text-[10px]" :class="chipOf(selectedSlot.insp.status).cls">
-              {{ chipOf(selectedSlot.insp.status).label }}
-            </span>
-          </div>
-          <div class="s mt-[4px] flex items-center gap-1.5 truncate font-mono text-[10.5px] text-ink4">{{ selectedSlot.insp.spanId }}</div>
-        </div>
-
-        <div class="i-sec border-b border-line px-[14px] py-3">
-          <h4 class="mb-[7px] flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.06em] text-ink4">时序</h4>
-          <div v-for="row in selectedSlot.insp.rows" :key="row.k" class="iv grid grid-cols-[70px_minmax(0,1fr)] items-baseline gap-2 py-[2.5px] text-[12.5px] leading-[1.6]">
-            <span class="k text-[11px] text-ink4">{{ row.k }}</span>
-            <span class="v break-words tabular-nums text-ink" :class="row.mono ? 'font-mono text-[10.5px] text-ink2' : ''">{{ row.v }}</span>
-          </div>
-        </div>
-
-        <div v-if="costSegments.length" class="i-sec border-b border-line px-[14px] py-3">
-          <h4 class="mb-[7px] flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.06em] text-ink4">耗时构成</h4>
-          <div class="costbar mb-2 mt-[3px] flex h-[6px] gap-[1.5px] overflow-hidden rounded-[2px]">
-            <i
-              v-for="(seg, index) in costSegments"
-              :key="index"
-              class="h-full flex-none rounded-[2px]"
-              :class="seg.bad ? 'bg-err' : 'bg-accent'"
-              :style="{ flex: seg.ms, opacity: seg.bad ? 0.5 : SHARE_OPACITY[index % SHARE_OPACITY.length] }"
-            />
-          </div>
-          <div class="costleg flex flex-wrap gap-[4px_11px] text-[10px] tabular-nums text-ink4">
-            <span v-for="(seg, index) in costSegments" :key="index" class="flex items-center gap-1 whitespace-nowrap">
-              <u class="block size-[6px] rounded-[1.5px] bg-accent" />
-              {{ seg.label }} {{ seg.pct }}%
-            </span>
-          </div>
-        </div>
-
-        <div v-if="selectedSlot.insp.params.length" class="i-sec border-b border-line px-[14px] py-3">
-          <h4 class="mb-[7px] flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.06em] text-ink4">
-            参数<span v-if="selectedSlot.insp.params.length > 6" class="io-n font-normal normal-case text-ink4">{{ selectedSlot.insp.params.length }} 项 · 滚动</span>
-          </h4>
-          <div class="io max-h-[176px] overflow-auto overscroll-contain">
-            <div v-for="row in selectedSlot.insp.params" :key="row.k" class="iv grid grid-cols-[70px_minmax(0,1fr)] items-baseline gap-2 py-[2.5px] text-[12.5px] leading-[1.6]">
-              <span class="k text-[11px] text-ink4">{{ row.k }}</span>
-              <span class="v mono break-words font-mono text-[10.5px] text-ink2">{{ row.v }}</span>
-            </div>
-          </div>
-        </div>
-
-        <div v-if="selectedSlot.insp.input.length" class="i-sec border-b border-line px-[14px] py-3">
-          <h4 class="mb-[7px] flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.06em] text-ink4">
-            输入<span v-if="selectedSlot.insp.input.length > 6" class="io-n font-normal normal-case text-ink4">{{ selectedSlot.insp.input.length }} 项 · 滚动</span>
-          </h4>
-          <div class="io max-h-[176px] overflow-auto overscroll-contain">
-            <div v-for="row in selectedSlot.insp.input" :key="row.k" class="iv grid grid-cols-[70px_minmax(0,1fr)] items-baseline gap-2 py-[2.5px] text-[12.5px] leading-[1.6]">
-              <span class="k text-[11px] text-ink4">{{ row.k }}</span>
-              <span class="v mono break-words font-mono text-[10.5px] text-ink2">{{ row.v }}</span>
-            </div>
-          </div>
-        </div>
-
-        <div v-if="selectedSlot.insp.output.length" class="i-sec border-b border-line px-[14px] py-3">
-          <h4 class="mb-[7px] flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.06em] text-ink4">
-            输出<span v-if="selectedSlot.insp.output.length > 6" class="io-n font-normal normal-case text-ink4">{{ selectedSlot.insp.output.length }} 项 · 滚动</span>
-          </h4>
-          <div class="io max-h-[176px] overflow-auto overscroll-contain">
-            <div v-for="row in selectedSlot.insp.output" :key="row.k" class="iv grid grid-cols-[70px_minmax(0,1fr)] items-baseline gap-2 py-[2.5px] text-[12.5px] leading-[1.6]">
-              <span class="k text-[11px] text-ink4">{{ row.k }}</span>
-              <span class="v mono break-words font-mono text-[10.5px] text-ink2">{{ row.v }}</span>
-            </div>
-          </div>
-        </div>
-
-        <div v-if="selectedSlot.insp.error" class="i-sec border-b border-line px-[14px] py-3">
-          <h4 class="mb-[7px] flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.06em] text-ink4">错误</h4>
-          <div class="iv grid grid-cols-[70px_minmax(0,1fr)] items-baseline gap-2 py-[2.5px] text-[12.5px] leading-[1.6]">
-            <span class="k text-[11px] text-ink4">code</span>
-            <span class="v mono break-words font-mono text-[10.5px] text-ink2">{{ selectedSlot.insp.error.code }}</span>
-          </div>
-          <div class="iv grid grid-cols-[70px_minmax(0,1fr)] items-baseline gap-2 py-[2.5px] text-[12.5px] leading-[1.6]">
-            <span class="k text-[11px] text-ink4">message</span>
-            <span class="v break-words text-ink">{{ selectedSlot.insp.error.message }}</span>
-          </div>
-        </div>
-
-        <div v-else-if="detail?.error" class="i-sec border-b border-line px-[14px] py-3">
-          <h4 class="mb-[7px] flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.06em] text-ink4">
-            运行级错误<span class="io-n font-normal normal-case text-ink4">未落到具体 span</span>
-          </h4>
-          <div class="iv grid grid-cols-[70px_minmax(0,1fr)] items-baseline gap-2 py-[2.5px] text-[12.5px] leading-[1.6]">
-            <span class="k text-[11px] text-ink4">code</span>
-            <span class="v mono break-words font-mono text-[10.5px] text-ink2">{{ detail.error.code }}</span>
-          </div>
-          <div class="iv grid grid-cols-[70px_minmax(0,1fr)] items-baseline gap-2 py-[2.5px] text-[12.5px] leading-[1.6]">
-            <span class="k text-[11px] text-ink4">message</span>
-            <span class="v break-words text-ink">{{ detail.error.message }}</span>
-          </div>
-          <div v-if="detail.error.stage" class="iv grid grid-cols-[70px_minmax(0,1fr)] items-baseline gap-2 py-[2.5px] text-[12.5px] leading-[1.6]">
-            <span class="k text-[11px] text-ink4">stage</span>
-            <span class="v break-words text-ink">{{ detail.error.stage }}</span>
-          </div>
-        </div>
-
-        <div class="i-sec border-b border-line px-[14px] py-3 last:border-b-0 last:pb-[26px]">
-          <h4 class="mb-[7px] flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.06em] text-ink4">
-            载荷<span class="io-n font-normal normal-case text-ink4">span payload</span>
-          </h4>
-          <pre class="max-h-[260px] overflow-auto whitespace-pre-wrap break-words rounded-r6 border border-line bg-codebg p-[9px_10px] text-[10.5px] leading-[1.65] text-ink3">
-            <span v-for="(token, index) in payloadTokens" :key="index" :class="tokenClass(token.kind)">{{ token.text }}</span>
-          </pre>
-        </div>
-
-        <div class="insp-foot sticky bottom-0 z-[3] flex items-center gap-2 border-t border-line bg-subhead px-[14px] py-2">
-          <Button variant="outline" size="sm" :disabled="selectedIndex <= 0" @click="navInsp(-1)">
-            <AppIcon name="i-chev" class="size-3 rotate-180" />
-            上一个
-          </Button>
-          <span class="pos m-auto text-[11px] tabular-nums text-ink4">{{ selectedIndex + 1 }} / {{ detail.inspSlots.length }}</span>
-          <Button variant="outline" size="sm" :disabled="selectedIndex >= detail.inspSlots.length - 1" @click="navInsp(1)">
-            下一个
-            <AppIcon name="i-chev" class="size-3" />
-          </Button>
-        </div>
-      </aside>
+      <TraceInspector
+        v-if="detail && detail.hasData && selectedSlot"
+        :detail="detail"
+        :selected-slot="selectedSlot"
+        :selected-index="selectedIndex"
+        :cost-segments="costSegments"
+        :payload-tokens="payloadTokens"
+        :share-opacity="SHARE_OPACITY"
+        @nav="navInsp"
+      />
     </section>
 
     <TraceEvidenceSheet
@@ -604,6 +421,8 @@ import type { EvalCaseDetail } from '@kore/share-type'
 import { useToast } from '@/composables/use-toast'
 import { useModuleNav } from '@/modules/module-nav'
 import TraceEvidenceSheet from './TraceEvidenceSheet.vue'
+import TraceInspector from './TraceInspector.vue'
+import TraceRunList from './TraceRunList.vue'
 import {
   PLACEHOLDER,
   TRACE_FILTERS,
@@ -626,8 +445,6 @@ import {
   stageTotalMsOf,
   tickTransform,
   timelineTicksOf,
-  tokenClass,
-  traceChipOf as chipOf,
   traceDotClass as dotClass,
 } from './trace-render'
 import { useTraceMetrics } from './use-trace-metrics'

@@ -189,6 +189,55 @@ describe('TRACE-UI-001 进入默认选中', () => {
   })
 })
 
+describe('TRACE-UI-010 列表筛选与 Inspector 导航', () => {
+  beforeEach(() => {
+    api.fetchRuns.mockResolvedValue({
+      ok: true,
+      runs: [run('run-1', '第一问', 'ok'), run('run-2', '第二问', 'err')],
+      dropped: 0,
+    })
+    api.fetchRunDetail.mockResolvedValue({ ok: true, status: 'ok', payload: payloadWithSubs('run-1') })
+  })
+
+  afterEach(() => {
+    vi.clearAllMocks()
+    document.body.innerHTML = ''
+  })
+
+  it('点击状态筛选只保留对应运行，不改变列表选中数据源', async () => {
+    const wrapper = mountConsole()
+    await flushPromises()
+
+    const errFilter = wrapper.findAll('button').find((item) => item.text().trim().startsWith('失败'))
+    expect(errFilter).toBeDefined()
+    await errFilter?.trigger('click')
+    await flushPromises()
+
+    expect(wrapper.findAll('[data-run-id]').map((node) => node.attributes('data-run-id'))).toEqual(['run-2'])
+    wrapper.unmount()
+  })
+
+  it('Inspector 下一个/上一个切换选中 span 并更新位置', async () => {
+    const wrapper = mountConsole()
+    await flushPromises()
+
+    const position = () => wrapper.find('.insp-foot .pos').text()
+    const start = position()
+    expect(start).toMatch(/^\d+ \/ \d+$/)
+
+    const next = wrapper.findAll('button').find((item) => item.text().includes('下一个'))
+    await next?.trigger('click')
+    await flushPromises()
+    expect(position()).not.toBe(start)
+
+    const prev = wrapper.findAll('button').find((item) => item.text().includes('上一个'))
+    await prev?.trigger('click')
+    await flushPromises()
+    expect(position()).toBe(start)
+    wrapper.unmount()
+  })
+})
+
 describe('TRACE-UI-002 重跑', () => {
   beforeEach(() => {
     api.fetchRuns.mockResolvedValue({ ok: true, runs: [run('run-1', '第一问'), run('run-2', '第二问')], dropped: 0 })
