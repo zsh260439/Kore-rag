@@ -9,11 +9,14 @@ import { HARD_LIMITS } from '../retrieval/retrieval.constants.js'
 import { createEmbeddingPort } from '../llm/embedding/create-embedding-port.js'
 import {
   createDefaultParseOptions,
+  createParseOptions,
   indexDocumentFromSource,
   normalizeChunkConfig,
-  type DocumentIndexResult
+  type DocumentIndexResult,
+  type ParseKnowledgeDocumentOptions
 } from './ingestion/index.js'
 import { TRASH_RETENTION_MS } from './ingestion/knowledge-document.constants.js'
+import { createEnvReader, createSettingsOcrEnv } from './ingestion/knowledge-ingestion-config.js'
 import type {
   ChunkSizeStats,
   ConsoleStats,
@@ -592,13 +595,14 @@ export class KnowledgeService {
 
     const chunkConfig = await this.chunkConfigFor(kbId)
     const indexVersionId = await this.ensureIndexVersion(kbId, chunkConfig)
+    const parseOptions = await this.parseOptionsFor(kbId)
     const indexResult = await indexDocumentFromSource(
       this.deps.pool,
       this.deps.schema,
       { id, knowledgeBaseId: kbId, name, ext, sourcePath: filePath },
       indexVersionId,
       createEmbeddingPort().fingerprint,
-      createDefaultParseOptions(),
+      parseOptions,
       chunkConfig
     )
     if (indexResult.status === 'failed') {
@@ -663,6 +667,16 @@ export class KnowledgeService {
       minChars: values['chunk.minChars'],
       overlapChars: values['chunk.overlapChars']
     })
+  }
+
+  /**
+   * 解析选项按 KB 的当前设置构造：OCR 开关 / 地址 / 模型以设置页为准，
+   * 设置里没写的地址与模型回落到环境；API Key 仍只读环境，不进设置库。
+   */
+  private async parseOptionsFor(kbId: string): Promise<ParseKnowledgeDocumentOptions> {
+    if (this.deps.settings === undefined) return createDefaultParseOptions()
+    const { values } = await this.deps.settings.readState(kbId)
+    return createParseOptions(createSettingsOcrEnv(createEnvReader(), values))
   }
 
   /** 命中测试的默认条数取当前生效设置（retrieval.previewTopK）；未接设置端口时用 10。 */
@@ -909,7 +923,7 @@ export class KnowledgeService {
       [kbId, documentIds]
     )
     const fingerprint = createEmbeddingPort().fingerprint
-    const parseOptions = createDefaultParseOptions()
+    const parseOptions = await this.parseOptionsFor(kbId)
     const failures: IndexBuildFailure[] = []
     for (const row of docsResult.rows as Array<Record<string, unknown>>) {
       const document = {

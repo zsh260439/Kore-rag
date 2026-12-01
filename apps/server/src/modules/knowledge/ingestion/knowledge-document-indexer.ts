@@ -11,7 +11,8 @@ import { createKnowledgeChunkHash, hashFile } from './knowledge-document.rules.j
 import {
   createEnvReader,
   createOcrImageHandler,
-  resolvePdfParseContext
+  resolvePdfParseContext,
+  type EnvReader
 } from './knowledge-ingestion-config.js'
 import { KnowledgePdfParserService } from './knowledge-pdf-parser.service.js'
 import { buildKnowledgeChunkSearchableFields } from './knowledge-searchable-fields.js'
@@ -156,18 +157,22 @@ export async function indexDocumentFromSource(
 
 let cachedParseOptions: ParseKnowledgeDocumentOptions | null = null
 
+/** 按给定环境读取器构造解析选项；设置覆盖 OCR 时由调用方传入合并后的读取器。 */
+export function createParseOptions(read: EnvReader): ParseKnowledgeDocumentOptions {
+  const pdfParser = new KnowledgePdfParserService(resolvePdfParseContext(read))
+  const options: ParseKnowledgeDocumentOptions = {
+    ocrImage: createOcrImageHandler(read),
+    parsePdf: (buffer) => pdfParser.parse(buffer, options)
+  }
+  return options
+}
+
 /**
  * 服务进程内的解析选项：OCR 与 PDF 路由都读环境配置，构造一次后复用。
  * 与 scripts/rebuild-kb-chunks.ts 的口径一致（允许 MinerU），避免两条链路切出不同结果。
  */
 export function createDefaultParseOptions(): ParseKnowledgeDocumentOptions {
   if (cachedParseOptions !== null) return cachedParseOptions
-  const read = createEnvReader()
-  const pdfParser = new KnowledgePdfParserService(resolvePdfParseContext(read))
-  const options: ParseKnowledgeDocumentOptions = {
-    ocrImage: createOcrImageHandler(read),
-    parsePdf: (buffer) => pdfParser.parse(buffer, options)
-  }
-  cachedParseOptions = options
-  return options
+  cachedParseOptions = createParseOptions(createEnvReader())
+  return cachedParseOptions
 }

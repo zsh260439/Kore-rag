@@ -201,7 +201,7 @@ export const RUNTIME_SETTING_GROUPS: RuntimeSettingGroup[] = [
         options: ['markdown', 'pdf', 'docx'],
         subsystem: 'index',
         effect: 'pending',
-        note: '文档解析管线未接入，暂不生效'
+        note: '解析器按扩展名自动分派，此项目前不参与解析'
       },
       {
         key: 'ocr.enabled',
@@ -210,8 +210,8 @@ export const RUNTIME_SETTING_GROUPS: RuntimeSettingGroup[] = [
         type: 'bool',
         defaultValue: false,
         subsystem: 'index',
-        effect: 'pending',
-        note: 'OCR 子系统未接入，暂不生效'
+        effect: 'active',
+        note: '上传与重建索引时读取；地址与模型留空则回落环境变量'
       }
     ]
   },
@@ -248,8 +248,8 @@ export const RUNTIME_SETTING_GROUPS: RuntimeSettingGroup[] = [
         type: 'text',
         defaultValue: '',
         subsystem: 'provider',
-        effect: 'pending',
-        note: 'OCR 子系统未接入，暂不生效'
+        effect: 'active',
+        note: 'OCR 请求地址；留空回落环境变量 OCR_BASE_URL'
       },
       {
         key: 'ocr.model',
@@ -258,8 +258,8 @@ export const RUNTIME_SETTING_GROUPS: RuntimeSettingGroup[] = [
         type: 'text',
         defaultValue: '',
         subsystem: 'provider',
-        effect: 'pending',
-        note: 'OCR 子系统未接入，暂不生效'
+        effect: 'active',
+        note: 'OCR 模型名；留空回落环境变量 OCR_MODEL'
       },
       {
         key: 'documents.autoSync',

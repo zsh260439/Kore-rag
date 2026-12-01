@@ -89,9 +89,9 @@ describe('SETTINGS-PAGE-001 字段渲染', () => {
   it('未生效字段标注生效边界，Agent 组明确写 Agentic 冻结', async () => {
     const wrapper = await mountLoaded()
     await wrapper.find('[data-setting-tab="chunking"]').trigger('click')
-    // 长度四项已接入切块，标注改成「需重建才生效」；OCR 仍待接入
+    // 长度四项已接入切块；OCR 三项已接入解析，地址与模型留空回落环境
     expect(wrapper.text()).toContain('上传与重建索引时读取')
-    expect(wrapper.text()).toContain('OCR 子系统未接入，暂不生效')
+    expect(wrapper.text()).toContain('地址与模型留空则回落环境变量')
 
     await wrapper.find('[data-setting-tab="agent"]').trigger('click')
     expect(wrapper.text()).toContain('Agentic 已冻结，当前 RAG 固定单 attempt')

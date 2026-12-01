@@ -13,6 +13,7 @@ export { normalizeChunkConfig, parseChunkConfig } from './knowledge-document.chu
 export { buildKnowledgeChunkSearchableFields } from './knowledge-searchable-fields.js'
 export {
   createDefaultParseOptions,
+  createParseOptions,
   indexDocumentFromSource
 } from './knowledge-document-indexer.js'
 export type { DocumentIndexResult, IndexableDocument } from './knowledge-document-indexer.js'

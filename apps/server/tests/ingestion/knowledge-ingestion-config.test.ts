@@ -7,6 +7,7 @@ import { test } from 'vitest'
 import {
   createEnvReader,
   createOcrImageHandler,
+  createSettingsOcrEnv,
   resolveMineruConfig,
   resolvePdfParseContext
 } from '../../src/modules/knowledge/ingestion/knowledge-ingestion-config.js'
@@ -83,6 +84,74 @@ test('OCR_ENABLED=false disables OCR even when every credential is present', asy
 
   assert.equal(result.status, 'not_configured')
   assert.match(result.message ?? '', /OCR_ENABLED/)
+})
+
+test('设置里的 OCR 开关、地址与模型覆盖环境值', () => {
+  const values: Record<string, string> = {
+    OCR_ENABLED: 'true',
+    OCR_BASE_URL: 'https://env.example/v1',
+    OCR_MODEL: 'env-model'
+  }
+  const read = createSettingsOcrEnv((key) => values[key], {
+    'ocr.enabled': false,
+    'ocr.baseUrl': 'https://settings.example/v2',
+    'ocr.model': 'settings-model'
+  })
+
+  assert.equal(read('OCR_ENABLED'), 'false')
+  assert.equal(read('OCR_BASE_URL'), 'https://settings.example/v2')
+  assert.equal(read('OCR_MODEL'), 'settings-model')
+})
+
+test('设置里留空的地址与模型回落到环境值，其余键原样透传', () => {
+  const values: Record<string, string> = {
+    OCR_BASE_URL: 'https://env.example/v1',
+    OCR_MODEL: 'env-model',
+    OCR_API_KEY: 'env-key'
+  }
+  const read = createSettingsOcrEnv((key) => values[key], {
+    'ocr.enabled': true,
+    'ocr.baseUrl': '  ',
+    'ocr.model': ''
+  })
+
+  assert.equal(read('OCR_ENABLED'), 'true')
+  assert.equal(read('OCR_BASE_URL'), 'https://env.example/v1')
+  assert.equal(read('OCR_MODEL'), 'env-model')
+  assert.equal(read('OCR_API_KEY'), 'env-key')
+})
+
+test('设置里的 OCR 地址与模型进入真实请求', async () => {
+  const read = createSettingsOcrEnv(() => undefined, {
+    'ocr.enabled': true,
+    'ocr.baseUrl': 'https://settings.example/v2',
+    'ocr.model': 'settings-model'
+  })
+  const originalFetch = globalThis.fetch
+  const urls: string[] = []
+  const bodies: string[] = []
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    urls.push(String(input))
+    bodies.push(String(init?.body ?? ''))
+    return new Response(JSON.stringify({ choices: [{ message: { content: '识别文本' } }] }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' }
+    })
+  }) as typeof fetch
+
+  try {
+    // API Key 只读环境，这里由外层补齐；地址与模型必须来自设置
+    const handler = createOcrImageHandler((key) =>
+      key === 'OCR_API_KEY' ? 'probe' : read(key)
+    )
+    const result = await handler({ buffer: Buffer.from('x'), mimeType: 'image/png', sourceName: 'p1' })
+
+    assert.equal(result.status, 'success')
+    assert.equal(urls[0], 'https://settings.example/v2/chat/completions')
+    assert.match(bodies[0], /settings-model/)
+  } finally {
+    globalThis.fetch = originalFetch
+  }
 })
 
 test('OCR stays enabled when OCR_ENABLED is unset', async () => {

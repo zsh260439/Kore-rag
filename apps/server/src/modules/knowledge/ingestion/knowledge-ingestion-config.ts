@@ -9,6 +9,7 @@
 
 import { existsSync, readFileSync } from 'node:fs'
 
+import type { RuntimeSettingsValues } from '@kore/share-type'
 import type { MineruConfig, PdfParseContext } from './knowledge-pdf-parser.types.js'
 import { DEFAULT_MINERU_API_BASE_URL, DEFAULT_MINERU_TIMEOUT_MS } from './knowledge-pdf-parser.types.js'
 import type { DocumentOcrImageHandler, DocumentOcrResult } from './knowledge-document.types.js'
@@ -48,6 +49,30 @@ export function createEnvReader(env: NodeJS.ProcessEnv = process.env): EnvReader
   return (key: string) => {
     const value = env[key]?.trim() || file[key]?.trim()
     return value ? value : undefined
+  }
+}
+
+/**
+ * 用当前生效设置覆盖 OCR 三项配置：开关、服务地址、模型。
+ * 其余键（API Key、超时、图片上限）仍只从环境读取——密钥不进设置库。
+ * 设置里留空或缺失时回落到环境值，避免「没配过」反而把已有环境配置关掉。
+ */
+export function createSettingsOcrEnv(
+  read: EnvReader,
+  values: RuntimeSettingsValues
+): EnvReader {
+  const settingKey: Record<string, string> = {
+    OCR_ENABLED: 'ocr.enabled',
+    OCR_BASE_URL: 'ocr.baseUrl',
+    OCR_MODEL: 'ocr.model'
+  }
+  return (key) => {
+    const name = settingKey[key]
+    if (name === undefined) return read(key)
+    const value = values[name]
+    if (typeof value === 'boolean') return String(value)
+    if (typeof value === 'string' && value.trim() !== '') return value
+    return read(key)
   }
 }
 
