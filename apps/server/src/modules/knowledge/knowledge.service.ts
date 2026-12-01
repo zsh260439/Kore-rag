@@ -472,8 +472,8 @@ export class KnowledgeService {
       [id, kbId, name, ext, bytes.length, filePath]
     )
 
-    const indexVersionId = await this.ensureIndexVersion(kbId)
     const chunkConfig = await this.chunkConfigFor(kbId)
+    const indexVersionId = await this.ensureIndexVersion(kbId, chunkConfig)
     const indexResult = await indexDocumentFromSource(
       this.deps.pool,
       this.deps.schema,
@@ -548,7 +548,10 @@ export class KnowledgeService {
   }
 
   /** 上传前确保 KB 有可用索引版本：没有就新建 v{n} 并把 manifest 写成真实解析 / 切块配置。 */
-  private async ensureIndexVersion(kbId: string): Promise<string> {
+  private async ensureIndexVersion(
+    kbId: string,
+    chunkConfig: StructureAwareChunkConfig
+  ): Promise<string> {
     const pointer = await this.deps.pool.query(
       `SELECT COALESCE(
                 (SELECT current_index_version_id FROM ${this.kbTable} WHERE id = $1),
@@ -565,7 +568,6 @@ export class KnowledgeService {
       `SELECT count(*)::int AS n FROM ${this.ivTable} WHERE knowledge_base_id = $1`,
       [kbId]
     )
-    const config = normalizeChunkConfig(null)
     const embedding = createEmbeddingPort()
     await this.deps.pool.query(
       `INSERT INTO ${this.ivTable}
@@ -576,8 +578,8 @@ export class KnowledgeService {
         id,
         kbId,
         `v${Number((countResult.rows[0] as Record<string, unknown>).n) + 1}`,
-        config.targetChars,
-        config.overlapChars,
+        chunkConfig.targetChars,
+        chunkConfig.overlapChars,
         embedding.available ? embedding.model : null,
         embedding.available ? embedding.dimensions : null
       ]
@@ -648,7 +650,7 @@ export class KnowledgeService {
     const chunkConfig = await this.chunkConfigFor(kbId)
     const indexVersionId =
       label === undefined
-        ? await this.ensureIndexVersion(kbId)
+        ? await this.ensureIndexVersion(kbId, chunkConfig)
         : await this.createIndexVersion(kbId, label, chunkConfig)
 
     await this.reindexInto(kbId, indexVersionId, label === undefined ? documentIds : [], chunkConfig)
