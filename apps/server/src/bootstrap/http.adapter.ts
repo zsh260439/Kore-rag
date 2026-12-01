@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { createReadStream } from 'node:fs'
 import { extname } from 'node:path'
 import { API_ERROR, type AttachmentUploadBody, type RunUnsubscribe, type SendMessageBody } from '@kore/share-type'
+import { MAX_ATTACHMENT_BYTES } from '../modules/chat/attachment-store.js'
 import type { ChatController, HttpResponse } from '../modules/chat/chat.controller.js'
 import type { KnowledgeController } from '../modules/knowledge/knowledge.controller.js'
 import type { EvalController } from '../modules/eval/eval.controller.js'
@@ -37,6 +38,7 @@ const KB_LIST_PATH = '/api/knowledge-bases'
 const KB_ITEM = /^\/api\/knowledge-bases\/(?<kbId>[^/]+)$/
 const KB_STATS = /^\/api\/knowledge-bases\/(?<kbId>[^/]+)\/stats$/
 const KB_DOCUMENTS = /^\/api\/knowledge-bases\/(?<kbId>[^/]+)\/documents$/
+const KB_DOCUMENT_UPLOAD = /^\/api\/knowledge-bases\/(?<kbId>[^/]+)\/documents\/upload$/
 const KB_TRASH = /^\/api\/knowledge-bases\/(?<kbId>[^/]+)\/trash$/
 const KB_SEARCH = /^\/api\/knowledge-bases\/(?<kbId>[^/]+)\/search$/
 const KB_DOCUMENT_ITEM = /^\/api\/knowledge-bases\/(?<kbId>[^/]+)\/documents\/(?<documentId>[^/]+)$/
@@ -117,13 +119,22 @@ async function dispatch(
     return writeError(res, 400, API_ERROR.invalidInput, '请求地址不合法')
   }
   const path = url.pathname
+  // 文件上传走原始字节：既不吃 1MB JSON 上限，也不要求 application/json。
+  const isUpload = req.method === 'POST' && KB_DOCUMENT_UPLOAD.test(path)
+  const bodyLimit = isUpload ? MAX_ATTACHMENT_BYTES : MAX_BODY_BYTES
   const contentLength = Number(req.headers['content-length'] ?? 0)
-  if (contentLength > MAX_BODY_BYTES) {
-    return writeError(res, 413, API_ERROR.payloadTooLarge, '请求体超过 1MB 上限')
+  if (contentLength > bodyLimit) {
+    return writeError(
+      res,
+      413,
+      API_ERROR.payloadTooLarge,
+      isUpload ? '文件超过 50MB 上限' : '请求体超过 1MB 上限'
+    )
   }
   // 写接口必须是 application/json：否则跨站页面可用 text/plain 等简单请求
   // 绕过 CORS 预检，直接触发真实检索与 LLM 计费。
   if (
+    !isUpload &&
     (req.method === 'POST' || req.method === 'PUT') &&
     !isJsonContentType(req.headers['content-type'])
   ) {
@@ -243,7 +254,8 @@ async function dispatchKnowledge(
     if (segments[2] !== undefined && !UUID_RE.test(segments[2])) {
       return writeBadRequest('知识库 ID 不合法')
     }
-    if (segments[4] !== undefined && !UUID_RE.test(segments[4])) {
+    // documents/upload 的第 5 段是动作名而不是文档 ID，不能按 UUID 校验。
+    if (segments[4] !== undefined && segments[4] !== 'upload' && !UUID_RE.test(segments[4])) {
       return writeBadRequest('文档 ID 不合法')
     }
   }
@@ -271,10 +283,27 @@ async function dispatchKnowledge(
   if (req.method === 'GET' && documentsMatch !== null) {
     return knowledge.listDocuments(documentsMatch.groups?.kbId ?? '')
   }
-  if (req.method === 'POST' && documentsMatch !== null) {
-    const body = await readBody(req)
-    if (body === undefined) return writeBadRequest('请求体不是合法 JSON')
-    return knowledge.uploadDocument(documentsMatch.groups?.kbId ?? '', body as never)
+
+  const uploadMatch = KB_DOCUMENT_UPLOAD.exec(path)
+  if (req.method === 'POST' && uploadMatch !== null) {
+    const bytes = await readRawBody(req)
+    if (bytes === undefined) {
+      return {
+        status: 413,
+        body: {
+          ok: false,
+          status: 413,
+          code: API_ERROR.payloadTooLarge,
+          message: '文件超过 50MB 上限'
+        },
+        contentType: 'application/json'
+      }
+    }
+    return knowledge.uploadDocument(
+      uploadMatch.groups?.kbId ?? '',
+      url.searchParams.get('name'),
+      bytes
+    )
   }
 
   const trashMatch = KB_TRASH.exec(path)
@@ -549,6 +578,19 @@ async function readBody(req: IncomingMessage): Promise<Record<string, unknown> |
   } catch {
     return undefined
   }
+}
+
+/** 上传专用：原始字节，不走 JSON 解析；超过 50MB 返回 undefined 由调用方映射 413。 */
+async function readRawBody(req: IncomingMessage): Promise<Buffer | undefined> {
+  const chunks: Buffer[] = []
+  let size = 0
+  for await (const chunk of req) {
+    const buffer = chunk as Buffer
+    size += buffer.length
+    if (size > MAX_ATTACHMENT_BYTES) return undefined
+    chunks.push(buffer)
+  }
+  return Buffer.concat(chunks)
 }
 
 /**

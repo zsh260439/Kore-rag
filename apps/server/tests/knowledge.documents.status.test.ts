@@ -1,4 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { mkdtempSync, rmSync, statSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { Pool } from 'pg'
 import { DEFAULT_PG_URL } from '../src/modules/retrieval/pg/kore-constants.js'
 import { KnowledgeService } from '../src/modules/knowledge/knowledge.service.js'
@@ -12,8 +15,10 @@ let schema: string | null = null
 
 const KB = '20000000-0000-4000-8000-000000000001'
 const IV = '20000000-0000-4000-8000-000000000002'
+const uploadRoot = mkdtempSync(join(tmpdir(), 'kore-upload-'))
 
 beforeAll(async () => {
+  process.env.KORE_UPLOAD_ROOT = uploadRoot
   try {
     await pool.query('SELECT 1')
   } catch {
@@ -36,6 +41,8 @@ beforeAll(async () => {
 afterAll(async () => {
   if (schema !== null) await dropIsolatedKnowledgeSchema(pool, schema)
   await pool.end()
+  delete process.env.KORE_UPLOAD_ROOT
+  rmSync(uploadRoot, { recursive: true, force: true })
 })
 
 const service = () => new KnowledgeService({ pool, schema: schema as string })
@@ -105,17 +112,23 @@ describe('KNOWLEDGE-DOC-STATUS 状态与块数必须自洽', () => {
     expect(failed).toBe(1)
   })
 
-  it('新建文档落 size_bytes 且状态是待索引，不会凭默认值自称已索引', async () => {
+  it('上传落真实字节与 size_bytes，并按解析结果写出可检索片段', async () => {
     if (schema === null) return
-    const created = await service().uploadDocument(KB, '新登记.md', 4096)
+    const body = '# 新登记\n\n温度控制在 2 到 8 摄氏度，异常件需要复检。'
+    const created = await service().uploadDocument(KB, '新登记.md', Buffer.from(body, 'utf8'))
 
-    expect(created.status).toBe('processing')
+    expect(created.indexResult.status).toBe('indexed')
+    expect(created.document.status).toBe('indexed')
+    expect(created.document.chunkCount).toBe(created.indexResult.chunks)
+    expect(created.document.chunkCount).toBeGreaterThan(0)
+
     const row = await pool.query(
-      `SELECT size_bytes, status FROM ${schema}.knowledge_documents WHERE id = $1`,
-      [created.id]
+      `SELECT size_bytes, status, source_path FROM ${schema}.knowledge_documents WHERE id = $1`,
+      [created.document.id]
     )
-    // 控制器已经校验过 sizeBytes，丢掉它就是丢数据
-    expect(Number(row.rows[0].size_bytes)).toBe(4096)
-    expect(row.rows[0].status).not.toBe('indexed')
+    expect(Number(row.rows[0].size_bytes)).toBe(Buffer.byteLength(body))
+    expect(row.rows[0].status).toBe('indexed')
+    // 原文件必须真落盘，详情页与下载都依赖这条路径
+    expect(statSync(String(row.rows[0].source_path)).size).toBe(Buffer.byteLength(body))
   })
 })

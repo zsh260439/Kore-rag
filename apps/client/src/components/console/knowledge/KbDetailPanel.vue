@@ -218,7 +218,7 @@
         <DialogHeader class="gap-1 px-[18px] pb-3 pt-4">
           <DialogTitle class="text-[15px] font-semibold text-ink">添加文档</DialogTitle>
           <DialogDescription class="text-[12px] text-ink4">
-            本期只登记文件名，大小仅用于上限校验，内容与大小均不落盘
+            支持 PDF / DOCX / Markdown / 纯文本，单文件不超过 50MB；上传后立即解析并切块
           </DialogDescription>
         </DialogHeader>
         <div class="px-[18px] pb-4">
@@ -226,17 +226,18 @@
           <input
             id="doc-file"
             type="file"
+            accept=".pdf,.docx,.md,.txt"
             class="block w-full cursor-pointer rounded-r2 border border-line bg-panel px-3 py-2 text-[12.5px] text-ink3 file:mr-3 file:rounded-r1 file:border-0 file:bg-sunk file:px-2 file:py-1 file:text-[12px] file:text-ink2"
             @change="onFilePick"
           />
           <p v-if="uploadFile" class="mt-2 font-mono text-[11px] text-ink4">
             {{ uploadFile.name }} · {{ formatBytes(uploadFile.size) }}
           </p>
-          <p v-else class="mt-2 text-[11px] text-ink4">仅登记文件名，内容与大小不落盘</p>
+          <p v-else class="mt-2 text-[11px] text-ink4">选择文件后上传，解析完成即可检索</p>
         </div>
         <DialogFooter class="gap-2 border-t border-line px-[18px] py-3">
           <Button variant="outline" size="sm" @click="uploading = false">取消</Button>
-          <Button size="sm" :disabled="busy || !uploadFile" @click="submitUpload">登记</Button>
+          <Button size="sm" :disabled="busy || !uploadFile" @click="submitUpload">上传</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -365,9 +366,9 @@ import {
   fetchKbDetail,
   fetchKbTrash,
   fetchKnowledgeBases,
-  registerDocument,
   restoreDocument,
   searchKb,
+  uploadDocument,
 } from '@/api/knowledge'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import DocumentDetailSheet from './DocumentDetailSheet.vue'
@@ -475,14 +476,19 @@ function formatBytes(bytes: number): string {
 async function submitUpload() {
   if (uploadFile.value === null) return
   busy.value = true
-  const result = await registerDocument(props.kbId, uploadFile.value.name, uploadFile.value.size)
+  const result = await uploadDocument(props.kbId, uploadFile.value)
   busy.value = false
   if (!result.ok) {
     push(writeFailureNotice(result))
     return
   }
   uploading.value = false
-  push('已登记文档元数据')
+  const { indexing } = result
+  push(
+    indexing.status === 'indexed'
+      ? `已上传并切分 ${indexing.chunks} 块`
+      : `已上传，但解析失败：${indexing.reason ?? '未知原因'}`
+  )
   await load()
 }
 

@@ -8,11 +8,11 @@ import {
   fetchKbStats,
   fetchKbTrash,
   fetchKnowledgeBases,
-  registerDocument,
   deleteDocument,
   restoreDocument,
   searchKb,
   updateKnowledgeBase,
+  uploadDocument,
 } from './knowledge'
 
 function stubFetch(handler: (url: string) => Promise<{ ok: boolean; status?: number; json: () => Promise<unknown> }>) {
@@ -234,22 +234,33 @@ describe('KB-API-004 KB 写操作', () => {
     expect(result).toEqual({ ok: false, status: 404, code: 'NOT_FOUND', message: '知识库或文档不存在' })
   })
 
-  it('登记文档：POST documents 并解析新文档', async () => {
+  it('上传文档：以原始字节 POST documents/upload，文件名走查询串', async () => {
     const calls: Array<{ url: string; init?: RequestInit }> = []
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string, init?: RequestInit) => {
         calls.push({ url, init })
-        return { ok: true, status: 201, json: async () => ({ ok: true, document: { id: 'doc-9', name: '手册.pdf' } }) }
+        return {
+          ok: true,
+          status: 201,
+          json: async () => ({
+            ok: true,
+            document: { id: 'doc-9', name: '手册.pdf' },
+            indexing: { status: 'indexed', chunks: 3, blockTypes: ['paragraph'], sourceKind: 'spec', reason: null },
+          }),
+        }
       }),
     )
 
-    const result = await registerDocument('kb-1', '手册.pdf', 1024)
+    const file = new File(['# 手册'], '手册.pdf', { type: 'application/pdf' })
+    const result = await uploadDocument('kb-1', file)
 
-    expect(calls[0].url).toContain('/api/knowledge-bases/kb-1/documents')
+    expect(calls[0].url).toContain('/api/knowledge-bases/kb-1/documents/upload')
+    expect(calls[0].url).toContain(`name=${encodeURIComponent('手册.pdf')}`)
     expect(calls[0].init?.method).toBe('POST')
-    expect(JSON.parse(String(calls[0].init?.body))).toEqual({ name: '手册.pdf', sizeBytes: 1024 })
-    expect(result).toEqual({ ok: true, document: { id: 'doc-9', name: '手册.pdf' } })
+    expect((calls[0].init?.headers as Record<string, string>)['Content-Type']).toBe('application/octet-stream')
+    expect(calls[0].init?.body).toBe(file)
+    expect(result.ok).toBe(true)
   })
 
   it('触发索引：POST index-versions，501 时透传 INDEX_BUILD_PENDING', async () => {

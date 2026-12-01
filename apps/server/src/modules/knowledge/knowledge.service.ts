@@ -1,8 +1,15 @@
 import { randomUUID } from 'node:crypto'
-import { statSync } from 'node:fs'
-import { resolve, sep } from 'node:path'
+import { mkdirSync, statSync, writeFileSync } from 'node:fs'
+import { join, resolve, sep } from 'node:path'
 import type { Pool } from 'pg'
 import type { RetrievalPort } from '../retrieval/retrieval.types.js'
+import { createEmbeddingPort } from '../llm/embedding/create-embedding-port.js'
+import {
+  createDefaultParseOptions,
+  indexDocumentFromSource,
+  normalizeChunkConfig,
+  type DocumentIndexResult
+} from './ingestion/index.js'
 import type {
   ConsoleStats,
   IndexVersionManifest,
@@ -37,12 +44,17 @@ function sourceRoot(): string {
   return resolve(process.env.KORE_SOURCE_ROOT ?? 'C:/Users/123/Desktop/Kore-Rag/docs/eval/frozen')
 }
 
+/** 上传文件目录：与冻结评测集分开，避免重建脚本把用户上传的文件当评测语料清掉。 */
+function uploadRoot(): string {
+  return resolve(process.env.KORE_UPLOAD_ROOT ?? 'uploads')
+}
+
 /** 把入库路径解析成本地绝对路径；越界或非文件返回 null。 */
 function resolveSourceFile(sourcePath: unknown): string | null {
   if (typeof sourcePath !== 'string') return null
-  const root = sourceRoot()
   const path = resolve(sourcePath)
-  if (path !== root && !path.startsWith(root + sep)) return null
+  const allowed = [sourceRoot(), uploadRoot()].some((root) => path === root || path.startsWith(root + sep))
+  if (!allowed) return null
   try {
     return statSync(path).isFile() ? path : null
   } catch {
@@ -418,19 +430,107 @@ export class KnowledgeService {
     }
   }
 
-  async uploadDocument(kbId: string, name: string, sizeBytes: number): Promise<KnowledgeDocumentSummary> {
+  /**
+   * 上传并立即索引：落盘 → 登记 → 解析切块 → 写 chunks。
+   * 索引失败不吞掉：文档保留 failed 状态并把原因回给调用方，避免「已上传但永远搜不到」。
+   */
+  async uploadDocument(
+    kbId: string,
+    name: string,
+    bytes: Buffer
+  ): Promise<{ document: KnowledgeDocumentSummary; indexResult: DocumentIndexResult }> {
     await this.assertKbExists(kbId)
     const id = randomUUID()
     const ext = extensionOf(name)
-    const result = await this.deps.pool.query(
-      // 只登记元数据：没有 revision 与 chunk，状态必须是「未就绪」，不能沿用 schema 默认值 indexed
-      `INSERT INTO ${this.docTable} (id, knowledge_base_id, name, ext, status, size_bytes)
-       VALUES ($1, $2, $3, $4, 'processing', $5)
-       RETURNING id, knowledge_base_id, name, ext, status, created_at, updated_at`,
-      [id, kbId, name, ext, sizeBytes]
+    const dir = join(uploadRoot(), kbId)
+    mkdirSync(dir, { recursive: true })
+    const filePath = join(dir, ext === null ? id : `${id}.${ext}`)
+    writeFileSync(filePath, bytes)
+
+    await this.deps.pool.query(
+      // 解析前先登记：状态是「未就绪」，不能沿用 schema 默认值 indexed
+      `INSERT INTO ${this.docTable} (id, knowledge_base_id, name, ext, status, size_bytes, source_path)
+       VALUES ($1, $2, $3, $4, 'processing', $5, $6)`,
+      [id, kbId, name, ext, bytes.length, filePath]
     )
-    const row = result.rows[0] as Record<string, unknown>
-    return { ...mapDocSummary(row), chunkCount: 0 }
+
+    const indexVersionId = await this.ensureIndexVersion(kbId)
+    const indexResult = await indexDocumentFromSource(
+      this.deps.pool,
+      this.deps.schema,
+      { id, knowledgeBaseId: kbId, name, ext, sourcePath: filePath },
+      indexVersionId,
+      createEmbeddingPort().fingerprint,
+      createDefaultParseOptions()
+    )
+    if (indexResult.status === 'failed') {
+      await this.deps.pool.query(
+        `UPDATE ${this.docTable} SET status = 'failed', updated_at = now() WHERE id = $1`,
+        [id]
+      )
+    }
+
+    const document = await this.documentSummary(kbId, id)
+    return { document, indexResult }
+  }
+
+  /** 单篇摘要在当前 manifest 下的真实计数，供上传响应直接回读，避免前端二次查询。 */
+  private async documentSummary(kbId: string, documentId: string): Promise<KnowledgeDocumentSummary> {
+    const result = await this.deps.pool.query(
+      `SELECT d.id, d.knowledge_base_id, d.name, d.ext, d.created_at, d.updated_at,
+              ${this.docStatusSql()} AS status,
+              ${this.docChunkCountSql()} AS chunk_count,
+              ${this.docCharCountSql()} AS char_count,
+              ${this.docSourceKindSql()} AS source_kind
+         FROM ${this.docTable} d
+        WHERE d.id = $1 AND d.knowledge_base_id = $2 AND d.deleted_at IS NULL`,
+      [documentId, kbId]
+    )
+    const row = result.rows[0] as Record<string, unknown> | undefined
+    if (row === undefined) throw new KnowledgeNotFoundError('文档不存在')
+    return mapDocSummary(row)
+  }
+
+  /** 上传前确保 KB 有可用索引版本：没有就新建 v{n} 并把 manifest 写成真实解析 / 切块配置。 */
+  private async ensureIndexVersion(kbId: string): Promise<string> {
+    const pointer = await this.deps.pool.query(
+      `SELECT COALESCE(
+                (SELECT current_index_version_id FROM ${this.kbTable} WHERE id = $1),
+                (SELECT id FROM ${this.ivTable}
+                  WHERE knowledge_base_id = $1 ORDER BY created_at DESC, id DESC LIMIT 1)
+              ) AS id`,
+      [kbId]
+    )
+    const existing = (pointer.rows[0] as Record<string, unknown>).id
+    if (existing !== null && existing !== undefined) return String(existing)
+
+    const id = randomUUID()
+    const countResult = await this.deps.pool.query(
+      `SELECT count(*)::int AS n FROM ${this.ivTable} WHERE knowledge_base_id = $1`,
+      [kbId]
+    )
+    const config = normalizeChunkConfig(null)
+    const embedding = createEmbeddingPort()
+    await this.deps.pool.query(
+      `INSERT INTO ${this.ivTable}
+         (id, knowledge_base_id, label, parser, chunk_strategy, chunk_size, chunk_overlap,
+          embedding_model, embedding_dimensions, distance_metric)
+       VALUES ($1, $2, $3, '按扩展名匹配', 'heading_recursive', $4, $5, $6, $7, 'cosine')`,
+      [
+        id,
+        kbId,
+        `v${Number((countResult.rows[0] as Record<string, unknown>).n) + 1}`,
+        config.targetChars,
+        config.overlapChars,
+        embedding.available ? embedding.model : null,
+        embedding.available ? embedding.dimensions : null
+      ]
+    )
+    await this.deps.pool.query(
+      `UPDATE ${this.kbTable} SET current_index_version_id = $2, updated_at = now() WHERE id = $1`,
+      [kbId, id]
+    )
+    return id
   }
 
   async consoleStats(): Promise<ConsoleStats> {

@@ -96,10 +96,20 @@ export interface UpdateKnowledgeBaseBody {
   description?: string | null
 }
 
-/** POST /api/knowledge-bases/:kbId/documents 请求体：本期只登记元数据，文件内容不落盘、不解析。 */
-export interface UploadDocumentBody {
-  name: string
-  sizeBytes: number
+/**
+ * POST /api/knowledge-bases/:kbId/documents/upload?name=<urlencoded>：
+ * 请求体是原始文件字节（application/octet-stream），服务端落盘后立即解析切块。
+ */
+export interface UploadDocumentResult {
+  document: KnowledgeDocumentSummary
+  indexing: {
+    status: 'indexed' | 'failed'
+    chunks: number
+    blockTypes: string[]
+    sourceKind: string | null
+    /** 失败原因；成功时为 null。 */
+    reason: string | null
+  }
 }
 
 /** POST /api/knowledge-bases/:kbId/index-versions 请求体：触发索引构建；文档缺省取 KB 全部活跃文档。 */

@@ -13,7 +13,6 @@
  *   - 只有整篇解析成功才写库；失败文档保留原样并如实报告，不写半套 chunk。
  *   - 不清空表、不碰 public schema、不改 KB 指针；索引版本沿用文档当前绑定版本。
  */
-import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { createPgPool } from '../apps/server/src/modules/retrieval/pg/pg-connection.js'
@@ -21,12 +20,7 @@ import { createEmbeddingPort } from '../apps/server/src/modules/llm/embedding/cr
 import { createIndexBuilder } from '../apps/server/src/modules/retrieval/pg/index-builder.js'
 import { DEFAULT_PG_URL, KORE_SCHEMA } from '../apps/server/src/modules/retrieval/pg/kore-constants.js'
 import {
-  buildChunksFromBlocks,
-  buildKnowledgeChunkSearchableFields,
-  createKnowledgeChunkHash,
-  hashFile,
-  normalizeChunkConfig,
-  parseKnowledgeDocument
+  indexDocumentFromSource
 } from '../apps/server/src/modules/knowledge/ingestion/index.js'
 import {
   createEnvReader,
@@ -120,120 +114,21 @@ async function rebuildDocument(
   )
   base.previousChunks = Number(previous.rows[0].n)
 
-  if (!document.sourcePath) {
-    return { ...base, status: 'failed', reason: 'source_path 为空，无法重解析' }
-  }
-
-  let parsed
-  try {
-    parsed = await parseKnowledgeDocument(document.sourcePath, parseOptions)
-  } catch (error) {
-    return {
-      ...base,
-      status: 'failed',
-      reason: error instanceof Error ? error.message : String(error)
-    }
-  }
-
-  const config = normalizeChunkConfig(null)
-  const drafts = buildChunksFromBlocks(parsed.blocks, config)
-  if (drafts.length === 0) {
-    const detail = parsed.ocr?.message ?? parsed.ocr?.status ?? 'no-ocr'
-    return {
-      ...base,
-      status: 'failed',
-      sourceKind: parsed.sourceKind,
-      reason: `解析结果没有可索引内容（${parsed.sourceKind}/${detail}）`
-    }
-  }
-
-  const sourceHash = await hashFile(document.sourcePath)
-  const revisionId = randomUUID()
-  const searchFields = buildKnowledgeChunkSearchableFields(
-    { knowledgeBaseId: document.knowledgeBaseId, name: document.name },
-    parsed,
-    parsed.blocks
+  const result = await indexDocumentFromSource(
+    pool,
+    schema,
+    document,
+    indexVersionId,
+    fingerprint,
+    parseOptions
   )
-
-  const client = await pool.connect()
-  try {
-    await client.query('BEGIN')
-    await client.query(
-      `INSERT INTO ${schema}.knowledge_document_revisions
-         (id, document_id, source_hash, chunk_count)
-       VALUES ($1, $2, $3, $4)`,
-      [revisionId, document.id, sourceHash, drafts.length]
-    )
-
-    for (const [sequence, draft] of drafts.entries()) {
-      const blockTypes = [...new Set(draft.blocks.map((block) => block.blockType.trim()).filter(Boolean))]
-      const page = draft.blocks.find((block) => block.pageNumber !== undefined)?.pageNumber ?? null
-      await client.query(
-        `INSERT INTO ${schema}.knowledge_chunks
-           (id, document_id, revision_id, index_version_id, knowledge_base_id,
-            document_name, ext, page, primary_title, section_path, block_types,
-            content, char_count, token_count, content_hash, source_kind, tags, sequence)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, '[]'::jsonb, $17)`,
-        [
-          randomUUID(),
-          document.id,
-          revisionId,
-          indexVersionId,
-          document.knowledgeBaseId,
-          document.name,
-          document.ext ?? parsed.fileType,
-          page,
-          searchFields.primaryTitle,
-          draft.sectionPath.length > 0 ? draft.sectionPath.join(' > ') : searchFields.sectionPath,
-          blockTypes.join(' '),
-          draft.content,
-          draft.content.length,
-          Math.max(1, Math.ceil(draft.content.length / 4)),
-          createKnowledgeChunkHash(draft.content, draft.blocks, fingerprint),
-          searchFields.sourceKind,
-          sequence
-        ]
-      )
-    }
-
-    await client.query(
-      `UPDATE ${schema}.knowledge_documents
-          SET active_revision_id = $2, status = 'indexed', updated_at = now()
-        WHERE id = $1`,
-      [document.id, revisionId]
-    )
-    // Console 的文档详情/原文按 index_version_items 里的 revision_id 取片段；
-    // 不同步清单会让重建后的片段在 Console 里「消失」。
-    await client.query(
-      `INSERT INTO ${schema}.index_version_items (index_version_id, document_id, revision_id)
-       VALUES ($1, $2, $3)
-       ON CONFLICT (index_version_id, document_id)
-       DO UPDATE SET revision_id = EXCLUDED.revision_id`,
-      [indexVersionId, document.id, revisionId]
-    )
-    await client.query(
-      `DELETE FROM ${schema}.knowledge_chunks
-        WHERE document_id = $1 AND revision_id <> $2`,
-      [document.id, revisionId]
-    )
-    await client.query('COMMIT')
-  } catch (error) {
-    await client.query('ROLLBACK')
-    return {
-      ...base,
-      status: 'failed',
-      reason: error instanceof Error ? error.message : String(error)
-    }
-  } finally {
-    client.release()
-  }
-
   return {
     ...base,
-    status: 'rebuilt',
-    chunks: drafts.length,
-    blockTypes: [...new Set(parsed.blocks.map((block) => block.blockType))],
-    sourceKind: parsed.sourceKind
+    status: result.status === 'indexed' ? 'rebuilt' : 'failed',
+    chunks: result.chunks,
+    blockTypes: result.blockTypes,
+    sourceKind: result.sourceKind,
+    reason: result.reason
   }
 }
 

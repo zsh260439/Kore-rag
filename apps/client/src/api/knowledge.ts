@@ -8,6 +8,7 @@ import type {
   KnowledgeSearchBody,
   KnowledgeSearchResult,
   KnowledgeTrashDocument,
+  UploadDocumentResult,
 } from '@kore/share-type'
 import { resolveBaseUrl } from './chat-transport'
 import { getJson } from './http-get'
@@ -136,18 +137,19 @@ export type KnowledgeWriteResult<T> =
   | ({ ok: true } & T)
   | ApiErrorBody
 
-async function writeJson<T>(
+async function sendWrite<T>(
   path: string,
   method: 'POST' | 'PATCH' | 'DELETE',
-  body: object | undefined,
+  headers: Record<string, string>,
+  body: BodyInit | undefined,
   baseUrl?: string,
 ): Promise<KnowledgeWriteResult<T>> {
   let response: Response
   try {
     response = await fetch(`${resolveBaseUrl(baseUrl)}${path}`, {
       method,
-      headers: { 'Content-Type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers,
+      body,
     })
   } catch {
     return { ok: false, status: 0, code: 'NETWORK_ERROR', message: '网络异常，操作未提交' }
@@ -183,6 +185,21 @@ async function writeJson<T>(
     code: typeof payload.code === 'string' ? payload.code : 'PROVIDER_ERROR',
     message: typeof payload.message === 'string' ? payload.message : '服务端未返回原因',
   }
+}
+
+function writeJson<T>(
+  path: string,
+  method: 'POST' | 'PATCH' | 'DELETE',
+  body: object | undefined,
+  baseUrl?: string,
+): Promise<KnowledgeWriteResult<T>> {
+  return sendWrite<T>(
+    path,
+    method,
+    { 'Content-Type': 'application/json' },
+    body === undefined ? undefined : JSON.stringify(body),
+    baseUrl,
+  )
 }
 
 /** POST /api/knowledge-bases：创建 KB，名称与描述在入口去空白后提交。 */
@@ -279,17 +296,17 @@ export function deleteKnowledgeBase(
   return writeJson(`/api/knowledge-bases/${encodeURIComponent(kbId)}`, 'DELETE', undefined, baseUrl)
 }
 
-/** POST /api/knowledge-bases/:kbId/documents：本期只登记元数据，内容不落盘、不解析。 */
-export function registerDocument(
+/** POST /api/knowledge-bases/:kbId/documents/upload：文件原样上传，服务端落盘后立即解析切块。 */
+export function uploadDocument(
   kbId: string,
-  name: string,
-  sizeBytes: number,
+  file: File,
   baseUrl?: string,
-): Promise<KnowledgeWriteResult<{ document: KnowledgeDocumentSummary }>> {
-  return writeJson(
-    `/api/knowledge-bases/${encodeURIComponent(kbId)}/documents`,
+): Promise<KnowledgeWriteResult<UploadDocumentResult>> {
+  return sendWrite<UploadDocumentResult>(
+    `/api/knowledge-bases/${encodeURIComponent(kbId)}/documents/upload?name=${encodeURIComponent(file.name)}`,
     'POST',
-    { name: name.trim(), sizeBytes },
+    { 'Content-Type': 'application/octet-stream' },
+    file,
     baseUrl,
   )
 }

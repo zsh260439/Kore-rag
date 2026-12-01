@@ -12,6 +12,7 @@ import { createIsolatedKnowledgeSchema, dropIsolatedKnowledgeSchema } from './kn
 
 const CONNECTION_STRING = process.env.KORE_PG_URL ?? DEFAULT_PG_URL
 const SEED_KB = `9${randomUUID().slice(1)}`
+const UPLOAD_ROOT = mkdtempSync(join(tmpdir(), 'kore-upload-'))
 
 let pool: Pool
 let dbAvailable = false
@@ -54,6 +55,7 @@ const dropIsolatedSchema = (schema: string) => dropIsolatedKnowledgeSchema(pool,
 
 describe('Console 知识库端点（真实 kore 表计数）', () => {
   beforeAll(async () => {
+    process.env.KORE_UPLOAD_ROOT = UPLOAD_ROOT
     pool = new Pool({ connectionString: CONNECTION_STRING, max: 1 })
     try {
       await pool.query('SELECT 1')
@@ -65,6 +67,7 @@ describe('Console 知识库端点（真实 kore 表计数）', () => {
     service = new KnowledgeService({ pool, schema: KORE_SCHEMA, retrieval: createStubRetrievalPort() })
     controller = new KnowledgeController(service)
     await pool.query(`DELETE FROM ${KORE_SCHEMA}.knowledge_documents WHERE knowledge_base_id = $1`, [SEED_KB])
+    await pool.query(`DELETE FROM ${KORE_SCHEMA}.index_versions WHERE knowledge_base_id = $1`, [SEED_KB])
     await pool.query(`DELETE FROM ${KORE_SCHEMA}.knowledge_bases WHERE id = $1`, [SEED_KB])
   })
 
@@ -75,9 +78,27 @@ describe('Console 知识库端点（真实 kore 表计数）', () => {
 
   afterAll(async () => {
     if (!dbAvailable) return
+    await pool.query(
+      `DELETE FROM ${KORE_SCHEMA}.index_version_items WHERE document_id IN
+         (SELECT id FROM ${KORE_SCHEMA}.knowledge_documents WHERE knowledge_base_id = $1)`,
+      [SEED_KB]
+    )
+    await pool.query(
+      `UPDATE ${KORE_SCHEMA}.knowledge_documents SET active_revision_id = NULL WHERE knowledge_base_id = $1`,
+      [SEED_KB]
+    )
+    await pool.query(`DELETE FROM ${KORE_SCHEMA}.knowledge_chunks WHERE knowledge_base_id = $1`, [SEED_KB])
+    await pool.query(
+      `DELETE FROM ${KORE_SCHEMA}.knowledge_document_revisions WHERE document_id IN
+         (SELECT id FROM ${KORE_SCHEMA}.knowledge_documents WHERE knowledge_base_id = $1)`,
+      [SEED_KB]
+    )
     await pool.query(`DELETE FROM ${KORE_SCHEMA}.knowledge_documents WHERE knowledge_base_id = $1`, [SEED_KB])
+    await pool.query(`DELETE FROM ${KORE_SCHEMA}.index_versions WHERE knowledge_base_id = $1`, [SEED_KB])
     await pool.query(`DELETE FROM ${KORE_SCHEMA}.knowledge_bases WHERE id = $1`, [SEED_KB])
     await pool.end()
+    delete process.env.KORE_UPLOAD_ROOT
+    rmSync(UPLOAD_ROOT, { recursive: true, force: true })
   })
 
   it('KB CRUD + 文档列表 / 上传：种子 KB 往返真实落库，空库计数为 0', async () => {
@@ -112,15 +133,19 @@ describe('Console 知识库端点（真实 kore 表计数）', () => {
     expect(emptyBody.indexVersionCount).toBe(0)
     expect(emptyBody.indexVersions).toEqual([])
 
-    const uploaded = await controller.uploadDocument(SEED_KB, { name: '冷链规范.md', sizeBytes: 2048 })
+    const uploaded = await controller.uploadDocument(
+      SEED_KB,
+      '冷链规范.md',
+      Buffer.from('# 冷链规范\n\n温度控制在 2 到 8 摄氏度。', 'utf8')
+    )
     expect(uploaded.status).toBe(201)
 
     const docs = await controller.listDocuments(SEED_KB)
     const docsBody = docs.body as { documents: Array<{ name: string; status: string; chunkCount: number }> }
     expect(docsBody.documents).toHaveLength(1)
-    // 只登记元数据、没有分块：状态必须是「处理中」（未就绪），不能自称已索引，
-    // 否则列表会出现「已索引 0 块」。依据 v4 基准：0 块文档状态就是 processing。
-    expect(docsBody.documents[0]).toMatchObject({ name: '冷链规范.md', status: 'processing', chunkCount: 0 })
+    // 上传即索引：状态与块数都来自真实片段，不是登记时写死的值
+    expect(docsBody.documents[0]).toMatchObject({ name: '冷链规范.md', status: 'indexed' })
+    expect(docsBody.documents[0].chunkCount).toBeGreaterThan(0)
 
     const renamed = await controller.updateKb(SEED_KB, {
       name: '测试种子知识库-改名',
@@ -161,7 +186,11 @@ describe('Console 知识库端点（真实 kore 表计数）', () => {
     const created = await controller.createKb({ name: '回收站测试库' })
     const kbId = (created.body as { knowledgeBase: { id: string } }).knowledgeBase.id
     try {
-      const uploaded = await controller.uploadDocument(kbId, { name: '温控规范.md', sizeBytes: 512 })
+      const uploaded = await controller.uploadDocument(
+        kbId,
+        '温控规范.md',
+        Buffer.from('# 温控规范\n\n冷冻区不高于零下 18 摄氏度。', 'utf8')
+      )
       const documentId = (uploaded.body as { document: { id: string } }).document.id
 
       const removed = await controller.deleteDocument(kbId, documentId)
@@ -193,16 +222,21 @@ describe('Console 知识库端点（真实 kore 表计数）', () => {
       // 恢复不存在的文档：404。
       expect((await controller.restoreDocument(kbId, randomUUID())).status).toBe(404)
 
-      // 无索引版本时命中测试返回空命中，不伪造分数。
-      const emptySearch = await controller.search(kbId, { query: '温控' })
+      // 无索引版本（新建但从未上传）时命中测试返回空命中，不伪造分数。
+      const bareKb = (await controller.createKb({ name: '空库-无版本' })).body as {
+        knowledgeBase: { id: string }
+      }
+      const emptySearch = await controller.search(bareKb.knowledgeBase.id, { query: '温控' })
       expect(emptySearch.status).toBe(200)
       expect((emptySearch.body as { hits: unknown[] }).hits).toEqual([])
+      await pool.query(`DELETE FROM ${KORE_SCHEMA}.knowledge_bases WHERE id = $1`, [bareKb.knowledgeBase.id])
 
-      const ivId = randomUUID()
-      await pool.query(
-        `INSERT INTO ${KORE_SCHEMA}.index_versions (id, knowledge_base_id, label) VALUES ($1, $2, 'v-test')`,
-        [ivId, kbId]
+      // 上传已自动建索引版本，命中测试直接复用检索端口。
+      const ivRow = await pool.query(
+        `SELECT current_index_version_id AS id FROM ${KORE_SCHEMA}.knowledge_bases WHERE id = $1`,
+        [kbId]
       )
+      const ivId = String(ivRow.rows[0].id)
       const searched = await controller.search(kbId, { query: '温控', topK: 5 })
       expect(searched.status).toBe(200)
       const hits = (searched.body as { hits: Array<Record<string, unknown>> }).hits
@@ -221,7 +255,21 @@ describe('Console 知识库端点（真实 kore 表计数）', () => {
       expect(lastBm25Query).toMatchObject({ kbIds: [kbId], indexVersions: [ivId], limit: 5 })
     } finally {
       await pool.query(
+        `DELETE FROM ${KORE_SCHEMA}.index_version_items WHERE index_version_id IN
+           (SELECT id FROM ${KORE_SCHEMA}.index_versions WHERE knowledge_base_id = $1)`,
+        [kbId]
+      )
+      await pool.query(
         `DELETE FROM ${KORE_SCHEMA}.knowledge_chunks WHERE knowledge_base_id = $1`,
+        [kbId]
+      )
+      await pool.query(
+        `UPDATE ${KORE_SCHEMA}.knowledge_documents SET active_revision_id = NULL WHERE knowledge_base_id = $1`,
+        [kbId]
+      )
+      await pool.query(
+        `DELETE FROM ${KORE_SCHEMA}.knowledge_document_revisions WHERE document_id IN
+           (SELECT id FROM ${KORE_SCHEMA}.knowledge_documents WHERE knowledge_base_id = $1)`,
         [kbId]
       )
       await pool.query(

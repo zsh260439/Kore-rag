@@ -4,8 +4,7 @@ import type {
   CreateKnowledgeBaseBody,
   KnowledgeDocumentChunksBody,
   KnowledgeSearchBody,
-  UpdateKnowledgeBaseBody,
-  UploadDocumentBody
+  UpdateKnowledgeBaseBody
 } from '@kore/share-type'
 import type { HttpResponse } from '../chat/chat.controller.js'
 import { MAX_ATTACHMENT_BYTES } from '../chat/attachment-store.js'
@@ -16,6 +15,9 @@ import {
 } from './knowledge.service.js'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** 解析器真正支持的格式；不在表里的扩展名会被当成纯文本解析，产出不可检索的乱码，入口直接拒。 */
+const UPLOAD_EXTENSIONS = new Set(['pdf', 'md', 'txt', 'docx'])
 
 /**
  * Console 知识库 HTTP 控制器：KB CRUD、文档列表 / 上传、索引构建与状态统计。
@@ -223,20 +225,55 @@ export class KnowledgeController {
     }
   }
 
-  /** POST /api/knowledge-bases/:kbId/documents：登记文档元数据（内容不落盘、不解析）。 */
-  async uploadDocument(kbId: string, body: UploadDocumentBody): Promise<HttpResponse> {
-    const name = typeof body.name === 'string' ? body.name.trim() : ''
+  /** POST /api/knowledge-bases/:kbId/documents/upload?name=...：原始字节落盘后立即解析切块。 */
+  async uploadDocument(kbId: string, rawName: unknown, bytes: Buffer): Promise<HttpResponse> {
+    const name = typeof rawName === 'string' ? rawName.trim() : ''
     if (!name) return this.invalidInput('文档名称不能为空')
     if (name.length > 255) return this.invalidInput('文档名称不能超过 255 个字符')
-    if (typeof body.sizeBytes !== 'number' || !Number.isFinite(body.sizeBytes) || body.sizeBytes < 0) {
-      return this.invalidInput('文档大小不合法')
+    const dot = name.lastIndexOf('.')
+    const ext = dot > 0 ? name.slice(dot + 1).toLowerCase() : ''
+    if (!UPLOAD_EXTENSIONS.has(ext)) {
+      return {
+        status: 415,
+        body: {
+          ok: false,
+          status: 415,
+          code: API_ERROR.unsupportedMediaType,
+          message: `只支持 ${[...UPLOAD_EXTENSIONS].join(' / ')} 格式`
+        },
+        contentType: 'application/json'
+      }
     }
-    if (body.sizeBytes > MAX_ATTACHMENT_BYTES) {
-      return this.invalidInput('文档大小超过 50MB 上限')
+    if (bytes.length === 0) return this.invalidInput('文件内容为空')
+    if (bytes.length > MAX_ATTACHMENT_BYTES) {
+      return {
+        status: 413,
+        body: {
+          ok: false,
+          status: 413,
+          code: API_ERROR.payloadTooLarge,
+          message: '文档大小超过 50MB 上限'
+        },
+        contentType: 'application/json'
+      }
     }
     try {
-      const document = await this.service.uploadDocument(kbId, name, body.sizeBytes)
-      return { status: 201, body: { ok: true, document }, contentType: 'application/json' }
+      const { document, indexResult } = await this.service.uploadDocument(kbId, name, bytes)
+      return {
+        status: 201,
+        body: {
+          ok: true,
+          document,
+          indexing: {
+            status: indexResult.status,
+            chunks: indexResult.chunks,
+            blockTypes: indexResult.blockTypes,
+            sourceKind: indexResult.sourceKind,
+            reason: indexResult.reason ?? null
+          }
+        },
+        contentType: 'application/json'
+      }
     } catch (error) {
       return this.toHttp(error)
     }

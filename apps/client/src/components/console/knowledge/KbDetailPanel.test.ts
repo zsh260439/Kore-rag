@@ -7,7 +7,7 @@ import KbDetailPanel from './KbDetailPanel.vue'
 const api = vi.hoisted(() => ({
   fetchKbDetail: vi.fn(),
   fetchKnowledgeBases: vi.fn(),
-  registerDocument: vi.fn(),
+  uploadDocument: vi.fn(),
   buildKbIndex: vi.fn(),
   deleteDocument: vi.fn(),
   fetchKbTrash: vi.fn(),
@@ -19,7 +19,7 @@ const api = vi.hoisted(() => ({
 vi.mock('@/api/knowledge', () => ({
   fetchKbDetail: api.fetchKbDetail,
   fetchKnowledgeBases: api.fetchKnowledgeBases,
-  registerDocument: api.registerDocument,
+  uploadDocument: api.uploadDocument,
   buildKbIndex: api.buildKbIndex,
   deleteDocument: api.deleteDocument,
   fetchKbTrash: api.fetchKbTrash,
@@ -124,9 +124,9 @@ beforeEach(() => {
   api.fetchKbTrash.mockResolvedValue({ ok: true, documents: [] })
 })
 
-describe('KBDETAIL-001 登记文档', () => {
+describe('KBDETAIL-001 上传文档', () => {
   it('失败时保留弹窗并提示，不刷新详情', async () => {
-    api.registerDocument.mockResolvedValue({
+    api.uploadDocument.mockResolvedValue({
       ok: false,
       status: 500,
       code: 'PROVIDER_ERROR',
@@ -137,31 +137,32 @@ describe('KBDETAIL-001 登记文档', () => {
 
     await buttonByText(wrapper, '添加文档').trigger('click')
     await pickFile(wrapper)
-    await buttonByText(wrapper, '登记').trigger('click')
+    await buttonByText(wrapper, '上传').trigger('click')
     await flushPromises()
 
-    expect(api.registerDocument).toHaveBeenCalledWith('kb-1', 'a.pdf', 1)
+    expect(api.uploadDocument).toHaveBeenCalledWith('kb-1', expect.any(File))
     expect(api.fetchKbDetail).toHaveBeenCalledTimes(1)
     expect(api.push).toHaveBeenCalledWith('操作失败：内部错误')
-    expect(wrapper.findAll('button').some((item) => item.text().includes('登记'))).toBe(true)
+    expect(wrapper.findAll('button').some((item) => item.text().includes('上传'))).toBe(true)
   })
 
   it('成功后关闭弹窗并重新拉取详情', async () => {
-    api.registerDocument.mockResolvedValue({
+    api.uploadDocument.mockResolvedValue({
       ok: true,
       document: { ...document, id: 'doc-2', name: 'a.pdf' },
+      indexing: { status: 'indexed', chunks: 4, blockTypes: ['paragraph'], sourceKind: 'spec', reason: null },
     })
     const wrapper = mountPanel()
     await flushPromises()
 
     await buttonByText(wrapper, '添加文档').trigger('click')
     await pickFile(wrapper)
-    await buttonByText(wrapper, '登记').trigger('click')
+    await buttonByText(wrapper, '上传').trigger('click')
     await flushPromises()
 
     expect(api.fetchKbDetail).toHaveBeenCalledTimes(2)
-    expect(api.push).toHaveBeenCalledWith('已登记文档元数据')
-    expect(wrapper.findAll('button').some((item) => item.text().includes('登记'))).toBe(false)
+    expect(api.push).toHaveBeenCalledWith('已上传并切分 4 块')
+    expect(wrapper.findAll('button').some((item) => item.text().includes('上传'))).toBe(false)
   })
 })
 

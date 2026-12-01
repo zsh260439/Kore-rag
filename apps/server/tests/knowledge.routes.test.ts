@@ -15,7 +15,8 @@ const stub = {
   deleteDocument: vi.fn(async () => ok),
   restoreDocument: vi.fn(async () => ok),
   search: vi.fn(async () => ok),
-  updateKb: vi.fn(async () => ok)
+  updateKb: vi.fn(async () => ok),
+  uploadDocument: vi.fn(async () => ok)
 }
 
 describe('KNOWLEDGE-ROUTE-001 新增端点路由', () => {
@@ -50,6 +51,19 @@ describe('KNOWLEDGE-ROUTE-001 新增端点路由', () => {
   it('PATCH 单 KB 走 updateKb，不是已删除的 renameKb', async () => {
     expect(await send('PATCH', `/api/knowledge-bases/${KB_ID}`, { description: '描述' })).toBe(200)
     expect(stub.updateKb).toHaveBeenCalledWith(KB_ID, { description: '描述' })
+  })
+
+  it('documents/upload 是动作段而不是文档 ID：不能被 UUID 校验吞掉，且收原始字节', async () => {
+    const res = await fetch(
+      `${baseUrl}/api/knowledge-bases/${KB_ID}/documents/upload?name=${encodeURIComponent('a.md')}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/octet-stream' },
+        body: Buffer.from('# 标题\n\n正文', 'utf8')
+      }
+    )
+    expect(res.status).toBe(200)
+    expect(stub.uploadDocument).toHaveBeenCalledWith(KB_ID, 'a.md', Buffer.from('# 标题\n\n正文', 'utf8'))
   })
 
   it('GET trash / DELETE document / POST restore 各自命中，不互相吞路由', async () => {

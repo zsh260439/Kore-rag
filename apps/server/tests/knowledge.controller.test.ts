@@ -84,27 +84,24 @@ describe('KNOWLEDGE-INPUT-001 知识库 / 文档名称长度边界', () => {
   })
 
   it('文档名超过 255 字符返回 400', async () => {
-    const uploaded = await controller.uploadDocument('kb-1', {
-      name: `${'x'.repeat(252)}.pdf`,
-      sizeBytes: 1024,
-    })
+    const uploaded = await controller.uploadDocument('kb-1', `${'x'.repeat(252)}.pdf`, Buffer.alloc(16))
     expect(uploaded.status).toBe(400)
     expect((uploaded.body as { message: string }).message).toContain('255')
   })
 
-  it('文档大小超过 50MB、负数或非数字时返回 400，不进入写库', async () => {
+  it('空文件 / 超 50MB / 不支持的扩展名在入口拒绝，不进入写库', async () => {
     const uploadDocument = vi.fn()
     const spied = new KnowledgeController({ uploadDocument } as unknown as KnowledgeService)
 
-    const tooBig = await spied.uploadDocument('kb-1', { name: 'a.pdf', sizeBytes: 50 * 1024 * 1024 + 1 })
-    expect(tooBig.status).toBe(400)
+    const empty = await spied.uploadDocument('kb-1', 'a.pdf', Buffer.alloc(0))
+    expect(empty.status).toBe(400)
+
+    const tooBig = await spied.uploadDocument('kb-1', 'a.pdf', Buffer.alloc(50 * 1024 * 1024 + 1))
+    expect(tooBig.status).toBe(413)
     expect((tooBig.body as { message: string }).message).toContain('50MB')
 
-    const negative = await spied.uploadDocument('kb-1', { name: 'a.pdf', sizeBytes: -1 })
-    expect(negative.status).toBe(400)
-
-    const notNumber = await spied.uploadDocument('kb-1', { name: 'a.pdf', sizeBytes: '1' as never })
-    expect(notNumber.status).toBe(400)
+    const badExt = await spied.uploadDocument('kb-1', 'a.exe', Buffer.alloc(16))
+    expect(badExt.status).toBe(415)
 
     expect(uploadDocument).not.toHaveBeenCalled()
   })

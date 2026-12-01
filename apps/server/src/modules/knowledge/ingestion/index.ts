@@ -12,6 +12,11 @@ export { parseMineruContentList, parseMineruContentListV2 } from './mineru-conte
 export { normalizeChunkConfig, parseChunkConfig } from './knowledge-document.chunk-config.js'
 export { buildKnowledgeChunkSearchableFields } from './knowledge-searchable-fields.js'
 export {
+  createDefaultParseOptions,
+  indexDocumentFromSource
+} from './knowledge-document-indexer.js'
+export type { DocumentIndexResult, IndexableDocument } from './knowledge-document-indexer.js'
+export {
   createKnowledgeChunkHash,
   hashFile,
   isKnowledgeSyncDue,
