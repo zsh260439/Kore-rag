@@ -154,4 +154,85 @@ describe('KNOWLEDGE-IV-CREATE 新建索引版本', () => {
     )
     expect(revision.rows[0].active_revision_id).toBe(rev1)
   })
+
+  it('解析失败的文档沿用旧版本片段，新版本不会静默少文档', async () => {
+    if (schema === null) return
+    const kbId = randomUUID()
+    const okDocId = randomUUID()
+    const brokenDocId = randomUUID()
+    const v1 = randomUUID()
+    const okRev = randomUUID()
+    const brokenRev = randomUUID()
+    const okFile = join(uploadRoot, '正常.md')
+    writeFileSync(okFile, '# 正常\n\n这一段可以正常解析。', 'utf8')
+
+    await pool.query(
+      `INSERT INTO ${schema}.knowledge_bases (id, name, status, current_index_version_id)
+       VALUES ($1, '缺文件库', 'active', $2)`,
+      [kbId, v1]
+    )
+    await pool.query(
+      `INSERT INTO ${schema}.index_versions (id, knowledge_base_id, label) VALUES ($1, $2, 'v1')`,
+      [v1, kbId]
+    )
+    await pool.query(
+      `INSERT INTO ${schema}.knowledge_documents
+         (id, knowledge_base_id, name, ext, status, active_revision_id, source_path)
+       VALUES ($1, $3, '正常.md', 'md', 'indexed', $4, $5),
+              ($2, $3, '缺文件.md', 'md', 'indexed', $6, $7)`,
+      [
+        okDocId,
+        brokenDocId,
+        kbId,
+        okRev,
+        okFile,
+        brokenRev,
+        join(uploadRoot, 'missing-on-purpose.md')
+      ]
+    )
+    await pool.query(
+      `INSERT INTO ${schema}.knowledge_document_revisions (id, document_id, chunk_count)
+       VALUES ($1, $3, 1), ($2, $4, 2)`,
+      [okRev, brokenRev, okDocId, brokenDocId]
+    )
+    await pool.query(
+      `INSERT INTO ${schema}.index_version_items (index_version_id, document_id, revision_id)
+       VALUES ($1, $2, $4), ($1, $3, $5)`,
+      [v1, okDocId, brokenDocId, okRev, brokenRev]
+    )
+    await pool.query(
+      `INSERT INTO ${schema}.knowledge_chunks
+         (id, document_id, revision_id, index_version_id, knowledge_base_id, content, sequence, char_count)
+       VALUES (gen_random_uuid(), $1, $3, $5, $6, '旧版本片段一', 0, 6),
+              (gen_random_uuid(), $1, $3, $5, $6, '旧版本片段二', 1, 6),
+              (gen_random_uuid(), $2, $4, $5, $6, '正常文档旧片段', 0, 7)`,
+      [brokenDocId, okDocId, brokenRev, okRev, v1, kbId]
+    )
+
+    const service = new KnowledgeService({
+      pool,
+      schema,
+      builder: createAIndexBuilder({ pool, schema, indexBuilder: stubEmbeddingBuilder() })
+    })
+    const result = await service.buildIndex(kbId, [], 'v2')
+    expect(result.status).toBe('ready')
+
+    const carried = await pool.query(
+      `SELECT count(*)::int AS n FROM ${schema}.knowledge_chunks
+        WHERE document_id = $1 AND index_version_id = $2`,
+      [brokenDocId, result.indexVersionId]
+    )
+    expect(Number(carried.rows[0].n)).toBe(2)
+    const items = await pool.query(
+      `SELECT revision_id FROM ${schema}.index_version_items
+        WHERE index_version_id = $1 AND document_id = $2`,
+      [result.indexVersionId, brokenDocId]
+    )
+    expect(items.rows[0]?.revision_id).toBe(brokenRev)
+
+    // 新版本对两篇文档都完整
+    const docs = await service.listDocuments(kbId)
+    const broken = docs.find((doc) => doc.id === brokenDocId)
+    expect(broken?.chunkCount).toBe(2)
+  })
 })

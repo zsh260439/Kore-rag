@@ -648,18 +648,30 @@ export class KnowledgeService {
     if (this.deps.builder === undefined) throw new IndexBuilderPendingError()
 
     const chunkConfig = await this.chunkConfigFor(kbId)
+    const previousIndexVersionId =
+      label === undefined ? null : await this.currentIndexVersionId(kbId)
     const indexVersionId =
       label === undefined
         ? await this.ensureIndexVersion(kbId, chunkConfig)
         : await this.createIndexVersion(kbId, label, chunkConfig)
 
-    await this.reindexInto(kbId, indexVersionId, label === undefined ? documentIds : [], chunkConfig)
+    const failures = await this.reindexInto(
+      kbId,
+      indexVersionId,
+      label === undefined ? documentIds : [],
+      chunkConfig
+    )
     if (label === undefined) {
       // 原地重建：这一版片段就是按这组参数切出来的，manifest 必须跟着变
       await this.deps.pool.query(
         `UPDATE ${this.ivTable} SET chunk_size = $2, chunk_overlap = $3 WHERE id = $1`,
         [indexVersionId, chunkConfig.targetChars, chunkConfig.overlapChars]
       )
+    } else if (previousIndexVersionId !== null) {
+      // 解析失败的文档沿用旧版本片段，保证新版本对整库仍然完整
+      for (const failure of failures) {
+        await this.carryOverDocument(failure.id, previousIndexVersionId, indexVersionId)
+      }
     }
 
     return this.deps.builder.buildIndex(
@@ -669,13 +681,27 @@ export class KnowledgeService {
     )
   }
 
+  /** 当前索引版本；没有则返回 null（新建的第一个版本没有可继承的来源）。 */
+  private async currentIndexVersionId(kbId: string): Promise<string | null> {
+    const result = await this.deps.pool.query(
+      `SELECT COALESCE(
+                (SELECT current_index_version_id FROM ${this.kbTable} WHERE id = $1),
+                (SELECT id FROM ${this.ivTable}
+                  WHERE knowledge_base_id = $1 ORDER BY created_at DESC, id DESC LIMIT 1)
+              ) AS id`,
+      [kbId]
+    )
+    const id = (result.rows[0] as Record<string, unknown>).id
+    return id === null || id === undefined ? null : String(id)
+  }
+
   /** 按当前生效设置重切指定文档（documentIds 为空表示整库）。 */
   private async reindexInto(
     kbId: string,
     indexVersionId: string,
     documentIds: string[],
     chunkConfig: StructureAwareChunkConfig
-  ): Promise<void> {
+  ): Promise<Array<{ id: string; name: string; reason: string }>> {
     const docsResult = await this.deps.pool.query(
       `SELECT id, name, ext, source_path
          FROM ${this.docTable}
@@ -686,8 +712,9 @@ export class KnowledgeService {
     )
     const fingerprint = createEmbeddingPort().fingerprint
     const parseOptions = createDefaultParseOptions()
+    const failures: Array<{ id: string; name: string; reason: string }> = []
     for (const row of docsResult.rows as Array<Record<string, unknown>>) {
-      await indexDocumentFromSource(
+      const result = await indexDocumentFromSource(
         this.deps.pool,
         this.deps.schema,
         {
@@ -702,6 +729,57 @@ export class KnowledgeService {
         parseOptions,
         chunkConfig
       )
+      if (result.status !== 'indexed') {
+        failures.push({
+          id: String(row.id),
+          name: String(row.name),
+          reason: result.reason ?? 'unknown'
+        })
+      }
+    }
+    return failures
+  }
+
+  /**
+   * 新建版本时某篇解析失败：把它在旧版本里的片段原样复制到新版本。
+   * 不复制的话，新版本会静默少几篇文档，切过去后这些文档显示「0 块/处理中」，看起来像被别的文档连累了。
+   */
+  private async carryOverDocument(
+    documentId: string,
+    fromIndexVersionId: string,
+    toIndexVersionId: string
+  ): Promise<void> {
+    const client = await this.deps.pool.connect()
+    try {
+      await client.query('BEGIN')
+      await client.query(
+        `INSERT INTO ${this.chunkTable}
+           (id, document_id, revision_id, index_version_id, knowledge_base_id, document_name, ext, page,
+            section_path, content, document_role, tags, embedding, created_at, sequence,
+            primary_title, block_types, char_count, token_count, content_hash, source_kind)
+         SELECT gen_random_uuid(), c.document_id, c.revision_id, $3, c.knowledge_base_id, c.document_name,
+                c.ext, c.page, c.section_path, c.content, c.document_role, c.tags, c.embedding,
+                c.created_at, c.sequence, c.primary_title, c.block_types, c.char_count, c.token_count,
+                c.content_hash, c.source_kind
+           FROM ${this.chunkTable} c
+          WHERE c.document_id = $1 AND c.index_version_id = $2`,
+        [documentId, fromIndexVersionId, toIndexVersionId]
+      )
+      await client.query(
+        `INSERT INTO ${this.deps.schema}.index_version_items (index_version_id, document_id, revision_id)
+         SELECT $3, $1, revision_id
+           FROM ${this.deps.schema}.index_version_items
+          WHERE index_version_id = $2 AND document_id = $1
+         ON CONFLICT (index_version_id, document_id)
+         DO UPDATE SET revision_id = EXCLUDED.revision_id`,
+        [documentId, fromIndexVersionId, toIndexVersionId]
+      )
+      await client.query('COMMIT')
+    } catch (error) {
+      await client.query('ROLLBACK')
+      throw error
+    } finally {
+      client.release()
     }
   }
 
