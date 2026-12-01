@@ -33,6 +33,15 @@ let invalidationEpoch = 0
 
 function loadPersistedSnapshots(): void {
   if (typeof sessionStorage === 'undefined') return
+  // F5 是显式刷新：清掉快照重新取数；SPA 内的路由往返仍复用快照
+  const navigation =
+    typeof performance === 'undefined' || typeof performance.getEntriesByType !== 'function'
+      ? undefined
+      : (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)
+  if (navigation?.type === 'reload') {
+    sessionStorage.removeItem(SNAPSHOT_STORAGE_KEY)
+    return
+  }
   try {
     const raw = sessionStorage.getItem(SNAPSHOT_STORAGE_KEY)
     if (raw === null) return
