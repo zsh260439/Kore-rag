@@ -860,37 +860,76 @@ export class KnowledgeService {
         ? await this.ensureIndexVersion(kbId, chunkConfig)
         : await this.createIndexVersion(kbId, label, chunkConfig)
 
-    const failures = await this.reindexInto(
-      kbId,
-      indexVersionId,
-      label === undefined ? documentIds : [],
-      chunkConfig
-    )
-    if (label === undefined) {
-      // 只有整库重建才代表这一版的实际参数；单篇重建改动不了其余文档，写 manifest 会变成假描述。
-      if (documentIds.length === 0) {
-        await this.deps.pool.query(
-          `UPDATE ${this.ivTable} SET chunk_size = $2, chunk_overlap = $3 WHERE id = $1`,
-          [indexVersionId, chunkConfig.targetChars, chunkConfig.overlapChars]
-        )
+    // 重建一开始就把受影响文档标成处理中：其他页面/重新进入时能看到「正在重建」，
+    // 不再出现「点了按钮却像什么都没发生」的静默窗口。
+    await this.markDocumentsProcessing(kbId, documentIds)
+    try {
+      const failures = await this.reindexInto(
+        kbId,
+        indexVersionId,
+        label === undefined ? documentIds : [],
+        chunkConfig
+      )
+      if (label === undefined) {
+        // 只有整库重建才代表这一版的实际参数；单篇重建改动不了其余文档，写 manifest 会变成假描述。
+        if (documentIds.length === 0) {
+          await this.deps.pool.query(
+            `UPDATE ${this.ivTable} SET chunk_size = $2, chunk_overlap = $3 WHERE id = $1`,
+            [indexVersionId, chunkConfig.targetChars, chunkConfig.overlapChars]
+          )
+        }
+      } else if (previousIndexVersionId !== null) {
+        // 解析失败的文档沿用旧版本片段，保证新版本对整库仍然完整
+        for (const failure of failures) {
+          await this.carryOverDocument(failure.documentId, previousIndexVersionId, indexVersionId)
+        }
       }
-    } else if (previousIndexVersionId !== null) {
-      // 解析失败的文档沿用旧版本片段，保证新版本对整库仍然完整
-      for (const failure of failures) {
-        await this.carryOverDocument(failure.documentId, previousIndexVersionId, indexVersionId)
-      }
-    }
 
-    const built = await this.deps.builder.buildIndex(
-      kbId,
-      label === undefined ? documentIds : [],
-      label === undefined ? undefined : indexVersionId
-    )
-    return {
-      ...built,
-      status: built.status === 'failed' ? 'failed' : failures.length > 0 ? 'partial' : 'ready',
-      failedDocuments: failures
+      const built = await this.deps.builder.buildIndex(
+        kbId,
+        label === undefined ? documentIds : [],
+        label === undefined ? undefined : indexVersionId
+      )
+      return {
+        ...built,
+        status: built.status === 'failed' ? 'failed' : failures.length > 0 ? 'partial' : 'ready',
+        failedDocuments: failures
+      }
+    } finally {
+      // 成功、部分失败或抛错都要落回真实状态，不能把文档永久挂在「处理中」
+      await this.settleDocumentStatus(kbId, indexVersionId)
     }
+  }
+
+  /** 把本次重建涉及的未删除文档标成 processing；documentIds 为空表示整库。 */
+  private async markDocumentsProcessing(kbId: string, documentIds: string[]): Promise<void> {
+    await this.deps.pool.query(
+      `UPDATE ${this.docTable} d
+          SET status = 'processing', updated_at = now()
+        WHERE d.knowledge_base_id = $1 AND d.deleted_at IS NULL
+          AND (cardinality($2::uuid[]) = 0 OR d.id = ANY($2::uuid[]))`,
+      [kbId, documentIds]
+    )
+  }
+
+  /** 重建结束后按新版本的真实片段回填状态：有片段才算已索引，失败文档保留 failed。 */
+  private async settleDocumentStatus(kbId: string, indexVersionId: string): Promise<void> {
+    await this.deps.pool.query(
+      `UPDATE ${this.docTable} d
+          SET status = CASE
+                WHEN EXISTS (
+                  SELECT 1 FROM ${this.chunkTable} c
+                   WHERE c.document_id = d.id
+                     AND c.index_version_id = $2
+                     AND c.revision_id = d.active_revision_id
+                ) THEN 'indexed'
+                ELSE 'processing'
+              END,
+              updated_at = now()
+        WHERE d.knowledge_base_id = $1 AND d.deleted_at IS NULL
+          AND d.status = 'processing'`,
+      [kbId, indexVersionId]
+    )
   }
 
   /** 当前索引版本；没有则返回 null（新建的第一个版本没有可继承的来源）。 */
@@ -1123,6 +1162,7 @@ export class KnowledgeService {
   private docStatusSql(): string {
     return `CASE
               WHEN d.status = 'failed' THEN 'failed'
+              WHEN d.status = 'processing' THEN 'processing'
               WHEN ${this.docChunkCountSql()} > 0 THEN 'indexed'
               ELSE 'processing'
             END`

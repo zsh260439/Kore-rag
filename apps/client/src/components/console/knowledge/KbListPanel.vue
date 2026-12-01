@@ -328,6 +328,7 @@ async function confirmRemove() {
 
 async function rebuildAll() {
   busy.value = true
+  push(`开始重建 ${list.value.length} 个知识库，完成后状态会自动更新`)
   // 串行触发，避免 KB 数量大时瞬间并发打满后端构建队列。
   const results = []
   for (const kb of list.value) {

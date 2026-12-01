@@ -118,6 +118,9 @@
                       {{ creatingVersion ? '正在新建…' : '新建版本' }}
                     </button>
                   </div>
+                  <p v-if="creatingVersion" class="progress">
+                    正在重建分块：完成后版本列表会自动更新；重建期间文档状态为「处理中」。
+                  </p>
                   <div v-if="versionsState === 'loading'" class="empty">
                     <b>正在加载索引版本</b>
                   </div>
@@ -409,6 +412,7 @@ import '@vue-office/docx/lib/v3/index.css'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import StatusBadge from './StatusBadge.vue'
 import type { IndexVersionSummary } from '@kore/share-type'
+import { useToast } from '@/composables/use-toast'
 import {
   buildKbIndex,
   documentFileUrl,
@@ -435,6 +439,8 @@ const emit = defineEmits<{
   rebuild: [document: KnowledgeDocumentSummary]
   versionsChanged: []
 }>()
+
+const { push } = useToast()
 
 const chunks = ref<KnowledgeDocumentChunk[]>([])
 const total = ref<number | null>(null)
@@ -617,12 +623,15 @@ function nextVersionLabel(): string {
 
 /** 新建版本会按当前生效设置整库重切，成功后自动切为当前版本。 */
 async function createVersion() {
+  const label = nextVersionLabel()
   creatingVersion.value = true
   notice.value = ''
-  const result = await buildKbIndex(props.kbId, { label: nextVersionLabel() })
+  push(`开始新建 ${label}，正在重建分块…`)
+  const result = await buildKbIndex(props.kbId, { label })
   creatingVersion.value = false
   if (!result.ok) {
     notice.value = result.message
+    push(`新建 ${label} 失败：${result.message}`)
     return
   }
   const failedNames = result.failedDocuments.map((item) => item.name).join('、')
@@ -635,6 +644,13 @@ async function createVersion() {
   await loadVersions()
   await load(null)
   emit('versionsChanged')
+  push(
+    result.status === 'failed'
+      ? `索引 ${label} 构建未完成`
+      : result.status === 'partial'
+        ? `索引 ${label} 已建立，部分文档沿用旧片段`
+        : `索引 ${label} 已建立`
+  )
   // 重载本身可能写入失败原因，不能用构建提示把它盖掉
   if (buildNotice !== '' && notice.value === '') notice.value = buildNotice
 }
@@ -1578,6 +1594,12 @@ watch(
 
 .err {
   color: var(--color-err);
+  font-size: 11.5px;
+}
+
+.progress {
+  margin: -2px 0 10px;
+  color: var(--color-ink3);
   font-size: 11.5px;
 }
 

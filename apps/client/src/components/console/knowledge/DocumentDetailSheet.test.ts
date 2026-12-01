@@ -44,6 +44,7 @@ const api = vi.hoisted(() => ({
     failedDocuments: [],
   })),
 }))
+const toast = vi.hoisted(() => ({ push: vi.fn() }))
 vi.mock('@/api/knowledge', () => ({
   fetchDocumentChunks: api.fetchDocumentChunks,
   fetchKbStats: api.fetchKbStats,
@@ -51,6 +52,7 @@ vi.mock('@/api/knowledge', () => ({
   setCurrentIndexVersion: api.setCurrentIndexVersion,
   buildKbIndex: api.buildKbIndex,
 }))
+vi.mock('@/composables/use-toast', () => ({ useToast: () => ({ push: toast.push }) }))
 
 const document: KnowledgeDocumentSummary = {
   id: 'd1',
@@ -181,6 +183,7 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     api.setCurrentIndexVersion.mockReset()
     api.setCurrentIndexVersion.mockResolvedValue({ ok: true, indexVersionId: 'iv2' })
     api.buildKbIndex.mockReset()
+    toast.push.mockReset()
     api.buildKbIndex.mockResolvedValue({
       ok: true,
       indexVersionId: 'iv2',
@@ -402,6 +405,43 @@ describe('DOCCHUNK-001 文档详情分块', () => {
 
     expect(wrapper.text()).toContain('v2')
     expect(wrapper.emitted('versionsChanged')).toHaveLength(1)
+  })
+
+  it('点击新建版本立即给出开始提示与重建中状态，不再静默等待', async () => {
+    api.fetchDocumentChunks.mockResolvedValue(firstPage)
+    api.fetchKbStats.mockResolvedValue(
+      kbStats([version('iv1', 'v1', 2, '2026-11-21T00:00:00.000Z')]),
+    )
+    let release: (value: unknown) => void = () => {}
+    api.buildKbIndex.mockImplementation(
+      () => new Promise((done) => {
+        release = done as (value: unknown) => void
+      }),
+    )
+    const wrapper = mountSheet()
+    await flushPromises()
+    await wrapper.findAll('button[role="tab"]')[2].trigger('click')
+
+    const create = wrapper.findAll('button').find((item) => item.text().trim() === '新建版本')
+    if (create === undefined) throw new Error('未找到新建版本按钮')
+    await create.trigger('click')
+    await flushPromises()
+
+    expect(toast.push).toHaveBeenCalledWith(expect.stringContaining('开始新建 v2'))
+    expect(wrapper.text()).toContain('正在重建分块')
+
+    release({
+      ok: true,
+      indexVersionId: 'iv2',
+      label: 'v2',
+      documentCount: 1,
+      chunkCount: 2,
+      status: 'ready',
+      failedDocuments: [],
+    })
+    await flushPromises()
+
+    expect(toast.push).toHaveBeenCalledWith(expect.stringContaining('已建立'))
   })
 
   it('新建版本 partial 时列出失败文档，不假装全部成功', async () => {

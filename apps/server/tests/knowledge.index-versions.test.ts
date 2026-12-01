@@ -242,4 +242,84 @@ describe('KNOWLEDGE-IV-CREATE 新建索引版本', () => {
     const broken = docs.find((doc) => doc.id === brokenDocId)
     expect(broken?.chunkCount).toBe(2)
   })
+
+  it('重建期间文档先显示处理中，完成后回到已索引', async () => {
+    if (schema === null) return
+    const kbId = randomUUID()
+    const docId = randomUUID()
+    const v1 = randomUUID()
+    const rev1 = randomUUID()
+    const file = join(uploadRoot, '状态源.md')
+    writeFileSync(file, '# 状态源\n\n重建期间应该显示处理中。', 'utf8')
+
+    await pool.query(
+      `INSERT INTO ${schema}.knowledge_bases (id, name, status, current_index_version_id)
+       VALUES ($1, '状态库', 'active', $2)`,
+      [kbId, v1]
+    )
+    await pool.query(
+      `INSERT INTO ${schema}.index_versions (id, knowledge_base_id, label) VALUES ($1, $2, 'v1')`,
+      [v1, kbId]
+    )
+    await pool.query(
+      `INSERT INTO ${schema}.knowledge_documents
+         (id, knowledge_base_id, name, ext, status, active_revision_id, source_path)
+       VALUES ($1, $2, '状态源.md', 'md', 'indexed', $3, $4)`,
+      [docId, kbId, rev1, file]
+    )
+    await pool.query(
+      `INSERT INTO ${schema}.knowledge_document_revisions (id, document_id, chunk_count)
+       VALUES ($1, $2, 1)`,
+      [rev1, docId]
+    )
+    await pool.query(
+      `INSERT INTO ${schema}.knowledge_chunks
+         (id, document_id, revision_id, index_version_id, knowledge_base_id, content, sequence, char_count)
+       VALUES (gen_random_uuid(), $1, $2, $3, $4, '旧片段', 0, 3)`,
+      [docId, rev1, v1, kbId]
+    )
+
+    let release: () => void = () => {}
+    const gate = new Promise<void>((done) => {
+      release = done
+    })
+    const gatedBuilder = {
+      buildKnowledgeIndex: vi.fn(async () => {
+        await gate
+        return {
+          kbId,
+          indexVersionId: v1,
+          provider: 'stub',
+          fingerprint: 'stub:1024',
+          dimensions: 1024,
+          total: 0,
+          embedded: 0,
+          skipped: 0,
+          batches: 0,
+          dimensionRecreated: false
+        }
+      })
+    } as unknown as KnowledgeIndexBuilder
+    const service = new KnowledgeService({
+      pool,
+      schema,
+      builder: createAIndexBuilder({ pool, schema, indexBuilder: gatedBuilder })
+    })
+
+    const building = service.buildIndex(kbId, [], 'v2')
+    await vi.waitFor(async () => {
+      const row = await pool.query(
+        `SELECT status FROM ${schema}.knowledge_documents WHERE id = $1`,
+        [docId]
+      )
+      expect(row.rows[0].status).toBe('processing')
+    })
+    // 重建进行中从列表看到的是「处理中」，不是旧的「已索引」
+    expect((await service.listDocuments(kbId))[0].status).toBe('processing')
+
+    release()
+    await building
+
+    expect((await service.listDocuments(kbId))[0].status).toBe('indexed')
+  })
 })

@@ -700,6 +700,7 @@ async function restore(documentId: string) {
 
 async function rebuildDocument(documentId: string) {
   busy.value = true
+  push('开始重建该文档分块，完成后状态会自动更新')
   const result = await buildKbIndex(props.kbId, { documentIds: [documentId] })
   busy.value = false
   if (!result.ok) {
@@ -722,7 +723,9 @@ function nextVersionLabel(): string {
 
 async function rebuildAll() {
   busy.value = true
-  const result = await buildKbIndex(props.kbId, { label: nextVersionLabel() })
+  const label = nextVersionLabel()
+  push(`开始新建 ${label}，正在重建分块…`)
+  const result = await buildKbIndex(props.kbId, { label })
   busy.value = false
   if (!result.ok) {
     push(writeFailureNotice(result))
@@ -771,6 +774,7 @@ async function rebuildSelected() {
   const ids = [...selectedIds.value]
   if (ids.length === 0) return
   busy.value = true
+  push(`开始重建 ${ids.length} 篇文档的分块，完成后状态会自动更新`)
   const result = await buildKbIndex(props.kbId, { documentIds: ids })
   busy.value = false
   if (!result.ok) {
