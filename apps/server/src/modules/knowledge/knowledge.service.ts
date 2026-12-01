@@ -67,7 +67,8 @@ function resolveSourceFile(sourcePath: unknown): string | null {
 
 /** 索引构建端口：由检索分区（A）暴露的公开构建 / 嵌入 API 接线；未注入时端点诚实返回待接。 */
 export interface IndexBuilderPort {
-  buildIndex(kbId: string, documentIds: string[]): Promise<IndexBuildResult>
+  /** 对指定索引版本（缺省为当前版本）补向量、写清单并切换指针。 */
+  buildIndex(kbId: string, documentIds: string[], indexVersionId?: string): Promise<IndexBuildResult>
 }
 
 export interface KnowledgeServiceDeps {
@@ -634,13 +635,45 @@ export class KnowledgeService {
   /**
    * 重建索引：按当前生效的切块参数重新解析切片，再补齐向量。
    * 只改向量而不重切，会让「改了设置再重建」永远看不到变化，因此这里必须重切。
+   * 传 label 时新建一个索引版本（整库重建）并切过去；不传则原地重建当前版本。
    */
-  async buildIndex(kbId: string, documentIds: string[]): Promise<IndexBuildResult> {
+  async buildIndex(
+    kbId: string,
+    documentIds: string[],
+    label?: string
+  ): Promise<IndexBuildResult> {
     await this.assertKbExists(kbId)
     if (this.deps.builder === undefined) throw new IndexBuilderPendingError()
 
-    const indexVersionId = await this.ensureIndexVersion(kbId)
     const chunkConfig = await this.chunkConfigFor(kbId)
+    const indexVersionId =
+      label === undefined
+        ? await this.ensureIndexVersion(kbId)
+        : await this.createIndexVersion(kbId, label, chunkConfig)
+
+    await this.reindexInto(kbId, indexVersionId, label === undefined ? documentIds : [], chunkConfig)
+    if (label === undefined) {
+      // 原地重建：这一版片段就是按这组参数切出来的，manifest 必须跟着变
+      await this.deps.pool.query(
+        `UPDATE ${this.ivTable} SET chunk_size = $2, chunk_overlap = $3 WHERE id = $1`,
+        [indexVersionId, chunkConfig.targetChars, chunkConfig.overlapChars]
+      )
+    }
+
+    return this.deps.builder.buildIndex(
+      kbId,
+      label === undefined ? documentIds : [],
+      label === undefined ? undefined : indexVersionId
+    )
+  }
+
+  /** 按当前生效设置重切指定文档（documentIds 为空表示整库）。 */
+  private async reindexInto(
+    kbId: string,
+    indexVersionId: string,
+    documentIds: string[],
+    chunkConfig: StructureAwareChunkConfig
+  ): Promise<void> {
     const docsResult = await this.deps.pool.query(
       `SELECT id, name, ext, source_path
          FROM ${this.docTable}
@@ -668,28 +701,69 @@ export class KnowledgeService {
         chunkConfig
       )
     }
+  }
 
-    // 这一版片段就是按这组参数切出来的，manifest 必须跟着变，否则页面显示的是旧配置。
+  /** 新建索引版本行：manifest 按本次真实使用的切块参数与当前向量模型写入。 */
+  private async createIndexVersion(
+    kbId: string,
+    label: string,
+    chunkConfig: StructureAwareChunkConfig
+  ): Promise<string> {
+    const id = randomUUID()
+    const embedding = createEmbeddingPort()
     await this.deps.pool.query(
-      `UPDATE ${this.ivTable} SET chunk_size = $2, chunk_overlap = $3 WHERE id = $1`,
-      [indexVersionId, chunkConfig.targetChars, chunkConfig.overlapChars]
+      `INSERT INTO ${this.ivTable}
+         (id, knowledge_base_id, label, parser, chunk_strategy, chunk_size, chunk_overlap,
+          embedding_model, embedding_dimensions, distance_metric)
+       VALUES ($1, $2, $3, '按扩展名匹配', 'heading_recursive', $4, $5, $6, $7, 'cosine')`,
+      [
+        id,
+        kbId,
+        label,
+        chunkConfig.targetChars,
+        chunkConfig.overlapChars,
+        embedding.available ? embedding.model : null,
+        embedding.available ? embedding.dimensions : null
+      ]
     )
-
-    return this.deps.builder.buildIndex(kbId, documentIds)
+    return id
   }
 
   /** 切换当前索引版本：只改 KB 指针，历史 run 仍读各自 manifest。 */
   async setCurrentIndexVersion(kbId: string, indexVersionId: string): Promise<void> {
     await this.assertKbExists(kbId)
-    const result = await this.deps.pool.query(
-      `UPDATE ${this.kbTable}
-          SET current_index_version_id = $2, updated_at = now()
-        WHERE id = $1
-          AND EXISTS (SELECT 1 FROM ${this.ivTable} iv
-                       WHERE iv.id = $2 AND iv.knowledge_base_id = $1)`,
-      [kbId, indexVersionId]
-    )
-    if (result.rowCount === 0) throw new KnowledgeNotFoundError('索引版本不存在')
+    const client = await this.deps.pool.connect()
+    try {
+      await client.query('BEGIN')
+      const result = await client.query(
+        `UPDATE ${this.kbTable}
+            SET current_index_version_id = $2, updated_at = now()
+          WHERE id = $1
+            AND EXISTS (SELECT 1 FROM ${this.ivTable} iv
+                         WHERE iv.id = $2 AND iv.knowledge_base_id = $1)`,
+        [kbId, indexVersionId]
+      )
+      if (result.rowCount === 0) {
+        await client.query('ROLLBACK')
+        throw new KnowledgeNotFoundError('索引版本不存在')
+      }
+      // 文档的 active revision 跟着版本走，否则切回历史版本后列表读到的是另一个版本的片段。
+      await client.query(
+        `UPDATE ${this.docTable} d
+            SET active_revision_id = i.revision_id
+           FROM ${this.deps.schema}.index_version_items i
+          WHERE d.knowledge_base_id = $1
+            AND i.index_version_id = $2
+            AND i.document_id = d.id`,
+        [kbId, indexVersionId]
+      )
+      await client.query('COMMIT')
+    } catch (error) {
+      if (!(error instanceof KnowledgeNotFoundError)) await client.query('ROLLBACK')
+      throw error
+    } finally {
+      client.release()
+    }
   }
 
   private async assertKbExists(kbId: string): Promise<void> {

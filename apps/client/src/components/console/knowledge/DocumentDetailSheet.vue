@@ -106,7 +106,17 @@
             <div class="doc-bd">
               <template v-if="activeView === 'versions'">
                 <div class="dsec">
-                  <div class="lab">索引版本 · 保留最近 5 个</div>
+                  <div class="lab lab-row">
+                    <span>索引版本 · 保留最近 5 个</span>
+                    <button
+                      type="button"
+                      class="btn sm"
+                      :disabled="creatingVersion"
+                      @click="createVersion"
+                    >
+                      {{ creatingVersion ? '正在新建…' : '新建版本' }}
+                    </button>
+                  </div>
                   <div v-if="versionsState === 'loading'" class="empty">
                     <b>正在加载索引版本</b>
                   </div>
@@ -398,6 +408,7 @@ import AppIcon from '@/components/ui/AppIcon.vue'
 import StatusBadge from './StatusBadge.vue'
 import type { IndexVersionSummary } from '@kore/share-type'
 import {
+  buildKbIndex,
   documentFileUrl,
   fetchDocumentChunks,
   fetchKbStats,
@@ -428,6 +439,7 @@ const activeView = ref<'chunks' | 'original' | 'versions'>('chunks')
 const versions = ref<IndexVersionSummary[]>([])
 const versionsState = ref<'loading' | 'ready' | 'failed'>('loading')
 const currentIvId = ref<string | null>(null)
+const creatingVersion = ref(false)
 const originalText = ref('')
 const contentHash = ref<string | null>(null)
 const fileSizeLabel = ref('—')
@@ -586,6 +598,29 @@ async function rollback(indexVersionId: string) {
     return
   }
   currentIvId.value = indexVersionId
+  await loadVersions()
+  await load(null)
+}
+
+/** 新建版本名沿用 v{n} 序列：取最近版本里最大的编号 + 1，避免重名。 */
+function nextVersionLabel(): string {
+  const numbers = versions.value
+    .map((version) => /^v(\d+)$/.exec(version.label)?.[1])
+    .filter((value): value is string => value !== undefined)
+    .map(Number)
+  return `v${numbers.length > 0 ? Math.max(...numbers) + 1 : versions.value.length + 1}`
+}
+
+/** 新建版本会按当前生效设置整库重切，成功后自动切为当前版本。 */
+async function createVersion() {
+  creatingVersion.value = true
+  notice.value = ''
+  const result = await buildKbIndex(props.kbId, { label: nextVersionLabel() })
+  creatingVersion.value = false
+  if (!result.ok) {
+    notice.value = result.message
+    return
+  }
   await loadVersions()
   await load(null)
 }
@@ -1543,6 +1578,13 @@ watch(
   color: var(--color-ink4);
   font-size: 11px;
 }
+
+  .lab-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
 
 .rev {
   display: flex;

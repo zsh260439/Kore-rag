@@ -284,20 +284,23 @@ export class KnowledgeController {
 
   /** POST /api/knowledge-bases/:kbId/index-versions：触发索引构建；构建端口未接入时诚实返回待接。 */
   async buildIndex(kbId: string, body: BuildIndexVersionBody): Promise<HttpResponse> {
-    // 本期只重建当前版本；收到 label 说明调用方以为会新建版本，直接拒绝而不是静默忽略。
-    if ((body as Record<string, unknown>).label !== undefined) {
-      return this.invalidInput('本期只重建当前索引版本，不支持指定新版本名')
-    }
+    const label = typeof body.label === 'string' ? body.label.trim() : undefined
+    if (label !== undefined && label.length === 0) return this.invalidInput('版本名不能为空')
+    if (label !== undefined && label.length > 50) return this.invalidInput('版本名不能超过 50 个字符')
     if (body.documentIds !== undefined && !Array.isArray(body.documentIds)) {
       return this.invalidInput('documentIds 必须是数组')
     }
     const documentIds = body.documentIds ?? []
+    // 新建版本要整库重建，否则新版本只包含部分文档，切过去会让其余文档看起来「没有分块」。
+    if (label !== undefined && documentIds.length > 0) {
+      return this.invalidInput('新建版本会重建整库，不能只指定部分文档')
+    }
     if (documentIds.length > 500) return this.invalidInput('单次最多重建 500 个文档')
     if (!documentIds.every((id) => typeof id === 'string' && UUID_RE.test(id))) {
       return this.invalidInput('documentIds 含非法文档 ID')
     }
     try {
-      const result = await this.service.buildIndex(kbId, documentIds)
+      const result = await this.service.buildIndex(kbId, documentIds, label)
       return { status: 202, body: { ok: true, ...result }, contentType: 'application/json' }
     } catch (error) {
       return this.toHttp(error)

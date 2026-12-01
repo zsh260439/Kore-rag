@@ -11,25 +11,37 @@ export interface AIndexBuilderDeps {
 }
 
 /**
- * A 分区索引构建端口适配：复用 KB 当前索引版本跑向量补齐构建，真实计数回读自 kore 表。
- * 缺口（如实标注）：新建 IndexVersion manifest、文档解析 / 切块尚未由 A 公开 API 暴露；
- * 该 KB 无索引版本、或单文档重建时该文档尚无片段，均诚实抛待接，不伪造构建成功。
+ * A 分区索引构建端口适配：对指定（缺省为当前）索引版本跑向量补齐，真实计数回读自 kore 表。
+ * 显式传 indexVersionId 用于「新建版本」：新版本行已由调用方写入，这里只负责嵌向量、写清单、切指针。
  */
 export function createAIndexBuilder(deps: AIndexBuilderDeps): IndexBuilderPort {
   return {
-    async buildIndex(kbId: string, documentIds: string[]): Promise<IndexBuildResult> {
-      const pointerResult = await deps.pool.query(
-        `SELECT current_index_version_id FROM ${deps.schema}.knowledge_bases WHERE id = $1`,
-        [kbId]
-      )
-      const pointer = (pointerResult.rows[0] as Record<string, unknown> | undefined)?.current_index_version_id
-      const ivResult = await deps.pool.query(
-        pointer === null || pointer === undefined
-          ? `SELECT id, label FROM ${deps.schema}.index_versions
-              WHERE knowledge_base_id = $1 ORDER BY created_at DESC, id DESC LIMIT 1`
-          : `SELECT id, label FROM ${deps.schema}.index_versions WHERE id = $1`,
-        [pointer === null || pointer === undefined ? kbId : String(pointer)]
-      )
+    async buildIndex(
+      kbId: string,
+      documentIds: string[],
+      explicitIndexVersionId?: string
+    ): Promise<IndexBuildResult> {
+      let ivResult
+      if (explicitIndexVersionId !== undefined) {
+        ivResult = await deps.pool.query(
+          `SELECT id, label FROM ${deps.schema}.index_versions WHERE id = $1 AND knowledge_base_id = $2`,
+          [explicitIndexVersionId, kbId]
+        )
+      } else {
+        const pointerResult = await deps.pool.query(
+          `SELECT current_index_version_id FROM ${deps.schema}.knowledge_bases WHERE id = $1`,
+          [kbId]
+        )
+        const pointer = (pointerResult.rows[0] as Record<string, unknown> | undefined)
+          ?.current_index_version_id
+        ivResult = await deps.pool.query(
+          pointer === null || pointer === undefined
+            ? `SELECT id, label FROM ${deps.schema}.index_versions
+                WHERE knowledge_base_id = $1 ORDER BY created_at DESC, id DESC LIMIT 1`
+            : `SELECT id, label FROM ${deps.schema}.index_versions WHERE id = $1`,
+          [pointer === null || pointer === undefined ? kbId : String(pointer)]
+        )
+      }
       if (ivResult.rows.length === 0) {
         throw new IndexBuilderPendingError('该 KB 尚无索引版本；文档解析 / 切块与 manifest 管线待检索分区接入')
       }
@@ -79,6 +91,16 @@ export function createAIndexBuilder(deps: AIndexBuilderDeps): IndexBuilderPort {
             `UPDATE ${deps.schema}.knowledge_bases
                 SET current_index_version_id = $2, updated_at = now()
               WHERE id = $1`,
+            [kbId, indexVersionId]
+          )
+          // 文档的 active revision 必须跟着当前版本走，否则切回历史版本后列表会读到另一个版本的片段。
+          await client.query(
+            `UPDATE ${deps.schema}.knowledge_documents d
+                SET active_revision_id = i.revision_id
+               FROM ${deps.schema}.index_version_items i
+              WHERE d.knowledge_base_id = $1
+                AND i.index_version_id = $2
+                AND i.document_id = d.id`,
             [kbId, indexVersionId]
           )
           await client.query('COMMIT')

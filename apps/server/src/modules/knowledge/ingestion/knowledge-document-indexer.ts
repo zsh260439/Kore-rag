@@ -133,9 +133,10 @@ export async function indexDocumentFromSource(
       [indexVersionId, document.id, revisionId]
     )
     await client.query(
+      // 只清同一索引版本里的旧 revision；历史版本的片段必须留给回滚。
       `DELETE FROM ${schema}.knowledge_chunks
-        WHERE document_id = $1 AND revision_id <> $2`,
-      [document.id, revisionId]
+        WHERE document_id = $1 AND index_version_id = $2 AND revision_id <> $3`,
+      [document.id, indexVersionId, revisionId]
     )
     await client.query('COMMIT')
   } catch (error) {
