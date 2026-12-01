@@ -337,7 +337,7 @@ export async function searchKb(
   return writeJson<KnowledgeSearchResult>(
     `/api/knowledge-bases/${encodeURIComponent(kbId)}/search`,
     'POST',
-    { query: body.query.trim(), topK: body.topK },
+    { query: body.query.trim(), topK: body.topK, rewrite: body.rewrite },
     baseUrl,
   )
 }

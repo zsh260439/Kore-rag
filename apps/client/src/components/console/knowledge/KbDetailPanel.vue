@@ -276,37 +276,100 @@
     </Dialog>
 
     <Dialog :open="searching" @update:open="(open: boolean) => { if (!open) searching = false }">
-      <DialogContent class="w-[min(560px,calc(100vw-32px))] gap-0 rounded-r4 border-line bg-panel p-0 shadow-sh3">
+      <DialogContent class="max-h-[calc(100vh-48px)] w-[min(900px,calc(100vw-32px))] gap-0 overflow-hidden rounded-r4 border-line bg-panel p-0 shadow-sh3">
         <DialogHeader class="gap-1 px-[18px] pb-3 pt-4">
           <DialogTitle class="text-[15px] font-semibold text-ink">命中测试</DialogTitle>
           <DialogDescription class="text-[12px] text-ink4">
-            只跑关键词通道并读取最近索引版本，不写入任何状态
+            复用线上双通道 BM25 + 向量 → RRF 融合 → 重排；不生成答案、不写状态
           </DialogDescription>
         </DialogHeader>
-        <div class="px-[18px] pb-3">
-          <div class="flex items-center gap-2">
-            <Input
+        <div class="search-work">
+          <div class="search-query">
+            <label class="rew">
+              <input v-model="searchRewrite" type="checkbox" aria-label="LLM 改写" />
+              <span>LLM 改写</span>
+              <small>查询分析后再进入召回</small>
+            </label>
+            <textarea
               v-model="searchQuery"
-              class="h-9 flex-1 rounded-r2 border-line bg-panel text-[13px] shadow-none"
-              placeholder="输入检索词"
+              rows="4"
+              class="qbox"
+              placeholder="输入一个真实问题，直接测试当前知识库的 chunk 召回效果..."
               aria-label="命中测试检索词"
-              @keydown.enter="runSearch"
+              @keydown.ctrl.enter.prevent="runSearch"
             />
-            <Button size="sm" :disabled="searchBusy || !searchQuery.trim()" @click="runSearch">
-              检索
-            </Button>
-          </div>
-          <p v-if="searchNotice" class="mt-2 text-[11.5px] text-ink4">{{ searchNotice }}</p>
-        </div>
-        <div v-if="searchHits.length > 0" class="max-h-[320px] overflow-y-auto border-t border-line">
-          <div v-for="hit in searchHits" :key="hit.chunkId" class="border-b border-line px-[18px] py-3">
-            <div class="flex items-baseline gap-2 text-[11.5px] text-ink4">
-              <span class="truncate text-ink2">{{ hit.documentName }}</span>
-              <span v-if="hit.section" class="truncate">{{ hit.section }}</span>
-              <span v-if="hit.page !== null">P{{ hit.page }}</span>
-              <span class="ml-auto font-mono">BM25 {{ hit.bm25Score.toFixed(3) }}</span>
+            <div class="search-actions">
+              <Button size="sm" :disabled="searchBusy || !searchQuery.trim()" @click="runSearch">
+                {{ searchBusy ? '检索中' : '检索' }}
+              </Button>
+              <button
+                v-if="searchQuery || searchSearched"
+                type="button"
+                class="linkbtn"
+                @click="clearSearch"
+              >
+                清空
+              </button>
+              <span v-if="searchSearched" class="rescount">{{ searchHits.length }} 条</span>
             </div>
-            <p class="mt-1 line-clamp-3 text-[12.5px] leading-[1.7] text-ink3">{{ hit.content }}</p>
+            <div v-if="searchDebug" class="debug">
+              <div class="dbg-grid">
+                <div><small>候选</small><b>{{ searchDebug.candidateCount }}</b></div>
+                <div><small>召回</small><b>{{ searchDebug.recalled }}</b></div>
+                <div><small>保留</small><b>{{ searchDebug.kept }}</b></div>
+                <div><small>耗时</small><b>{{ searchDebug.ms === null ? '—' : `${searchDebug.ms} ms` }}</b></div>
+              </div>
+              <div class="dbg-drops">
+                丢弃：低分 {{ searchDebug.drops.low_score }} · 重复 {{ searchDebug.drops.duplicate }} ·
+                预算 {{ searchDebug.drops.budget }}
+              </div>
+            </div>
+            <p v-if="searchNotice" class="notice">{{ searchNotice }}</p>
+          </div>
+          <div class="search-results">
+            <div class="res-h">
+              <span>命中文档片段</span>
+              <span>{{ searchSearched ? `${searchHits.length} 条` : '等待检索' }}</span>
+            </div>
+            <div v-if="!searchSearched" class="res-empty">
+              <b>还没有发起命中测试</b>
+              <span>左侧输入问题后，这里展示召回片段和四路分数。</span>
+            </div>
+            <div v-else-if="searchHits.length === 0 && !searchBusy" class="res-empty">
+              <b>当前知识库下没有命中内容</b>
+            </div>
+            <div v-else class="res-list">
+              <article v-for="hit in searchHits" :key="hit.chunkId" class="hit">
+                <div class="hit-score" :class="scoreTone(hit.score ?? 0)">
+                  {{ (hit.score ?? 0).toFixed(2) }}
+                </div>
+                <div class="hit-main">
+                  <div class="hit-top">
+                    <span class="hit-doc">{{ hit.documentName }}</span>
+                    <span v-if="hit.kept === false" class="hit-drop">
+                      未入上下文 · {{ dropLabel(hit.dropReason) }}
+                    </span>
+                    <button type="button" class="hit-open" @click="openHitDocument(hit)">
+                      查看文档
+                    </button>
+                  </div>
+                  <p class="hit-content">{{ hit.content }}</p>
+                  <div class="hit-meta">
+                    <span>{{ hit.chunkId }}</span>
+                    <span>{{ matchLabel(hit) }}</span>
+                    <span v-if="hit.page !== null">P{{ hit.page }}</span>
+                  </div>
+                  <div class="hit-scores">
+                    <span>BM25 {{ scoreText(hit.scoreDetail?.bm25) }}</span>
+                    <span>向量 {{ scoreText(hit.scoreDetail?.vector) }}</span>
+                    <span>RRF {{ scoreText(hit.scoreDetail?.rrf) }}</span>
+                    <span v-if="hit.scoreDetail?.ce !== null && hit.scoreDetail?.ce !== undefined">
+                      CE {{ scoreText(hit.scoreDetail.ce) }}
+                    </span>
+                  </div>
+                </div>
+              </article>
+            </div>
           </div>
         </div>
         <DialogFooter class="gap-2 border-t border-line px-[18px] py-3">
@@ -413,7 +476,7 @@
       v-if="selectedDocument"
       :kb-id="kbId"
       :document="selectedDocument"
-      :focus="!focusConsumed && selectedDocument.id === initialDocumentId ? focus : null"
+      :focus="sheetFocus ?? (!focusConsumed && selectedDocument.id === initialDocumentId ? focus : null)"
       @close="closeSheet"
       @delete="askDeleteFromSheet"
       @rebuild="rebuildFromSheet"
@@ -427,6 +490,7 @@ import { useVirtualList } from '@vueuse/core'
 import type {
   KnowledgeDocumentSummary,
   KnowledgeSearchHit,
+  KnowledgeSearchDebug,
   KnowledgeTrashDocument,
 } from '@kore/share-type'
 import type { ChunkFocus } from '@/types/knowledge'
@@ -452,7 +516,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
 import { useToast } from '@/composables/use-toast'
 import StatusBadge from './StatusBadge.vue'
 import {
@@ -492,9 +555,12 @@ const trashDocuments = ref<KnowledgeTrashDocument[]>([])
 const searching = ref(false)
 const searchQuery = ref('')
 const searchHits = ref<KnowledgeSearchHit[]>([])
+const searchDebug = ref<KnowledgeSearchDebug | null>(null)
+const searchSearched = ref(false)
 const searchBusy = ref(false)
 const searchNotice = ref('')
 const selectedDocument = ref<KnowledgeDocumentSummary | null>(null)
+const sheetFocus = ref<ChunkFocus | null>(null)
 const selectedIds = ref(new Set<string>())
 const bulkRemoving = ref(false)
 const configOpen = ref(false)
@@ -502,12 +568,34 @@ const configOpen = ref(false)
 const focusConsumed = ref(false)
 const { push } = useToast()
 
+const REWRITE_STORAGE_KEY = 'koreai.retrieval.rewrite-enabled'
+
+function readRewritePreference(): boolean {
+  try {
+    const stored = localStorage.getItem(REWRITE_STORAGE_KEY)
+    return stored === null ? true : stored === 'true'
+  } catch {
+    return true
+  }
+}
+
+const searchRewrite = ref(readRewritePreference())
+watch(searchRewrite, (enabled) => {
+  try {
+    localStorage.setItem(REWRITE_STORAGE_KEY, String(enabled))
+  } catch {
+    // 隐私模式禁用存储时只保留当前选择，不影响检索
+  }
+})
+
 function openDocument(id: string) {
+  sheetFocus.value = null
   selectedDocument.value = documents.value.find((doc) => doc.id === id) ?? null
 }
 
 function closeSheet() {
   focusConsumed.value = true
+  sheetFocus.value = null
   selectedDocument.value = null
 }
 
@@ -711,13 +799,24 @@ function openSearch() {
   searching.value = true
   searchNotice.value = ''
   searchHits.value = []
+  searchDebug.value = null
+  searchSearched.value = false
+}
+
+function clearSearch() {
+  searchQuery.value = ''
+  searchHits.value = []
+  searchDebug.value = null
+  searchSearched.value = false
+  searchNotice.value = ''
 }
 
 async function runSearch() {
   const query = searchQuery.value.trim()
   if (!query) return
   searchBusy.value = true
-  const result = await searchKb(props.kbId, { query, topK: 10 })
+  searchSearched.value = true
+  const result = await searchKb(props.kbId, { query, topK: 10, rewrite: searchRewrite.value })
   searchBusy.value = false
   if (!result.ok) {
     searchNotice.value =
@@ -725,10 +824,48 @@ async function runSearch() {
         ? `检索未开放：${result.message}`
         : writeFailureNotice(result)
     searchHits.value = []
+    searchDebug.value = null
     return
   }
   searchHits.value = result.hits
+  searchDebug.value = result.debug ?? null
   searchNotice.value = result.hits.length === 0 ? '该关键词在当前索引版本下没有命中' : ''
+}
+
+function openHitDocument(hit: KnowledgeSearchHit) {
+  const doc = documents.value.find((item) => item.id === hit.documentId)
+  if (doc === undefined) {
+    push('该命中文档不在当前列表中')
+    return
+  }
+  searching.value = false
+  sheetFocus.value = { chunkId: hit.chunkId, page: hit.page, section: hit.section }
+  selectedDocument.value = doc
+}
+
+function scoreTone(score: number): string {
+  if (score >= 80) return 'success'
+  if (score >= 60) return 'warn'
+  return 'muted'
+}
+
+function scoreText(value: number | null | undefined): string {
+  return typeof value === 'number' ? value.toFixed(4) : '-'
+}
+
+function matchLabel(hit: KnowledgeSearchHit): string {
+  const bm25 = hit.scoreDetail?.bm25 !== null && hit.scoreDetail?.bm25 !== undefined
+  const vector = hit.scoreDetail?.vector !== null && hit.scoreDetail?.vector !== undefined
+  if (bm25 && vector) return 'BM25 + 向量'
+  if (bm25) return 'BM25'
+  if (vector) return '向量'
+  return '未标记'
+}
+
+function dropLabel(reason: KnowledgeSearchHit['dropReason']): string {
+  if (reason === 'low_score') return '低于阈值'
+  if (reason === 'budget') return '上下文预算'
+  return '未保留'
 }
 
 onMounted(load)
@@ -973,6 +1110,262 @@ function extLabel(ext: string): string {
 .bulk .cnt {
   margin-right: auto;
   color: var(--color-ink3);
+}
+
+.search-work {
+  display: grid;
+  grid-template-columns: minmax(300px, 380px) minmax(0, 1fr);
+  min-height: 360px;
+  border-top: 1px solid var(--color-line);
+}
+
+.search-query {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 18px;
+  border-right: 1px solid var(--color-line);
+  background: var(--color-side, #fcfcf9);
+}
+
+.rew {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--color-ink2);
+}
+
+.rew small {
+  color: var(--color-ink4);
+  font-size: 10.5px;
+}
+
+.qbox {
+  width: 100%;
+  min-height: 150px;
+  resize: vertical;
+  border: 1px solid var(--color-line);
+  border-left: 3px solid var(--color-accent);
+  border-radius: var(--radius-r2);
+  background: var(--color-panel);
+  padding: 12px 14px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--color-ink);
+  outline: none;
+}
+
+.qbox:focus {
+  border-color: var(--color-accent);
+}
+
+.search-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rescount {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--color-ink4);
+}
+
+.debug {
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-r2);
+  background: var(--color-panel);
+  padding: 10px 12px;
+}
+
+.dbg-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.dbg-grid small {
+  display: block;
+  font-size: 10px;
+  color: var(--color-ink4);
+}
+
+.dbg-grid b {
+  font-size: 13px;
+  color: var(--color-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.dbg-drops {
+  margin-top: 8px;
+  font-size: 10.5px;
+  color: var(--color-ink4);
+}
+
+.notice {
+  font-size: 11.5px;
+  color: var(--color-ink4);
+}
+
+.search-results {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  background: var(--color-sunk);
+}
+
+.res-h {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--color-line);
+  font-size: 11px;
+  color: var(--color-ink4);
+}
+
+.res-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 520px;
+  overflow: auto;
+  padding: 12px 16px;
+}
+
+.res-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 36px 18px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--color-ink4);
+}
+
+.res-empty b {
+  font-size: 13px;
+  color: var(--color-ink2);
+}
+
+.hit {
+  display: grid;
+  grid-template-columns: 68px minmax(0, 1fr);
+  gap: 12px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-r2);
+  padding: 12px;
+  background: var(--color-panel);
+}
+
+.hit-score {
+  display: grid;
+  place-items: center;
+  min-height: 64px;
+  border-radius: var(--radius-r1);
+  font-size: 16px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.hit-score.success {
+  background: #ccfbf1;
+  color: #0f766e;
+}
+
+.hit-score.warn {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.hit-score.muted {
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.hit-main {
+  min-width: 0;
+}
+
+.hit-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hit-doc {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--color-ink2);
+}
+
+.hit-drop {
+  flex: none;
+  border-radius: 999px;
+  padding: 1px 7px;
+  background: #fef3c7;
+  color: #b45309;
+  font-size: 10px;
+}
+
+.hit-open {
+  margin-left: auto;
+  flex: none;
+  border: 0;
+  background: transparent;
+  color: var(--color-accent);
+  font-size: 11.5px;
+}
+
+.hit-content {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-top: 8px;
+  border-left: 2px solid var(--color-line2);
+  padding-left: 10px;
+  color: var(--color-ink3);
+  font-size: 12.5px;
+  line-height: 1.75;
+  white-space: pre-wrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.hit-meta {
+  display: flex;
+  gap: 10px;
+  margin-top: 7px;
+  color: var(--color-ink4);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 10px;
+}
+
+.hit-scores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 6px;
+  color: var(--color-ink4);
+  font-size: 10.5px;
+}
+
+@media (max-width: 760px) {
+  .search-work {
+    grid-template-columns: 1fr;
+  }
+
+  .search-query {
+    border-right: 0;
+    border-bottom: 1px solid var(--color-line);
+  }
+
+  .dbg-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .pcfg {

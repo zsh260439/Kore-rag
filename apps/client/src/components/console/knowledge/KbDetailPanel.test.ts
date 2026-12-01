@@ -129,6 +129,7 @@ async function pickFile(wrapper: ReturnType<typeof mountPanel>) {
 }
 
 beforeEach(() => {
+  localStorage.clear()
   vi.clearAllMocks()
   api.fetchKbDetail.mockResolvedValue({ ok: true, stats, documents: [document] })
   api.fetchKnowledgeBases.mockResolvedValue({
@@ -546,8 +547,19 @@ describe('KBDETAIL-004 命中测试与单文档重建', () => {
           page: 3,
           content: '冷藏车厢温度应保持在 2-8 摄氏度',
           bm25Score: 0.75,
+          score: 87.5,
+          scoreDetail: { bm25: 0.75, vector: 0.702, rrf: 0.0344, ce: null },
+          sectionPath: '温控',
+          kept: true,
         },
       ],
+      debug: {
+        candidateCount: 120,
+        recalled: 97,
+        kept: 1,
+        drops: { low_score: 0, duplicate: 23, budget: 87 },
+        ms: 1900,
+      },
     })
     const wrapper = mountPanel()
     await flushPromises()
@@ -557,8 +569,14 @@ describe('KBDETAIL-004 命中测试与单文档重建', () => {
     await buttonByText(wrapper, '检索').trigger('click')
     await flushPromises()
 
-    expect(api.searchKb).toHaveBeenCalledWith('kb-1', { query: '温控', topK: 10 })
-    expect(wrapper.text()).toContain('BM25 0.750')
+    expect(api.searchKb).toHaveBeenCalledWith('kb-1', { query: '温控', topK: 10, rewrite: true })
+    expect(wrapper.text()).toContain('BM25 0.7500')
+    expect(wrapper.text()).toContain('向量 0.7020')
+    expect(wrapper.text()).toContain('RRF 0.0344')
+    expect(wrapper.text()).toContain('候选')
+    expect(wrapper.text()).toContain('120')
+    expect(wrapper.text()).toContain('1900 ms')
+    expect(wrapper.text()).toContain('重复 23')
     expect(wrapper.text()).toContain('冷藏车厢温度应保持在 2-8 摄氏度')
   })
 
@@ -578,6 +596,60 @@ describe('KBDETAIL-004 命中测试与单文档重建', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('检索未开放：检索端口未接入')
+  })
+
+  it('关闭 LLM 改写后检索请求透传 rewrite=false', async () => {
+    api.searchKb.mockResolvedValue({ ok: true, query: '温控', hits: [], debug: null })
+    const wrapper = mountPanel()
+    await flushPromises()
+
+    await buttonByText(wrapper, '命中测试').trigger('click')
+    await wrapper.find('[aria-label="命中测试检索词"]').setValue('温控')
+    await wrapper.find('[aria-label="LLM 改写"]').setValue(false)
+    await buttonByText(wrapper, '检索').trigger('click')
+    await flushPromises()
+
+    expect(api.searchKb).toHaveBeenCalledWith('kb-1', { query: '温控', topK: 10, rewrite: false })
+  })
+
+  it('命中结果可以跳进文档并定位到该 chunk', async () => {
+    api.searchKb.mockResolvedValue({
+      ok: true,
+      query: '温控',
+      hits: [
+        {
+          chunkId: 'c-1',
+          documentId: 'doc-1',
+          documentName: '手册.pdf',
+          section: '温控',
+          page: 3,
+          content: '冷藏车厢温度应保持在 2-8 摄氏度',
+          bm25Score: 0.75,
+          score: 87.5,
+          scoreDetail: { bm25: 0.75, vector: 0.702, rrf: 0.0344, ce: null },
+          kept: true,
+        },
+      ],
+      debug: null,
+    })
+    const sheet = {
+      props: ['focus'],
+      template: '<div data-sheet :data-focus="focus?.chunkId ?? \'\'" />',
+    }
+    const wrapper = mount(KbDetailPanel, {
+      props: { kbId: 'kb-1' },
+      global: { stubs: { DocumentDetailSheet: sheet } },
+    })
+    await flushPromises()
+
+    await buttonByText(wrapper, '命中测试').trigger('click')
+    await wrapper.find('[aria-label="命中测试检索词"]').setValue('温控')
+    await buttonByText(wrapper, '检索').trigger('click')
+    await flushPromises()
+    await buttonByText(wrapper, '查看文档').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.get('[data-sheet]').attributes('data-focus')).toBe('c-1')
   })
 
   it('单文档重建只提交该文档 ID', async () => {

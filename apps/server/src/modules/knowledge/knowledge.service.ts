@@ -3,6 +3,7 @@ import { mkdirSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve, sep } from 'node:path'
 import type { Pool } from 'pg'
 import type { RetrievalPort } from '../retrieval/retrieval.types.js'
+import type { RetrievalService } from '../retrieval/retrieval.service.js'
 import type { KnowledgeIndexBuilder } from '../retrieval/pg/index-builder.js'
 import { createEmbeddingPort } from '../llm/embedding/create-embedding-port.js'
 import {
@@ -78,6 +79,8 @@ export interface KnowledgeServiceDeps {
   builder?: IndexBuilderPort
   /** 命中测试复用检索分区的关键词通道；未注入时端点诚实返回待接。 */
   retrieval?: RetrievalPort
+  /** 命中测试完整管线；注入后走双通道 + RRF + 重排，缺省回退关键词通道。 */
+  hitTest?: Pick<RetrievalService, 'hitTest'>
   /** 上传后给新片段补向量；缺省时只写片段，向量通道对该文档为空。 */
   embeddings?: KnowledgeIndexBuilder
   /** 设置读取端口：切块参数必须来自用户当前生效的设置，而不是写死的默认值。 */
@@ -433,9 +436,16 @@ export class KnowledgeService {
    * 命中测试：只跑关键词通道，限定该 KB 最近索引版本与未删除文档。
    * 不写库、不改状态；无索引版本时返回空命中，不伪造分数。
    */
-  async search(kbId: string, query: string, topK: number): Promise<KnowledgeSearchResult> {
+  async search(
+    kbId: string,
+    query: string,
+    topK: number,
+    rewrite = true
+  ): Promise<KnowledgeSearchResult> {
     await this.assertKbExists(kbId)
-    if (this.deps.retrieval === undefined) throw new IndexBuilderPendingError('检索端口未接入')
+    if (this.deps.hitTest === undefined && this.deps.retrieval === undefined) {
+      throw new IndexBuilderPendingError('检索端口未接入')
+    }
     const ivResult = await this.deps.pool.query(
       `SELECT COALESCE(
                 (SELECT current_index_version_id FROM ${this.kbTable} WHERE id = $1),
@@ -445,9 +455,49 @@ export class KnowledgeService {
       [kbId]
     )
     const ivId = (ivResult.rows[0] as Record<string, unknown>).id
-    if (ivId === null || ivId === undefined) return { query, hits: [] }
+    if (ivId === null || ivId === undefined) return { query, hits: [], debug: null }
     const indexVersionId = String(ivId)
 
+    if (this.deps.hitTest !== undefined) {
+      const result = await this.deps.hitTest.hitTest({
+        query,
+        kbIds: [kbId],
+        indexVersions: [indexVersionId],
+        topK,
+        rewrite
+      })
+      return {
+        query,
+        hits: result.candidates.map((candidate) => ({
+          chunkId: candidate.chunkId,
+          documentId: candidate.documentId,
+          documentName: candidate.documentName,
+          section: candidate.section,
+          page: candidate.page,
+          content: candidate.content,
+          score: candidate.evidenceScore,
+          scoreDetail: {
+            bm25: candidate.bm25Score,
+            vector: candidate.vectorScore,
+            rrf: candidate.rrfScore,
+            ce: candidate.ceScore
+          },
+          bm25Score: candidate.bm25Score ?? 0,
+          sectionPath: candidate.section,
+          kept: candidate.kept,
+          dropReason: candidate.drop
+        })),
+        debug: {
+          candidateCount: result.candidateCount,
+          recalled: result.recalled,
+          kept: result.kept,
+          drops: result.drops,
+          ms: result.ms
+        }
+      }
+    }
+
+    if (this.deps.retrieval === undefined) throw new IndexBuilderPendingError('检索端口未接入')
     const rows = await this.deps.retrieval.bm25({
       query,
       kbIds: [kbId],
@@ -465,7 +515,8 @@ export class KnowledgeService {
         page: row.page,
         content: row.content,
         bm25Score: row.bm25Score ?? 0
-      }))
+      })),
+      debug: null
     }
   }
 
