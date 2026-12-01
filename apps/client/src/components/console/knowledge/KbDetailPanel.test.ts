@@ -998,6 +998,35 @@ describe('KBDETAIL-003 链路追踪深链', () => {
     wrapper.unmount()
   })
 
+  it('重建轮询每 2 秒回读一次，切完自动停止', async () => {
+    vi.useFakeTimers()
+    try {
+      api.fetchKbDetail
+        .mockResolvedValueOnce({
+          ok: true,
+          stats,
+          documents: [{ ...document, status: 'pending' }],
+        })
+        .mockResolvedValue({ ok: true, stats, documents: [document] })
+      const wrapper = mount(KbDetailPanel, { props: { kbId: 'kb-1' } })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(api.fetchKbDetail).toHaveBeenCalledTimes(1)
+      expect(wrapper.text()).toContain('1 篇待切分')
+
+      await vi.advanceTimersByTimeAsync(2000)
+
+      expect(api.fetchKbDetail).toHaveBeenCalledTimes(2)
+      expect(wrapper.text()).not.toContain('篇待切分')
+
+      // 没有待切分/处理中后，定时器必须停掉，不能继续空转
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(api.fetchKbDetail).toHaveBeenCalledTimes(2)
+      wrapper.unmount()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('再次进入同一知识库直接用上次快照渲染，不重新请求也不闪加载态', async () => {
     const first = mount(KbDetailPanel, { props: { kbId: 'kb-1' } })
     await flushPromises()

@@ -207,19 +207,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
-import type { ConsoleStats, KnowledgeBaseStats, KnowledgeBaseSummary } from '@kore/share-type'
-import {
-  buildKbIndex,
-  createKnowledgeBase,
-  deleteKnowledgeBase,
-  fetchKbStats,
-  fetchKnowledgeBases,
-  updateKnowledgeBase,
-} from '@/api/knowledge'
-import { fetchConsoleStats } from '@/api/kb-stats'
-import { readKnowledgeSnapshot, writeKnowledgeSnapshot } from '@/api/knowledge-cache'
-import { resolveBaseUrl } from '@/api/chat-transport'
+import { computed, ref } from 'vue'
+import { createKnowledgeBase, deleteKnowledgeBase, updateKnowledgeBase } from '@/api/knowledge'
+import { useKbList } from '@/composables/use-kb-list'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import { Button } from '@/components/ui/button'
 import {
@@ -235,7 +225,6 @@ import { useToast } from '@/composables/use-toast'
 import StatusBadge from './StatusBadge.vue'
 import {
   formatCount,
-  indexBuildNotice,
   toIndexActivities,
   toKbRows,
   toOverviewCards,
@@ -244,27 +233,12 @@ import {
 
 const emit = defineEmits<{ open: [id: string] }>()
 const { push } = useToast()
+const { list, statsById, stats, loaded, loadFailed, statsFailed, loading, busy, loadAll, rebuildAll } =
+  useKbList()
 
 function formatPercent(value: number | null): string {
   return value === null ? '—' : `${value}%`
 }
-
-interface ListSnapshot {
-  list: KnowledgeBaseSummary[]
-  stats: ConsoleStats | null
-  statsById: Partial<Record<string, KnowledgeBaseStats | null>>
-}
-
-const LIST_SNAPSHOT_KEY = `ui:kb-list|${resolveBaseUrl()}`
-const restored = readKnowledgeSnapshot<ListSnapshot>(LIST_SNAPSHOT_KEY)
-const list = ref<KnowledgeBaseSummary[]>(restored?.list ?? [])
-const statsById = ref<Partial<Record<string, KnowledgeBaseStats | null>>>(restored?.statsById ?? {})
-const stats = ref<ConsoleStats | null>(restored?.stats ?? null)
-const loaded = ref(restored !== null)
-const loadFailed = ref(false)
-const statsFailed = ref(false)
-const loading = ref(restored === null)
-const busy = ref(false)
 
 interface EditorState {
   mode: 'create' | 'edit'
@@ -275,35 +249,6 @@ interface EditorState {
 
 const editor = ref<EditorState | null>(null)
 const removing = ref<{ id: string; name: string } | null>(null)
-
-async function loadAll(options: { silent?: boolean } = {}) {
-  if (!options.silent) loading.value = true
-  const [listResult, statsResult] = await Promise.all([fetchKnowledgeBases(), fetchConsoleStats()])
-  loadFailed.value = !listResult.ok
-  statsFailed.value = !statsResult.ok || statsResult.stats === null
-  list.value = listResult.knowledgeBases
-  stats.value = statsResult.stats
-  loaded.value = true
-
-  const entries = await Promise.all(
-    list.value.map(async (kb) => [kb.id, await fetchKbStats(kb.id)] as const),
-  )
-  statsById.value = Object.fromEntries(entries)
-  if (entries.some(([, stats]) => stats === null)) statsFailed.value = true
-  loading.value = false
-  if (listResult.ok) {
-    writeKnowledgeSnapshot(LIST_SNAPSHOT_KEY, {
-      list: list.value,
-      stats: stats.value,
-      statsById: statsById.value,
-    })
-  }
-}
-
-// 已经渲染过同一路由就直接复用快照：不重新拉接口，也不再闪一次「正在加载」
-onMounted(() => {
-  if (restored === null) void loadAll()
-})
 
 function openEditor(row: { id: string; name: string; description: string | null } | null) {
   editor.value = row
@@ -344,24 +289,6 @@ async function confirmRemove() {
   removing.value = null
   push('已删除知识库')
   await loadAll()
-}
-
-async function rebuildAll() {
-  busy.value = true
-  push(`开始重建 ${list.value.length} 个知识库，完成后状态会自动更新`)
-  // 串行触发，避免 KB 数量大时瞬间并发打满后端构建队列。
-  const results = []
-  for (const kb of list.value) {
-    results.push(await buildKbIndex(kb.id))
-  }
-  busy.value = false
-  const failed = results.filter((result) => !result.ok)
-  const completed = results.filter((result) => result.ok)
-  completed.forEach((result) => push(indexBuildNotice(result)))
-  failed.forEach((result) => push(writeFailureNotice(result)))
-  // 有任意一个 KB 构建成功（含 partial）就回读：成功库的新计数必须立刻可见，
-  // 整库失败的 KB 保持旧状态，由失败提示说明。
-  if (completed.length > 0) await loadAll()
 }
 
 const rows = computed(() => toKbRows(list.value, statsById.value))

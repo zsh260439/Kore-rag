@@ -487,24 +487,15 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useVirtualList } from '@vueuse/core'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type {
   KnowledgeDocumentSummary,
   KnowledgeSearchHit,
-  KnowledgeSearchDebug,
-  KnowledgeTrashDocument,
 } from '@kore/share-type'
 import type { ChunkFocus } from '@/types/knowledge'
 import {
-  buildKbIndex,
-  deleteDocument,
   fetchKbDetail,
-  fetchKbTrash,
   fetchKnowledgeBases,
-  restoreDocument,
-  searchKb,
-  uploadDocument,
   type KbStats,
 } from '@/api/knowledge'
 import {
@@ -524,20 +515,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { useToast } from '@/composables/use-toast'
+import { useKbActions } from '@/composables/use-kb-actions'
+import { useKbDocList } from '@/composables/use-kb-doc-list'
+import { useKbSearch } from '@/composables/use-kb-search'
 import { resolveBaseUrl } from '@/api/chat-transport'
 import StatusBadge from './StatusBadge.vue'
 import {
   formatCount,
   formatDateTime,
-  indexBuildNotice,
-  matchesTab,
   statusTone,
-  toDocRows,
   toDocTabs,
-  writeFailureNotice,
-  type DocRowModel,
-  type DocTabKey,
 } from './kb-mappers'
 
 const props = defineProps<{
@@ -561,49 +548,27 @@ const kbName = ref(restored?.kbName ?? props.kbId)
 const loaded = ref(restored !== null)
 const detailLoading = ref(restored === null)
 const detailFailed = ref(false)
-const busy = ref(false)
-const uploading = ref(false)
-const uploadFile = ref<File | null>(null)
-const removingDoc = ref<{ id: string; name: string } | null>(null)
-const trashOpen = ref(false)
-const trashLoading = ref(false)
-const trashFailed = ref(false)
-const trashDocuments = ref<KnowledgeTrashDocument[]>([])
-const searching = ref(false)
-const searchQuery = ref('')
-const searchHits = ref<KnowledgeSearchHit[]>([])
-const searchDebug = ref<KnowledgeSearchDebug | null>(null)
-const searchSearched = ref(false)
-const searchBusy = ref(false)
-const searchNotice = ref('')
 const selectedDocument = ref<KnowledgeDocumentSummary | null>(null)
 const sheetFocus = ref<ChunkFocus | null>(null)
 const selectedIds = ref(new Set<string>())
-const bulkRemoving = ref(false)
 const configOpen = ref(false)
 /** 深链 focus 只消费一次：关掉详情后从列表重开同一文档应回到顶部，而不是再弹上次的命中分块。 */
 const focusConsumed = ref(false)
-const { push } = useToast()
 
-const REWRITE_STORAGE_KEY = 'koreai.retrieval.rewrite-enabled'
-
-function readRewritePreference(): boolean {
-  try {
-    const stored = localStorage.getItem(REWRITE_STORAGE_KEY)
-    return stored === null ? true : stored === 'true'
-  } catch {
-    return true
-  }
-}
-
-const searchRewrite = ref(readRewritePreference())
-watch(searchRewrite, (enabled) => {
-  try {
-    localStorage.setItem(REWRITE_STORAGE_KEY, String(enabled))
-  } catch {
-    // 隐私模式禁用存储时只保留当前选择，不影响检索
-  }
-})
+const {
+  query,
+  activeTab,
+  filtered,
+  virtualRows,
+  containerProps,
+  wrapperProps,
+  docViewHeight,
+  allSelected,
+  partlySelected,
+  toggleSelect,
+  clearSelection,
+  toggleSelectAll,
+} = useKbDocList(documents, selectedIds)
 
 function openDocument(id: string) {
   sheetFocus.value = null
@@ -615,14 +580,6 @@ function closeSheet() {
   sheetFocus.value = null
   selectedDocument.value = null
 }
-
-function askDeleteFromSheet(document: KnowledgeDocumentSummary) {
-  closeSheet()
-  removingDoc.value = { id: document.id, name: document.name }
-}
-
-const query = ref('')
-const activeTab = ref<DocTabKey>('all')
 
 let pollTimer: ReturnType<typeof setInterval> | null = null
 let pollStartedAt = 0
@@ -690,283 +647,69 @@ async function load(options: { preserveSelection?: boolean; silent?: boolean } =
   else stopRebuildWatch()
 }
 
-function openUpload() {
-  uploadFile.value = null
-  uploading.value = true
-}
-
-function onFilePick(event: Event) {
-  uploadFile.value = (event.target as HTMLInputElement).files?.[0] ?? null
-}
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`
-}
-
-async function submitUpload() {
-  if (uploadFile.value === null) return
-  busy.value = true
-  const result = await uploadDocument(props.kbId, uploadFile.value)
-  busy.value = false
-  if (!result.ok) {
-    push(writeFailureNotice(result))
-    return
-  }
-  uploading.value = false
-  const { indexing } = result
-  push(
-    indexing.status === 'indexed'
-      ? `已上传并切分 ${indexing.chunks} 块` +
-        (indexing.embeddedChunks === indexing.chunks
-          ? '，向量已生成'
-          : `；向量未生成：${indexing.embeddingError ?? '未知原因'}`)
-      : `已上传，但解析失败：${indexing.reason ?? '未知原因'}`
-  )
-  await load()
-}
-
-function askDeleteDocument(row: { id: string; name: string }) {
-  removingDoc.value = { id: row.id, name: row.name }
-}
-
-async function confirmDeleteDocument() {
-  if (removingDoc.value === null) return
-  busy.value = true
-  const result = await deleteDocument(props.kbId, removingDoc.value.id)
-  busy.value = false
-  if (!result.ok) {
-    push(writeFailureNotice(result))
-    return
-  }
-  removingDoc.value = null
-  push('已移入回收站')
-  await load()
-}
-
-async function openTrash() {
-  trashOpen.value = true
-  trashLoading.value = true
-  trashFailed.value = false
-  const result = await fetchKbTrash(props.kbId)
-  trashDocuments.value = result.documents
-  trashFailed.value = !result.ok
-  trashLoading.value = false
-}
-
-async function restore(documentId: string) {
-  busy.value = true
-  const result = await restoreDocument(props.kbId, documentId)
-  busy.value = false
-  if (!result.ok) {
-    push(writeFailureNotice(result))
-    return
-  }
-  push('已恢复文档')
-  await Promise.all([load(), openTrash()])
-}
-
-async function rebuildDocument(documentId: string) {
-  busy.value = true
-  push('开始重建该文档分块，完成后状态会自动更新')
-  startRebuildWatch()
-  const result = await buildKbIndex(props.kbId, { documentIds: [documentId] })
-  busy.value = false
-  if (!result.ok) {
-    push(writeFailureNotice(result))
-    return
-  }
-  push(indexBuildNotice(result))
-  if (result.status !== 'failed') await load()
-}
-
-/** 每个知识库自己的整库重建入口：按当前设置新建一个索引版本。 */
-function nextVersionLabel(): string {
-  const versions = stats.value?.indexVersions ?? []
-  const numbers = versions
-    .map((version) => /^v(\d+)$/.exec(version.label)?.[1])
-    .filter((value): value is string => value !== undefined)
-    .map(Number)
-  return `v${numbers.length > 0 ? Math.max(...numbers) + 1 : versions.length + 1}`
-}
-
-async function rebuildAll() {
-  busy.value = true
-  const label = nextVersionLabel()
-  push(`开始新建 ${label}，正在重建分块…`)
-  startRebuildWatch()
-  const result = await buildKbIndex(props.kbId, { label })
-  busy.value = false
-  if (!result.ok) {
-    push(writeFailureNotice(result))
-    return
-  }
-  push(indexBuildNotice(result))
-  await load()
-}
-
-/** 详情弹层里的「重建索引」复用同一构建入口，完成后回读文档列表。 */
-async function rebuildFromSheet(document: KnowledgeDocumentSummary) {
-  await rebuildDocument(document.id)
-}
-
 /** 弹层里新建版本或回滚后，页头的版本徽标与检索参数也要跟着换，不能等下次进库。 */
 function refreshAfterVersionChange() {
   void load()
 }
 
-function toggleSelect(id: string) {
-  const next = new Set(selectedIds.value)
-  if (next.has(id)) next.delete(id)
-  else next.add(id)
-  selectedIds.value = next
+function openHit(hit: KnowledgeSearchHit): void {
+  sheetFocus.value = { chunkId: hit.chunkId, page: hit.page, section: hit.section }
+  selectedDocument.value = documents.value.find((doc) => doc.id === hit.documentId) ?? null
 }
 
-function clearSelection() {
-  selectedIds.value = new Set()
-}
-
-const allSelected = computed(() => {
-  const rows = filtered.value
-  return rows.length > 0 && rows.every((row) => selectedIds.value.has(row.id))
+const {
+  busy,
+  uploading,
+  uploadFile,
+  removingDoc,
+  trashOpen,
+  trashLoading,
+  trashFailed,
+  trashDocuments,
+  bulkRemoving,
+  openUpload,
+  onFilePick,
+  formatBytes,
+  submitUpload,
+  askDeleteDocument,
+  askDeleteFromSheet,
+  confirmDeleteDocument,
+  openTrash,
+  restore,
+  rebuildDocument,
+  rebuildAll,
+  rebuildFromSheet,
+  rebuildSelected,
+  confirmBulkRemove,
+} = useKbActions({
+  kbId: props.kbId,
+  stats,
+  selectedIds,
+  reload: () => load(),
+  startWatch: startRebuildWatch,
+  closeSheet,
 })
 
-const partlySelected = computed(() => selectedIds.value.size > 0 && !allSelected.value)
-
-function toggleSelectAll() {
-  selectedIds.value = allSelected.value
-    ? new Set()
-    : new Set(filtered.value.map((row) => row.id))
-}
-
-/** 批量重建沿用当前版本：一次请求重切选中文档，失败文档沿用旧片段。 */
-async function rebuildSelected() {
-  const ids = [...selectedIds.value]
-  if (ids.length === 0) return
-  busy.value = true
-  push(`开始重建 ${ids.length} 篇文档的分块，完成后状态会自动更新`)
-  startRebuildWatch()
-  const result = await buildKbIndex(props.kbId, { documentIds: ids })
-  busy.value = false
-  if (!result.ok) {
-    push(writeFailureNotice(result))
-    return
-  }
-  push(indexBuildNotice(result))
-  await load()
-}
-
-async function confirmBulkRemove() {
-  const ids = [...selectedIds.value]
-  bulkRemoving.value = false
-  if (ids.length === 0) return
-  busy.value = true
-  const failures: string[] = []
-  const failedIds: string[] = []
-  for (const id of ids) {
-    const result = await deleteDocument(props.kbId, id)
-    if (!result.ok) {
-      failures.push(result.message)
-      failedIds.push(id)
-    }
-  }
-  busy.value = false
-  push(
-    failures.length === 0
-      ? `已移入回收站 ${ids.length} 份文档`
-      : `${ids.length - failures.length} 份已移入回收站，${failures.length} 份失败：${failures.slice(0, 3).join('；')}${failures.length > 3 ? ' 等' : ''}`,
-  )
-  await load()
-  // 刷新会清空选择；把失败的留在选中态，用户可以直接重试
-  if (failedIds.length > 0) selectedIds.value = new Set(failedIds)
-}
-
-function openSearch() {
-  searching.value = true
-}
-
-function clearSearch() {
-  searchQuery.value = ''
-  searchHits.value = []
-  searchDebug.value = null
-  searchSearched.value = false
-  searchNotice.value = ''
-}
-
-async function runSearch() {
-  if (searchBusy.value) return
-  const query = searchQuery.value.trim()
-  if (!query) return
-  searchBusy.value = true
-  searchSearched.value = true
-  // 不传 topK：由服务端按当前生效设置（retrieval.previewTopK）决定命中条数
-  const result = await searchKb(props.kbId, { query, rewrite: searchRewrite.value })
-  searchBusy.value = false
-  if (!result.ok) {
-    searchNotice.value =
-      result.code === 'INDEX_BUILD_PENDING'
-        ? `检索未开放：${result.message}`
-        : writeFailureNotice(result)
-    searchHits.value = []
-    searchDebug.value = null
-    return
-  }
-  searchHits.value = result.hits
-  searchDebug.value = result.debug ?? null
-  searchNotice.value =
-    result.hits.length === 0
-      ? '该关键词在当前索引版本下没有命中'
-      : result.debug === null || result.debug === undefined
-        ? '当前走关键词通道兜底；完整管线接入后显示融合分数与漏斗'
-        : ''
-}
-
-function openHitDocument(hit: KnowledgeSearchHit) {
-  const doc = documents.value.find((item) => item.id === hit.documentId)
-  if (doc === undefined) {
-    push('该命中文档不在当前列表中')
-    return
-  }
-  searching.value = false
-  sheetFocus.value = { chunkId: hit.chunkId, page: hit.page, section: hit.section }
-  selectedDocument.value = doc
-}
-
-function scoreTone(score: number | undefined): string {
-  if (score === undefined) return 'muted'
-  if (score >= 80) return 'success'
-  if (score >= 60) return 'warn'
-  return 'muted'
-}
-
-function scoreLabel(hit: KnowledgeSearchHit): string {
-  return hit.score === undefined ? '—' : hit.score.toFixed(2)
-}
-
-function scoreText(value: number | null | undefined): string {
-  return typeof value === 'number' ? value.toFixed(4) : '-'
-}
-
-function bm25Text(hit: KnowledgeSearchHit): string {
-  return hit.scoreDetail === undefined ? scoreText(hit.bm25Score) : scoreText(hit.scoreDetail.bm25)
-}
-
-function matchLabel(hit: KnowledgeSearchHit): string {
-  if (hit.scoreDetail === undefined) return 'BM25'
-  const bm25 = hit.scoreDetail?.bm25 !== null && hit.scoreDetail?.bm25 !== undefined
-  const vector = hit.scoreDetail?.vector !== null && hit.scoreDetail?.vector !== undefined
-  if (bm25 && vector) return 'BM25 + 向量'
-  if (bm25) return 'BM25'
-  if (vector) return '向量'
-  return '未标记'
-}
-
-function dropLabel(reason: KnowledgeSearchHit['dropReason']): string {
-  if (reason === 'low_score') return '低于阈值'
-  if (reason === 'budget') return '上下文预算'
-  return '未保留'
-}
+const {
+  searching,
+  searchQuery,
+  searchHits,
+  searchDebug,
+  searchSearched,
+  searchBusy,
+  searchNotice,
+  searchRewrite,
+  openSearch,
+  clearSearch,
+  runSearch,
+  openHitDocument,
+  scoreTone,
+  scoreLabel,
+  scoreText,
+  bm25Text,
+  matchLabel,
+  dropLabel,
+} = useKbSearch(props.kbId, documents, openHit)
 
 // 快照命中就直接渲染上次的数据，不再请求、不再显示「正在加载」；
 // 只有首次进入或写操作让快照失效时才走网络。
@@ -992,34 +735,6 @@ watch(
 )
 
 const tabs = computed(() => toDocTabs(stats.value))
-const docRows = computed<DocRowModel[]>(() => toDocRows(documents.value))
-
-const filtered = computed(() => {
-  const q = query.value.trim().toLowerCase()
-  return docRows.value.filter((doc) => {
-    if (!matchesTab(doc, activeTab.value)) return false
-    return !q || doc.name.toLowerCase().includes(q)
-  })
-})
-
-const DOC_ROW_HEIGHT = 48
-const DOC_VIEWPORT_MAX = 520
-const { list: virtualRows, containerProps, wrapperProps, scrollTo } = useVirtualList(filtered, {
-  itemHeight: DOC_ROW_HEIGHT,
-  overscan: 6,
-})
-// 视口高度取整行倍数，避免滚动区底部出现被裁掉一半的行。
-const DOC_VIEWPORT_ROWS = Math.floor(DOC_VIEWPORT_MAX / DOC_ROW_HEIGHT)
-const docViewHeight = computed(() =>
-  Math.min(filtered.value.length * DOC_ROW_HEIGHT, DOC_VIEWPORT_ROWS * DOC_ROW_HEIGHT),
-)
-
-// 只跟随筛选条件清选择/回顶：重建轮询每 2 秒换一次 documents 数组，
-// 若监听 filtered 会把用户的选择和滚动位置一起重置。
-watch([activeTab, query], () => {
-  clearSelection()
-  void nextTick(() => scrollTo(0))
-})
 
 const currentVersion = computed(() => {
   const versions = stats.value?.indexVersions ?? []
