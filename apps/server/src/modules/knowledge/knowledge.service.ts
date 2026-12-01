@@ -662,11 +662,13 @@ export class KnowledgeService {
       chunkConfig
     )
     if (label === undefined) {
-      // 原地重建：这一版片段就是按这组参数切出来的，manifest 必须跟着变
-      await this.deps.pool.query(
-        `UPDATE ${this.ivTable} SET chunk_size = $2, chunk_overlap = $3 WHERE id = $1`,
-        [indexVersionId, chunkConfig.targetChars, chunkConfig.overlapChars]
-      )
+      // 只有整库重建才代表这一版的实际参数；单篇重建改动不了其余文档，写 manifest 会变成假描述。
+      if (documentIds.length === 0) {
+        await this.deps.pool.query(
+          `UPDATE ${this.ivTable} SET chunk_size = $2, chunk_overlap = $3 WHERE id = $1`,
+          [indexVersionId, chunkConfig.targetChars, chunkConfig.overlapChars]
+        )
+      }
     } else if (previousIndexVersionId !== null) {
       // 解析失败的文档沿用旧版本片段，保证新版本对整库仍然完整
       for (const failure of failures) {

@@ -207,7 +207,8 @@ describe('KNOWLEDGE-DOC-STATUS 状态与块数必须自洽', () => {
       builder,
       settings: { readState: async () => ({ values }) }
     })
-    await svc.buildIndex(KB, [uploaded.document.id])
+    // 只有整库重建才代表这一版的实际切块参数，因此这里走整库
+    await svc.buildIndex(KB, [])
 
     const after = (await svc.listDocuments(KB)).find((doc) => doc.id === uploaded.document.id)
     expect(after?.chunkCount).toBeGreaterThan(chunksBefore)
