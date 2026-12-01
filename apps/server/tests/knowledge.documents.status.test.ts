@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -56,7 +57,7 @@ async function insertDocWithStatus(
   status: string,
   chunks: number
 ): Promise<void> {
-  const revisionId = `${id.slice(0, 8)}-0000-4000-8000-0000000000ff`
+  const revisionId = randomUUID()
   await pool.query(
     `INSERT INTO ${schema}.knowledge_documents
        (id, knowledge_base_id, name, ext, status, active_revision_id, created_at)
@@ -221,5 +222,15 @@ describe('KNOWLEDGE-DOC-STATUS 状态与块数必须自洽', () => {
     )
     expect(Number(manifest.rows[0].chunk_size)).toBe(200)
     expect(Number(manifest.rows[0].chunk_overlap)).toBe(0)
+  })
+
+  it('重建中的待切分与处理中优先于旧片段，不会被派生回已索引', async () => {
+    if (schema === null) return
+    await insertDocWithStatus('30000000-0000-4000-8000-000000000010', '待切分.md', 'pending', 1)
+    await insertDocWithStatus('30000000-0000-4000-8000-000000000011', '处理中.md', 'processing', 1)
+
+    const docs = await service().listDocuments(KB)
+    expect(docs.find((doc) => doc.name === '待切分.md')?.status).toBe('pending')
+    expect(docs.find((doc) => doc.name === '处理中.md')?.status).toBe('processing')
   })
 })

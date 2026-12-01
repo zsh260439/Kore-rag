@@ -438,6 +438,7 @@ const emit = defineEmits<{
   delete: [document: KnowledgeDocumentSummary]
   rebuild: [document: KnowledgeDocumentSummary]
   versionsChanged: []
+  buildStarted: []
 }>()
 
 const { push } = useToast()
@@ -627,6 +628,7 @@ async function createVersion() {
   creatingVersion.value = true
   notice.value = ''
   push(`开始新建 ${label}，正在重建分块…`)
+  emit('buildStarted')
   const result = await buildKbIndex(props.kbId, { label })
   creatingVersion.value = false
   if (!result.ok) {

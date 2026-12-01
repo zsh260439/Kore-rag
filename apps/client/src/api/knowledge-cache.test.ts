@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   cachedKnowledgeRead,
@@ -106,5 +107,12 @@ describe('KNOWLEDGE-CACHE 读缓存', () => {
     await cachedKnowledgeRead('k', loader)
     await cachedKnowledgeRead('k', loader)
     expect(loader).toHaveBeenCalledTimes(2)
+  })
+
+  it('成功结果同步到 sessionStorage，整页刷新后仍能复用', async () => {
+    await cachedKnowledgeRead('kb|kb-1|stats', async () => 'v1')
+
+    const raw = sessionStorage.getItem('kore:knowledge-cache:v1')
+    expect(raw).toContain('kb|kb-1|stats')
   })
 })

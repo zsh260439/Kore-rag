@@ -975,4 +975,24 @@ describe('KBDETAIL-003 链路追踪深链', () => {
     expect(wrapper.text()).toContain('v2')
     expect(api.fetchKbDetail).toHaveBeenCalledTimes(2)
   })
+
+  it('文档处于待切分或处理中时，页头显示重建进度并自动刷新', async () => {
+    api.fetchKbDetail.mockResolvedValue({
+      ok: true,
+      stats,
+      documents: [
+        { ...document, status: 'pending' },
+        { ...document2, status: 'processing' },
+      ],
+    })
+    const wrapper = mount(KbDetailPanel, { props: { kbId: 'kb-1' } })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('正在重建')
+    expect(wrapper.text()).toContain('1 篇待切分')
+    expect(wrapper.text()).toContain('1 篇处理中')
+    expect(wrapper.text()).toContain('待切分')
+
+    wrapper.unmount()
+  })
 })

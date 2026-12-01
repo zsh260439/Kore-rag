@@ -39,6 +39,7 @@ const STATUS_LABELS: Record<string, string> = {
   ready: '就绪',
   indexed: '已索引',
   processing: '处理中',
+  pending: '待切分',
   dirty: '待索引',
   failed: '失败',
   deleted: '已删除',
@@ -58,6 +59,7 @@ const TONE_BY_STATUS: Record<string, StatusTone> = {
   ready: 'ok',
   indexed: 'ok',
   processing: 'prog',
+  pending: 'idle',
   failed: 'err',
   dirty: 'idle',
   inactive: 'idle',
@@ -72,6 +74,7 @@ export function statusTone(status: string): StatusTone {
 const DOC_DETAIL_STATUS_LABELS: Record<string, string> = {
   indexed: '就绪',
   processing: '处理中',
+  pending: '待切分',
   failed: '失败',
   dirty: '待构建',
 }
@@ -267,6 +270,7 @@ export function toDocTabs(stats: KnowledgeBaseStats | null): DocTabModel[] {
 export function matchesTab(doc: Pick<DocRowModel, 'status'>, tab: DocTabKey): boolean {
   if (tab === 'all') return true
   if (tab === 'ready') return doc.status === 'indexed'
+  if (tab === 'processing') return doc.status === 'processing' || doc.status === 'pending'
   return doc.status === tab
 }
 

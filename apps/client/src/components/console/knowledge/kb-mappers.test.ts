@@ -263,6 +263,7 @@ describe('KBCONSOLE-008 页签过滤判定', () => {
     ['indexed', 'ready', true],
     ['ready', 'ready', false],
     ['processing', 'processing', true],
+    ['pending', 'processing', true],
     ['failed', 'failed', true],
     ['dirty', 'all', true],
     ['indexed', 'processing', false],

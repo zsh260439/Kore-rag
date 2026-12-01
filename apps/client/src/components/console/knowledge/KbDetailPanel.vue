@@ -13,6 +13,9 @@
           <span>{{ formatCount(stats?.chunkCount) }}</span> 个分块 · 索引
           <span>{{ indexVer }}</span>
         </div>
+        <div v-if="buildingCounts.total > 0" class="rebuild-tip">
+          正在重建：{{ buildingCounts.pending }} 篇待切分 · {{ buildingCounts.processing }} 篇处理中，列表每 2 秒自动刷新
+        </div>
       </div>
       <div class="ph-r">
         <div class="ssearch lg">
@@ -89,7 +92,7 @@
 
     <div v-if="detailFailed" class="loadwarn">
       <span>部分数据加载失败，展示内容可能不完整</span>
-      <button type="button" @click="load">重试</button>
+      <button type="button" @click="load()">重试</button>
     </div>
 
     <div v-if="detailLoading" class="empty">
@@ -479,12 +482,13 @@
       @delete="askDeleteFromSheet"
       @rebuild="rebuildFromSheet"
       @versions-changed="refreshAfterVersionChange"
+      @build-started="startRebuildWatch"
     />
   </section>
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useVirtualList } from '@vueuse/core'
 import type {
   KnowledgeDocumentSummary,
@@ -504,6 +508,7 @@ import {
   uploadDocument,
   type KbStats,
 } from '@/api/knowledge'
+import { invalidateKnowledgeCache, knowledgeCacheKey } from '@/api/knowledge-cache'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import DocumentDetailSheet from './DocumentDetailSheet.vue'
 import { Button } from '@/components/ui/button'
@@ -606,8 +611,50 @@ function askDeleteFromSheet(document: KnowledgeDocumentSummary) {
 const query = ref('')
 const activeTab = ref<DocTabKey>('all')
 
-async function load() {
-  detailLoading.value = true
+let pollTimer: ReturnType<typeof setInterval> | null = null
+let pollStartedAt = 0
+const POLL_INTERVAL_MS = 2000
+const POLL_MAX_MS = 15 * 60 * 1000
+
+/** 重建进度：待切分 + 处理中，两个数都来自服务端文档状态，不靠前端猜。 */
+const buildingCounts = computed(() => {
+  let pending = 0
+  let processing = 0
+  for (const doc of documents.value) {
+    if (doc.status === 'pending') pending += 1
+    else if (doc.status === 'processing') processing += 1
+  }
+  return { pending, processing, total: pending + processing }
+})
+
+function stopRebuildWatch(): void {
+  if (pollTimer !== null) {
+    clearInterval(pollTimer)
+    pollTimer = null
+  }
+}
+
+/**
+ * 重建期间每 2 秒回读一次文档状态：进入页面看到「待切分/处理中」也能持续更新，
+ * 切完一篇就从处理中列表消失，不需要手动刷新。重建结束或超时后自动停。
+ */
+function startRebuildWatch(): void {
+  if (pollTimer !== null) return
+  pollStartedAt = Date.now()
+  pollTimer = setInterval(() => {
+    if (Date.now() - pollStartedAt > POLL_MAX_MS) {
+      stopRebuildWatch()
+      return
+    }
+    if (detailLoading.value) return
+    // 轮询必须绕过 60 秒读缓存，否则看到的还是上一帧状态
+    invalidateKnowledgeCache(knowledgeCacheKey('kb', props.kbId))
+    void load({ preserveSelection: true, silent: true })
+  }, POLL_INTERVAL_MS)
+}
+
+async function load(options: { preserveSelection?: boolean; silent?: boolean } = {}) {
+  if (!options.silent) detailLoading.value = true
   const [detail, listResult] = await Promise.all([fetchKbDetail(props.kbId), fetchKnowledgeBases()])
   detailFailed.value = !detail.ok
   stats.value = detail.stats
@@ -616,9 +663,11 @@ async function load() {
   kbName.value = matched?.name ?? props.kbId
   loaded.value = true
   detailLoading.value = false
-  selectedIds.value = new Set()
+  if (!options.preserveSelection) selectedIds.value = new Set()
   // 只有未消费的深链才在重载后恢复详情，否则上传/删除后的刷新会反复弹出用户已关掉的文档
   if (props.initialDocumentId && !focusConsumed.value) openDocument(props.initialDocumentId)
+  if (buildingCounts.value.total > 0) startRebuildWatch()
+  else stopRebuildWatch()
 }
 
 function openUpload() {
@@ -701,6 +750,7 @@ async function restore(documentId: string) {
 async function rebuildDocument(documentId: string) {
   busy.value = true
   push('开始重建该文档分块，完成后状态会自动更新')
+  startRebuildWatch()
   const result = await buildKbIndex(props.kbId, { documentIds: [documentId] })
   busy.value = false
   if (!result.ok) {
@@ -725,6 +775,7 @@ async function rebuildAll() {
   busy.value = true
   const label = nextVersionLabel()
   push(`开始新建 ${label}，正在重建分块…`)
+  startRebuildWatch()
   const result = await buildKbIndex(props.kbId, { label })
   busy.value = false
   if (!result.ok) {
@@ -775,6 +826,7 @@ async function rebuildSelected() {
   if (ids.length === 0) return
   busy.value = true
   push(`开始重建 ${ids.length} 篇文档的分块，完成后状态会自动更新`)
+  startRebuildWatch()
   const result = await buildKbIndex(props.kbId, { documentIds: ids })
   busy.value = false
   if (!result.ok) {
@@ -897,6 +949,7 @@ function dropLabel(reason: KnowledgeSearchHit['dropReason']): string {
 }
 
 onMounted(load)
+onBeforeUnmount(stopRebuildWatch)
 
 // 同一次会话里再次从链路追踪跳转（同一知识库、另一份文档）不会重新挂载本组件，
 // 只靠 onMounted 读取 initialDocumentId 会停在列表页，所以跟随入参变化再打开一次。
@@ -932,7 +985,9 @@ const docViewHeight = computed(() =>
   Math.min(filtered.value.length * DOC_ROW_HEIGHT, DOC_VIEWPORT_ROWS * DOC_ROW_HEIGHT),
 )
 
-watch(filtered, () => {
+// 只跟随筛选条件清选择/回顶：重建轮询每 2 秒换一次 documents 数组，
+// 若监听 filtered 会把用户的选择和滚动位置一起重置。
+watch([activeTab, query], () => {
   clearSelection()
   void nextTick(() => scrollTo(0))
 })
@@ -1054,6 +1109,12 @@ function extLabel(ext: string): string {
   font-size: 12.5px;
   line-height: 18.75px;
   color: var(--color-ink4);
+}
+
+.rebuild-tip {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--color-accent);
 }
 
 .ph-r {

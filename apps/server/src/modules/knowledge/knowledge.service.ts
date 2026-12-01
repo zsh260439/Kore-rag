@@ -860,9 +860,9 @@ export class KnowledgeService {
         ? await this.ensureIndexVersion(kbId, chunkConfig)
         : await this.createIndexVersion(kbId, label, chunkConfig)
 
-    // 重建一开始就把受影响文档标成处理中：其他页面/重新进入时能看到「正在重建」，
-    // 不再出现「点了按钮却像什么都没发生」的静默窗口。
-    await this.markDocumentsProcessing(kbId, documentIds)
+    // 重建一开始就把受影响文档标成待切分：其他页面/重新进入时能看到队列，
+    // 每开始一篇再切成处理中，切完由索引器写成已索引。
+    const targetIds = await this.markDocumentsPending(kbId, documentIds)
     try {
       const failures = await this.reindexInto(
         kbId,
@@ -896,24 +896,27 @@ export class KnowledgeService {
         failedDocuments: failures
       }
     } finally {
-      // 成功、部分失败或抛错都要落回真实状态，不能把文档永久挂在「处理中」
-      await this.settleDocumentStatus(kbId, indexVersionId)
+      // 成功、部分失败或抛错都要落回真实状态，不能把文档永久挂在「待切分/处理中」
+      await this.settleDocumentStatus(indexVersionId, targetIds)
     }
   }
 
-  /** 把本次重建涉及的未删除文档标成 processing；documentIds 为空表示整库。 */
-  private async markDocumentsProcessing(kbId: string, documentIds: string[]): Promise<void> {
-    await this.deps.pool.query(
+  /** 把本次重建涉及的未删除文档标成 pending，返回受影响的 ID；documentIds 为空表示整库。 */
+  private async markDocumentsPending(kbId: string, documentIds: string[]): Promise<string[]> {
+    const result = await this.deps.pool.query(
       `UPDATE ${this.docTable} d
-          SET status = 'processing', updated_at = now()
+          SET status = 'pending', updated_at = now()
         WHERE d.knowledge_base_id = $1 AND d.deleted_at IS NULL
-          AND (cardinality($2::uuid[]) = 0 OR d.id = ANY($2::uuid[]))`,
+          AND (cardinality($2::uuid[]) = 0 OR d.id = ANY($2::uuid[]))
+        RETURNING d.id`,
       [kbId, documentIds]
     )
+    return (result.rows as Array<{ id: string }>).map((row) => row.id)
   }
 
-  /** 重建结束后按新版本的真实片段回填状态：有片段才算已索引，失败文档保留 failed。 */
-  private async settleDocumentStatus(kbId: string, indexVersionId: string): Promise<void> {
+  /** 重建结束后按真实片段回填状态：新版本或当前版本有片段才算已索引，否则算失败。 */
+  private async settleDocumentStatus(indexVersionId: string, documentIds: string[]): Promise<void> {
+    if (documentIds.length === 0) return
     await this.deps.pool.query(
       `UPDATE ${this.docTable} d
           SET status = CASE
@@ -923,12 +926,25 @@ export class KnowledgeService {
                      AND c.index_version_id = $2
                      AND c.revision_id = d.active_revision_id
                 ) THEN 'indexed'
-                ELSE 'processing'
+                WHEN EXISTS (
+                  SELECT 1 FROM ${this.chunkTable} c2
+                   WHERE c2.document_id = d.id
+                     AND c2.revision_id = d.active_revision_id
+                     AND c2.index_version_id = COALESCE(
+                       (SELECT kb.current_index_version_id FROM ${this.kbTable} kb
+                         WHERE kb.id = d.knowledge_base_id),
+                       (SELECT iv.id FROM ${this.ivTable} iv
+                         WHERE iv.knowledge_base_id = d.knowledge_base_id
+                         ORDER BY iv.created_at DESC, iv.id DESC
+                         LIMIT 1)
+                     )
+                ) THEN 'indexed'
+                ELSE 'failed'
               END,
               updated_at = now()
-        WHERE d.knowledge_base_id = $1 AND d.deleted_at IS NULL
-          AND d.status = 'processing'`,
-      [kbId, indexVersionId]
+        WHERE d.id = ANY($1::uuid[])
+          AND d.status IN ('pending', 'processing')`,
+      [documentIds, indexVersionId]
     )
   }
 
@@ -972,6 +988,11 @@ export class KnowledgeService {
         ext: (row.ext as string | null) ?? null,
         sourcePath: (row.source_path as string | null) ?? null
       }
+      // 轮到这个文档才从「待切分」切到「处理中」，列表能看出当前正在切哪一篇
+      await this.deps.pool.query(
+        `UPDATE ${this.docTable} SET status = 'processing', updated_at = now() WHERE id = $1`,
+        [document.id]
+      )
       const indexOnce = () =>
         indexDocumentFromSource(
           this.deps.pool,
@@ -1162,6 +1183,7 @@ export class KnowledgeService {
   private docStatusSql(): string {
     return `CASE
               WHEN d.status = 'failed' THEN 'failed'
+              WHEN d.status = 'pending' THEN 'pending'
               WHEN d.status = 'processing' THEN 'processing'
               WHEN ${this.docChunkCountSql()} > 0 THEN 'indexed'
               ELSE 'processing'
@@ -1250,7 +1272,7 @@ export class KnowledgeService {
     for (const row of result.rows as Array<Record<string, unknown>>) {
       const status = String(row.status)
       if (status === 'indexed') buckets.indexed = Number(row.n)
-      else if (status === 'processing') buckets.processing = Number(row.n)
+      else if (status === 'processing' || status === 'pending') buckets.processing += Number(row.n)
       else if (status === 'failed') buckets.failed = Number(row.n)
     }
     return buckets
