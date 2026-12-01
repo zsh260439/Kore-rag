@@ -65,11 +65,14 @@ export function createAIndexBuilder(deps: AIndexBuilderDeps): IndexBuilderPort {
           await client.query('BEGIN')
           await client.query(
             `INSERT INTO ${deps.schema}.index_version_items (index_version_id, document_id, revision_id)
-             SELECT DISTINCT c.index_version_id, c.document_id, c.revision_id
+             SELECT DISTINCT ON (c.index_version_id, c.document_id)
+                    c.index_version_id, c.document_id, c.revision_id
                FROM ${deps.schema}.knowledge_chunks c
               WHERE c.knowledge_base_id = $1 AND c.index_version_id = $2
                 AND (cardinality($3::uuid[]) = 0 OR c.document_id = ANY($3::uuid[]))
-             ON CONFLICT DO NOTHING`,
+              ORDER BY c.index_version_id, c.document_id, c.created_at DESC, c.id DESC
+             ON CONFLICT (index_version_id, document_id)
+             DO UPDATE SET revision_id = EXCLUDED.revision_id`,
             [kbId, indexVersionId, documentIds]
           )
           await client.query(
