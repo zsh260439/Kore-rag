@@ -87,6 +87,28 @@ export async function resolveActiveKbScope(
 }
 
 /**
+ * 按指定 kbIds 解析各自的当前索引版本。
+ * 多库一起检索时，版本列表必须与库一一对应；用别的库的版本去过滤会一条都查不到。
+ */
+export async function resolveIndexVersionsForKbs(
+  pool: { query(sql: string, values: unknown[]): Promise<{ rows: Array<Record<string, unknown>> }> },
+  schema: string,
+  kbIds: string[]
+): Promise<string[]> {
+  const rows = await pool.query(
+    `SELECT current_index_version_id
+       FROM ${schema}.knowledge_bases
+      WHERE id::text = ANY($1::text[])
+        AND status = 'active'
+        AND current_index_version_id IS NOT NULL`,
+    [kbIds]
+  )
+  return rows.rows
+    .filter((row) => row.current_index_version_id !== null && row.current_index_version_id !== undefined)
+    .map((row) => String(row.current_index_version_id))
+}
+
+/**
  * 对话模块装配根（composition root）：同时装配 real（真实 PG + 抽取式生成器）与
  * fixture（内存语料 + fixture 生成器）两套执行器，控制器按请求 `?source=` 选择。
  * 缺省来源为 real；显式注入夹具时强制 fixture。向量通道本期无 embedding provider，
@@ -201,7 +223,13 @@ export function createChatModule(config: ChatModuleConfig = {}) {
     attachments: chatService.attachments,
     store: runtimeStore,
     now,
-    config: chatConfig
+      config: chatConfig,
+      // 指定 kbIds 时按库解析当前索引版本；否则多库检索会拿别的库的版本去过滤，恒为空
+      resolveIndexVersions: async (kbIds: string[]) => {
+        // fixture 装配没有真实库；测试里的 kbIds 也不是 UUID，不能拿去查 PG
+        if (fixtureMode || kbIds.length === 0) return chatConfig.indexVersions
+        return resolveIndexVersionsForKbs(real.pool, knowledgeSchema, kbIds)
+      }
   })
 
   const init = async (): Promise<void> => {

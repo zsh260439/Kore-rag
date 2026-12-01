@@ -1,7 +1,7 @@
 import type { AnswerGenerator } from '../src/modules/runs/rag-run-executor.js'
 import type { RunSnapshot } from '@kore/share-type'
 import { describe, expect, it } from 'vitest'
-import { createChatModule } from '../src/modules/chat/chat.module.js'
+import { createChatModule, resolveIndexVersionsForKbs } from '../src/modules/chat/chat.module.js'
 import { CORPUS } from './fixtures/corpus.js'
 import { createGenerator } from './fixtures/generator.js'
 import type { SendMessageBody } from '@kore/share-type'
@@ -23,6 +23,28 @@ function createHarness(generator: AnswerGenerator) {
 }
 
 describe('T-13 消息受理（controller）', () => {
+  it('指定 kbIds 时按这些库解析索引版本，不能沿用装配级默认版本', async () => {
+    const calls: Array<{ sql: string; values: unknown[] }> = []
+    const pool = {
+      async query(sql: string, values: unknown[]) {
+        calls.push({ sql, values })
+        return {
+          rows: [
+            { current_index_version_id: 'iv-a' },
+            { current_index_version_id: null }
+          ]
+        }
+      }
+    }
+
+    const versions = await resolveIndexVersionsForKbs(pool, 'kore', ['kb-a', 'kb-b'])
+
+    // 没有 current 指针的库被跳过，不能返回 null 让上层拿去过滤
+    expect(versions).toEqual(['iv-a'])
+    expect(calls[0].values).toEqual([['kb-a', 'kb-b']])
+    expect(calls[0].sql).toContain('current_index_version_id')
+  })
+
   it('合法 RAG 消息返回 201 并回显快照，run 注册后终态 ok', async () => {
     const mod = createHarness(createGenerator(['按规范，冷链药品运输温度应保持在 2-8 摄氏度[1]。']))
 

@@ -41,6 +41,12 @@ interface ChatControllerDeps {
     promptVersion: string
     defaultKbIds: string[]
   }
+  /**
+   * 按请求的 kbIds 解析各自的当前索引版本。
+   * 缺省时退回装配级的 indexVersions：多库一起检索时版本与库对不上会一条都查不到，
+   * 所以指定了 kbIds 就必须按库解析。
+   */
+  resolveIndexVersions?: (kbIds: string[]) => Promise<string[]>
 }
 
 /**
@@ -62,7 +68,8 @@ export class ChatController {
     const effectiveBody: SendMessageBody = body.kbIds?.length
       ? body
       : { ...body, kbIds: this.deps.config.defaultKbIds }
-    const queued = this.enqueue(conversationId, effectiveBody, resolvedSource)
+    const indexVersions = await this.resolveIndexVersions(effectiveBody.kbIds ?? [])
+    const queued = this.enqueue(conversationId, effectiveBody, resolvedSource, indexVersions)
     if (queued instanceof RunOptionError) return this.runOptionError(queued)
     if (queued instanceof Error) throw queued
 
@@ -71,7 +78,7 @@ export class ChatController {
       conversationId,
       runId: queued.snapshot.runId,
       configVersion: this.deps.config.configVersion,
-      indexVersions: this.deps.config.indexVersions,
+      indexVersions,
       promptVersion: this.deps.config.promptVersion
     }
     const parsed = parseSendMessage(effectiveBody, context)
@@ -212,7 +219,12 @@ export class ChatController {
     return [...byId.values()]
   }
 
-  private enqueue(conversationId: string, body: SendMessageBody, source: ChatSource): QueuedRun | Error {
+  private enqueue(
+    conversationId: string,
+    body: SendMessageBody,
+    source: ChatSource,
+    indexVersions: string[]
+  ): QueuedRun | Error {
     try {
       return this.deps.queue.enqueue({
         conversationId,
@@ -227,12 +239,18 @@ export class ChatController {
         kbIds: body.kbIds?.length ? body.kbIds : this.deps.config.defaultKbIds,
         documentIds: body.documentIds ?? [],
         configVersion: this.deps.config.configVersion,
-        indexVersions: this.deps.config.indexVersions,
+        indexVersions,
         promptVersion: this.deps.config.promptVersion
       })
     } catch (error) {
       return error instanceof Error ? error : new Error('入队失败')
     }
+  }
+
+  /** 指定了库就按库解析版本；没指定走装配级默认范围。 */
+  private async resolveIndexVersions(kbIds: string[]): Promise<string[]> {
+    if (this.deps.resolveIndexVersions === undefined) return this.deps.config.indexVersions
+    return this.deps.resolveIndexVersions(kbIds)
   }
 
   private async runInBackground(tracked: TrackedRun, source: ChatSource): Promise<void> {
