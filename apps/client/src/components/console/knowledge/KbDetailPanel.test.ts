@@ -319,6 +319,68 @@ describe('KBDETAIL-005 批量删除', () => {
   })
 })
 
+describe('KBDETAIL-006 页头按钮闭环', () => {
+  it('返回按钮通知父层回到列表', async () => {
+    const wrapper = mountPanel()
+    await flushPromises()
+
+    await wrapper.get('[aria-label="返回知识库列表"]').trigger('click')
+
+    expect(wrapper.emitted('back')).toHaveLength(1)
+  })
+
+  it('知识库级重建按 v{n} 新建版本并回读文档列表', async () => {
+    api.fetchKbDetail.mockResolvedValue({
+      ok: true,
+      stats: {
+        ...stats,
+        indexVersions: [
+          {
+            id: 'iv-1',
+            label: 'v1',
+            createdAt: '2026-11-26T10:00:00.000Z',
+            documentCount: 1,
+            chunkCount: 2,
+            status: 'ready',
+          },
+        ],
+      },
+      documents: [document],
+    })
+    api.buildKbIndex.mockResolvedValue({
+      ok: true,
+      indexVersionId: 'iv-2',
+      label: 'v2',
+      documentCount: 1,
+      chunkCount: 2,
+      status: 'ready',
+      failedDocuments: [],
+    })
+    const wrapper = mountPanel()
+    await flushPromises()
+
+    await buttonByText(wrapper, '重建索引').trigger('click')
+    await flushPromises()
+
+    expect(api.buildKbIndex).toHaveBeenCalledWith('kb-1', { label: 'v2' })
+    expect(api.fetchKbDetail).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('KBDETAIL-007 三列真实字段', () => {
+  it('分块 / 字数 / 来源读接口字段，不再展示没有来源的「近 7 天命中」', async () => {
+    const wrapper = mountPanel()
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('分块')
+    expect(wrapper.text()).toContain('字数')
+    expect(wrapper.text()).toContain('来源')
+    expect(wrapper.text()).toContain('1,200')
+    expect(wrapper.text()).toContain('PDF（可复制）')
+    expect(wrapper.get('.doc-head').text()).not.toContain('近 7 天命中')
+  })
+})
+
 describe('KBDETAIL-002 统计缺失', () => {
   it('页签计数显示「—」而不是 0', async () => {
     api.fetchKbDetail.mockResolvedValue({ ok: false, stats: null, documents: [] })

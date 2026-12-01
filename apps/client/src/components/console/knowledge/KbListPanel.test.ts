@@ -98,7 +98,7 @@ beforeEach(() => {
 })
 
 describe('KBLIST-001 全部重建', () => {
-  it('逐库调用构建，成功与失败分别提示；存在失败时不刷新', async () => {
+  it('逐库调用构建，成功与失败分别提示；有成功就回读列表', async () => {
     api.buildKbIndex
       .mockResolvedValueOnce({
         ok: true,
@@ -123,7 +123,7 @@ describe('KBLIST-001 全部重建', () => {
     expect(api.buildKbIndex.mock.calls.map((call) => call[0])).toEqual(['kb-1', 'kb-2'])
     expect(api.push).toHaveBeenCalledWith('索引 kore-v1 已构建：2 个文档 / 2 个分块')
     expect(api.push).toHaveBeenCalledWith('索引构建未开放：管线未接入')
-    expect(api.fetchKnowledgeBases).toHaveBeenCalledTimes(1)
+    expect(api.fetchKnowledgeBases).toHaveBeenCalledTimes(2)
   })
 
   it('全部构建 ready 时才刷新列表', async () => {
@@ -144,7 +144,7 @@ describe('KBLIST-001 全部重建', () => {
     expect(api.fetchKnowledgeBases).toHaveBeenCalledTimes(2)
   })
 
-  it('全部 ok 但状态为 failed 时不刷新列表', async () => {
+  it('接口成功但状态 failed 时也回读，避免列表与库内真实状态脱节', async () => {
     api.buildKbIndex.mockResolvedValue({
       ok: true,
       indexVersionId: 'iv-1',
@@ -160,7 +160,7 @@ describe('KBLIST-001 全部重建', () => {
     await flushPromises()
 
     expect(api.push).toHaveBeenCalledWith('索引 kore-v1 构建未完成：1 个文档 / 2 个分块')
-    expect(api.fetchKnowledgeBases).toHaveBeenCalledTimes(1)
+    expect(api.fetchKnowledgeBases).toHaveBeenCalledTimes(2)
   })
 
   it('全部失败时不刷新列表', async () => {
