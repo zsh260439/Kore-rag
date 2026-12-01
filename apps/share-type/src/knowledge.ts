@@ -127,12 +127,23 @@ export interface BuildIndexVersionBody {
 }
 
 /** POST /api/knowledge-bases/:kbId/index-versions 响应体：构建端口回读的真实计数。 */
+/** 重建失败的文档：已重试到上限仍未通过解析，片段沿用旧版本。 */
+export interface IndexBuildFailure {
+  documentId: string
+  name: string
+  reason: string
+  /** 实际尝试次数（含首次）。 */
+  attempts: number
+}
+
 export interface IndexBuildResult {
   indexVersionId: string
   label: string
   documentCount: number
   chunkCount: number
-  status: 'ready' | 'failed'
+  /** ready=全部重建成功；partial=版本已建但部分文档沿用旧片段；failed=一条都没成功。 */
+  status: 'ready' | 'partial' | 'failed'
+  failedDocuments: IndexBuildFailure[]
 }
 
 /** 回收站文档行：软删除后的文档，保留删除时间用于恢复。 */

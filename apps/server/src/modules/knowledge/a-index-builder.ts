@@ -117,7 +117,9 @@ export function createAIndexBuilder(deps: AIndexBuilderDeps): IndexBuilderPort {
         label: String(iv.label),
         documentCount: Number(counts.d),
         chunkCount: Number(counts.n),
-        status: ready ? 'ready' : 'failed'
+        status: ready ? 'ready' : 'failed',
+        // 解析失败由调用方（knowledge.service）判定并回填，这里只负责向量与清单
+        failedDocuments: []
       }
     }
   }

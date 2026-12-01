@@ -215,7 +215,14 @@ describe('KNOWLEDGE-IV-CREATE 新建索引版本', () => {
       builder: createAIndexBuilder({ pool, schema, indexBuilder: stubEmbeddingBuilder() })
     })
     const result = await service.buildIndex(kbId, [], 'v2')
-    expect(result.status).toBe('ready')
+    // 有一篇解析不了：版本照建（partial），并如实报出是哪一篇、试了几次
+    expect(result.status).toBe('partial')
+    expect(result.failedDocuments).toHaveLength(1)
+    expect(result.failedDocuments[0]).toMatchObject({
+      documentId: brokenDocId,
+      name: '缺文件.md',
+      attempts: 3
+    })
 
     const carried = await pool.query(
       `SELECT count(*)::int AS n FROM ${schema}.knowledge_chunks

@@ -12,6 +12,7 @@ import type {
 } from '@kore/share-type'
 import { resolveBaseUrl } from './chat-transport'
 import { getJson } from './http-get'
+import { cachedKnowledgeRead, invalidateKnowledgeCache, knowledgeCacheKey } from './knowledge-cache'
 
 export interface KnowledgeListResult {
   ok: boolean
@@ -46,13 +47,15 @@ export async function fetchDocumentLocation(
 
 /** GET /api/knowledge-bases：真实 KB 列表；端点不可达时返回空列表。 */
 export async function fetchKnowledgeBases(baseUrl?: string): Promise<KnowledgeListResult> {
-  const raw = await getJson<{ knowledgeBases?: unknown }>('/api/knowledge-bases', baseUrl)
-  return {
-    ok: raw !== null,
-    knowledgeBases: Array.isArray(raw?.knowledgeBases)
-      ? (raw.knowledgeBases as KnowledgeBaseSummary[])
-      : [],
-  }
+  return cachedKnowledgeRead(knowledgeCacheKey('kb-list', baseUrl ?? null), async () => {
+    const raw = await getJson<{ knowledgeBases?: unknown }>('/api/knowledge-bases', baseUrl)
+    return {
+      ok: raw !== null,
+      knowledgeBases: Array.isArray(raw?.knowledgeBases)
+        ? (raw.knowledgeBases as KnowledgeBaseSummary[])
+        : [],
+    }
+  })
 }
 
 /** GET /api/knowledge-bases/:kbId/stats：单库统计；端点不可达时返回 null。 */
@@ -60,27 +63,28 @@ export async function fetchKbStats(
   kbId: string,
   baseUrl?: string,
 ): Promise<KnowledgeBaseStats | null> {
-  return getJson<KnowledgeBaseStats>(
-    `/api/knowledge-bases/${encodeURIComponent(kbId)}/stats`,
-    baseUrl,
+  return cachedKnowledgeRead(knowledgeCacheKey('kb', kbId, 'stats', baseUrl ?? null), () =>
+    getJson<KnowledgeBaseStats>(`/api/knowledge-bases/${encodeURIComponent(kbId)}/stats`, baseUrl),
   )
 }
 
 /** 并行拉取单 KB 统计（含索引版本）与文档列表，任一失败该侧为 null/空。 */
 export async function fetchKbDetail(kbId: string, baseUrl?: string): Promise<KbDetailResult> {
-  const id = encodeURIComponent(kbId)
-  const [statsRaw, docsRaw] = await Promise.all([
-    getJson<KnowledgeBaseStats>(`/api/knowledge-bases/${id}/stats`, baseUrl),
-    getJson<{ documents?: unknown }>(`/api/knowledge-bases/${id}/documents`, baseUrl),
-  ])
+  return cachedKnowledgeRead(knowledgeCacheKey('kb', kbId, 'detail', baseUrl ?? null), async () => {
+    const id = encodeURIComponent(kbId)
+    const [statsRaw, docsRaw] = await Promise.all([
+      getJson<KnowledgeBaseStats>(`/api/knowledge-bases/${id}/stats`, baseUrl),
+      getJson<{ documents?: unknown }>(`/api/knowledge-bases/${id}/documents`, baseUrl),
+    ])
 
-  return {
-    ok: statsRaw !== null && docsRaw !== null,
-    stats: statsRaw,
-    documents: Array.isArray(docsRaw?.documents)
-      ? (docsRaw.documents as KnowledgeDocumentSummary[])
-      : [],
-  }
+    return {
+      ok: statsRaw !== null && docsRaw !== null,
+      stats: statsRaw,
+      documents: Array.isArray(docsRaw?.documents)
+        ? (docsRaw.documents as KnowledgeDocumentSummary[])
+        : [],
+    }
+  })
 }
 
 /** POST /api/knowledge-bases/:kbId/documents/:docId/chunks：当前 manifest 分块游标分页。 */
@@ -110,17 +114,30 @@ export function documentFileUrl(
   return `${resolveBaseUrl(baseUrl)}${path}${download ? '?download=1' : ''}`
 }
 
+/** 写成功后立刻失效对应缓存前缀，避免「改完还要等 TTL」。 */
+async function invalidateAfterWrite<T>(
+  prefix: string,
+  task: Promise<KnowledgeWriteResult<T>>,
+): Promise<KnowledgeWriteResult<T>> {
+  const result = await task
+  if (result.ok) invalidateKnowledgeCache(prefix)
+  return result
+}
+
 /** POST /api/knowledge-bases/:kbId/index-versions/:ivId/current：切换当前索引版本。 */
 export function setCurrentIndexVersion(
   kbId: string,
   indexVersionId: string,
   baseUrl?: string,
 ): Promise<KnowledgeWriteResult<{ indexVersionId: string }>> {
-  return writeJson<{ indexVersionId: string }>(
-    `/api/knowledge-bases/${encodeURIComponent(kbId)}/index-versions/${encodeURIComponent(indexVersionId)}/current`,
-    'POST',
-    undefined,
-    baseUrl,
+  return invalidateAfterWrite(
+    knowledgeCacheKey('kb', kbId),
+    writeJson<{ indexVersionId: string }>(
+      `/api/knowledge-bases/${encodeURIComponent(kbId)}/index-versions/${encodeURIComponent(indexVersionId)}/current`,
+      'POST',
+      undefined,
+      baseUrl,
+    ),
   )
 }
 
@@ -211,7 +228,10 @@ export function createKnowledgeBase(
   const body: { name: string; description?: string } = { name: name.trim() }
   const trimmed = description?.trim()
   if (trimmed) body.description = trimmed
-  return writeJson('/api/knowledge-bases', 'POST', body, baseUrl)
+  return invalidateAfterWrite(
+    'kb',
+    writeJson('/api/knowledge-bases', 'POST', body, baseUrl),
+  )
 }
 
 /** PATCH /api/knowledge-bases/:kbId：改名 / 改描述，可只提交其中一项。 */
@@ -220,14 +240,17 @@ export function updateKnowledgeBase(
   patch: { name?: string; description?: string | null },
   baseUrl?: string,
 ): Promise<KnowledgeWriteResult<{ knowledgeBase: KnowledgeBaseSummary }>> {
-  return writeJson(
-    `/api/knowledge-bases/${encodeURIComponent(kbId)}`,
-    'PATCH',
-    {
-      ...(patch.name === undefined ? {} : { name: patch.name.trim() }),
-      ...(patch.description === undefined ? {} : { description: patch.description?.trim() ?? null }),
-    },
-    baseUrl,
+  return invalidateAfterWrite(
+    'kb',
+    writeJson(
+      `/api/knowledge-bases/${encodeURIComponent(kbId)}`,
+      'PATCH',
+      {
+        ...(patch.name === undefined ? {} : { name: patch.name.trim() }),
+        ...(patch.description === undefined ? {} : { description: patch.description?.trim() ?? null }),
+      },
+      baseUrl,
+    ),
   )
 }
 
@@ -236,14 +259,16 @@ export async function fetchKbTrash(
   kbId: string,
   baseUrl?: string,
 ): Promise<{ ok: boolean; documents: KnowledgeTrashDocument[] }> {
-  const raw = await getJson<{ documents?: unknown }>(
-    `/api/knowledge-bases/${encodeURIComponent(kbId)}/trash`,
-    baseUrl,
-  )
-  return {
-    ok: raw !== null,
-    documents: Array.isArray(raw?.documents) ? (raw.documents as KnowledgeTrashDocument[]) : [],
-  }
+  return cachedKnowledgeRead(knowledgeCacheKey('kb', kbId, 'trash', baseUrl ?? null), async () => {
+    const raw = await getJson<{ documents?: unknown }>(
+      `/api/knowledge-bases/${encodeURIComponent(kbId)}/trash`,
+      baseUrl,
+    )
+    return {
+      ok: raw !== null,
+      documents: Array.isArray(raw?.documents) ? (raw.documents as KnowledgeTrashDocument[]) : [],
+    }
+  })
 }
 
 /** DELETE /api/knowledge-bases/:kbId/documents/:docId：软删除文档。 */
@@ -252,11 +277,14 @@ export function deleteDocument(
   documentId: string,
   baseUrl?: string,
 ): Promise<KnowledgeWriteResult<{ documentId: string; deleted: boolean }>> {
-  return writeJson(
-    `/api/knowledge-bases/${encodeURIComponent(kbId)}/documents/${encodeURIComponent(documentId)}`,
-    'DELETE',
-    undefined,
-    baseUrl,
+  return invalidateAfterWrite(
+    knowledgeCacheKey('kb', kbId),
+    writeJson(
+      `/api/knowledge-bases/${encodeURIComponent(kbId)}/documents/${encodeURIComponent(documentId)}`,
+      'DELETE',
+      undefined,
+      baseUrl,
+    ),
   )
 }
 
@@ -266,11 +294,14 @@ export function restoreDocument(
   documentId: string,
   baseUrl?: string,
 ): Promise<KnowledgeWriteResult<{ documentId: string; restored: boolean }>> {
-  return writeJson(
-    `/api/knowledge-bases/${encodeURIComponent(kbId)}/documents/${encodeURIComponent(documentId)}/restore`,
-    'POST',
-    {},
-    baseUrl,
+  return invalidateAfterWrite(
+    knowledgeCacheKey('kb', kbId),
+    writeJson(
+      `/api/knowledge-bases/${encodeURIComponent(kbId)}/documents/${encodeURIComponent(documentId)}/restore`,
+      'POST',
+      {},
+      baseUrl,
+    ),
   )
 }
 
@@ -293,7 +324,10 @@ export function deleteKnowledgeBase(
   kbId: string,
   baseUrl?: string,
 ): Promise<KnowledgeWriteResult<{ kbId: string; deleted: boolean }>> {
-  return writeJson(`/api/knowledge-bases/${encodeURIComponent(kbId)}`, 'DELETE', undefined, baseUrl)
+  return invalidateAfterWrite(
+    'kb',
+    writeJson(`/api/knowledge-bases/${encodeURIComponent(kbId)}`, 'DELETE', undefined, baseUrl),
+  )
 }
 
 /** POST /api/knowledge-bases/:kbId/documents/upload：文件原样上传，服务端落盘后立即解析切块。 */
@@ -302,12 +336,15 @@ export function uploadDocument(
   file: File,
   baseUrl?: string,
 ): Promise<KnowledgeWriteResult<UploadDocumentResult>> {
-  return sendWrite<UploadDocumentResult>(
-    `/api/knowledge-bases/${encodeURIComponent(kbId)}/documents/upload?name=${encodeURIComponent(file.name)}`,
-    'POST',
-    { 'Content-Type': 'application/octet-stream' },
-    file,
-    baseUrl,
+  return invalidateAfterWrite(
+    knowledgeCacheKey('kb', kbId),
+    sendWrite<UploadDocumentResult>(
+      `/api/knowledge-bases/${encodeURIComponent(kbId)}/documents/upload?name=${encodeURIComponent(file.name)}`,
+      'POST',
+      { 'Content-Type': 'application/octet-stream' },
+      file,
+      baseUrl,
+    ),
   )
 }
 
@@ -317,10 +354,13 @@ export function buildKbIndex(
   body: BuildIndexVersionBody = {},
   baseUrl?: string,
 ): Promise<KnowledgeWriteResult<IndexBuildResult>> {
-  return writeJson(
-    `/api/knowledge-bases/${encodeURIComponent(kbId)}/index-versions`,
-    'POST',
-    body,
-    baseUrl,
+  return invalidateAfterWrite(
+    knowledgeCacheKey('kb', kbId),
+    writeJson(
+      `/api/knowledge-bases/${encodeURIComponent(kbId)}/index-versions`,
+      'POST',
+      body,
+      baseUrl,
+    ),
   )
 }

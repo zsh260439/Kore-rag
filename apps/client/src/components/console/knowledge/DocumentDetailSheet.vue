@@ -621,6 +621,10 @@ async function createVersion() {
     notice.value = result.message
     return
   }
+  notice.value =
+    result.status === 'partial'
+      ? `部分文档解析失败，已沿用旧片段：${result.failedDocuments.map((item) => item.name).join('、')}`
+      : ''
   await loadVersions()
   await load(null)
 }

@@ -14,12 +14,17 @@ import {
   updateKnowledgeBase,
   uploadDocument,
 } from './knowledge'
+import { clearKnowledgeCache } from './knowledge-cache'
 
 function stubFetch(handler: (url: string) => Promise<{ ok: boolean; status?: number; json: () => Promise<unknown> }>) {
   vi.stubGlobal('fetch', vi.fn((url: string) => handler(url)))
 }
 
-afterEach(() => vi.unstubAllGlobals())
+// 读缓存是模块级的，用例之间必须清掉，否则上一个 stub 的成功结果会串到下一个用例
+afterEach(() => {
+  vi.unstubAllGlobals()
+  clearKnowledgeCache()
+})
 
 const kb = {
   id: 'kb-1',

@@ -198,7 +198,8 @@ describe('KNOWLEDGE-DOC-STATUS 状态与块数必须自洽', () => {
         label: 'v1',
         documentCount: 1,
         chunkCount: 1,
-        status: 'ready' as const
+        status: 'ready' as const,
+        failedDocuments: []
       }))
     }
     const svc = new KnowledgeService({

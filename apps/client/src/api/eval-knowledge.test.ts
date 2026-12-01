@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { loadEvalKnowledge } from './eval-knowledge'
+import { clearKnowledgeCache } from './knowledge-cache'
 
 const kb = {
   id: 'kb-1',
@@ -47,6 +48,7 @@ function jsonResponse(body: unknown): Response {
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  clearKnowledgeCache()
 })
 
 describe('EVAL-KNOWLEDGE-001 文档库与索引版本真实取数', () => {

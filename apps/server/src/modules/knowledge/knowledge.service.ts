@@ -16,6 +16,7 @@ import type {
   IndexVersionManifest,
   IndexVersionSummary,
   IndexBuildResult,
+  IndexBuildFailure,
   KnowledgeBaseSummary,
   KnowledgeBaseStats,
   KnowledgeDocumentChunks,
@@ -87,6 +88,9 @@ export interface KnowledgeServiceDeps {
 export interface SettingsReader {
   readState(kbId: string | null): Promise<{ values: RuntimeSettingsValues }>
 }
+
+/** 解析抖动是单篇问题：同一篇最多尝试 3 次，仍失败才记入失败清单。 */
+const INDEX_BUILD_MAX_ATTEMPTS = 3
 
 interface StatusBucket {
   indexed: number
@@ -672,15 +676,20 @@ export class KnowledgeService {
     } else if (previousIndexVersionId !== null) {
       // 解析失败的文档沿用旧版本片段，保证新版本对整库仍然完整
       for (const failure of failures) {
-        await this.carryOverDocument(failure.id, previousIndexVersionId, indexVersionId)
+        await this.carryOverDocument(failure.documentId, previousIndexVersionId, indexVersionId)
       }
     }
 
-    return this.deps.builder.buildIndex(
+    const built = await this.deps.builder.buildIndex(
       kbId,
       label === undefined ? documentIds : [],
       label === undefined ? undefined : indexVersionId
     )
+    return {
+      ...built,
+      status: built.status === 'failed' ? 'failed' : failures.length > 0 ? 'partial' : 'ready',
+      failedDocuments: failures
+    }
   }
 
   /** 当前索引版本；没有则返回 null（新建的第一个版本没有可继承的来源）。 */
@@ -703,7 +712,7 @@ export class KnowledgeService {
     indexVersionId: string,
     documentIds: string[],
     chunkConfig: StructureAwareChunkConfig
-  ): Promise<Array<{ id: string; name: string; reason: string }>> {
+  ): Promise<IndexBuildFailure[]> {
     const docsResult = await this.deps.pool.query(
       `SELECT id, name, ext, source_path
          FROM ${this.docTable}
@@ -714,28 +723,38 @@ export class KnowledgeService {
     )
     const fingerprint = createEmbeddingPort().fingerprint
     const parseOptions = createDefaultParseOptions()
-    const failures: Array<{ id: string; name: string; reason: string }> = []
+    const failures: IndexBuildFailure[] = []
     for (const row of docsResult.rows as Array<Record<string, unknown>>) {
-      const result = await indexDocumentFromSource(
-        this.deps.pool,
-        this.deps.schema,
-        {
-          id: String(row.id),
-          knowledgeBaseId: kbId,
-          name: String(row.name),
-          ext: (row.ext as string | null) ?? null,
-          sourcePath: (row.source_path as string | null) ?? null
-        },
-        indexVersionId,
-        fingerprint,
-        parseOptions,
-        chunkConfig
-      )
+      const document = {
+        id: String(row.id),
+        knowledgeBaseId: kbId,
+        name: String(row.name),
+        ext: (row.ext as string | null) ?? null,
+        sourcePath: (row.source_path as string | null) ?? null
+      }
+      const indexOnce = () =>
+        indexDocumentFromSource(
+          this.deps.pool,
+          this.deps.schema,
+          document,
+          indexVersionId,
+          fingerprint,
+          parseOptions,
+          chunkConfig
+        )
+      // 只重试失败的那一篇：解析抖动是单篇问题，没必要整库重来
+      let result = await indexOnce()
+      let attempts = 1
+      while (result.status !== 'indexed' && attempts < INDEX_BUILD_MAX_ATTEMPTS) {
+        attempts += 1
+        result = await indexOnce()
+      }
       if (result.status !== 'indexed') {
         failures.push({
-          id: String(row.id),
-          name: String(row.name),
-          reason: result.reason ?? 'unknown'
+          documentId: document.id,
+          name: document.name,
+          reason: result.reason ?? 'unknown',
+          attempts
         })
       }
     }

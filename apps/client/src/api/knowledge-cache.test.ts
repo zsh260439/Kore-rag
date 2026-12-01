@@ -1,0 +1,67 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  cachedKnowledgeRead,
+  clearKnowledgeCache,
+  invalidateKnowledgeCache,
+  knowledgeCacheKey
+} from './knowledge-cache'
+
+afterEach(() => {
+  clearKnowledgeCache()
+  vi.useRealTimers()
+})
+
+describe('KNOWLEDGE-CACHE 读缓存', () => {
+  it('TTL 内命中缓存，不重复回源', async () => {
+    const loader = vi.fn(async () => 'v1')
+    expect(await cachedKnowledgeRead('k', loader)).toBe('v1')
+    expect(await cachedKnowledgeRead('k', loader)).toBe('v1')
+    expect(loader).toHaveBeenCalledTimes(1)
+  })
+
+  it('同一 key 的并发请求只回源一次（单飞）', async () => {
+    let resolve: (value: string) => void = () => {}
+    const loader = vi.fn(
+      () => new Promise<string>((done) => {
+        resolve = done
+      })
+    )
+    const first = cachedKnowledgeRead('k', loader)
+    const second = cachedKnowledgeRead('k', loader)
+    resolve('v1')
+    expect(await Promise.all([first, second])).toEqual(['v1', 'v1'])
+    expect(loader).toHaveBeenCalledTimes(1)
+  })
+
+  it('超过 TTL 后重新回源', async () => {
+    vi.useFakeTimers()
+    let version = 'v1'
+    const loader = vi.fn(async () => version)
+    expect(await cachedKnowledgeRead('k', loader, 1000)).toBe('v1')
+    version = 'v2'
+    vi.advanceTimersByTime(1500)
+    expect(await cachedKnowledgeRead('k', loader, 1000)).toBe('v2')
+    expect(loader).toHaveBeenCalledTimes(2)
+  })
+
+  it('写操作按前缀失效：只清对应知识库的缓存', async () => {
+    const loaderA = vi.fn(async () => 'a')
+    const loaderB = vi.fn(async () => 'b')
+    await cachedKnowledgeRead(knowledgeCacheKey('kb', 'kb-1', 'stats'), loaderA)
+    await cachedKnowledgeRead(knowledgeCacheKey('kb', 'kb-2', 'stats'), loaderB)
+
+    invalidateKnowledgeCache(knowledgeCacheKey('kb', 'kb-1'))
+
+    await cachedKnowledgeRead(knowledgeCacheKey('kb', 'kb-1', 'stats'), loaderA)
+    await cachedKnowledgeRead(knowledgeCacheKey('kb', 'kb-2', 'stats'), loaderB)
+    expect(loaderA).toHaveBeenCalledTimes(2)
+    expect(loaderB).toHaveBeenCalledTimes(1)
+  })
+
+  it('失败结果不落缓存，下次仍然回源', async () => {
+    const loader = vi.fn(async () => null)
+    expect(await cachedKnowledgeRead('k', loader)).toBeNull()
+    expect(await cachedKnowledgeRead('k', loader)).toBeNull()
+    expect(loader).toHaveBeenCalledTimes(2)
+  })
+})

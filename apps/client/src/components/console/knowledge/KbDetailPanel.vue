@@ -52,6 +52,10 @@
           <AppIcon name="i-plus" />
           <span>添加文档</span>
         </button>
+        <button type="button" class="btn" :disabled="busy" @click="rebuildAll">
+          <AppIcon name="i-act" />
+          <span>重建索引</span>
+        </button>
       </div>
     </div>
 
@@ -545,6 +549,28 @@ async function rebuildDocument(documentId: string) {
   }
   push(indexBuildNotice(result))
   if (result.status === 'ready') await load()
+}
+
+/** 每个知识库自己的整库重建入口：按当前设置新建一个索引版本。 */
+function nextVersionLabel(): string {
+  const versions = stats.value?.indexVersions ?? []
+  const numbers = versions
+    .map((version) => /^v(\d+)$/.exec(version.label)?.[1])
+    .filter((value): value is string => value !== undefined)
+    .map(Number)
+  return `v${numbers.length > 0 ? Math.max(...numbers) + 1 : versions.length + 1}`
+}
+
+async function rebuildAll() {
+  busy.value = true
+  const result = await buildKbIndex(props.kbId, { label: nextVersionLabel() })
+  busy.value = false
+  if (!result.ok) {
+    push(writeFailureNotice(result))
+    return
+  }
+  push(indexBuildNotice(result))
+  await load()
 }
 
 /** 详情弹层里的「重建索引」复用同一构建入口，完成后回读文档列表。 */

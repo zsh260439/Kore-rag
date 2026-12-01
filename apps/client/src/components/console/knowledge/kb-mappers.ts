@@ -276,9 +276,14 @@ export function indexBuildNotice(result: {
   documentCount: number
   chunkCount: number
   status: string
+  failedDocuments?: Array<{ name: string; attempts: number }>
 }): string {
-  const outcome = result.status === 'ready' ? '已构建' : '构建未完成'
-  return `索引 ${result.label} ${outcome}：${result.documentCount} 个文档 / ${result.chunkCount} 个分块`
+  const counts = `${result.documentCount} 个文档 / ${result.chunkCount} 个分块`
+  if (result.status === 'failed') return `索引 ${result.label} 构建未完成：${counts}`
+  const failed = result.failedDocuments ?? []
+  if (failed.length === 0) return `索引 ${result.label} 已构建：${counts}`
+  const names = failed.map((item) => `${item.name}（重试 ${item.attempts} 次）`).join('、')
+  return `索引 ${result.label} 部分完成：${counts}；${failed.length} 篇解析失败已沿用旧片段：${names}`
 }
 
 /** 写操作失败提示：INDEX_BUILD_PENDING 说明构建未开放，其余保留服务端原因。 */
