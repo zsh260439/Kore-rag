@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { mkdirSync, statSync, writeFileSync } from 'node:fs'
+import { mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve, sep } from 'node:path'
 import type { Pool } from 'pg'
 import type { RetrievalPort } from '../retrieval/retrieval.types.js'
@@ -13,6 +13,7 @@ import {
   normalizeChunkConfig,
   type DocumentIndexResult
 } from './ingestion/index.js'
+import { TRASH_RETENTION_MS } from './ingestion/knowledge-document.constants.js'
 import type {
   ChunkSizeStats,
   ConsoleStats,
@@ -410,6 +411,63 @@ export class KnowledgeService {
       [documentId, kbId]
     )
     if (result.rows.length === 0) throw new KnowledgeNotFoundError('回收站中不存在该文档')
+  }
+
+  /**
+   * 回收站到期清理：删掉超过保留期的软删文档，连同片段、修订、版本绑定与磁盘原文件。
+   * 多表删除放在同一事务里，避免中途失败留下既恢复不了又删不掉的半删文档。
+   */
+  async purgeExpiredTrash(
+    retentionMs: number = TRASH_RETENTION_MS
+  ): Promise<{ documents: number; files: number }> {
+    const client = await this.deps.pool.connect()
+    let expired: Array<{ id: string; source_path: string | null }> = []
+    try {
+      await client.query('BEGIN')
+      const result = await client.query(
+        `SELECT id, source_path FROM ${this.docTable}
+          WHERE deleted_at IS NOT NULL
+            AND deleted_at < now() - ($1::double precision * interval '1 millisecond')
+          FOR UPDATE`,
+        [retentionMs]
+      )
+      expired = result.rows as Array<{ id: string; source_path: string | null }>
+      if (expired.length > 0) {
+        const ids = expired.map((row) => row.id)
+        await client.query(
+          `DELETE FROM ${this.deps.schema}.index_version_items WHERE document_id = ANY($1::uuid[])`,
+          [ids]
+        )
+        await client.query(`DELETE FROM ${this.chunkTable} WHERE document_id = ANY($1::uuid[])`, [ids])
+        // documents.active_revision_id 引用修订表，必须先清指针再删修订
+        await client.query(
+          `UPDATE ${this.docTable} SET active_revision_id = NULL WHERE id = ANY($1::uuid[])`,
+          [ids]
+        )
+        await client.query(
+          `DELETE FROM ${this.deps.schema}.knowledge_document_revisions WHERE document_id = ANY($1::uuid[])`,
+          [ids]
+        )
+        await client.query(`DELETE FROM ${this.docTable} WHERE id = ANY($1::uuid[])`, [ids])
+      }
+      await client.query('COMMIT')
+    } catch (error) {
+      await client.query('ROLLBACK')
+      throw error
+    } finally {
+      client.release()
+    }
+    // 文件删在事务之后：DB 回滚时不能把原文件提前删掉
+    const root = uploadRoot()
+    let files = 0
+    for (const row of expired) {
+      if (row.source_path === null) continue
+      const path = resolve(row.source_path)
+      if (!path.startsWith(`${root}${sep}`)) continue
+      rmSync(path, { force: true })
+      files += 1
+    }
+    return { documents: expired.length, files }
   }
 
   /**
