@@ -20,7 +20,8 @@ import { createEmbeddingPort } from '../apps/server/src/modules/llm/embedding/cr
 import { createIndexBuilder } from '../apps/server/src/modules/retrieval/pg/index-builder.js'
 import { DEFAULT_PG_URL, KORE_SCHEMA } from '../apps/server/src/modules/retrieval/pg/kore-constants.js'
 import {
-  indexDocumentFromSource
+  indexDocumentFromSource,
+  normalizeChunkConfig
 } from '../apps/server/src/modules/knowledge/ingestion/index.js'
 import {
   createEnvReader,
@@ -120,7 +121,8 @@ async function rebuildDocument(
     document,
     indexVersionId,
     fingerprint,
-    parseOptions
+    parseOptions,
+    normalizeChunkConfig(null)
   )
   return {
     ...base,

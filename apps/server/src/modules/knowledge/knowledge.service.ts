@@ -21,7 +21,9 @@ import type {
   KnowledgeDocumentChunks,
   KnowledgeDocumentSummary,
   KnowledgeSearchResult,
-  KnowledgeTrashDocument
+  KnowledgeTrashDocument,
+  RuntimeSettingsValues,
+  StructureAwareChunkConfig
 } from '@kore/share-type'
 
 /** KB / 文档不存在；控制器映射 404 NOT_FOUND。 */
@@ -76,6 +78,13 @@ export interface KnowledgeServiceDeps {
   retrieval?: RetrievalPort
   /** 上传后给新片段补向量；缺省时只写片段，向量通道对该文档为空。 */
   embeddings?: KnowledgeIndexBuilder
+  /** 设置读取端口：切块参数必须来自用户当前生效的设置，而不是写死的默认值。 */
+  settings?: SettingsReader
+}
+
+/** 只读设置值的最小端口：knowledge 只关心切块参数，不关心设置的版本与作用域细节。 */
+export interface SettingsReader {
+  readState(kbId: string | null): Promise<{ values: RuntimeSettingsValues }>
 }
 
 interface StatusBucket {
@@ -121,7 +130,7 @@ export class KnowledgeService {
               ) AS updated_at
          FROM ${this.kbTable} kb
         WHERE kb.status <> 'deleted'
-        ORDER BY kb.created_at, kb.id`
+        ORDER BY kb.created_at DESC, kb.id DESC`
     )
     return (result.rows as Array<Record<string, unknown>>).map(mapKbSummary)
   }
@@ -171,7 +180,7 @@ export class KnowledgeService {
               ${this.docSourceKindSql()} AS source_kind
          FROM ${this.docTable} d
         WHERE d.knowledge_base_id = $1 AND d.deleted_at IS NULL
-        ORDER BY d.created_at, d.id`,
+        ORDER BY d.created_at DESC, d.id DESC`,
       [kbId]
     )
     return (result.rows as Array<Record<string, unknown>>).map((row) => ({
@@ -463,13 +472,15 @@ export class KnowledgeService {
     )
 
     const indexVersionId = await this.ensureIndexVersion(kbId)
+    const chunkConfig = await this.chunkConfigFor(kbId)
     const indexResult = await indexDocumentFromSource(
       this.deps.pool,
       this.deps.schema,
       { id, knowledgeBaseId: kbId, name, ext, sourcePath: filePath },
       indexVersionId,
       createEmbeddingPort().fingerprint,
-      createDefaultParseOptions()
+      createDefaultParseOptions(),
+      chunkConfig
     )
     if (indexResult.status === 'failed') {
       await this.deps.pool.query(
@@ -518,6 +529,21 @@ export class KnowledgeService {
     const row = result.rows[0] as Record<string, unknown> | undefined
     if (row === undefined) throw new KnowledgeNotFoundError('文档不存在')
     return mapDocSummary(row)
+  }
+
+  /**
+   * 当前生效的切块参数：全局设置 + 单库 override 合并后的值。
+   * 未注入设置端口时退回默认配置（脚本与单测路径），不假装读过设置。
+   */
+  private async chunkConfigFor(kbId: string): Promise<StructureAwareChunkConfig> {
+    if (this.deps.settings === undefined) return normalizeChunkConfig(null)
+    const { values } = await this.deps.settings.readState(kbId)
+    return normalizeChunkConfig({
+      targetChars: values['chunk.targetChars'],
+      maxChars: values['chunk.maxChars'],
+      minChars: values['chunk.minChars'],
+      overlapChars: values['chunk.overlapChars']
+    })
   }
 
   /** 上传前确保 KB 有可用索引版本：没有就新建 v{n} 并把 manifest 写成真实解析 / 切块配置。 */
@@ -605,9 +631,50 @@ export class KnowledgeService {
     }
   }
 
+  /**
+   * 重建索引：按当前生效的切块参数重新解析切片，再补齐向量。
+   * 只改向量而不重切，会让「改了设置再重建」永远看不到变化，因此这里必须重切。
+   */
   async buildIndex(kbId: string, documentIds: string[]): Promise<IndexBuildResult> {
     await this.assertKbExists(kbId)
     if (this.deps.builder === undefined) throw new IndexBuilderPendingError()
+
+    const indexVersionId = await this.ensureIndexVersion(kbId)
+    const chunkConfig = await this.chunkConfigFor(kbId)
+    const docsResult = await this.deps.pool.query(
+      `SELECT id, name, ext, source_path
+         FROM ${this.docTable}
+        WHERE knowledge_base_id = $1 AND deleted_at IS NULL
+          AND (cardinality($2::uuid[]) = 0 OR id = ANY($2::uuid[]))
+        ORDER BY name`,
+      [kbId, documentIds]
+    )
+    const fingerprint = createEmbeddingPort().fingerprint
+    const parseOptions = createDefaultParseOptions()
+    for (const row of docsResult.rows as Array<Record<string, unknown>>) {
+      await indexDocumentFromSource(
+        this.deps.pool,
+        this.deps.schema,
+        {
+          id: String(row.id),
+          knowledgeBaseId: kbId,
+          name: String(row.name),
+          ext: (row.ext as string | null) ?? null,
+          sourcePath: (row.source_path as string | null) ?? null
+        },
+        indexVersionId,
+        fingerprint,
+        parseOptions,
+        chunkConfig
+      )
+    }
+
+    // 这一版片段就是按这组参数切出来的，manifest 必须跟着变，否则页面显示的是旧配置。
+    await this.deps.pool.query(
+      `UPDATE ${this.ivTable} SET chunk_size = $2, chunk_overlap = $3 WHERE id = $1`,
+      [indexVersionId, chunkConfig.targetChars, chunkConfig.overlapChars]
+    )
+
     return this.deps.builder.buildIndex(kbId, documentIds)
   }
 

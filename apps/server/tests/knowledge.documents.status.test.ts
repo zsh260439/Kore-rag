@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { mkdtempSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -173,5 +173,51 @@ describe('KNOWLEDGE-DOC-STATUS 状态与块数必须自洽', () => {
       [created.document.id]
     )
     expect(Number(row.rows[0].n)).toBe(created.indexResult.chunks)
+  })
+
+  it('切块参数来自当前生效设置：调小上限后重建，块数变多且版本 manifest 跟着更新', async () => {
+    if (schema === null) return
+    // 12 个短段落：默认 1400/1800 会合并成 1 块，上限压到 220 后必须切成多块
+    const body = Array.from(
+      { length: 12 },
+      (_, index) => `## 第 ${index + 1} 节\n\n${'段落正文用于验证切块边界。'.repeat(8)}`
+    ).join('\n\n')
+    const uploaded = await service().uploadDocument(KB, '切块参数.md', Buffer.from(body, 'utf8'))
+    expect(uploaded.indexResult.status).toBe('indexed')
+    const chunksBefore = uploaded.indexResult.chunks
+
+    const values = {
+      'chunk.targetChars': 200,
+      'chunk.maxChars': 220,
+      'chunk.minChars': 50,
+      'chunk.overlapChars': 0
+    }
+    const builder = {
+      buildIndex: vi.fn(async () => ({
+        indexVersionId: IV,
+        label: 'v1',
+        documentCount: 1,
+        chunkCount: 1,
+        status: 'ready' as const
+      }))
+    }
+    const svc = new KnowledgeService({
+      pool,
+      schema,
+      builder,
+      settings: { readState: async () => ({ values }) }
+    })
+    await svc.buildIndex(KB, [uploaded.document.id])
+
+    const after = (await svc.listDocuments(KB)).find((doc) => doc.id === uploaded.document.id)
+    expect(after?.chunkCount).toBeGreaterThan(chunksBefore)
+
+    // 版本行记录的是这一版真实用过的切块参数，不能还显示 1400
+    const manifest = await pool.query(
+      `SELECT chunk_size, chunk_overlap FROM ${schema}.index_versions WHERE id = $1`,
+      [IV]
+    )
+    expect(Number(manifest.rows[0].chunk_size)).toBe(200)
+    expect(Number(manifest.rows[0].chunk_overlap)).toBe(0)
   })
 })

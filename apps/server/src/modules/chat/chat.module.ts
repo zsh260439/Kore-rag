@@ -127,6 +127,10 @@ export function createChatModule(config: ChatModuleConfig = {}) {
   const chatService = new ChatService({ now, store: runtimeStore })
 
   const knowledgeSchema = config.pg?.schema ?? KORE_SCHEMA
+  // settings 先建：knowledge 的切块参数要从当前生效设置里读，不能再用写死的默认值。
+  const settingsModule = fixtureMode
+    ? undefined
+    : createSettingsModule({ pool: real.pool, schema: knowledgeSchema })
   const knowledge = fixtureMode
     ? undefined
     : createKnowledgeModule({
@@ -134,14 +138,12 @@ export function createChatModule(config: ChatModuleConfig = {}) {
         schema: knowledgeSchema,
         builder: createAIndexBuilder({ pool: real.pool, schema: knowledgeSchema, indexBuilder: real.indexBuilder }),
         retrieval: real.port,
-        embeddings: real.indexBuilder
+        embeddings: real.indexBuilder,
+        settings: settingsModule?.service
       })
   const evalModule = fixtureMode
     ? undefined
     : createEvalModule({ pool: real.pool, schema: knowledgeSchema })
-  const settingsModule = fixtureMode
-    ? undefined
-    : createSettingsModule({ pool: real.pool, schema: knowledgeSchema })
 
   /**
    * 真实来源的默认 KB / 索引版本：优先装配级配置，其次环境变量，最后代码常量。

@@ -37,7 +37,7 @@ describe('KNOWLEDGE-ORDER-001 列表排序稳定', () => {
 
     const kbSql = queries[0]
     expect(kbSql).toBeDefined()
-    expect(kbSql).toMatch(/ORDER BY (?:kb\.)?created_at, (?:kb\.)?id/)
+    expect(kbSql).toMatch(/ORDER BY (?:kb\.)?created_at DESC, (?:kb\.)?id DESC/)
   })
 
   it('文档列表在相同创建时间下用 id 兜底排序', async () => {
@@ -46,7 +46,7 @@ describe('KNOWLEDGE-ORDER-001 列表排序稳定', () => {
 
     const listSql = queries.find((sql) => sql.includes('d.created_at'))
     expect(listSql).toBeDefined()
-    expect(listSql).toMatch(/ORDER BY d\.created_at, d\.id/)
+    expect(listSql).toMatch(/ORDER BY d\.created_at DESC, d\.id DESC/)
   })
 
   it('回收站在相同删除时间下用 id 兜底排序', async () => {
@@ -143,11 +143,12 @@ describe('KNOWLEDGE-ORDER-002 相同时间戳的行为级排序', () => {
     )
 
     const isolated = new KnowledgeService({ pool, schema })
+    // 最新在最上面；时间戳相同时按 id 降序兜底，保证顺序稳定可复现
     expect((await isolated.listKnowledgeBases()).map((kb) => kb.id)).toEqual([
-      earlierKbId,
       laterKbId,
+      earlierKbId,
     ])
-    expect((await isolated.listDocuments(kbId)).map((doc) => doc.id)).toEqual([earlierId, laterId])
+    expect((await isolated.listDocuments(kbId)).map((doc) => doc.id)).toEqual([laterId, earlierId])
     expect((await isolated.listTrash(kbId)).map((doc) => doc.id)).toEqual([
       deletedEarlierId,
       deletedLaterId,

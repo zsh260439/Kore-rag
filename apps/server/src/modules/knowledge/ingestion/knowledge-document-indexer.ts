@@ -6,7 +6,6 @@
 import { randomUUID } from 'node:crypto'
 import type { Pool } from 'pg'
 import { buildChunksFromBlocks } from './knowledge-chunk-builder.js'
-import { normalizeChunkConfig } from './knowledge-document.chunk-config.js'
 import { parseKnowledgeDocument } from './knowledge-document.parser.js'
 import { createKnowledgeChunkHash, hashFile } from './knowledge-document.rules.js'
 import {
@@ -17,6 +16,7 @@ import {
 import { KnowledgePdfParserService } from './knowledge-pdf-parser.service.js'
 import { buildKnowledgeChunkSearchableFields } from './knowledge-searchable-fields.js'
 import type { ParseKnowledgeDocumentOptions } from './knowledge-document.types.js'
+import type { StructureAwareChunkConfig } from '@kore/share-type'
 
 export interface IndexableDocument {
   id: string
@@ -44,7 +44,8 @@ export async function indexDocumentFromSource(
   document: IndexableDocument,
   indexVersionId: string,
   fingerprint: string,
-  parseOptions: ParseKnowledgeDocumentOptions
+  parseOptions: ParseKnowledgeDocumentOptions,
+  chunkConfig: StructureAwareChunkConfig
 ): Promise<DocumentIndexResult> {
   const base: DocumentIndexResult = { status: 'failed', chunks: 0, blockTypes: [], sourceKind: null }
 
@@ -59,7 +60,7 @@ export async function indexDocumentFromSource(
     return { ...base, reason: error instanceof Error ? error.message : String(error) }
   }
 
-  const drafts = buildChunksFromBlocks(parsed.blocks, normalizeChunkConfig(null))
+  const drafts = buildChunksFromBlocks(parsed.blocks, chunkConfig)
   if (drafts.length === 0) {
     const detail = parsed.ocr?.message ?? parsed.ocr?.status ?? 'no-ocr'
     return {

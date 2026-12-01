@@ -378,8 +378,8 @@ describe('Console 知识库端点（真实 kore 表计数）', () => {
       expect(stats.readyPercent).toBe(100)
 
       const docs = await isolatedService.listDocuments(kbId)
-      // a.md 早一小时创建：既断言按创建时间升序，也不依赖随机 UUID 兜底顺序。
-      expect(docs.map((doc) => doc.name)).toEqual(['a.md', 'b.md'])
+        // b.md 是最新创建的，排在最上面；a.md 早一小时创建，排在其后。
+        expect(docs.map((doc) => doc.name)).toEqual(['b.md', 'a.md'])
       expect(docs.find((doc) => doc.name === 'a.md')?.chunkCount).toBe(1)
       expect(docs.find((doc) => doc.name === 'b.md')?.chunkCount).toBe(1)
 
