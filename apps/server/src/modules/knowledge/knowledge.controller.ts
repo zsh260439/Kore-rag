@@ -284,6 +284,10 @@ export class KnowledgeController {
 
   /** POST /api/knowledge-bases/:kbId/index-versions：触发索引构建；构建端口未接入时诚实返回待接。 */
   async buildIndex(kbId: string, body: BuildIndexVersionBody): Promise<HttpResponse> {
+    // 本期只重建当前版本；收到 label 说明调用方以为会新建版本，直接拒绝而不是静默忽略。
+    if ((body as Record<string, unknown>).label !== undefined) {
+      return this.invalidInput('本期只重建当前索引版本，不支持指定新版本名')
+    }
     if (body.documentIds !== undefined && !Array.isArray(body.documentIds)) {
       return this.invalidInput('documentIds 必须是数组')
     }

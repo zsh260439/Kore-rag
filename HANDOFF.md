@@ -122,7 +122,7 @@
 ...
 ```
 
-任务表快照（`tasks.json`，共 33 条）：**done 29 / pending 0 / blocked 4**（T-11 像素 diff、T-12 上传解析段、T-14 D-25、T-16 Agentic）。
+任务表快照（`tasks.json`，共 44 条）：**done 40 / pending 0 / blocked 4**（T-11 像素 diff、T-12 端到端验收、T-14 D-25、T-16 Agentic）。
 
 * **本轮（2026-11-26 下午）四模块样式返工已交付，待用户切片验收**。唯一视觉基准为用户明确指定的 `C:\Users\123\WorkBuddy\2026-11-13-00-32-07\koreai-app.html`（**不是** Mustfollow-prompt 里的 Kimi-koreaidemo.html，后者禁止作基准；已写入全局记忆）。上一轮基础框架样式因偏离该基准被否定，本轮逻辑与真实数据接线保留、内部样式全部重做。
 * 基线实测资产：`tools/probe-console.mjs`（headless Edge 1440×900 探针）→ `docs/evidence/console-baseline.json`（10 个 capture 全量 computed style）→ `docs/evidence/baseline/{knowledge,trace,settings,eval}.md`（分模块结构大纲+去重实测值）。色值 token 仍出自同一基准，未引入外来色系。
@@ -133,7 +133,8 @@
 * **本轮专项自检结论**：① 四模块无未使用导入/变量（noUnusedLocals/Parameters 全绿）、无 console.log/TODO/死引用；② 知识库旧 OverviewPanel.vue 与未跟踪旧截图 console-kb-overview.png 已删（被基准列表页取代，新证据 console-kb-list/docs.png）；③ eval 数据行装饰色与 settings 字段控件实测值（r7 输入框/步进器/开关等）本轮空态不渲染，**有意不补无用 token**，实测记录保留在 eval anchors §7 与 set anchors §5.3，接端点时再补；④ kb-mappers 与 trace-view 的日期/状态函数仍各模块一份（延续上轮裁决，不引入跨模块抽象）；⑤ trace .erbar 当前样例无失败 run 未挂载，与 pre 共用 rounded-r6，pre 实测 6px 已证该类生效（anchors §7 说明 6）；⑥ 临时诊断脚本 scripts/diag-{page,pointer,tab}.mjs 已删除不入库；⑦ 圆角偏差全部收口（r6/r7 已补档对齐，无就近映射残留）。
 * 运行方式：Docker Desktop（`D:\DockerDesktop`）引擎与 `KoreAi-paradedb`/`KoreAi-redis` 容器需在跑；后端 `node node_modules/tsx/dist/cli.mjs scripts/start-server.ts`（3101，只读注入原项目 provider env），前端 `node apps/client/node_modules/vite/bin/vite.js apps/client --port 5173`。
 * 本轮环境坑（新增）：本机内存紧张，vue-tsc/vitest 需 `NODE_OPTIONS=--max-old-space-size=6144`，vitest 用 `--pool=threads` 稳定（默认 forks 池曾 OOM）；Agent 后台任务管道会被 `AGENT_INFRA_CONNECTION_LOST` 杀掉，长驻服务/浏览器要用分离进程（PowerShell `Start-Process` 或 node `spawn(detached, stdio ignore)`）；headless Edge 随父进程退出，必须 detached 常驻；本会话 Read 图片工具持续超时，视觉核对一律走 CDP computed style。
-* 仍未实现：真实上传解析、Agentic lane（冻结）、Web/mixed（D-25 未批）、T-11 像素级自动 diff、评测台与设置的真实端点。
+* 仍未实现：Agentic lane（冻结）、Web/mixed（D-25 未批）、T-11 像素级自动 diff、索引版本新建（`POST /index-versions` 只重建当前版本）、设置项真实生效（16 个 `effect: 'pending'`）、回收站 purge。
+* 已实现（2026-12-01）：知识库文档上传真实落盘 → 解析（PDF/DOCX/MD/TXT）→ 结构切块 → 补 embedding，上传即索引；评测台与设置已有真实端点（设置版本列表端点仍未装配）。
 
 ### 3.1 本轮评测台（2026-11-29）
 

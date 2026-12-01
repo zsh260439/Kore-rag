@@ -59,6 +59,11 @@ describe('KNOWLEDGE-INPUT-001 知识库 / 文档名称长度边界', () => {
     const buildIndex = vi.fn()
     const spied = new KnowledgeController({ buildIndex } as unknown as KnowledgeService)
 
+    // 本期不新建索引版本：带 label 必须显式 400，不能 202 之后静默返回旧版本
+    const withLabel = await spied.buildIndex('kb-1', { label: 'v2' } as never)
+    expect(withLabel.status).toBe(400)
+    expect((withLabel.body as { message: string }).message).toContain('不支持指定新版本名')
+
     const notArray = await spied.buildIndex('kb-1', { documentIds: 'doc-1' as never })
     expect(notArray.status).toBe(400)
     expect((notArray.body as { message: string }).message).toContain('数组')

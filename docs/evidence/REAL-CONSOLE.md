@@ -16,8 +16,8 @@
 | DELETE | `/api/knowledge-bases/:kbId` | 已装配 | 软删除（`status='deleted'`） |
 | GET | `/api/knowledge-bases/:kbId/stats` | 已装配 | 单 KB 文档 / 片段 / 索引版本计数与状态分桶 |
 | GET | `/api/knowledge-bases/:kbId/documents` | 已装配 | 文档列表（排除 `deleted_at` 非空），带真实片段数 |
-| POST | `/api/knowledge-bases/:kbId/documents` | 已装配 | 登记文档元数据（内容不落盘、不解析） |
-| POST | `/api/knowledge-bases/:kbId/index-versions` | 已装配 | 触发索引构建；端口未接入返回 501 |
+| POST | `/api/knowledge-bases/:kbId/documents/upload?name=` | 已装配 | 原始字节落盘后立即解析、切块并补向量 |
+| POST | `/api/knowledge-bases/:kbId/index-versions` | 已装配 | 重建**当前**索引版本；带 label 返回 400，不新建版本 |
 
 - knowledge 控制器为可选装配：fixture 回退路径不挂载，Console 路由保持 404 旧语义。
 - CORS 预检已放行 `PATCH/DELETE` 与 `Content-Type/Idempotency-Key` 头。
@@ -78,6 +78,6 @@
 ## 5. 缺口（如实标注，非阻塞）
 
 - **未聚合指标**：02 契约中的平均分块数、就绪率、最近活动时间、活动事件流本批未落地；统计只覆盖文档 / 片段 / 版本计数与状态分桶。
-- **文档内容管线**：上传只登记元数据，不解析 DOCX/PDF、不切块、不生成向量；新文档 `status=dirty`，片段数 0。
-- **索引新建管线**：manifest 创建、解析切块、`documentIds` 过滤待检索分区（A）公开 API；当前仅复用既有索引版本跑向量补齐构建。
+- **文档内容管线**：上传已真实落盘并解析（PDF / DOCX / Markdown / 纯文本）、结构切块、补 embedding；解析失败文档落 `failed` 并回传原因。
+- **索引新建管线**：仍只重建当前索引版本，不新建版本行、不写新 manifest；该能力待补（`POST /index-versions` 收到 label 已改为 400，不再静默复用旧版本）。
 - **其余管理 API**：queue 编辑、消息重生成 / 反馈、Provider、Prompt、数据集、评测、成本等不在本批范围。

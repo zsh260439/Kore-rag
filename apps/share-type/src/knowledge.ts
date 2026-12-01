@@ -116,9 +116,11 @@ export interface UploadDocumentResult {
   }
 }
 
-/** POST /api/knowledge-bases/:kbId/index-versions 请求体：触发索引构建；文档缺省取 KB 全部活跃文档。 */
+/**
+ * POST /api/knowledge-bases/:kbId/index-versions 请求体：重建**当前**索引版本的片段与向量；
+ * 文档缺省取 KB 全部活跃文档。本期不新建索引版本，传 label 会被拒绝而不是静默忽略。
+ */
 export interface BuildIndexVersionBody {
-  label?: string
   documentIds?: string[]
 }
 

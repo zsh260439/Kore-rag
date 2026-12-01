@@ -364,8 +364,8 @@
         "docs/evidence/REAL-PERSISTENCE.md",
         "docs/evidence/ui/browser-acceptance.json"
       ],
-      "blockedBy": "上传解析未实现；T-11 像素 diff 延期",
-      "note": "索引→流→引用→trace→历史已真实跑通并浏览器实测；上传→解析段仍缺，故整链未达成"
+      "blockedBy": "T-11 像素 diff 延期",
+      "note": "上传→解析→切块→向量已于 2026-12-01 打通（POST /documents/upload，真实 PDF 实测 4 块 / 4 向量）；索引→流→引用→trace→历史此前已真实跑通。剩余：T-11 像素 diff 未完成，整链验收待跑"
     },
     {
       "id": "T-13",

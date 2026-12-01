@@ -16,7 +16,7 @@
 | Lane | Worktree | 分支 | Owner | 后端端口 | 前端端口 | PG schema |
 |---|---|---|---|---|---|---|
 | integration | `Kore-Rag-worktrees\integration` | `integration-lane` | Integration Owner | 3100 | 5170 | `kore` |
-| knowledge | `Kore-Rag-worktrees\knowledge` | `feat/knowledge-console` | Knowledge Owner | 3111 | 5181 | `kore_knowledge` |
+| knowledge | `Kore-Rag-worktrees\knowledge` | `feat/knowledge-console` | Knowledge Owner | 3111 | 5181 | `kore`（2026-12-01 起与产品库同源；`kore_knowledge` 仅归档） |
 | settings | `Kore-Rag-worktrees\settings` | `feat/settings-console` | Settings Owner | 3112 | 5182 | `kore_settings` |
 | trace | `Kore-Rag-worktrees\trace` | `feat/trace-console` | Trace Owner | 3113 | 5183 | `kore_trace` |
 | eval | `Kore-Rag-worktrees\eval` | `feat/eval-console` | Eval Owner | 3114 | 5184 | `kore_eval_lane`（测试另用 `kore_eval_test`） |
@@ -32,6 +32,8 @@
 | `VITE_PREVIEW_PORT` | 前端 preview 端口 | `apps/client/vite.config.ts` |
 | `KORE_SCHEMA` | PG schema | `apps/server/src/modules/retrieval/pg/kore-constants.ts` |
 | `KORE_PG_URL` | PG 连接串（含库名） | 各入库脚本与检索装配 |
+| `KORE_SOURCE_ROOT` | 只读原文件根目录（评测语料），默认 `docs/eval/frozen` | `knowledge.service.ts` 的 `resolveSourceFile` |
+| `KORE_UPLOAD_ROOT` | 上传文件落盘根目录，默认仓库根 `uploads/`（已 gitignore） | `knowledge.service.ts` 的 `uploadRoot` |
 
 各 lane 在自己 Worktree 根目录建 `.env.local`（已被 `.gitignore` 忽略），例如 knowledge lane：
 
@@ -46,6 +48,7 @@ KORE_SCHEMA=kore_knowledge
 | 资源 | 规则 |
 |---|---|
 | PostgreSQL 实例 | 共用 `localhost:5433/KoreAi`，但每个 lane 用独立 schema，禁止跨 lane 读写 |
+| 产品数据集 | **只有 `kore`**。`kore_knowledge` 是早期按评测集小块切出来的快照（0 向量），只用于 lane 隔离，**不得当作产品验收依据** |
 | Redis/BullMQ | 当前未使用（队列为进程内内存实现） |
 | 浏览器 profile | 各 lane 用独立 CDP 端口与 profile 目录 |
 | pnpm store | 共用全局 store，`node_modules` 不共享 |
@@ -91,13 +94,14 @@ pg.retrieval.integration.test.ts       → 同一 schema 内建表与写入
 - 容器/负载均衡健康探针不能用非回环 Host，否则探针失败。
 - `KORE_HOST` 若改为 `::1`，需同步放行 IPv6 监听（`[::1]` 已在白名单内）。
 
-## 8. 当前基线（2026-11-29 17:50）
+## 8. 当前基线（2026-12-01 15:40）
 
-五个 lane 全部指向同一提交 `f5d4d12`，作为并行开发的共同起点。该基线来自恢复后的主工作区现场，已逐文件校验：
+五个 lane 的 worktree 全部指向同一提交 `3b4941e`（`main` = `integration-lane` = `feat/*`），作为并行开发的共同起点：
 
 - `pnpm typecheck`：share-type / server / client 全部 0 错误。
-- 全量测试：**76 文件 / 614 通过 / 1 跳过**，五个 lane 结果一致。
-- 合并预演：四个功能 lane 依次合并进 integration，**0 冲突**，合并结果与基线逐文件一致。
+- 全量测试：**117 文件 / 1043 通过 / 1 跳过**。
+- 每个 worktree 都已执行 `pnpm install --frozen-lockfile`，`jszip` / `@vue-office/docx` 等新依赖均已就位。
+- 产品数据集为 `kore`：2 库 / 540 文档 / 8631 片段 / 8631 条向量（1024 维）/ 过期绑定 0 / 孤儿片段 0。
 
 ### 8.1 每个 lane 只能改自己的目录
 
