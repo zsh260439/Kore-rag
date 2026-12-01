@@ -21,12 +21,35 @@ const api = vi.hoisted(() => ({
   setCurrentIndexVersion: vi.fn<
     () => Promise<{ ok: true; indexVersionId: string } | { ok: false; status: number; code: string; message: string }>
   >(async () => ({ ok: true, indexVersionId: 'iv2' })),
+  buildKbIndex: vi.fn<
+    (...args: unknown[]) => Promise<
+      | {
+          ok: true
+          indexVersionId: string
+          label: string
+          documentCount: number
+          chunkCount: number
+          status: 'ready' | 'partial' | 'failed'
+          failedDocuments: Array<{ id: string; name: string; reason: string; attempts: number }>
+        }
+      | { ok: false; status: number; code: string; message: string }
+    >
+  >(async () => ({
+    ok: true,
+    indexVersionId: 'iv2',
+    label: 'v2',
+    documentCount: 1,
+    chunkCount: 2,
+    status: 'ready',
+    failedDocuments: [],
+  })),
 }))
 vi.mock('@/api/knowledge', () => ({
   fetchDocumentChunks: api.fetchDocumentChunks,
   fetchKbStats: api.fetchKbStats,
   documentFileUrl: api.documentFileUrl,
   setCurrentIndexVersion: api.setCurrentIndexVersion,
+  buildKbIndex: api.buildKbIndex,
 }))
 
 const document: KnowledgeDocumentSummary = {
@@ -157,6 +180,16 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     api.fetchKbStats.mockResolvedValue(null)
     api.setCurrentIndexVersion.mockReset()
     api.setCurrentIndexVersion.mockResolvedValue({ ok: true, indexVersionId: 'iv2' })
+    api.buildKbIndex.mockReset()
+    api.buildKbIndex.mockResolvedValue({
+      ok: true,
+      indexVersionId: 'iv2',
+      label: 'v2',
+      documentCount: 1,
+      chunkCount: 2,
+      status: 'ready',
+      failedDocuments: [],
+    })
   })
 
   it('首屏渲染真实分块、页码与 token 未知显示「—」', async () => {
@@ -319,6 +352,85 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     await flushPromises()
 
     expect(api.setCurrentIndexVersion).toHaveBeenCalledWith('kb1', 'iv2')
+  })
+
+  it('新建版本按 v{n+1} 调构建接口，成功后回读版本与分块', async () => {
+    api.fetchDocumentChunks.mockResolvedValue(firstPage)
+    api.fetchKbStats.mockResolvedValue(
+      kbStats([version('iv1', 'v1', 2, '2026-11-21T00:00:00.000Z')]),
+    )
+    const wrapper = mountSheet()
+    await flushPromises()
+    await wrapper.findAll('button[role="tab"]')[2].trigger('click')
+
+    const create = wrapper.findAll('button').find((item) => item.text().trim() === '新建版本')
+    if (create === undefined) throw new Error('未找到新建版本按钮')
+    await create.trigger('click')
+    await flushPromises()
+
+    expect(api.buildKbIndex).toHaveBeenCalledWith('kb1', { label: 'v2' })
+    expect(api.fetchDocumentChunks).toHaveBeenCalledTimes(2)
+  })
+
+  it('新建版本 partial 时列出失败文档，不假装全部成功', async () => {
+    api.fetchDocumentChunks.mockResolvedValue(firstPage)
+    api.fetchKbStats.mockResolvedValue(
+      kbStats([version('iv1', 'v1', 2, '2026-11-21T00:00:00.000Z')]),
+    )
+    api.buildKbIndex.mockResolvedValue({
+      ok: true,
+      indexVersionId: 'iv2',
+      label: 'v2',
+      documentCount: 1,
+      chunkCount: 2,
+      status: 'partial',
+      failedDocuments: [{ id: 'd1', name: '冷链规范.md', reason: '解析失败', attempts: 3 }],
+    })
+    const wrapper = mountSheet()
+    await flushPromises()
+    await wrapper.findAll('button[role="tab"]')[2].trigger('click')
+
+    const create = wrapper.findAll('button').find((item) => item.text().trim() === '新建版本')
+    if (create === undefined) throw new Error('未找到新建版本按钮')
+    await create.trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('部分文档解析失败')
+    expect(wrapper.text()).toContain('冷链规范.md')
+  })
+
+  it('底部删除按钮把文档抛给父层，不在弹层里直接删', async () => {
+    api.fetchDocumentChunks.mockResolvedValueOnce(firstPage)
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    const remove = wrapper.findAll('button').find((item) => item.text().trim() === '删除')
+    if (remove === undefined) throw new Error('未找到删除按钮')
+    await remove.trigger('click')
+
+    expect(wrapper.emitted('delete')?.[0]?.[0]).toMatchObject({ id: 'd1' })
+  })
+
+  it('查看分块 JSON 会翻完游标并触发下载', async () => {
+    api.fetchDocumentChunks.mockResolvedValueOnce(firstPage).mockResolvedValueOnce(secondPage)
+    const createObjectURL = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:chunks')
+    const revokeObjectURL = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined)
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined)
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    const exportButton = wrapper.findAll('button').find((item) => item.text().trim() === '查看分块 JSON')
+    if (exportButton === undefined) throw new Error('未找到导出按钮')
+    await exportButton.trigger('click')
+    await flushPromises()
+
+    expect(api.fetchDocumentChunks).toHaveBeenCalledTimes(2)
+    expect(createObjectURL).toHaveBeenCalledTimes(1)
+    expect(click).toHaveBeenCalledTimes(1)
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:chunks')
+    createObjectURL.mockRestore()
+    revokeObjectURL.mockRestore()
+    click.mockRestore()
   })
 
   it('原文档在加载失败时显示失败原因，不误报未落盘', async () => {

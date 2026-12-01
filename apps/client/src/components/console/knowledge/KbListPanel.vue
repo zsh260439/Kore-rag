@@ -338,10 +338,9 @@ async function rebuildAll() {
   const completed = results.filter((result) => result.ok)
   completed.forEach((result) => push(indexBuildNotice(result)))
   failed.forEach((result) => push(writeFailureNotice(result)))
-  // 只有全部构建 ready 才刷新；失败/半成品刷新会让活动列表继续显示旧“已索引”。
-  if (completed.length === results.length && completed.every((result) => result.status === 'ready')) {
-    await loadAll()
-  }
+  // 有任意一个 KB 构建成功（含 partial）就回读：成功库的新计数必须立刻可见，
+  // 整库失败的 KB 保持旧状态，由失败提示说明。
+  if (completed.length > 0) await loadAll()
 }
 
 const rows = computed(() => toKbRows(list.value, statsById.value))

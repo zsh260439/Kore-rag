@@ -104,6 +104,7 @@
         </div>
         <div v-show="activeView !== 'original'" class="doc-main">
             <div class="doc-bd">
+              <div :key="activeView" class="doc-pane">
               <template v-if="activeView === 'versions'">
                 <div class="dsec">
                   <div class="lab lab-row">
@@ -256,6 +257,7 @@
                   </div>
                 </template>
               </template>
+              </div>
             </div>
         </div>
         <aside class="doc-side">
@@ -621,12 +623,13 @@ async function createVersion() {
     notice.value = result.message
     return
   }
-  notice.value =
+  const buildNotice =
     result.status === 'partial'
       ? `部分文档解析失败，已沿用旧片段：${result.failedDocuments.map((item) => item.name).join('、')}`
       : ''
   await loadVersions()
   await load(null)
+  notice.value = buildNotice
 }
 
 /** v4 行为：先收起详情弹层，再由父层触发重建并给出构建结果提示。 */
@@ -662,7 +665,11 @@ async function exportChunksJson() {
     cursor = page.nextCursor
   } while (cursor !== null)
   exporting.value = false
-  if (aborted || all.length === 0) return
+  if (aborted) return
+  if (all.length === 0) {
+    notice.value = '当前索引版本下没有可导出的分块'
+    return
+  }
   const blob = new Blob([JSON.stringify(all, null, 2)], { type: 'application/json' })
   const url = URL.createObjectURL(blob)
   const anchor = document.createElement('a')
@@ -849,6 +856,27 @@ watch(
   min-height: 0;
   overflow: auto;
   padding: 16px 22px 24px;
+}
+
+.doc-pane {
+  animation: doc-pane-in 0.18s ease;
+}
+
+@keyframes doc-pane-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .doc-pane {
+    animation: none;
+  }
 }
 
 .doc-side {

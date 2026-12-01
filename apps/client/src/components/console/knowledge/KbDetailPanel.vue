@@ -116,7 +116,6 @@
           <div class="num" role="columnheader">字数</div>
           <div role="columnheader">来源</div>
           <div role="columnheader">状态</div>
-          <div class="num" role="columnheader">近 7 天命中</div>
           <div class="num" role="columnheader">更新</div>
           <div class="acts2" role="columnheader"></div>
         </div>
@@ -163,7 +162,6 @@
               <div role="cell">
                 <StatusBadge :tone="statusTone(entry.data.status)" :label="entry.data.statusLabel" />
               </div>
-              <div class="num" role="cell"><span class="dash">—</span></div>
               <div class="num" role="cell" :title="entry.data.updatedLabel">
                 {{ entry.data.dateLabel }}
               </div>
@@ -707,7 +705,7 @@ async function rebuildDocument(documentId: string) {
     return
   }
   push(indexBuildNotice(result))
-  if (result.status === 'ready') await load()
+  if (result.status !== 'failed') await load()
 }
 
 /** 每个知识库自己的整库重建入口：按当前设置新建一个索引版本。 */
@@ -1591,7 +1589,7 @@ function extLabel(ext: string): string {
 
 .doc-table {
   /* 列宽对齐 koreai-app.html 1440×900 实测（36/自适应/65/90/100/109/127/75/81）。 */
-  --doc-cols: 36px minmax(180px, 1fr) 65px 90px 100px 109px 127px 75px 81px;
+  --doc-cols: 36px minmax(180px, 1fr) 65px 90px 100px 109px 75px 81px;
   width: 100%;
   min-width: 760px;
   font-size: 13px;
