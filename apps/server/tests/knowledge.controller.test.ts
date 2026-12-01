@@ -94,6 +94,18 @@ describe('KNOWLEDGE-INPUT-001 知识库 / 文档名称长度边界', () => {
     expect(search).not.toHaveBeenCalled()
   })
 
+  it('命中测试把 rewrite 透传给 service；非布尔值入口拒绝', async () => {
+    const search = vi.fn(async () => ({ query: '温控', hits: [], debug: null }))
+    const spied = new KnowledgeController({ search } as unknown as KnowledgeService)
+
+    await spied.search('kb-1', { query: '温控', rewrite: false })
+    expect(search).toHaveBeenCalledWith('kb-1', '温控', 10, false)
+
+    const bad = await spied.search('kb-1', { query: '温控', rewrite: 'no' as never })
+    expect(bad.status).toBe(400)
+    expect(search).toHaveBeenCalledTimes(1)
+  })
+
   it('文档名超过 255 字符返回 400', async () => {
     const uploaded = await controller.uploadDocument('kb-1', `${'x'.repeat(252)}.pdf`, Buffer.alloc(16))
     expect(uploaded.status).toBe(400)

@@ -217,8 +217,10 @@ export class KnowledgeController {
     if (!Number.isInteger(topK) || topK < 1 || topK > 50) {
       return this.invalidInput('topK 必须是 1-50 的整数')
     }
+    const rewrite = body.rewrite === undefined ? true : body.rewrite
+    if (typeof rewrite !== 'boolean') return this.invalidInput('rewrite 必须是布尔值')
     try {
-      const result = await this.service.search(kbId, query, topK)
+      const result = await this.service.search(kbId, query, topK, rewrite)
       return { status: 200, body: { ok: true, ...result }, contentType: 'application/json' }
     } catch (error) {
       return this.toHttp(error)

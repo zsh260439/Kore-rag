@@ -13,6 +13,9 @@ function recordingPool() {
   const pool = {
     async query(sql: string) {
       queries.push(sql)
+      if (sql.includes('current_index_version_id') && sql.includes('knowledge_bases')) {
+        return { rows: [{ current_index_version_id: null }] }
+      }
       if (sql.includes('SELECT id FROM') && sql.includes('knowledge_bases')) {
         return { rows: [{ id: 'kb-1' }] }
       }

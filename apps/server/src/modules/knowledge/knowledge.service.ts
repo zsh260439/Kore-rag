@@ -3,6 +3,7 @@ import { mkdirSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve, sep } from 'node:path'
 import type { Pool } from 'pg'
 import type { RetrievalPort } from '../retrieval/retrieval.types.js'
+import type { RetrievalService } from '../retrieval/retrieval.service.js'
 import type { KnowledgeIndexBuilder } from '../retrieval/pg/index-builder.js'
 import { createEmbeddingPort } from '../llm/embedding/create-embedding-port.js'
 import {
@@ -78,6 +79,8 @@ export interface KnowledgeServiceDeps {
   builder?: IndexBuilderPort
   /** 命中测试复用检索分区的关键词通道；未注入时端点诚实返回待接。 */
   retrieval?: RetrievalPort
+  /** 命中测试完整管线；注入后走双通道 + RRF + 重排，缺省回退关键词通道。 */
+  hitTest?: Pick<RetrievalService, 'hitTest'>
   /** 上传后给新片段补向量；缺省时只写片段，向量通道对该文档为空。 */
   embeddings?: KnowledgeIndexBuilder
   /** 设置读取端口：切块参数必须来自用户当前生效的设置，而不是写死的默认值。 */
@@ -91,6 +94,28 @@ export interface SettingsReader {
 
 /** 解析抖动是单篇问题：同一篇最多尝试 3 次，仍失败才记入失败清单。 */
 const INDEX_BUILD_MAX_ATTEMPTS = 3
+
+export interface ChunkSizeBucket {
+  label: string
+  from: number
+  to: number | null
+  count: number
+}
+
+export interface ChunkSizeStats {
+  count: number
+  avg: number
+  min: number
+  max: number
+  median: number
+  buckets: ChunkSizeBucket[]
+}
+
+/** 单库统计 + 分块大小分布；分布和主统计共用同一份 manifest 过滤。 */
+export type KnowledgeBaseStatsPayload = KnowledgeBaseStats & {
+  chunkSize: ChunkSizeStats | null
+  currentIndexVersionId: string | null
+}
 
 interface StatusBucket {
   indexed: number
@@ -411,9 +436,16 @@ export class KnowledgeService {
    * 命中测试：只跑关键词通道，限定该 KB 最近索引版本与未删除文档。
    * 不写库、不改状态；无索引版本时返回空命中，不伪造分数。
    */
-  async search(kbId: string, query: string, topK: number): Promise<KnowledgeSearchResult> {
+  async search(
+    kbId: string,
+    query: string,
+    topK: number,
+    rewrite = true
+  ): Promise<KnowledgeSearchResult> {
     await this.assertKbExists(kbId)
-    if (this.deps.retrieval === undefined) throw new IndexBuilderPendingError('检索端口未接入')
+    if (this.deps.hitTest === undefined && this.deps.retrieval === undefined) {
+      throw new IndexBuilderPendingError('检索端口未接入')
+    }
     const ivResult = await this.deps.pool.query(
       `SELECT COALESCE(
                 (SELECT current_index_version_id FROM ${this.kbTable} WHERE id = $1),
@@ -423,9 +455,51 @@ export class KnowledgeService {
       [kbId]
     )
     const ivId = (ivResult.rows[0] as Record<string, unknown>).id
-    if (ivId === null || ivId === undefined) return { query, hits: [] }
+    if (ivId === null || ivId === undefined) return { query, hits: [], debug: null }
     const indexVersionId = String(ivId)
 
+    if (this.deps.hitTest !== undefined) {
+      const result = await this.deps.hitTest.hitTest({
+        query,
+        kbIds: [kbId],
+        indexVersions: [indexVersionId],
+        topK,
+        rewrite,
+        // fixed-plan 的 rewrite 字段不参与执行；真正控制查询分析的是这个开关。
+        config: { queryAnalysisEnabled: rewrite }
+      })
+      return {
+        query,
+        hits: result.candidates.map((candidate) => ({
+          chunkId: candidate.chunkId,
+          documentId: candidate.documentId,
+          documentName: candidate.documentName,
+          section: candidate.section,
+          page: candidate.page,
+          content: candidate.content,
+          score: candidate.evidenceScore,
+          scoreDetail: {
+            bm25: candidate.bm25Score,
+            vector: candidate.vectorScore,
+            rrf: candidate.rrfScore,
+            ce: candidate.ceScore
+          },
+          bm25Score: candidate.bm25Score ?? 0,
+          sectionPath: candidate.section,
+          kept: candidate.kept,
+          dropReason: candidate.drop
+        })),
+        debug: {
+          candidateCount: result.candidateCount,
+          recalled: result.recalled,
+          kept: result.kept,
+          drops: result.drops,
+          ms: result.ms
+        }
+      }
+    }
+
+    if (this.deps.retrieval === undefined) throw new IndexBuilderPendingError('检索端口未接入')
     const rows = await this.deps.retrieval.bm25({
       query,
       kbIds: [kbId],
@@ -443,7 +517,8 @@ export class KnowledgeService {
         page: row.page,
         content: row.content,
         bm25Score: row.bm25Score ?? 0
-      }))
+      })),
+      debug: null
     }
   }
 
@@ -615,17 +690,25 @@ export class KnowledgeService {
     }
   }
 
-  async knowledgeBaseStats(kbId: string): Promise<KnowledgeBaseStats> {
+  async knowledgeBaseStats(kbId: string): Promise<KnowledgeBaseStatsPayload> {
     await this.assertKbExists(kbId)
-    const [documents, deleted, chunks, indexVersions, readyAgg] = await Promise.all([
+    const [documents, deleted, chunks, indexVersions, readyAgg, chunkSize, pointer] = await Promise.all([
       this.countRow(this.docTable, 'knowledge_base_id = $1 AND deleted_at IS NULL', [kbId]),
       this.countRow(this.docTable, 'knowledge_base_id = $1 AND deleted_at IS NOT NULL', [kbId]),
       this.activeManifestChunkCount('c.knowledge_base_id = $1', [kbId]),
       this.listIndexVersions(kbId),
-      this.readyDocChunkAggregate(kbId)
+      this.readyDocChunkAggregate(kbId),
+      this.chunkSizeStats(kbId),
+      this.deps.pool.query(
+        `SELECT current_index_version_id FROM ${this.kbTable} WHERE id = $1`,
+        [kbId]
+      )
     ])
     // 状态桶只统计未删除文档，否则软删除文档会把「就绪」计数虚高。
     const buckets = await this.statusBuckets('d.knowledge_base_id = $1 AND d.deleted_at IS NULL', [kbId])
+    const currentIndexVersionId = (
+      pointer.rows[0] as { current_index_version_id: string | null }
+    ).current_index_version_id
     return {
       kbId,
       documentCount: documents,
@@ -634,7 +717,62 @@ export class KnowledgeService {
       documents: { ...buckets, deleted },
       indexVersions,
       averageChunks: readyAgg.docs === 0 ? null : round1(readyAgg.chunks / readyAgg.docs),
-      readyPercent: documents === 0 ? null : round1((buckets.indexed / documents) * 100)
+      readyPercent: documents === 0 ? null : round1((buckets.indexed / documents) * 100),
+      chunkSize,
+      currentIndexVersionId
+    }
+  }
+
+  /** 当前 manifest 的 chunk 字符数分布；没有片段时返回 null，由 UI 显示「—」。 */
+  private async chunkSizeStats(kbId: string): Promise<ChunkSizeStats | null> {
+    const result = await this.deps.pool.query(
+      `WITH scope AS (
+         SELECT c.char_count
+           FROM ${this.chunkTable} c
+           JOIN ${this.docTable} d ON d.id = c.document_id
+           JOIN ${this.kbTable} kb ON kb.id = c.knowledge_base_id
+          WHERE c.knowledge_base_id = $1
+            AND d.deleted_at IS NULL
+            AND c.revision_id = d.active_revision_id
+            AND c.index_version_id = COALESCE(
+              kb.current_index_version_id,
+              (SELECT iv.id FROM ${this.ivTable} iv
+                WHERE iv.knowledge_base_id = $1
+                ORDER BY iv.created_at DESC, iv.id DESC
+                LIMIT 1)
+            )
+       )
+       SELECT count(*)::int AS n,
+              COALESCE(round(avg(char_count))::int, 0) AS avg,
+              COALESCE(min(char_count), 0)::int AS min,
+              COALESCE(max(char_count), 0)::int AS max,
+              COALESCE(round(percentile_cont(0.5) WITHIN GROUP (ORDER BY char_count))::int, 0) AS median,
+              count(*) FILTER (WHERE char_count < 300)::int AS b0,
+              count(*) FILTER (WHERE char_count >= 300 AND char_count < 600)::int AS b1,
+              count(*) FILTER (WHERE char_count >= 600 AND char_count < 1000)::int AS b2,
+              count(*) FILTER (WHERE char_count >= 1000 AND char_count < 1400)::int AS b3,
+              count(*) FILTER (WHERE char_count >= 1400 AND char_count < 1800)::int AS b4,
+              count(*) FILTER (WHERE char_count >= 1800)::int AS b5
+         FROM scope`,
+      [kbId]
+    )
+    const row = result.rows[0] as Record<string, unknown>
+    const count = Number(row.n)
+    if (count === 0) return null
+    return {
+      count,
+      avg: Number(row.avg),
+      min: Number(row.min),
+      max: Number(row.max),
+      median: Number(row.median),
+      buckets: [
+        { label: '0–300', from: 0, to: 300, count: Number(row.b0) },
+        { label: '300–600', from: 300, to: 600, count: Number(row.b1) },
+        { label: '600–1000', from: 600, to: 1000, count: Number(row.b2) },
+        { label: '1000–1400', from: 1000, to: 1400, count: Number(row.b3) },
+        { label: '1400–1800', from: 1400, to: 1800, count: Number(row.b4) },
+        { label: '1800+', from: 1800, to: null, count: Number(row.b5) }
+      ]
     }
   }
 

@@ -1,15 +1,17 @@
 <template>
   <ModuleShell>
-    <div :key="detailId ?? 'list'" class="kb-swap">
-      <KbDetailPanel
-        v-if="detailId"
-        :kb-id="detailId"
-        :initial-document-id="targetDocumentId"
-        :focus="targetFocus"
-        @back="onBack"
-      />
-      <KbListPanel v-else @open="onOpen" />
-    </div>
+    <Transition name="kb-swap" mode="out-in">
+      <div :key="detailId ?? 'list'" class="kb-swap">
+        <KbDetailPanel
+          v-if="detailId"
+          :kb-id="detailId"
+          :initial-document-id="targetDocumentId"
+          :focus="targetFocus"
+          @back="onBack"
+        />
+        <KbListPanel v-else @open="onOpen" />
+      </div>
+    </Transition>
   </ModuleShell>
 </template>
 
@@ -64,21 +66,19 @@ watch(
   flex: 1;
   min-height: 0;
   /* 只动透明度：任何 transform（含 identity）都会成为 fixed 弹层的包含块，把详情弹窗裁进本容器。 */
-  animation: kb-page-in 0.22s cubic-bezier(0.2, 0.7, 0.3, 1);
+  transition: opacity 0.16s cubic-bezier(0.2, 0.7, 0.3, 1);
 }
 
-@keyframes kb-page-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
+.kb-swap-enter-from,
+.kb-swap-leave-to {
+  opacity: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .kb-swap {
-    animation: none;
+  .kb-swap,
+  .kb-swap-enter-active,
+  .kb-swap-leave-active {
+    transition: none;
   }
 }
 </style>

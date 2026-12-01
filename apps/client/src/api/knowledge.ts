@@ -19,9 +19,32 @@ export interface KnowledgeListResult {
   knowledgeBases: KnowledgeBaseSummary[]
 }
 
+export interface ChunkSizeBucket {
+  label: string
+  from: number
+  to: number | null
+  count: number
+}
+
+export interface ChunkSizeStats {
+  count: number
+  avg: number
+  min: number
+  max: number
+  median: number
+  buckets: ChunkSizeBucket[]
+}
+
+/** 单库统计：共享契约 + 服务端已返回的分块大小分布。 */
+export type KbStats = KnowledgeBaseStats & {
+  chunkSize?: ChunkSizeStats | null
+  /** KB 当前指针；历史接口没有该字段时退回 indexVersions 末项。 */
+  currentIndexVersionId?: string | null
+}
+
 export interface KbDetailResult {
   ok: boolean
-  stats: KnowledgeBaseStats | null
+  stats: KbStats | null
   documents: KnowledgeDocumentSummary[]
 }
 
@@ -62,9 +85,9 @@ export async function fetchKnowledgeBases(baseUrl?: string): Promise<KnowledgeLi
 export async function fetchKbStats(
   kbId: string,
   baseUrl?: string,
-): Promise<KnowledgeBaseStats | null> {
+): Promise<KbStats | null> {
   return cachedKnowledgeRead(knowledgeCacheKey('kb', kbId, 'stats', baseUrl ?? null), () =>
-    getJson<KnowledgeBaseStats>(`/api/knowledge-bases/${encodeURIComponent(kbId)}/stats`, baseUrl),
+    getJson<KbStats>(`/api/knowledge-bases/${encodeURIComponent(kbId)}/stats`, baseUrl),
   )
 }
 
@@ -73,7 +96,7 @@ export async function fetchKbDetail(kbId: string, baseUrl?: string): Promise<KbD
   return cachedKnowledgeRead(knowledgeCacheKey('kb', kbId, 'detail', baseUrl ?? null), async () => {
     const id = encodeURIComponent(kbId)
     const [statsRaw, docsRaw] = await Promise.all([
-      getJson<KnowledgeBaseStats>(`/api/knowledge-bases/${id}/stats`, baseUrl),
+      getJson<KbStats>(`/api/knowledge-bases/${id}/stats`, baseUrl),
       getJson<{ documents?: unknown }>(`/api/knowledge-bases/${id}/documents`, baseUrl),
     ])
 
@@ -314,7 +337,7 @@ export async function searchKb(
   return writeJson<KnowledgeSearchResult>(
     `/api/knowledge-bases/${encodeURIComponent(kbId)}/search`,
     'POST',
-    { query: body.query.trim(), topK: body.topK },
+    { query: body.query.trim(), topK: body.topK, rewrite: body.rewrite },
     baseUrl,
   )
 }
