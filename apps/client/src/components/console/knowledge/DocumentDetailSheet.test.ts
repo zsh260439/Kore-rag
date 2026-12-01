@@ -21,38 +21,13 @@ const api = vi.hoisted(() => ({
   setCurrentIndexVersion: vi.fn<
     () => Promise<{ ok: true; indexVersionId: string } | { ok: false; status: number; code: string; message: string }>
   >(async () => ({ ok: true, indexVersionId: 'iv2' })),
-  buildKbIndex: vi.fn<
-    (...args: unknown[]) => Promise<
-      | {
-          ok: true
-          indexVersionId: string
-          label: string
-          documentCount: number
-          chunkCount: number
-          status: 'ready' | 'partial' | 'failed'
-          failedDocuments: Array<{ id: string; name: string; reason: string; attempts: number }>
-        }
-      | { ok: false; status: number; code: string; message: string }
-    >
-  >(async () => ({
-    ok: true,
-    indexVersionId: 'iv2',
-    label: 'v2',
-    documentCount: 1,
-    chunkCount: 2,
-    status: 'ready',
-    failedDocuments: [],
-  })),
 }))
-const toast = vi.hoisted(() => ({ push: vi.fn() }))
 vi.mock('@/api/knowledge', () => ({
   fetchDocumentChunks: api.fetchDocumentChunks,
   fetchKbStats: api.fetchKbStats,
   documentFileUrl: api.documentFileUrl,
   setCurrentIndexVersion: api.setCurrentIndexVersion,
-  buildKbIndex: api.buildKbIndex,
 }))
-vi.mock('@/composables/use-toast', () => ({ useToast: () => ({ push: toast.push }) }))
 
 const document: KnowledgeDocumentSummary = {
   id: 'd1',
@@ -182,17 +157,6 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     api.fetchKbStats.mockResolvedValue(null)
     api.setCurrentIndexVersion.mockReset()
     api.setCurrentIndexVersion.mockResolvedValue({ ok: true, indexVersionId: 'iv2' })
-    api.buildKbIndex.mockReset()
-    toast.push.mockReset()
-    api.buildKbIndex.mockResolvedValue({
-      ok: true,
-      indexVersionId: 'iv2',
-      label: 'v2',
-      documentCount: 1,
-      chunkCount: 2,
-      status: 'ready',
-      failedDocuments: [],
-    })
   })
 
   it('首屏渲染真实分块、页码与 token 未知显示「—」', async () => {
@@ -357,7 +321,7 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     expect(api.setCurrentIndexVersion).toHaveBeenCalledWith('kb1', 'iv2')
   })
 
-  it('新建版本按 v{n+1} 调构建接口，成功后回读版本与分块', async () => {
+  it('版本页不再提供新建版本入口，统一走知识库页重建并保存版本', async () => {
     api.fetchDocumentChunks.mockResolvedValue(firstPage)
     api.fetchKbStats.mockResolvedValue(
       kbStats([version('iv1', 'v1', 2, '2026-11-21T00:00:00.000Z')]),
@@ -366,136 +330,7 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     await flushPromises()
     await wrapper.findAll('button[role="tab"]')[2].trigger('click')
 
-    const create = wrapper.findAll('button').find((item) => item.text().trim() === '新建版本')
-    if (create === undefined) throw new Error('未找到新建版本按钮')
-    await create.trigger('click')
-    await flushPromises()
-
-    expect(api.buildKbIndex).toHaveBeenCalledWith('kb1', { label: 'v2' })
-    expect(api.fetchDocumentChunks).toHaveBeenCalledTimes(2)
-  })
-
-  it('新建版本成功后版本列表立即出现新版本，不需要重新打开文档', async () => {
-    api.fetchDocumentChunks.mockResolvedValue(firstPage)
-    api.fetchKbStats
-      .mockResolvedValueOnce(kbStats([version('iv1', 'v1', 2, '2026-11-21T00:00:00.000Z')]))
-      .mockResolvedValue(
-        kbStats([
-          version('iv1', 'v1', 2, '2026-11-21T00:00:00.000Z'),
-          version('iv2', 'v2', 2, '2026-11-22T00:00:00.000Z'),
-        ]),
-      )
-    api.buildKbIndex.mockResolvedValue({
-      ok: true,
-      indexVersionId: 'iv2',
-      label: 'v2',
-      documentCount: 1,
-      chunkCount: 2,
-      status: 'ready',
-      failedDocuments: [],
-    })
-    const wrapper = mountSheet()
-    await flushPromises()
-    await wrapper.findAll('button[role="tab"]')[2].trigger('click')
-
-    const create = wrapper.findAll('button').find((item) => item.text().trim() === '新建版本')
-    if (create === undefined) throw new Error('未找到新建版本按钮')
-    await create.trigger('click')
-    await flushPromises()
-
-    expect(wrapper.text()).toContain('v2')
-    expect(wrapper.emitted('versionsChanged')).toHaveLength(1)
-  })
-
-  it('点击新建版本立即给出开始提示与重建中状态，不再静默等待', async () => {
-    api.fetchDocumentChunks.mockResolvedValue(firstPage)
-    api.fetchKbStats.mockResolvedValue(
-      kbStats([version('iv1', 'v1', 2, '2026-11-21T00:00:00.000Z')]),
-    )
-    let release: (value: unknown) => void = () => {}
-    api.buildKbIndex.mockImplementation(
-      () => new Promise((done) => {
-        release = done as (value: unknown) => void
-      }),
-    )
-    const wrapper = mountSheet()
-    await flushPromises()
-    await wrapper.findAll('button[role="tab"]')[2].trigger('click')
-
-    const create = wrapper.findAll('button').find((item) => item.text().trim() === '新建版本')
-    if (create === undefined) throw new Error('未找到新建版本按钮')
-    await create.trigger('click')
-    await flushPromises()
-
-    expect(toast.push).toHaveBeenCalledWith(expect.stringContaining('开始新建 v2'))
-    expect(wrapper.text()).toContain('正在重建分块')
-
-    release({
-      ok: true,
-      indexVersionId: 'iv2',
-      label: 'v2',
-      documentCount: 1,
-      chunkCount: 2,
-      status: 'ready',
-      failedDocuments: [],
-    })
-    await flushPromises()
-
-    expect(toast.push).toHaveBeenCalledWith(expect.stringContaining('已建立'))
-  })
-
-  it('新建版本 partial 时列出失败文档，不假装全部成功', async () => {
-    api.fetchDocumentChunks.mockResolvedValue(firstPage)
-    api.fetchKbStats.mockResolvedValue(
-      kbStats([version('iv1', 'v1', 2, '2026-11-21T00:00:00.000Z')]),
-    )
-    api.buildKbIndex.mockResolvedValue({
-      ok: true,
-      indexVersionId: 'iv2',
-      label: 'v2',
-      documentCount: 1,
-      chunkCount: 2,
-      status: 'partial',
-      failedDocuments: [{ id: 'd1', name: '冷链规范.md', reason: '解析失败', attempts: 3 }],
-    })
-    const wrapper = mountSheet()
-    await flushPromises()
-    await wrapper.findAll('button[role="tab"]')[2].trigger('click')
-
-    const create = wrapper.findAll('button').find((item) => item.text().trim() === '新建版本')
-    if (create === undefined) throw new Error('未找到新建版本按钮')
-    await create.trigger('click')
-    await flushPromises()
-
-    expect(wrapper.text()).toContain('部分文档解析失败')
-    expect(wrapper.text()).toContain('冷链规范.md')
-  })
-
-  it('新建版本 failed 时报告构建未完成，不当作成功', async () => {
-    api.fetchDocumentChunks.mockResolvedValue(firstPage)
-    api.fetchKbStats.mockResolvedValue(
-      kbStats([version('iv1', 'v1', 2, '2026-11-21T00:00:00.000Z')]),
-    )
-    api.buildKbIndex.mockResolvedValue({
-      ok: true,
-      indexVersionId: 'iv2',
-      label: 'v2',
-      documentCount: 1,
-      chunkCount: 0,
-      status: 'failed',
-      failedDocuments: [{ id: 'd1', name: '冷链规范.md', reason: '解析失败', attempts: 3 }],
-    })
-    const wrapper = mountSheet()
-    await flushPromises()
-    await wrapper.findAll('button[role="tab"]')[2].trigger('click')
-
-    const create = wrapper.findAll('button').find((item) => item.text().trim() === '新建版本')
-    if (create === undefined) throw new Error('未找到新建版本按钮')
-    await create.trigger('click')
-    await flushPromises()
-
-    expect(wrapper.text()).toContain('构建未完成')
-    expect(wrapper.text()).toContain('冷链规范.md')
+    expect(wrapper.findAll('button').some((item) => item.text().trim() === '新建版本')).toBe(false)
   })
 
   it('底部删除按钮把文档抛给父层，不在弹层里直接删', async () => {

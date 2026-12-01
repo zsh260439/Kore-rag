@@ -109,18 +109,7 @@
                 <div class="dsec">
                   <div class="lab lab-row">
                     <span>索引版本 · 保留最近 5 个</span>
-                    <button
-                      type="button"
-                      class="btn sm"
-                      :disabled="creatingVersion"
-                      @click="createVersion"
-                    >
-                      {{ creatingVersion ? '正在新建…' : '新建版本' }}
-                    </button>
                   </div>
-                  <p v-if="creatingVersion" class="progress">
-                    正在重建分块：完成后版本列表会自动更新；重建期间文档状态为「处理中」。
-                  </p>
                   <div v-if="versionsState === 'loading'" class="empty">
                     <b>正在加载索引版本</b>
                   </div>
@@ -412,9 +401,7 @@ import '@vue-office/docx/lib/v3/index.css'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import StatusBadge from './StatusBadge.vue'
 import type { IndexVersionSummary } from '@kore/share-type'
-import { useToast } from '@/composables/use-toast'
 import {
-  buildKbIndex,
   documentFileUrl,
   fetchDocumentChunks,
   fetchKbStats,
@@ -438,10 +425,7 @@ const emit = defineEmits<{
   delete: [document: KnowledgeDocumentSummary]
   rebuild: [document: KnowledgeDocumentSummary]
   versionsChanged: []
-  buildStarted: []
 }>()
-
-const { push } = useToast()
 
 const chunks = ref<KnowledgeDocumentChunk[]>([])
 const total = ref<number | null>(null)
@@ -449,7 +433,6 @@ const activeView = ref<'chunks' | 'original' | 'versions'>('chunks')
 const versions = ref<IndexVersionSummary[]>([])
 const versionsState = ref<'loading' | 'ready' | 'failed'>('loading')
 const currentIvId = ref<string | null>(null)
-const creatingVersion = ref(false)
 const originalText = ref('')
 const contentHash = ref<string | null>(null)
 const fileSizeLabel = ref('—')
@@ -611,50 +594,6 @@ async function rollback(indexVersionId: string) {
   await loadVersions()
   await load(null)
   emit('versionsChanged')
-}
-
-/** 新建版本名沿用 v{n} 序列：取最近版本里最大的编号 + 1，避免重名。 */
-function nextVersionLabel(): string {
-  const numbers = versions.value
-    .map((version) => /^v(\d+)$/.exec(version.label)?.[1])
-    .filter((value): value is string => value !== undefined)
-    .map(Number)
-  return `v${numbers.length > 0 ? Math.max(...numbers) + 1 : versions.value.length + 1}`
-}
-
-/** 新建版本会按当前生效设置整库重切，成功后自动切为当前版本。 */
-async function createVersion() {
-  const label = nextVersionLabel()
-  creatingVersion.value = true
-  notice.value = ''
-  push(`开始新建 ${label}，正在重建分块…`)
-  emit('buildStarted')
-  const result = await buildKbIndex(props.kbId, { label })
-  creatingVersion.value = false
-  if (!result.ok) {
-    notice.value = result.message
-    push(`新建 ${label} 失败：${result.message}`)
-    return
-  }
-  const failedNames = result.failedDocuments.map((item) => item.name).join('、')
-  const buildNotice =
-    result.status === 'failed'
-      ? `索引 ${result.label} 构建未完成${failedNames === '' ? '' : `：${failedNames}`}`
-      : result.status === 'partial'
-        ? `部分文档解析失败，已沿用旧片段：${failedNames}`
-        : ''
-  await loadVersions()
-  await load(null)
-  emit('versionsChanged')
-  push(
-    result.status === 'failed'
-      ? `索引 ${label} 构建未完成`
-      : result.status === 'partial'
-        ? `索引 ${label} 已建立，部分文档沿用旧片段`
-        : `索引 ${label} 已建立`
-  )
-  // 重载本身可能写入失败原因，不能用构建提示把它盖掉
-  if (buildNotice !== '' && notice.value === '') notice.value = buildNotice
 }
 
 /** v4 行为：先收起详情弹层，再由父层触发重建并给出构建结果提示。 */
@@ -1596,12 +1535,6 @@ watch(
 
 .err {
   color: var(--color-err);
-  font-size: 11.5px;
-}
-
-.progress {
-  margin: -2px 0 10px;
-  color: var(--color-ink3);
   font-size: 11.5px;
 }
 

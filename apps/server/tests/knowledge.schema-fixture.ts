@@ -15,6 +15,7 @@ export async function createIsolatedKnowledgeSchema(pool: Pool, prefix: string):
       description varchar(500),
       status varchar(20) NOT NULL,
       current_index_version_id uuid,
+      building_index_version_id uuid,
       created_at timestamptz NOT NULL DEFAULT now(),
       updated_at timestamptz NOT NULL DEFAULT now()
     );

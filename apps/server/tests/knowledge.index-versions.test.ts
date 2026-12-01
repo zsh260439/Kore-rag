@@ -277,4 +277,91 @@ describe('KNOWLEDGE-IV-CREATE 新建索引版本', () => {
     const [doc] = await service.listDocuments(kbId)
     expect(doc.status).toBe('failed')
   })
+
+  it('新建版本构建期间逐篇就绪：切完的文档立即进已索引，未完成的不冒充', async () => {
+    if (schema === null) return
+    const kbId = randomUUID()
+    const goodDoc = randomUUID()
+    const badDoc = randomUUID()
+    const v1 = randomUUID()
+    const goodFile = join(uploadRoot, '就绪源.md')
+    writeFileSync(goodFile, '# 就绪源\n\n这篇文档应该先变成已索引。', 'utf8')
+
+    await pool.query(
+      `INSERT INTO ${schema}.knowledge_bases (id, name, status, current_index_version_id)
+       VALUES ($1, '逐篇就绪库', 'active', $2)`,
+      [kbId, v1]
+    )
+    await pool.query(
+      `INSERT INTO ${schema}.index_versions (id, knowledge_base_id, label) VALUES ($1, $2, 'v1')`,
+      [v1, kbId]
+    )
+    await pool.query(
+      `INSERT INTO ${schema}.knowledge_documents
+         (id, knowledge_base_id, name, ext, status, source_path)
+       VALUES ($1, $3, '就绪源.md', 'md', 'indexed', $4),
+              ($2, $3, '缺文件.md', 'md', 'indexed', $5)`,
+      [goodDoc, badDoc, kbId, goodFile, join(uploadRoot, 'missing.md')]
+    )
+
+    let release: () => void = () => {}
+    let builderStarted = false
+    const gate = new Promise<void>((done) => {
+      release = done
+    })
+    const gatedBuilder = {
+      buildKnowledgeIndex: vi.fn(async () => {
+        builderStarted = true
+        await gate
+        return {
+          kbId,
+          indexVersionId: v1,
+          provider: 'stub',
+          fingerprint: 'stub:1024',
+          dimensions: 1024,
+          total: 0,
+          embedded: 0,
+          skipped: 0,
+          batches: 0,
+          dimensionRecreated: false
+        }
+      })
+    } as unknown as KnowledgeIndexBuilder
+    const service = new KnowledgeService({
+      pool,
+      schema,
+      builder: createAIndexBuilder({ pool, schema, indexBuilder: gatedBuilder })
+    })
+
+    const building = service.buildIndex(kbId, [], 'v2')
+    await vi.waitFor(() => {
+      expect(builderStarted).toBe(true)
+    })
+
+    try {
+      const pointer = await pool.query(
+        `SELECT building_index_version_id FROM ${schema}.knowledge_bases WHERE id = $1`,
+        [kbId]
+      )
+      expect(pointer.rows[0].building_index_version_id).not.toBeNull()
+
+      const docs = await service.listDocuments(kbId)
+      const good = docs.find((doc) => doc.id === goodDoc)
+      const bad = docs.find((doc) => doc.id === badDoc)
+      expect(good?.status).toBe('indexed')
+      expect(good?.chunkCount).toBeGreaterThan(0)
+      expect(bad?.status).toBe('processing')
+    } finally {
+      release()
+      await building
+    }
+
+    const pointer = await pool.query(
+      `SELECT building_index_version_id FROM ${schema}.knowledge_bases WHERE id = $1`,
+      [kbId]
+    )
+    expect(pointer.rows[0].building_index_version_id).toBeNull()
+    const finalBad = (await service.listDocuments(kbId)).find((doc) => doc.id === badDoc)
+    expect(finalBad?.status).toBe('failed')
+  })
 })

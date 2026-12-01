@@ -798,6 +798,7 @@ export class KnowledgeService {
             AND d.deleted_at IS NULL
             AND c.revision_id = d.active_revision_id
             AND c.index_version_id = COALESCE(
+              kb.building_index_version_id,
               kb.current_index_version_id,
               (SELECT iv.id FROM ${this.ivTable} iv
                 WHERE iv.knowledge_base_id = $1
@@ -862,6 +863,10 @@ export class KnowledgeService {
 
     // 重建一开始就把受影响文档标成待切分：其他页面/重新进入时能看到队列，
     // 每开始一篇再切成处理中，切完由索引器写成已索引。
+    await this.deps.pool.query(
+      `UPDATE ${this.kbTable} SET building_index_version_id = $2, updated_at = now() WHERE id = $1`,
+      [kbId, indexVersionId]
+    )
     const targetIds = await this.markDocumentsPending(kbId, documentIds)
     try {
       const failures = await this.reindexInto(
@@ -897,8 +902,25 @@ export class KnowledgeService {
       }
     } finally {
       // 成功、部分失败或抛错都要落回真实状态，不能把文档永久挂在「待切分/处理中」
-      await this.settleDocumentStatus(indexVersionId, targetIds)
+      try {
+        await this.settleDocumentStatus(indexVersionId, targetIds)
+      } finally {
+        await this.deps.pool.query(
+          `UPDATE ${this.kbTable} SET building_index_version_id = NULL, updated_at = now()
+            WHERE id = $1 AND building_index_version_id = $2`,
+          [kbId, indexVersionId]
+        )
+      }
     }
+  }
+
+  /** 启动时清掉上次异常退出留下的构建标记，避免统计口径停在半成品版本。 */
+  async clearStaleBuildMarkers(): Promise<number> {
+    const result = await this.deps.pool.query(
+      `UPDATE ${this.kbTable} SET building_index_version_id = NULL, updated_at = now()
+        WHERE building_index_version_id IS NOT NULL`
+    )
+    return result.rowCount ?? 0
   }
 
   /** 把本次重建涉及的未删除文档标成 pending，返回受影响的 ID；documentIds 为空表示整库。 */
@@ -1142,7 +1164,8 @@ export class KnowledgeService {
            ON c.document_id = d.id
           AND c.revision_id = d.active_revision_id
           AND c.index_version_id = COALESCE(
-            (SELECT kb.current_index_version_id FROM ${this.kbTable} kb
+            (SELECT COALESCE(kb.building_index_version_id, kb.current_index_version_id)
+               FROM ${this.kbTable} kb
               WHERE kb.id = d.knowledge_base_id),
             (SELECT iv.id FROM ${this.ivTable} iv
               WHERE iv.knowledge_base_id = d.knowledge_base_id
@@ -1166,7 +1189,8 @@ export class KnowledgeService {
               WHERE c.document_id = d.id
                 AND c.revision_id = d.active_revision_id
                 AND c.index_version_id = COALESCE(
-                  (SELECT kb.current_index_version_id FROM ${this.kbTable} kb
+                  (SELECT COALESCE(kb.building_index_version_id, kb.current_index_version_id)
+                     FROM ${this.kbTable} kb
                     WHERE kb.id = d.knowledge_base_id),
                   (SELECT iv.id FROM ${this.ivTable} iv
                     WHERE iv.knowledge_base_id = d.knowledge_base_id
@@ -1200,7 +1224,8 @@ export class KnowledgeService {
               WHERE c.document_id = d.id
                 AND c.revision_id = d.active_revision_id
                 AND c.index_version_id = COALESCE(
-                  (SELECT kb.current_index_version_id FROM ${this.kbTable} kb
+                  (SELECT COALESCE(kb.building_index_version_id, kb.current_index_version_id)
+                     FROM ${this.kbTable} kb
                     WHERE kb.id = d.knowledge_base_id),
                   (SELECT iv.id FROM ${this.ivTable} iv
                     WHERE iv.knowledge_base_id = d.knowledge_base_id
@@ -1219,7 +1244,8 @@ export class KnowledgeService {
               WHERE c.document_id = d.id
                 AND c.revision_id = d.active_revision_id
                 AND c.index_version_id = COALESCE(
-                  (SELECT kb.current_index_version_id FROM ${this.kbTable} kb
+                  (SELECT COALESCE(kb.building_index_version_id, kb.current_index_version_id)
+                     FROM ${this.kbTable} kb
                     WHERE kb.id = d.knowledge_base_id),
                   (SELECT iv.id FROM ${this.ivTable} iv
                     WHERE iv.knowledge_base_id = d.knowledge_base_id

@@ -482,7 +482,6 @@
       @delete="askDeleteFromSheet"
       @rebuild="rebuildFromSheet"
       @versions-changed="refreshAfterVersionChange"
-      @build-started="startRebuildWatch"
     />
   </section>
 </template>

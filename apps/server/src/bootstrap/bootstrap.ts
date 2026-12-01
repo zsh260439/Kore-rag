@@ -15,6 +15,9 @@ export async function startServer(
 ): Promise<Server> {
   const app = createAppModule()
   await app.init()
+  const knowledge = app.knowledge?.service
+  // 上次进程异常退出可能留下「构建中版本」指针，启动时先清掉
+  if (knowledge !== undefined) await knowledge.clearStaleBuildMarkers()
   const server = createHttpServer(
     app.controller,
     app.knowledge?.controller,
@@ -23,7 +26,6 @@ export async function startServer(
     app.settings?.controller
   )
   server.listen(port)
-  const knowledge = app.knowledge?.service
   if (knowledge !== undefined && options.trashPurge !== false) {
     const purge = (): void => {
       void knowledge.purgeExpiredTrash().catch((error: unknown) => {

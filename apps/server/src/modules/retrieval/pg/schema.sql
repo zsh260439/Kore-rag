@@ -31,6 +31,10 @@ ALTER TABLE kore.knowledge_bases ADD COLUMN IF NOT EXISTS description varchar(50
 -- KB 当前生效的索引版本指针；构建成功才切换，历史 run 仍读其绑定的 manifest（02 §6.2）。
 ALTER TABLE kore.knowledge_bases ADD COLUMN IF NOT EXISTS current_index_version_id uuid;
 
+-- 构建中的目标版本：只在重建期间有值，用于让文档状态/块数逐篇更新；
+-- 搜索仍读 current_index_version_id，整库切完才切过去。
+ALTER TABLE kore.knowledge_bases ADD COLUMN IF NOT EXISTS building_index_version_id uuid;
+
 CREATE TABLE IF NOT EXISTS kore.knowledge_document_revisions (
   id uuid PRIMARY KEY,
   document_id uuid NOT NULL,
