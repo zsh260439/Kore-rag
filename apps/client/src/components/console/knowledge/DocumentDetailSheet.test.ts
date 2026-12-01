@@ -399,6 +399,33 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     expect(wrapper.text()).toContain('冷链规范.md')
   })
 
+  it('新建版本 failed 时报告构建未完成，不当作成功', async () => {
+    api.fetchDocumentChunks.mockResolvedValue(firstPage)
+    api.fetchKbStats.mockResolvedValue(
+      kbStats([version('iv1', 'v1', 2, '2026-11-21T00:00:00.000Z')]),
+    )
+    api.buildKbIndex.mockResolvedValue({
+      ok: true,
+      indexVersionId: 'iv2',
+      label: 'v2',
+      documentCount: 1,
+      chunkCount: 0,
+      status: 'failed',
+      failedDocuments: [{ id: 'd1', name: '冷链规范.md', reason: '解析失败', attempts: 3 }],
+    })
+    const wrapper = mountSheet()
+    await flushPromises()
+    await wrapper.findAll('button[role="tab"]')[2].trigger('click')
+
+    const create = wrapper.findAll('button').find((item) => item.text().trim() === '新建版本')
+    if (create === undefined) throw new Error('未找到新建版本按钮')
+    await create.trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('构建未完成')
+    expect(wrapper.text()).toContain('冷链规范.md')
+  })
+
   it('底部删除按钮把文档抛给父层，不在弹层里直接删', async () => {
     api.fetchDocumentChunks.mockResolvedValueOnce(firstPage)
     const wrapper = mountSheet()
@@ -431,6 +458,46 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     createObjectURL.mockRestore()
     revokeObjectURL.mockRestore()
     click.mockRestore()
+  })
+
+  it('0 块文档导出时给出可见提示，而不是静默无反应', async () => {
+    const emptyPage = {
+      ...firstPage,
+      document: { ...document, chunkCount: 0 },
+      totalChunks: 0,
+      nextCursor: null,
+      chunks: [],
+    }
+    api.fetchDocumentChunks.mockResolvedValue(emptyPage)
+    const createObjectURL = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:none')
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    const exportButton = wrapper.findAll('button').find((item) => item.text().trim() === '查看分块 JSON')
+    if (exportButton === undefined) throw new Error('未找到导出按钮')
+    await exportButton.trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('当前索引版本下没有可导出的分块')
+    expect(createObjectURL).not.toHaveBeenCalled()
+    createObjectURL.mockRestore()
+  })
+
+  it('游标不前进时中止导出，不下载重复分块也不死循环', async () => {
+    api.fetchDocumentChunks.mockResolvedValue({ ...firstPage, nextCursor: 'stuck' })
+    const createObjectURL = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:stuck')
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    const exportButton = wrapper.findAll('button').find((item) => item.text().trim() === '查看分块 JSON')
+    if (exportButton === undefined) throw new Error('未找到导出按钮')
+    await exportButton.trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('分块游标未前进')
+    expect(createObjectURL).not.toHaveBeenCalled()
+    expect(exportButton.attributes('disabled')).toBeUndefined()
+    createObjectURL.mockRestore()
   })
 
   it('原文档在加载失败时显示失败原因，不误报未落盘', async () => {
@@ -1107,7 +1174,7 @@ describe('DOCCHUNK-001 文档详情分块', () => {
     expect(wrapper.find('button.rollback').exists()).toBe(false)
   })
 
-  it('分块加载失败时版本页不显示回滚按钮，并提示当前版本未知', async () => {
+  it('分块加载失败时用统计里的当前版本兜底，版本页仍可回滚', async () => {
     api.fetchDocumentChunks.mockResolvedValueOnce({
       ok: false,
       status: 500,
@@ -1120,6 +1187,28 @@ describe('DOCCHUNK-001 文档详情分块', () => {
         version('iv2', 'v1', 1, '2026-11-20T00:00:00.000Z'),
       ]),
     )
+    const wrapper = mountSheet()
+    await flushPromises()
+
+    await wrapper.findAll('button[role="tab"]')[2].trigger('click')
+    expect(wrapper.text()).not.toContain('当前索引版本未知')
+    expect(wrapper.findAll('button.rollback')).toHaveLength(1)
+  })
+
+  it('分块与统计都拿不到当前版本时不显示回滚按钮，并提示当前版本未知', async () => {
+    api.fetchDocumentChunks.mockResolvedValueOnce({
+      ok: false,
+      status: 500,
+      code: 'INTERNAL',
+      message: '内部错误',
+    })
+    api.fetchKbStats.mockResolvedValue({
+      ...kbStats([
+        version('iv1', 'v2', 2, '2026-11-21T00:00:00.000Z'),
+        version('iv2', 'v1', 1, '2026-11-20T00:00:00.000Z'),
+      ]),
+      currentIndexVersionId: null,
+    })
     const wrapper = mountSheet()
     await flushPromises()
 

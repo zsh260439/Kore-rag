@@ -64,4 +64,11 @@ describe('KNOWLEDGE-CACHE 读缓存', () => {
     expect(await cachedKnowledgeRead('k', loader)).toBeNull()
     expect(loader).toHaveBeenCalledTimes(2)
   })
+
+  it('ok:false 的失败回包不落缓存，重试按钮才能真正回源', async () => {
+    const loader = vi.fn(async () => ({ ok: false, documents: [] }))
+    await cachedKnowledgeRead('k', loader)
+    await cachedKnowledgeRead('k', loader)
+    expect(loader).toHaveBeenCalledTimes(2)
+  })
 })

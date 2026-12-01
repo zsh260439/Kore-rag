@@ -616,7 +616,8 @@ async function load() {
   loaded.value = true
   detailLoading.value = false
   selectedIds.value = new Set()
-  if (props.initialDocumentId) openDocument(props.initialDocumentId)
+  // 只有未消费的深链才在重载后恢复详情，否则上传/删除后的刷新会反复弹出用户已关掉的文档
+  if (props.initialDocumentId && !focusConsumed.value) openDocument(props.initialDocumentId)
 }
 
 function openUpload() {

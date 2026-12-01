@@ -918,4 +918,27 @@ describe('KBDETAIL-003 链路追踪深链', () => {
     expect(wrapper.get('[data-sheet]').attributes('data-doc')).toBe('doc-2')
     expect(wrapper.get('[data-sheet]').attributes('data-focus')).toBe('c9')
   })
+
+  it('用户关掉深链文档后，删除触发的刷新不再把它弹回来', async () => {
+    api.deleteDocument.mockResolvedValue({ ok: true })
+    const wrapper = mount(KbDetailPanel, {
+      props: { kbId: 'kb-1', initialDocumentId: 'doc-1' },
+      global: { stubs: { DocumentDetailSheet: sheetStub } },
+    })
+    await flushPromises()
+    expect(wrapper.get('[data-sheet]').attributes('data-doc')).toBe('doc-1')
+
+    wrapper.findComponent(sheetStub).vm.$emit('close')
+    await flushPromises()
+    expect(wrapper.find('[data-sheet]').exists()).toBe(false)
+
+    await wrapper.get('[title="移入回收站"]').trigger('click')
+    await flushPromises()
+    await buttonByText(wrapper, '移入回收站').trigger('click')
+    await flushPromises()
+
+    expect(api.deleteDocument).toHaveBeenCalledWith('kb-1', 'doc-1')
+    expect(api.fetchKbDetail).toHaveBeenCalledTimes(2)
+    expect(wrapper.find('[data-sheet]').exists()).toBe(false)
+  })
 })

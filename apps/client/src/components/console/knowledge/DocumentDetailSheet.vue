@@ -388,7 +388,7 @@
             <AppIcon name="i-trash" />删除
           </button>
         </div>
-        <span v-if="activeView === 'chunks' && notice && chunks.length > 0" class="err">{{ notice }}</span>
+        <span v-if="activeView === 'chunks' && notice" class="err">{{ notice }}</span>
         <button type="button" class="btn" :disabled="exporting" @click="exportChunksJson">
           <AppIcon name="i-code" />查看分块 JSON
         </button>
@@ -623,13 +623,17 @@ async function createVersion() {
     notice.value = result.message
     return
   }
+  const failedNames = result.failedDocuments.map((item) => item.name).join('、')
   const buildNotice =
-    result.status === 'partial'
-      ? `部分文档解析失败，已沿用旧片段：${result.failedDocuments.map((item) => item.name).join('、')}`
-      : ''
+    result.status === 'failed'
+      ? `索引 ${result.label} 构建未完成${failedNames === '' ? '' : `：${failedNames}`}`
+      : result.status === 'partial'
+        ? `部分文档解析失败，已沿用旧片段：${failedNames}`
+        : ''
   await loadVersions()
   await load(null)
-  notice.value = buildNotice
+  // 重载本身可能写入失败原因，不能用构建提示把它盖掉
+  if (buildNotice !== '' && notice.value === '') notice.value = buildNotice
 }
 
 /** v4 行为：先收起详情弹层，再由父层触发重建并给出构建结果提示。 */
@@ -647,6 +651,10 @@ async function loadVersions() {
   }
   versions.value = stats.indexVersions
   versionsState.value = 'ready'
+  // 分块接口失败时 currentIvId 会是 null，用统计里的指针兜底，回滚按钮才不会整排消失
+  if (currentIvId.value === null && stats.currentIndexVersionId !== null) {
+    currentIvId.value = stats.currentIndexVersionId
+  }
 }
 
 async function exportChunksJson() {
@@ -655,6 +663,7 @@ async function exportChunksJson() {
   let cursor: string | null = null
   let aborted = false
   do {
+    const requestedCursor: string | null = cursor
     const page = await fetchDocumentChunks(props.kbId, props.document.id, cursor, 100)
     if (!page.ok) {
       notice.value = page.message
@@ -663,6 +672,12 @@ async function exportChunksJson() {
     }
     all.push(...page.chunks)
     cursor = page.nextCursor
+    // 服务端若重复返回同一游标会死循环并把导出按钮永久禁用
+    if (cursor !== null && cursor === requestedCursor) {
+      notice.value = '分块游标未前进，已中止导出'
+      aborted = true
+      break
+    }
   } while (cursor !== null)
   exporting.value = false
   if (aborted) return

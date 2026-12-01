@@ -16,7 +16,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { nextTick, ref, watch } from 'vue'
 import ModuleShell from '@/components/console/ModuleShell.vue'
 import { useModuleNav } from '@/modules/module-nav'
 import type { ChunkFocus, KnowledgeOpenTarget } from '@/types/knowledge'
@@ -45,15 +45,18 @@ function onBack() {
 
 watch(
   () => props.openTarget,
-  (target) => {
+  async (target) => {
     if (!target) return
-    targetDocumentId.value = target.documentId
+    // 先清空再写入：同一篇文档再次深链时，值不变就触发不了详情层的 watcher
+    targetDocumentId.value = null
     targetFocus.value = {
       chunkId: target.chunkId,
       page: target.page ?? null,
       section: target.section ?? null,
     }
     open('docs', target.kbId)
+    await nextTick()
+    targetDocumentId.value = target.documentId
     emit('openConsumed')
   },
   { immediate: true }

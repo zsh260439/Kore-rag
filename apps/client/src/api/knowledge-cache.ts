@@ -9,7 +9,8 @@
  * 3. 写操作显式失效：上传 / 删除 / 恢复 / 重建 / 切版本都会让对应前缀的缓存立刻作废，
  *    保证「我改完马上看到」而不是等 TTL。
  *
- * 只缓存成功结果：失败（null/undefined）不落缓存，避免一次网络抖动被记住一分钟。
+ * 只缓存成功结果：null/undefined 与 `{ ok: false }` 都不落缓存。
+ * 否则「重试」按钮在 60 秒内会直接拿到上一次的失败回包，点多少次都不回源。
  */
 interface CacheEntry {
   at: number
@@ -37,7 +38,10 @@ export async function cachedKnowledgeRead<T>(
 
   const task = loader()
     .then((value) => {
-      if (value !== null && value !== undefined) entries.set(key, { at: Date.now(), value })
+      const failed = typeof value === 'object' && value !== null && (value as { ok?: unknown }).ok === false
+      if (value !== null && value !== undefined && !failed) {
+        entries.set(key, { at: Date.now(), value })
+      }
       return value
     })
     .finally(() => {
