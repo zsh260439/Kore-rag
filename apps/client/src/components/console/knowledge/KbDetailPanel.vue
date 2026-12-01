@@ -508,7 +508,12 @@ import {
   uploadDocument,
   type KbStats,
 } from '@/api/knowledge'
-import { invalidateKnowledgeCache, knowledgeCacheKey } from '@/api/knowledge-cache'
+import {
+  invalidateKnowledgeReadCache,
+  knowledgeCacheKey,
+  readKnowledgeSnapshot,
+  writeKnowledgeSnapshot,
+} from '@/api/knowledge-cache'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import DocumentDetailSheet from './DocumentDetailSheet.vue'
 import { Button } from '@/components/ui/button'
@@ -521,6 +526,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { useToast } from '@/composables/use-toast'
+import { resolveBaseUrl } from '@/api/chat-transport'
 import StatusBadge from './StatusBadge.vue'
 import {
   formatCount,
@@ -542,11 +548,19 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ back: [] }>()
 
-const stats = ref<KbStats | null>(null)
-const documents = ref<KnowledgeDocumentSummary[]>([])
-const kbName = ref(props.kbId)
-const loaded = ref(false)
-const detailLoading = ref(true)
+interface DetailSnapshot {
+  stats: KbStats | null
+  documents: KnowledgeDocumentSummary[]
+  kbName: string
+}
+
+const DETAIL_SNAPSHOT_KEY = `ui:kb|${resolveBaseUrl()}|${props.kbId}`
+const restored = readKnowledgeSnapshot<DetailSnapshot>(DETAIL_SNAPSHOT_KEY)
+const stats = ref<KbStats | null>(restored?.stats ?? null)
+const documents = ref<KnowledgeDocumentSummary[]>(restored?.documents ?? [])
+const kbName = ref(restored?.kbName ?? props.kbId)
+const loaded = ref(restored !== null)
+const detailLoading = ref(restored === null)
 const detailFailed = ref(false)
 const busy = ref(false)
 const uploading = ref(false)
@@ -648,7 +662,7 @@ function startRebuildWatch(): void {
     }
     if (detailLoading.value) return
     // 轮询必须绕过 60 秒读缓存，否则看到的还是上一帧状态
-    invalidateKnowledgeCache(knowledgeCacheKey('kb', props.kbId))
+    invalidateKnowledgeReadCache(knowledgeCacheKey('kb', props.kbId))
     void load({ preserveSelection: true, silent: true })
   }, POLL_INTERVAL_MS)
 }
@@ -663,6 +677,13 @@ async function load(options: { preserveSelection?: boolean; silent?: boolean } =
   kbName.value = matched?.name ?? props.kbId
   loaded.value = true
   detailLoading.value = false
+  if (detail.ok) {
+    writeKnowledgeSnapshot(DETAIL_SNAPSHOT_KEY, {
+      stats: stats.value,
+      documents: documents.value,
+      kbName: kbName.value,
+    })
+  }
   if (!options.preserveSelection) selectedIds.value = new Set()
   // 只有未消费的深链才在重载后恢复详情，否则上传/删除后的刷新会反复弹出用户已关掉的文档
   if (props.initialDocumentId && !focusConsumed.value) openDocument(props.initialDocumentId)
@@ -948,7 +969,16 @@ function dropLabel(reason: KnowledgeSearchHit['dropReason']): string {
   return '未保留'
 }
 
-onMounted(load)
+// 快照命中就直接渲染上次的数据，不再请求、不再显示「正在加载」；
+// 只有首次进入或写操作让快照失效时才走网络。
+onMounted(() => {
+  if (restored === null) {
+    void load()
+    return
+  }
+  if (props.initialDocumentId && !focusConsumed.value) openDocument(props.initialDocumentId)
+  if (buildingCounts.value.total > 0) startRebuildWatch()
+})
 onBeforeUnmount(stopRebuildWatch)
 
 // 同一次会话里再次从链路追踪跳转（同一知识库、另一份文档）不会重新挂载本组件，

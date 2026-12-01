@@ -4,6 +4,9 @@ import {
   cachedKnowledgeRead,
   clearKnowledgeCache,
   invalidateKnowledgeCache,
+  invalidateKnowledgeReadCache,
+  readKnowledgeSnapshot,
+  writeKnowledgeSnapshot,
   knowledgeCacheKey
 } from './knowledge-cache'
 
@@ -109,10 +112,20 @@ describe('KNOWLEDGE-CACHE 读缓存', () => {
     expect(loader).toHaveBeenCalledTimes(2)
   })
 
-  it('成功结果同步到 sessionStorage，整页刷新后仍能复用', async () => {
-    await cachedKnowledgeRead('kb|kb-1|stats', async () => 'v1')
+  it('路由快照可同步读取，写操作后立即失效', () => {
+    writeKnowledgeSnapshot('ui:kb-list', { list: ['a'] })
+    expect(readKnowledgeSnapshot('ui:kb-list')).toEqual({ list: ['a'] })
 
-    const raw = sessionStorage.getItem('kore:knowledge-cache:v1')
-    expect(raw).toContain('kb|kb-1|stats')
+    invalidateKnowledgeCache(knowledgeCacheKey('kb', 'kb-1'))
+
+    expect(readKnowledgeSnapshot('ui:kb-list')).toBeNull()
+  })
+
+  it('重建轮询只清接口缓存，不打掉路由快照', () => {
+    writeKnowledgeSnapshot('ui:kb|kb-1', 'snapshot')
+
+    invalidateKnowledgeReadCache(knowledgeCacheKey('kb', 'kb-1'))
+
+    expect(readKnowledgeSnapshot('ui:kb|kb-1')).toBe('snapshot')
   })
 })

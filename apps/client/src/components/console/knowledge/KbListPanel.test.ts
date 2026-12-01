@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import KbListPanel from './KbListPanel.vue'
+import { clearKnowledgeSnapshots } from '@/api/knowledge-cache'
 
 const api = vi.hoisted(() => ({
   fetchKnowledgeBases: vi.fn(),
@@ -92,6 +93,7 @@ function buttonByText(wrapper: ReturnType<typeof mountPanel>, text: string) {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  clearKnowledgeSnapshots()
   api.fetchKnowledgeBases.mockResolvedValue({ ok: true, knowledgeBases: [kb('kb-1', '库一'), kb('kb-2', '库二')] })
   api.fetchKbStats.mockResolvedValue(null)
   api.fetchConsoleStats.mockResolvedValue({ ok: true, stats: overview })
@@ -374,5 +376,21 @@ describe('KBLIST-005 指标口径', () => {
     expect(wrapper.text()).toContain('— 就绪')
     expect(wrapper.text()).not.toContain('平均 3 块/文档')
     expect(wrapper.text()).not.toContain('67% 就绪')
+  })
+
+  it('再次进入列表路由直接用上次快照渲染，不重新请求也不闪加载态', async () => {
+    const first = mount(KbListPanel)
+    await flushPromises()
+    expect(api.fetchKnowledgeBases).toHaveBeenCalledTimes(1)
+    first.unmount()
+
+    const second = mount(KbListPanel)
+    await flushPromises()
+
+    expect(api.fetchKnowledgeBases).toHaveBeenCalledTimes(1)
+    expect(api.fetchConsoleStats).toHaveBeenCalledTimes(1)
+    expect(second.text()).toContain('库一')
+    expect(second.text()).not.toContain('正在加载知识库')
+    second.unmount()
   })
 })

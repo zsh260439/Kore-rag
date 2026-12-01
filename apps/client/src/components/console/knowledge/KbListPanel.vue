@@ -24,7 +24,7 @@
 
     <div v-if="loaded && !loadFailed && statsFailed" class="loadwarn">
       <span>统计加载失败，概览与索引活动可能不完整</span>
-      <button type="button" @click="loadAll">重试</button>
+      <button type="button" @click="loadAll()">重试</button>
     </div>
 
     <div v-if="loading" class="empty">
@@ -100,7 +100,7 @@
       <div class="ei"><AppIcon name="i-alert" /></div>
       <b>知识库加载失败</b>
       <p>无法读取知识库列表，请重试</p>
-      <button type="button" class="btn sm" @click="loadAll">重试</button>
+      <button type="button" class="btn sm" @click="loadAll()">重试</button>
     </div>
 
     <div v-else-if="loaded" class="empty">
@@ -218,6 +218,8 @@ import {
   updateKnowledgeBase,
 } from '@/api/knowledge'
 import { fetchConsoleStats } from '@/api/kb-stats'
+import { readKnowledgeSnapshot, writeKnowledgeSnapshot } from '@/api/knowledge-cache'
+import { resolveBaseUrl } from '@/api/chat-transport'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import { Button } from '@/components/ui/button'
 import {
@@ -247,13 +249,21 @@ function formatPercent(value: number | null): string {
   return value === null ? '—' : `${value}%`
 }
 
-const list = ref<KnowledgeBaseSummary[]>([])
-const statsById = ref<Partial<Record<string, KnowledgeBaseStats | null>>>({})
-const stats = ref<ConsoleStats | null>(null)
-const loaded = ref(false)
+interface ListSnapshot {
+  list: KnowledgeBaseSummary[]
+  stats: ConsoleStats | null
+  statsById: Partial<Record<string, KnowledgeBaseStats | null>>
+}
+
+const LIST_SNAPSHOT_KEY = `ui:kb-list|${resolveBaseUrl()}`
+const restored = readKnowledgeSnapshot<ListSnapshot>(LIST_SNAPSHOT_KEY)
+const list = ref<KnowledgeBaseSummary[]>(restored?.list ?? [])
+const statsById = ref<Partial<Record<string, KnowledgeBaseStats | null>>>(restored?.statsById ?? {})
+const stats = ref<ConsoleStats | null>(restored?.stats ?? null)
+const loaded = ref(restored !== null)
 const loadFailed = ref(false)
 const statsFailed = ref(false)
-const loading = ref(true)
+const loading = ref(restored === null)
 const busy = ref(false)
 
 interface EditorState {
@@ -266,8 +276,8 @@ interface EditorState {
 const editor = ref<EditorState | null>(null)
 const removing = ref<{ id: string; name: string } | null>(null)
 
-async function loadAll() {
-  loading.value = true
+async function loadAll(options: { silent?: boolean } = {}) {
+  if (!options.silent) loading.value = true
   const [listResult, statsResult] = await Promise.all([fetchKnowledgeBases(), fetchConsoleStats()])
   loadFailed.value = !listResult.ok
   statsFailed.value = !statsResult.ok || statsResult.stats === null
@@ -281,9 +291,19 @@ async function loadAll() {
   statsById.value = Object.fromEntries(entries)
   if (entries.some(([, stats]) => stats === null)) statsFailed.value = true
   loading.value = false
+  if (listResult.ok) {
+    writeKnowledgeSnapshot(LIST_SNAPSHOT_KEY, {
+      list: list.value,
+      stats: stats.value,
+      statsById: statsById.value,
+    })
+  }
 }
 
-onMounted(loadAll)
+// 已经渲染过同一路由就直接复用快照：不重新拉接口，也不再闪一次「正在加载」
+onMounted(() => {
+  if (restored === null) void loadAll()
+})
 
 function openEditor(row: { id: string; name: string; description: string | null } | null) {
   editor.value = row

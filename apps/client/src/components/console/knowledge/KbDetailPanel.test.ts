@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { computed } from 'vue'
 import KbDetailPanel from './KbDetailPanel.vue'
+import { clearKnowledgeSnapshots } from '@/api/knowledge-cache'
 
 const api = vi.hoisted(() => ({
   fetchKbDetail: vi.fn(),
@@ -130,6 +131,7 @@ async function pickFile(wrapper: ReturnType<typeof mountPanel>) {
 
 beforeEach(() => {
   localStorage.clear()
+  clearKnowledgeSnapshots()
   vi.clearAllMocks()
   api.fetchKbDetail.mockResolvedValue({ ok: true, stats, documents: [document] })
   api.fetchKnowledgeBases.mockResolvedValue({
@@ -994,5 +996,20 @@ describe('KBDETAIL-003 链路追踪深链', () => {
     expect(wrapper.text()).toContain('待切分')
 
     wrapper.unmount()
+  })
+
+  it('再次进入同一知识库直接用上次快照渲染，不重新请求也不闪加载态', async () => {
+    const first = mount(KbDetailPanel, { props: { kbId: 'kb-1' } })
+    await flushPromises()
+    expect(api.fetchKbDetail).toHaveBeenCalledTimes(1)
+    first.unmount()
+
+    const second = mount(KbDetailPanel, { props: { kbId: 'kb-1' } })
+    await flushPromises()
+
+    expect(api.fetchKbDetail).toHaveBeenCalledTimes(1)
+    expect(second.text()).toContain('手册.pdf')
+    expect(second.text()).not.toContain('正在加载文档')
+    second.unmount()
   })
 })
