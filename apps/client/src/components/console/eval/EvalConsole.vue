@@ -115,7 +115,7 @@
               :meta="meta"
               :overview="state.overview"
               :versions="state.versions"
-              @go="go"
+              @go="goDash"
               @open-task="openTask"
             />
             <EvalActivity v-else-if="current === 'activity'" :meta="meta" :activities="state.activities" />
@@ -268,12 +268,18 @@ const focusTaskId = ref('')
 const presetId = ref('')
 const form = reactive({ configLabel: '', indexLabel: '', datasetLabel: '' })
 
-const configs = computed(() => state.config?.versions ?? [])
+const configs = computed(() => {
+  const versions = state.config?.versions ?? []
+  return versions.length === 0 && state.config?.current ? [state.config.current] : versions
+})
 const presets = computed(() => state.config?.presets ?? [])
 const indexes = computed(() => state.indexVersions)
 const datasets = computed(() => state.datasets)
 const currentIndexLabel = computed(() => state.indexVersions.find((row) => row.current)?.label ?? '—')
 const currentIndex = computed(() => state.indexVersions.find((row) => row.current) ?? null)
+const canCreateRun = computed(
+  () => configs.value.length > 0 && indexes.value.length > 0 && datasets.value.length > 0
+)
 
 const subtitle = computed(() => {
   if (current.value === 'activity') return `全部活动 · ${state.activities.length} 条`
@@ -365,9 +371,9 @@ onMounted(async () => {
   selectedRunId.value = state.report?.taskId ?? state.tasks[0]?.id ?? null
   await loadCases(selectedRunId.value)
   presetId.value = presets.value[0]?.id ?? ''
-  form.configLabel = state.config?.current?.label ?? ''
-  form.indexLabel = currentIndexLabel.value
-  form.datasetLabel = datasets.value.find((row) => row.current)?.label ?? ''
+  form.configLabel = state.config?.current?.label ?? configs.value[0]?.label ?? ''
+  form.indexLabel = indexes.value.find((row) => row.current)?.label ?? indexes.value[0]?.label ?? ''
+  form.datasetLabel = datasets.value.find((row) => row.current)?.label ?? datasets.value[0]?.label ?? ''
 })
 
 function go(page: EvalPageId) {
@@ -380,6 +386,37 @@ function tabCount(page: EvalPageId): number {
 
 function goGroup(group: EvalGroupId) {
   go(pagesOfGroup(group)[0].id)
+}
+
+const RUN_BINDING_LABEL: Record<'config' | 'index' | 'dataset', string> = {
+  config: '配置版本',
+  index: '索引版本',
+  dataset: '数据集'
+}
+
+function missingRunBinding(): 'config' | 'index' | 'dataset' | null {
+  if (configs.value.length === 0) return 'config'
+  if (indexes.value.length === 0) return 'index'
+  if (datasets.value.length === 0) return 'dataset'
+  return null
+}
+
+function guideToRunBinding(): boolean {
+  const missing = missingRunBinding()
+  if (missing === null) return false
+  go(missing)
+  toast.push(`先创建${RUN_BINDING_LABEL[missing]}，再创建 run`)
+  return true
+}
+
+function goDash(page: EvalPageId) {
+  if (page === 'tasks' && guideToRunBinding()) return
+  go(page)
+}
+
+function openNewRun() {
+  if (guideToRunBinding()) return
+  newRunOpen.value = true
 }
 
 /** 配置页的「创建索引版本」与索引页共用同一个真实弹窗，不复制第二套表单。 */
@@ -421,6 +458,11 @@ async function openCase(id: string) {
 }
 
 async function createRun() {
+  if (!canCreateRun.value) {
+    newRunOpen.value = false
+    guideToRunBinding()
+    return
+  }
   const result = await createEvalTask({
     configLabel: form.configLabel,
     indexLabel: form.indexLabel,
@@ -438,7 +480,7 @@ async function createRun() {
 }
 
 function runAction(act: string | undefined) {
-  if (act === 'newRun') newRunOpen.value = true
+  if (act === 'newRun') openNewRun()
   else if (act === 'goTasks' || act === 'goReport') go('tasks')
   else if (act === 'goConfig') go('config')
   else if (act === 'goDash') go('dash')

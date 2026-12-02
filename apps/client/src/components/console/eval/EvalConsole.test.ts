@@ -212,6 +212,23 @@ describe('EVAL-CONSOLE-001 页头动作与估算', () => {
     expect(text).not.toContain('¥0.42（按本月单题均价）')
   })
 
+  it('缺少配置版本时不开空表单，直接引导到配置页', async () => {
+    const original = state.config
+    state.config = null as never
+    try {
+      const wrapper = mountConsole()
+      await flushPromises()
+      await buttonByText(wrapper, '新建 run').trigger('click')
+      await flushPromises()
+
+      expect(api.push).toHaveBeenCalledWith('先创建配置版本，再创建 run')
+      expect(wrapper.text()).toContain('配置版本')
+      expect(wrapper.text()).not.toContain('创建 run')
+    } finally {
+      state.config = original
+    }
+  })
+
   it('保存为版本调用配置页真实保存', async () => {
     const wrapper = mountConsole()
     await flushPromises()
