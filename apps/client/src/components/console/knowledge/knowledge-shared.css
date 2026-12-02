@@ -35,18 +35,6 @@
   }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .loading-icon svg {
-    animation: loading-spin 900ms linear infinite;
-  }
-}
-
-@keyframes loading-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
 .empty b {
   display: block;
   font-size: 13.5px;

@@ -166,9 +166,30 @@
 
           <div
             v-if="loading"
-            class="rounded-r4 border border-line bg-panel px-5 py-10 text-center text-[12.5px] text-ink4"
+            class="settings-skeleton"
+            role="status"
+            aria-live="polite"
           >
-            正在读取配置…
+            <div class="sk-status">
+              <b>正在读取配置…</b>
+              <span>正在读取真实运行参数</span>
+            </div>
+            <section class="mt-3.5 overflow-hidden rounded-r4 border border-line bg-panel">
+              <div class="bg-[#fcfcfd] px-5 pb-3.5 pt-4">
+                <span class="skeleton" style="width: 118px; height: 14px"></span>
+                <span class="skeleton" style="width: 72%; height: 9px; margin-top: 14px"></span>
+              </div>
+              <div class="grid grid-cols-2 max-[980px]:grid-cols-1">
+                <div v-for="n in 4" :key="n" class="sk-set-field">
+                  <div class="flex items-center justify-between gap-3">
+                    <span class="skeleton" style="width: 96px; height: 10px"></span>
+                    <span class="skeleton" style="width: 36px; height: 20px"></span>
+                  </div>
+                  <span class="skeleton" style="display: block; width: 100%; height: 33px; margin-top: 9px"></span>
+                  <span class="skeleton" style="width: 52%; height: 8px; margin-top: 9px"></span>
+                </div>
+              </div>
+            </section>
           </div>
           <div
             v-else-if="loaded === null && !(scope === 'kb' && kbId === '')"
@@ -238,6 +259,7 @@
         </div>
 
         <SettingsAside
+          v-if="loaded !== null"
           :candidate-limit="candidateLimit"
           :budget="contextBudget"
           :top-k="draft['retrieval.workspaceTopK']"
@@ -435,6 +457,21 @@ onMounted(async () => {
 /* 分组标签吸顶偏移：变量挂在页面容器上，头部与标签是兄弟节点，挂在 .sethead 上不会继承。 */
 .setpage {
   --sethead-h: 96px;
+}
+
+.sk-set-field {
+  padding: 14px 20px 15px;
+  border-top: 1px solid var(--color-line);
+}
+
+.sk-set-field:nth-child(odd) {
+  border-right: 1px solid var(--color-line);
+}
+
+@media (max-width: 980px) {
+  .sk-set-field:nth-child(odd) {
+    border-right: 0;
+  }
 }
 
 @media (max-width: 840px) {

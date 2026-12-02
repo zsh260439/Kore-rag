@@ -30,7 +30,7 @@
         @click="filter = option.key"
       >
         {{ option.label }}
-        <span class="c ml-1 font-mono text-[10px] text-ink4">{{ counts[option.key] }}</span>
+        <span v-if="!listLoading" class="c ml-1 font-mono text-[10px] text-ink4">{{ counts[option.key] }}</span>
       </button>
     </div>
 
@@ -50,7 +50,24 @@
       aria-label="运行列表"
       @keydown="emit('runKeydown', $event)"
     >
-      <div v-if="listLoading" class="runlist-empty px-2 py-[26px] text-center text-[11.5px] text-ink4">加载中…</div>
+      <div v-if="listLoading" class="runlist-skeleton" role="status" aria-live="polite">
+        <div class="sk-status px-1">
+          <b>加载中…</b>
+          <span>正在读取运行列表</span>
+        </div>
+        <div v-for="n in 6" :key="n" class="sk-run" aria-hidden="true">
+          <div class="sk-run-line">
+            <span class="skeleton sk-run-dot"></span>
+            <span class="skeleton sk-run-title"></span>
+            <span class="skeleton sk-run-time"></span>
+          </div>
+          <span class="skeleton sk-run-id"></span>
+          <div class="sk-run-line">
+            <span class="skeleton sk-run-mode"></span>
+            <span class="skeleton sk-run-model"></span>
+          </div>
+        </div>
+      </div>
       <div v-else-if="visibleRows.length === 0" class="runlist-empty px-2 py-[26px] text-center text-[11.5px] text-ink4">
         没有匹配的运行
       </div>
@@ -124,3 +141,56 @@ const emit = defineEmits<{
   runKeydown: [event: KeyboardEvent]
 }>()
 </script>
+
+<style scoped>
+.sk-run {
+  height: 72px;
+  padding: 9px 10px;
+  border-radius: var(--radius-r2);
+}
+
+.sk-run-line {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.sk-run-dot {
+  width: 5px;
+  height: 5px;
+  flex: none;
+  border-radius: 999px;
+}
+
+.sk-run-title {
+  width: 46%;
+  height: 10px;
+}
+
+.sk-run-time {
+  width: 54px;
+  height: 8px;
+  margin-left: auto;
+}
+
+.sk-run-id {
+  width: 74%;
+  height: 8px;
+  margin: 8px 0 0 12px;
+}
+
+.sk-run-line:last-child {
+  margin-top: 8px;
+  padding-left: 12px;
+}
+
+.sk-run-mode {
+  width: 70px;
+  height: 8px;
+}
+
+.sk-run-model {
+  width: 62px;
+  height: 8px;
+}
+</style>

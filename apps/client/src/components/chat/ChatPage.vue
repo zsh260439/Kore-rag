@@ -4,7 +4,12 @@
 
     <section class="flex min-h-0 flex-1 flex-col">
       <div v-if="empty" class="flex-1 overflow-y-auto pt-1.5">
-        <WelcomeView :stats="stats" :suggestions="welcomeSuggestions" @pick="pick" />
+        <WelcomeView
+          :stats="stats"
+          :loading="statsLoading"
+          :suggestions="welcomeSuggestions"
+          @pick="pick"
+        />
       </div>
       <MessageTimeline v-else :messages="messages" />
 
@@ -66,16 +71,21 @@ const stats = ref<{ ready: number | null; chunks: number | null; kbCount: number
   kbCount: null,
   pending: null
 })
+const statsLoading = ref(true)
 
 /** 首页只读聚合统计，复用 60 秒缓存；失败保留 —，不补假数字。 */
 onMounted(async () => {
-  const result = await cachedKnowledgeRead(knowledgeCacheKey('console-stats'), fetchConsoleStats)
-  if (!result.ok || result.stats === null) return
-  stats.value = {
-    ready: result.stats.documents.indexed,
-    chunks: result.stats.chunkCount,
-    kbCount: result.stats.knowledgeBaseCount,
-    pending: result.stats.documents.processing
+  try {
+    const result = await cachedKnowledgeRead(knowledgeCacheKey('console-stats'), fetchConsoleStats)
+    if (!result.ok || result.stats === null) return
+    stats.value = {
+      ready: result.stats.documents.indexed,
+      chunks: result.stats.chunkCount,
+      kbCount: result.stats.knowledgeBaseCount,
+      pending: result.stats.documents.processing
+    }
+  } finally {
+    statsLoading.value = false
   }
 })
 

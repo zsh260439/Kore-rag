@@ -14,15 +14,20 @@
         </div>
       </div>
 
-      <div class="relative mx-7 mb-[30px] mt-[22px] h-[232px]">
-        <div
-          v-for="tick in TICKS"
-          :key="tick"
-          class="absolute inset-x-0 h-px bg-line opacity-80"
-          :style="{ top: `${100 - ((tick - 60) / 40) * 100}%` }"
-        >
-          <span class="eval-mono absolute -left-[26px] -top-1.5 text-[9.5px] leading-none text-ink4">{{ tick }}</span>
-        </div>
+      <div
+        class="relative mx-7"
+        :class="points.length === 0 ? 'mb-3 mt-3 h-[160px]' : 'mb-[30px] mt-[22px] h-[232px]'"
+      >
+        <template v-if="points.length > 0">
+          <div
+            v-for="tick in TICKS"
+            :key="tick"
+            class="absolute inset-x-0 h-px bg-line opacity-80"
+            :style="{ top: `${100 - ((tick - 60) / 40) * 100}%` }"
+          >
+            <span class="eval-mono absolute -left-[26px] -top-1.5 text-[9.5px] leading-none text-ink4">{{ tick }}</span>
+          </div>
+        </template>
 
         <svg
           v-if="points.length > 1"
@@ -67,7 +72,17 @@
         </button>
 
         <div v-if="points.length === 0" class="grid h-full place-items-center">
-          <EvalEmpty :title="meta.emptyTitle" :description="meta.emptyDescription" />
+          <div class="text-center">
+            <b class="text-[13px] font-semibold text-ink2">还没有可对比的版本</b>
+            <p class="mt-1 text-[12px] text-ink4">完成一次评测后，这里会显示版本综合分与趋势。</p>
+            <button
+              type="button"
+              class="mt-3 h-[30px] rounded-r2 border border-accent bg-accent px-3 text-[12px] font-medium text-white transition-colors hover:bg-accent2"
+              @click="emit('go', 'tasks')"
+            >
+              去创建第一个 run
+            </button>
+          </div>
         </div>
       </div>
 
@@ -123,7 +138,19 @@
             </tbody>
           </table>
         </div>
-        <EvalEmpty v-else :title="meta.emptyTitle" :description="meta.emptyDescription" />
+        <div v-else class="flex flex-col items-center justify-center px-5 py-8 text-center">
+          <b class="text-[13px] font-semibold text-ink2">还没有 run</b>
+          <p class="mt-1 max-w-[34ch] text-[12px] leading-[1.6] text-ink4">
+            绑定配置、索引与数据集后，创建并运行第一个评测任务。
+          </p>
+          <button
+            type="button"
+            class="mt-3 h-[30px] rounded-r2 border border-accent bg-accent px-3 text-[12px] font-medium text-white transition-colors hover:bg-accent2"
+            @click="emit('go', 'tasks')"
+          >
+            去评测
+          </button>
+        </div>
       </section>
 
       <aside class="rounded-r4 border border-line bg-panel px-[14px] pb-[9px] pt-[13px]" aria-label="成本构成">
@@ -253,7 +280,6 @@ import {
 } from '@kore/share-type'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { fetchEvalMetricVersion } from '@/api/eval'
-import EvalEmpty from './shared/EvalEmpty.vue'
 import EvalStatusChip from './shared/EvalStatusChip.vue'
 import type { EvalPageMeta } from './eval-pages'
 

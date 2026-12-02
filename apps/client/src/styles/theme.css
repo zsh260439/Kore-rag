@@ -16,7 +16,7 @@
   --color-ink: #202a30;
   --color-ink2: #303c42;
   --color-ink3: #59656b;
-  --color-ink4: #78848a;
+  --color-ink4: #667278;
   --color-hover: #f1f0ea;
   --color-sunk: #f3f3ef;
   --color-accent: #176b75;
@@ -194,6 +194,42 @@
   to {
     opacity: 1;
     transform: none;
+  }
+}
+
+.skeleton {
+  display: block;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #f0f1ed 25%, #e7eae5 37%, #f0f1ed 63%);
+  background-size: 400% 100%;
+}
+
+.sk-status {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 12px;
+  font-size: 12px;
+  color: var(--color-ink4);
+}
+
+.sk-status b {
+  font-weight: 600;
+  color: var(--color-ink2);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton {
+    animation: skeleton-shimmer 1.35s ease infinite;
+  }
+}
+
+@keyframes skeleton-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
   }
 }
 

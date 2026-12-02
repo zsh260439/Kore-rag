@@ -8,7 +8,8 @@
     <div class="mt-[26px] mb-1.5 grid grid-cols-4 border-b border-line">
       <div v-for="cell in cells" :key="cell.key" class="pb-[15px]">
         <span class="block text-[10.5px] text-ink4">{{ cell.key }}</span>
-        <span class="mt-[5px] block text-[19px] leading-[1.25] font-semibold text-ink tabular-nums">
+        <span v-if="loading" class="skeleton mt-[6px] h-[19px] w-[64px]"></span>
+        <span v-else class="mt-[5px] block text-[19px] leading-[1.25] font-semibold text-ink tabular-nums">
           {{ cell.value === null ? '—' : cell.value.toLocaleString() }}<em class="ml-1 text-[11.5px] font-normal not-italic text-ink4">{{ cell.value === null ? '' : cell.unit }}</em>
         </span>
       </div>
@@ -42,6 +43,7 @@ import type { WelcomeSuggestion } from '../../dev/welcome-fixture'
 
 const props = defineProps<{
   stats: { ready: number | null; chunks: number | null; kbCount: number | null; pending: number | null }
+  loading?: boolean
   suggestions: WelcomeSuggestion[]
 }>()
 
@@ -55,8 +57,10 @@ const cells = computed(() => [
 ])
 
 const lede = computed(() =>
-  props.stats.ready === null
-    ? '知识库数据尚未接入，统计暂显示为 —。'
-    : `${props.stats.ready} 个文档已就绪，覆盖 ${props.stats.kbCount} 个知识库。`
+  props.loading
+    ? '正在读取知识库统计…'
+    : props.stats.ready === null
+      ? '知识库统计暂不可用，当前显示为 —。'
+      : `${props.stats.ready} 个文档已就绪，覆盖 ${props.stats.kbCount} 个知识库。`
 )
 </script>

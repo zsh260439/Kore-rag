@@ -17,7 +17,8 @@
       <div v-for="card in cards" :key="card.key" class="fn">
         <div class="k">{{ card.label }}</div>
         <div class="v">
-          {{ formatCount(card.value) }}<span class="u">{{ card.unit }}</span>
+          <span v-if="loading" class="skeleton sk-funnel"></span>
+          <template v-else>{{ formatCount(card.value) }}<span class="u">{{ card.unit }}</span></template>
         </div>
       </div>
     </div>
@@ -27,10 +28,30 @@
       <button type="button" @click="loadAll()">重试</button>
     </div>
 
-    <div v-if="loading" class="empty">
-      <div class="ei loading-icon"><AppIcon name="i-sync" /></div>
-      <b>正在加载知识库</b>
-      <p>正在读取真实知识库与统计</p>
+    <div v-if="loading" class="kb-loading" role="status" aria-live="polite">
+      <div class="sk-status">
+        <b>正在加载知识库</b>
+        <span>正在读取真实知识库与统计</span>
+      </div>
+      <div class="kbgrid" aria-hidden="true">
+        <div v-for="n in 2" :key="n" class="kbc sk-kbc">
+          <div class="hd">
+            <span class="skeleton sk-kbic"></span>
+            <span class="skeleton sk-kbtitle"></span>
+          </div>
+          <span class="skeleton sk-kbdesc"></span>
+          <span class="skeleton sk-kbbar"></span>
+          <div class="sk-kbstats">
+            <span class="skeleton"></span>
+            <span class="skeleton"></span>
+            <span class="skeleton"></span>
+          </div>
+          <div class="sk-kbmeta">
+            <span class="skeleton"></span>
+            <span class="skeleton"></span>
+          </div>
+        </div>
+      </div>
     </div>
 
     <div v-else-if="rows.length > 0" class="kbgrid">
@@ -70,28 +91,28 @@
           <span>更新 {{ row.updatedLabel }}</span>
           <i class="sep3"></i>
           <span class="r">{{ formatPercent(row.readyPercent) }} 就绪</span>
-        </div>
-        <div class="acts">
-          <button
-            type="button"
-            class="abtn"
-            title="编辑"
-            aria-label="编辑知识库"
-            :disabled="busy"
-            @click.stop="openEditor(row)"
-          >
-            <AppIcon name="i-edit" />
-          </button>
-          <button
-            type="button"
-            class="abtn"
-            title="删除"
-            aria-label="删除知识库"
-            :disabled="busy"
-            @click.stop="askRemove(row)"
-          >
-            <AppIcon name="i-trash" />
-          </button>
+          <div class="acts">
+            <button
+              type="button"
+              class="abtn"
+              title="编辑"
+              aria-label="编辑知识库"
+              :disabled="busy"
+              @click.stop="openEditor(row)"
+            >
+              <AppIcon name="i-edit" />
+            </button>
+            <button
+              type="button"
+              class="abtn"
+              title="删除"
+              aria-label="删除知识库"
+              :disabled="busy"
+              @click.stop="askRemove(row)"
+            >
+              <AppIcon name="i-trash" />
+            </button>
+          </div>
         </div>
       </article>
     </div>
@@ -112,7 +133,7 @@
     <section class="subs" aria-label="索引活动">
       <div class="subs-h">
         <h3>索引活动</h3>
-        <span class="note">最近 {{ activities.length }} 条 · 按创建时间倒序</span>
+        <span class="note">{{ loading ? '正在读取索引活动…' : `最近 ${activities.length} 条 · 按创建时间倒序` }}</span>
         <div class="r">
           <button
             type="button"
@@ -142,6 +163,22 @@
           <span class="st">
             <StatusBadge :tone="activity.tone" :label="activity.statusLabel" />
           </span>
+        </div>
+      </div>
+      <div v-else-if="loading" class="act-list" aria-hidden="true">
+        <div class="act-h">
+          <span>时间</span>
+          <span>知识库</span>
+          <span>索引版本</span>
+          <span>分块</span>
+          <span>结果</span>
+        </div>
+        <div v-for="n in 3" :key="n" class="act sk-act">
+          <span class="skeleton" style="width: 52px; height: 9px"></span>
+          <span class="skeleton" style="width: 92px; height: 9px"></span>
+          <span class="skeleton" style="width: 40px; height: 9px"></span>
+          <span class="skeleton" style="width: 44px; height: 9px; justify-self: end"></span>
+          <span class="skeleton" style="width: 52px; height: 18px; justify-self: end"></span>
         </div>
       </div>
       <div v-else-if="loaded && !loadFailed && !statsFailed && !loading" class="empty">

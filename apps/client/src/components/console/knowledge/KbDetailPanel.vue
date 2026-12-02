@@ -120,19 +120,18 @@
 
     <div v-if="detailLoading" class="loading-table" role="status" aria-live="polite">
       <div class="loading-copy">
-        <span class="loading-icon"><AppIcon name="i-sync" /></span>
         <b>正在加载文档</b>
         <span>正在读取真实统计与文档列表</span>
       </div>
       <div class="sk-table doc-table" aria-hidden="true">
         <div v-for="n in 8" :key="n" class="sk-row">
-          <span class="sk sk-check"></span>
-          <span class="sk sk-name"></span>
-          <span class="sk sk-num"></span>
-          <span class="sk sk-num"></span>
-          <span class="sk sk-src"></span>
-          <span class="sk sk-badge"></span>
-          <span class="sk sk-date"></span>
+          <span class="skeleton sk-check"></span>
+          <span class="skeleton sk-name"></span>
+          <span class="skeleton sk-num"></span>
+          <span class="skeleton sk-num"></span>
+          <span class="skeleton sk-src"></span>
+          <span class="skeleton sk-badge"></span>
+          <span class="skeleton sk-date"></span>
           <span></span>
         </div>
       </div>
@@ -267,20 +266,16 @@
       </div>
       <div class="dcard">
         <div class="dc-h">
-          <h4>近 7 天命中最多</h4>
-          <span class="n">按引用次数</span>
-          <span class="r">共 {{ formatCount(stats?.documentCount) }} 个文档</span>
+          <h4>索引配置</h4>
+          <span class="r">{{ indexVer }}</span>
         </div>
-        <div class="wlist">
-          <div class="wli"><span class="nm idle-text">命中统计暂未开放</span></div>
+        <div class="cfg-list">
+          <div v-for="item in configItems" :key="item.label">
+            <span>{{ item.label }}</span>
+            <b :title="item.value">{{ item.value }}</b>
+          </div>
         </div>
-        <div class="dc-h panel-dc-h">
-          <h4>检索参数</h4>
-          <span class="r">由设置管理</span>
-        </div>
-        <div class="wlist">
-          <div class="wli"><span class="nm idle-text">检索参数由设置模块统一管理</span></div>
-        </div>
+        <p class="cfg-note">近 7 天命中统计暂未开放</p>
       </div>
     </div>
 
@@ -424,8 +419,18 @@
             删除为软删除，恢复后文档与其分块重新参与检索
           </DialogDescription>
         </DialogHeader>
-        <div v-if="trashLoading" class="border-t border-line px-[18px] py-6 text-center text-[12.5px] text-ink4">
-          正在加载回收站…
+        <div v-if="trashLoading" class="sk-trash" role="status" aria-live="polite">
+          <div class="sk-status">
+            <b>正在加载回收站…</b>
+            <span>正在读取已删除文档</span>
+          </div>
+          <div v-for="n in 4" :key="n" class="sk-trash-row">
+            <div class="min-w-0 flex-1">
+              <span class="skeleton" style="width: 58%; height: 9px"></span>
+              <span class="skeleton" style="width: 38%; height: 7px; margin-top: 8px"></span>
+            </div>
+            <span class="skeleton" style="width: 42px; height: 26px"></span>
+          </div>
         </div>
         <div v-else-if="trashFailed" class="border-t border-line px-[18px] py-6 text-center text-[12.5px] text-ink4">
           回收站加载失败

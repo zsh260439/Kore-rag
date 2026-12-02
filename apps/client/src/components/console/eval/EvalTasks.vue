@@ -119,7 +119,7 @@
       </div>
     </section>
 
-    <Dialog :open="detail !== null" @update:open="(value: boolean) => (value ? null : (detail = null))">
+    <Dialog :open="detail !== null || detailLoading" @update:open="(value: boolean) => (value ? null : closeDetail())">
       <DialogContent class="w-[min(680px,94vw)] max-w-none gap-0 overflow-hidden rounded-[14px] p-0">
         <div v-if="detail">
           <div class="flex items-start gap-[10px] border-b border-line px-5 pb-3 pt-4">
@@ -194,6 +194,30 @@
             </button>
           </div>
         </div>
+        <div v-else class="p-5">
+          <div class="sk-status">
+            <b>正在读取任务详情…</b>
+            <span>正在加载阶段、绑定版本与成本</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="skeleton" style="width: 150px; height: 11px"></span>
+            <span class="skeleton" style="width: 54px; height: 20px"></span>
+          </div>
+          <div class="mt-4 flex items-end justify-between">
+            <span class="skeleton" style="width: 86px; height: 30px"></span>
+            <span class="skeleton" style="width: 110px; height: 8px"></span>
+          </div>
+          <span class="skeleton" style="display: block; width: 100%; height: 5px; margin-top: 10px"></span>
+          <div class="mt-5 flex flex-col gap-2">
+            <span v-for="n in 4" :key="n" class="skeleton" style="width: 100%; height: 17px"></span>
+          </div>
+          <div class="mt-5 grid grid-cols-2 gap-6">
+            <div v-for="n in 2" :key="n" class="flex flex-col gap-2">
+              <span class="skeleton" style="width: 72px; height: 8px"></span>
+              <span v-for="i in 3" :key="i" class="skeleton" style="width: 100%; height: 24px"></span>
+            </div>
+          </div>
+        </div>
       </DialogContent>
     </Dialog>
   </div>
@@ -227,6 +251,7 @@ const CHIPS = [
 
 const filter = ref<(typeof CHIPS)[number]['value']>('all')
 const detail = ref<EvalTaskDetail | null>(null)
+const detailLoading = ref(false)
 const activeId = computed(() => detail.value?.run.id ?? '')
 
 const visibleRuns = computed(() =>
@@ -305,7 +330,17 @@ function countOf(value: string): number {
 }
 
 async function openRun(run: EvalRunRow) {
-  detail.value = await fetchEvalTask(run.id)
+  detailLoading.value = true
+  try {
+    detail.value = await fetchEvalTask(run.id)
+  } finally {
+    detailLoading.value = false
+  }
+}
+
+function closeDetail() {
+  detail.value = null
+  detailLoading.value = false
 }
 
 /** 执行器需要与详情弹窗相同的阶段数据；进入页面时按运行中 run 拉一次，不推算。 */
@@ -320,7 +355,12 @@ async function loadSlotDetails() {
 onMounted(async () => {
   await loadSlotDetails()
   if (props.focusTaskId !== undefined && props.focusTaskId !== '') {
-    detail.value = slotDetails.value[props.focusTaskId] ?? (await fetchEvalTask(props.focusTaskId))
+    detailLoading.value = true
+    try {
+      detail.value = slotDetails.value[props.focusTaskId] ?? (await fetchEvalTask(props.focusTaskId))
+    } finally {
+      detailLoading.value = false
+    }
   }
 })
 
@@ -328,7 +368,12 @@ watch(
   () => props.focusTaskId,
   async (id) => {
     if (id === undefined || id === '') return
-    detail.value = await fetchEvalTask(id)
+    detailLoading.value = true
+    try {
+      detail.value = await fetchEvalTask(id)
+    } finally {
+      detailLoading.value = false
+    }
   }
 )
 

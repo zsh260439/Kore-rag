@@ -126,8 +126,78 @@
 
 .kbgrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(330px, 560px));
+  grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
   gap: 14px;
+}
+
+.sk-kbc {
+  cursor: default;
+  pointer-events: none;
+}
+
+.sk-kbic {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+}
+
+.sk-kbtitle {
+  width: 46%;
+  height: 13px;
+  margin-left: 9px;
+}
+
+.sk-kbdesc {
+  width: 68%;
+  height: 9px;
+  margin-top: 14px;
+}
+
+.sk-kbbar {
+  width: 100%;
+  height: 2px;
+  margin-top: 20px;
+  border-radius: 999px;
+}
+
+.sk-kbstats {
+  display: flex;
+  gap: 18px;
+  margin-top: 17px;
+}
+
+.sk-kbstats .skeleton {
+  width: 74px;
+  height: 9px;
+}
+
+.sk-kbstats .skeleton:last-child {
+  width: 94px;
+}
+
+.sk-kbmeta {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 16px;
+}
+
+.sk-kbmeta .skeleton {
+  width: 118px;
+  height: 9px;
+}
+
+.sk-kbmeta .skeleton:last-child {
+  width: 58px;
+}
+
+.sk-act {
+  pointer-events: none;
+}
+
+.sk-funnel {
+  width: 58px;
+  height: 19px;
+  margin-top: 4px;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -347,17 +417,17 @@
   align-items: center;
   justify-content: flex-end;
   gap: 2px;
-  margin-top: 10px;
+  margin-left: 2px;
 }
 
 .abtn {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 26px;
+  width: 22px;
+  height: 22px;
   border-radius: var(--radius-r1);
   color: var(--color-ink4);
-  opacity: 0;
+  opacity: 0.28;
   transition: opacity 0.16s, background 0.16s, color 0.16s;
 }
 

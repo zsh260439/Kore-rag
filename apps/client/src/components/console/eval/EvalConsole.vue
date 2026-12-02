@@ -99,6 +99,26 @@
               </div>
             </header>
 
+            <div v-if="state.loading && !state.loaded" class="eval-skeleton" role="status" aria-live="polite">
+              <div class="sk-status">
+                <b>正在读取评测数据…</b>
+                <span>正在加载概览、任务与用例</span>
+              </div>
+              <div class="sk-eval-hero">
+                <span class="skeleton" style="width: 112px; height: 14px"></span>
+                <div class="sk-eval-chart">
+                  <span v-for="n in 5" :key="n" class="skeleton"></span>
+                </div>
+              </div>
+              <div class="sk-eval-grid">
+                <div v-for="n in 2" :key="n" class="sk-eval-card">
+                  <span class="skeleton" style="width: 88px; height: 12px"></span>
+                  <span class="skeleton" style="width: 72%; height: 9px; margin-top: 13px"></span>
+                  <span class="skeleton" style="width: 54%; height: 9px; margin-top: 8px"></span>
+                </div>
+              </div>
+            </div>
+            <template v-else>
             <EvalDash
               v-if="current === 'dash'"
               :meta="meta"
@@ -132,6 +152,7 @@
             <EvalDocs v-else-if="current === 'docs'" ref="docsRef" :meta="meta" :docs="state.docs" />
             <EvalCost v-else-if="current === 'cost'" ref="costRef" :meta="meta" :cost="state.cost" />
             <EvalPrice v-else ref="priceRef" :meta="meta" :prices="state.prices" />
+            </template>
           </div>
         </div>
       </section>
@@ -430,6 +451,44 @@ defineExpose({ openCase })
     'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
   --eval-mono: 'Cascadia Mono', SFMono-Regular, Consolas, 'Liberation Mono', monospace;
   font-family: var(--eval-sans);
+}
+
+.sk-eval-hero {
+  padding: 18px 20px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-r5);
+  background: var(--color-panel);
+}
+
+.sk-eval-chart {
+  display: flex;
+  height: 184px;
+  flex-direction: column;
+  justify-content: space-between;
+  margin-top: 20px;
+  padding: 10px 0;
+}
+
+.sk-eval-chart .skeleton {
+  width: 100%;
+  height: 1px;
+  border-radius: 0;
+  opacity: 0.8;
+}
+
+.sk-eval-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.32fr) minmax(0, 1fr);
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.sk-eval-card {
+  min-height: 154px;
+  padding: 16px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-r4);
+  background: var(--color-panel);
 }
 </style>
 

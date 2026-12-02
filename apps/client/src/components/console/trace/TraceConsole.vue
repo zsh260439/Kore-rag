@@ -61,21 +61,48 @@
           <span>没有找到该评测 Case 对应的运行（无同问 run），左侧列表仍可查看其它运行。</span>
         </div>
 
-        <Empty v-if="detailId === null && rows.length === 0">
+        <Empty v-if="!listLoading && detailId === null && rows.length === 0">
           <EmptyHeader>
             <EmptyTitle>暂无运行记录</EmptyTitle>
             <EmptyDescription>服务端当前没有返回任何运行，无法定位评测 Case 的链路</EmptyDescription>
           </EmptyHeader>
         </Empty>
 
-        <Empty v-else-if="detailId === null">
+        <Empty v-else-if="!listLoading && detailId === null">
           <EmptyHeader>
             <EmptyTitle>从左侧选择一条运行</EmptyTitle>
             <EmptyDescription>选中后查看链路时间线、检索命中与回答明细</EmptyDescription>
           </EmptyHeader>
         </Empty>
 
-        <div v-else-if="detailLoading" class="py-14 text-center text-sm text-ink4">加载中…</div>
+        <div v-else-if="detailLoading || listLoading" class="trace-skeleton" role="status" aria-live="polite">
+          <div class="sk-status">
+            <b>加载中…</b>
+            <span>正在读取运行详情与时间线</span>
+          </div>
+          <span class="skeleton sk-trace-title"></span>
+          <span class="skeleton sk-trace-meta"></span>
+          <div class="sk-trace-metrics" aria-hidden="true">
+            <div v-for="n in 4" :key="n" class="sk-trace-metric">
+              <span class="skeleton" style="width: 44px; height: 8px"></span>
+              <span class="skeleton" style="width: 64px; height: 15px; margin-top: 7px"></span>
+              <span class="skeleton" style="width: 50px; height: 7px; margin-top: 5px"></span>
+            </div>
+          </div>
+          <span class="skeleton sk-trace-share"></span>
+          <div class="sk-trace-timeline" aria-hidden="true">
+            <div class="sk-trace-tl-head">
+              <span class="skeleton" style="width: 38px; height: 8px"></span>
+              <span class="skeleton" style="width: 155px; height: 8px"></span>
+              <span class="skeleton" style="width: 30px; height: 8px; margin-left: auto"></span>
+            </div>
+            <div v-for="n in 4" :key="n" class="sk-trace-tl-row">
+              <span class="skeleton" style="width: 104px; height: 9px"></span>
+              <span class="skeleton" style="width: 62%; height: 7px"></span>
+              <span class="skeleton" style="width: 38px; height: 8px; margin-left: auto"></span>
+            </div>
+          </div>
+        </div>
 
         <div v-else-if="detailError" class="flex flex-col items-center gap-3 py-14 text-sm text-err">
           <span>{{ detailError }}</span>
@@ -881,6 +908,75 @@ onBeforeUnmount(() => {
   font-style: normal;
   font-size: 9.5px;
   color: var(--color-ink5);
+}
+
+.trace-skeleton {
+  padding: 16px 0 32px;
+}
+
+.sk-trace-title {
+  width: 46%;
+  height: 15px;
+}
+
+.sk-trace-meta {
+  width: 33%;
+  height: 9px;
+  margin-top: 10px;
+}
+
+.sk-trace-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-top: 22px;
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-r4);
+  background: var(--color-line);
+  gap: 1px;
+}
+
+.sk-trace-metric {
+  min-height: 78px;
+  padding: 12px;
+  background: var(--color-panel);
+}
+
+.sk-trace-share {
+  width: 100%;
+  height: 6px;
+  margin-top: 12px;
+  border-radius: 999px;
+}
+
+.sk-trace-timeline {
+  margin-top: 22px;
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-r2);
+}
+
+.sk-trace-tl-head,
+.sk-trace-tl-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px;
+}
+
+.sk-trace-tl-head {
+  height: 36px;
+  border-bottom: 1px solid var(--color-line);
+  background: var(--color-subhead);
+}
+
+.sk-trace-tl-row {
+  height: 36px;
+  border-top: 1px solid var(--color-line);
+}
+
+.sk-trace-tl-row:first-of-type {
+  border-top: 0;
 }
 
 .tl-grid {

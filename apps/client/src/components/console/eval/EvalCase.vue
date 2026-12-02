@@ -47,7 +47,36 @@
     </aside>
 
     <div class="min-w-0 px-5 py-[18px]">
-      <template v-if="detail">
+      <div v-if="detailLoading" class="case-detail-skeleton" role="status" aria-live="polite">
+        <div class="sk-status">
+          <b>正在读取 Case…</b>
+          <span>正在加载问题、评分与证据</span>
+        </div>
+        <div class="sk-case-head">
+          <div class="min-w-0 flex-1">
+            <span class="skeleton" style="width: 72%; height: 15px"></span>
+            <span class="skeleton" style="width: 34%; height: 8px; margin-top: 11px"></span>
+          </div>
+          <span class="skeleton" style="width: 48px; height: 28px; flex: none"></span>
+        </div>
+        <div class="sk-case-answer">
+          <span class="skeleton" style="width: 100%; height: 9px"></span>
+          <span class="skeleton" style="width: 92%; height: 9px; margin-top: 9px"></span>
+          <span class="skeleton" style="width: 68%; height: 9px; margin-top: 9px"></span>
+        </div>
+        <div class="sk-case-section">
+          <span class="skeleton" style="width: 92px; height: 9px"></span>
+          <div v-for="n in 3" :key="n" class="sk-case-evidence">
+            <span class="skeleton" style="width: 18px; height: 8px"></span>
+            <div class="min-w-0 flex-1">
+              <span class="skeleton" style="width: 58%; height: 9px"></span>
+              <span class="skeleton" style="width: 84%; height: 8px; margin-top: 8px"></span>
+            </div>
+            <span class="skeleton" style="width: 28px; height: 8px"></span>
+          </div>
+        </div>
+      </div>
+      <template v-else-if="detail">
         <div class="mb-[14px] flex items-start gap-3 border-b border-line pb-3">
           <div class="min-w-0">
             <h2 class="max-w-[720px] text-[15px] font-semibold leading-[1.45] text-ink">{{ detail.question }}</h2>
@@ -158,6 +187,7 @@ const CHIPS = [
 
 const filter = ref<'all' | 'fail'>('all')
 const detail = ref<EvalCaseDetail | null>(null)
+const detailLoading = ref(false)
 const spanIndex = ref(0)
 const active = computed(() => detail.value)
 
@@ -193,7 +223,12 @@ function offsetOf(index: number): number {
 
 async function select(id: string) {
   spanIndex.value = 0
-  detail.value = await fetchEvalCase(id)
+  detailLoading.value = true
+  try {
+    detail.value = await fetchEvalCase(id)
+  } finally {
+    detailLoading.value = false
+  }
 }
 
 /** 只有存在真实 runId 才渲染入口；详情原样携带 runId 给链路页。 */
@@ -228,3 +263,40 @@ watch(
 
 defineExpose({ select })
 </script>
+
+<style scoped>
+.case-detail-skeleton {
+  padding-top: 3px;
+}
+
+.sk-case-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.sk-case-answer {
+  margin-top: 18px;
+  padding-left: 14px;
+  border-left: 2px solid var(--color-line2);
+}
+
+.sk-case-section {
+  margin-top: 26px;
+}
+
+.sk-case-evidence {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 54px;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.sk-case-evidence:first-of-type {
+  margin-top: 10px;
+  border-top: 1px solid var(--color-line);
+}
+</style>

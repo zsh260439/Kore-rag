@@ -78,9 +78,12 @@
               <p>{{ notice }}</p>
               <button type="button" class="more" @click="load(null)">重试</button>
             </div>
-            <div v-else-if="loading" class="empty">
-              <b>正在加载原文档</b>
-              <p>读取原文件与文档信息</p>
+            <div v-else-if="loading" class="orig-skeleton" role="status" aria-live="polite">
+              <div class="sk-status">
+                <b>正在加载原文档</b>
+                <span>读取原文件与文档信息</span>
+              </div>
+              <div class="skeleton sk-orig-page"></div>
             </div>
             <div v-else-if="isDocx && fileAvailable && !docxFailed" class="docx-shell">
               <VueOfficeDocx :src="fileUrl(false)" @error="docxFailed = true" />
@@ -110,8 +113,24 @@
                   <div class="lab lab-row">
                     <span>索引版本 · 保留最近 5 个</span>
                   </div>
-                  <div v-if="versionsState === 'loading'" class="empty">
-                    <b>正在加载索引版本</b>
+                  <div v-if="versionsState === 'loading'" class="ver-skeleton" role="status" aria-live="polite">
+                    <div class="sk-status">
+                      <b>正在加载索引版本</b>
+                      <span>读取版本记录与索引配置</span>
+                    </div>
+                    <div v-for="n in 3" :key="n" class="sk-ver-row">
+                      <div>
+                        <span class="skeleton" style="width: 142px; height: 10px"></span>
+                        <span class="skeleton" style="width: 96px; height: 8px; margin-top: 8px"></span>
+                      </div>
+                      <span class="skeleton" style="width: 46px; height: 24px"></span>
+                    </div>
+                    <div class="sk-cfg-block">
+                      <div v-for="n in 6" :key="n" class="sk-cfg-row">
+                        <span class="skeleton" style="width: 54px; height: 9px"></span>
+                        <span class="skeleton" style="width: 38%; height: 9px"></span>
+                      </div>
+                    </div>
                   </div>
                   <div v-else-if="versionsState === 'failed'" class="empty">
                     <b>索引版本加载失败</b>
@@ -147,7 +166,7 @@
                     </div>
                   </template>
                 </div>
-                <div class="dsec">
+                <div v-if="versionsState !== 'loading'" class="dsec">
                   <div class="lab">索引配置</div>
                   <div class="pcfg">
                     <div v-for="item in indexConfig" :key="item.label">
@@ -162,9 +181,34 @@
               </template>
 
               <template v-else>
-                <div v-if="loading" class="empty">
-                  <b>正在加载分块</b>
-                  <p>读取当前索引版本下的真实分块</p>
+                <div v-if="loading" class="doc-skeleton" role="status" aria-live="polite">
+                  <div class="sk-status">
+                    <b>正在加载分块</b>
+                    <span>读取当前索引版本下的真实分块</span>
+                  </div>
+                  <div class="sk-doc-meta">
+                    <div v-for="n in 4" :key="n">
+                      <span class="skeleton" style="width: 32px; height: 8px"></span>
+                      <span class="skeleton" style="width: 76px; height: 11px; margin-top: 7px"></span>
+                    </div>
+                  </div>
+                  <div class="sk-chunk-list">
+                    <div v-for="n in 5" :key="n" class="sk-chunk-row">
+                      <span class="skeleton" style="width: 28px; height: 9px"></span>
+                      <div class="sk-chunk-main">
+                        <span class="skeleton" style="width: 94%; height: 9px"></span>
+                        <span class="skeleton" style="width: 62%; height: 9px; margin-top: 8px"></span>
+                        <span class="skeleton" style="width: 92px; height: 7px; margin-top: 9px"></span>
+                      </div>
+                      <div class="sk-chunk-struct">
+                        <span class="skeleton" style="width: 72%; height: 8px"></span>
+                        <span class="skeleton" style="width: 54%; height: 8px; margin-top: 8px"></span>
+                      </div>
+                      <span class="skeleton" style="width: 30px; height: 8px"></span>
+                      <span class="skeleton" style="width: 36px; height: 8px"></span>
+                      <span class="skeleton" style="width: 24px; height: 8px"></span>
+                    </div>
+                  </div>
                 </div>
                 <div v-else-if="failed" class="empty">
                   <b>分块加载失败</b>
@@ -233,16 +277,24 @@
                         <td class="num">{{ chunk.tokenCount === null ? '—' : `≈${chunk.tokenCount}` }}</td>
                         <td><button type="button" class="link" @click.stop="inspected = chunk">查看</button></td>
                       </tr>
+                      <tr v-if="loadingMore" class="sk-more-row" aria-hidden="true">
+                        <td colspan="6">
+                          <div class="sk-more-line">
+                            <span class="skeleton" style="width: 14%; height: 8px"></span>
+                            <span class="skeleton" style="width: 48%; height: 8px"></span>
+                            <span class="skeleton" style="width: 28%; height: 8px"></span>
+                          </div>
+                        </td>
+                      </tr>
                     </tbody>
                   </table>
                   <button
-                    v-if="nextCursor !== null"
+                    v-if="nextCursor !== null && !loadingMore"
                     type="button"
                     class="btn chunk-more"
-                    :disabled="loadingMore"
                     @click="load(nextCursor)"
                   >
-                    {{ loadingMore ? '加载中…' : `加载更多 · 已显示 ${chunks.length} / ${formatCount(total)} 块` }}
+                    加载更多 · 已显示 {{ chunks.length }} / {{ formatCount(total) }} 块
                   </button>
                   <div v-else class="chunk-end">
                     已显示 {{ chunks.length }} / {{ formatCount(total) }} 块 · 已显示全部分块

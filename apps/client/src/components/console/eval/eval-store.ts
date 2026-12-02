@@ -49,7 +49,7 @@ export interface EvalState {
 }
 
 export const evalState = reactive<EvalState>({
-  loading: false,
+  loading: true,
   loaded: false,
   overview: null,
   versions: [],
