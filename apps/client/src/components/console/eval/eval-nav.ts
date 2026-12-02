@@ -1,4 +1,4 @@
-export type EvalGroupId = 'dash' | 'tasks' | 'config' | 'dataset' | 'cost'
+export type EvalGroupId = 'tasks' | 'assets' | 'cost' | 'more'
 
 export type EvalPageId =
   | 'dash'
@@ -27,27 +27,26 @@ export interface EvalPage {
 }
 
 export const EVAL_GROUPS: EvalGroup[] = [
-  { id: 'dash', label: '总览' },
   { id: 'tasks', label: '评测' },
-  { id: 'config', label: '配置' },
-  { id: 'dataset', label: '数据集' },
-  { id: 'cost', label: '成本' }
+  { id: 'assets', label: '资产' },
+  { id: 'cost', label: '成本' },
+  { id: 'more', label: '更多' }
 ]
 
 export const EVAL_PAGES: EvalPage[] = [
-  { id: 'dash', group: 'dash', label: '概览' },
-  { id: 'activity', group: 'dash', label: '活动' },
-  { id: 'todo', group: 'dash', label: '待办' },
+  { id: 'dash', group: 'tasks', label: '概览' },
   { id: 'tasks', group: 'tasks', label: '任务队列' },
   { id: 'report', group: 'tasks', label: '报告' },
   { id: 'case', group: 'tasks', label: 'Case 审查' },
-  { id: 'config', group: 'config', label: '配置版本' },
-  { id: 'index', group: 'config', label: '索引版本' },
-  { id: 'prompt', group: 'config', label: 'Prompt 管理' },
-  { id: 'dataset', group: 'dataset', label: '数据集' },
-  { id: 'docs', group: 'dataset', label: '文档库' },
+  { id: 'config', group: 'assets', label: '配置版本' },
+  { id: 'index', group: 'assets', label: '索引版本' },
+  { id: 'prompt', group: 'assets', label: 'Prompt 管理' },
+  { id: 'dataset', group: 'assets', label: '数据集' },
+  { id: 'docs', group: 'assets', label: '文档库' },
   { id: 'cost', group: 'cost', label: '用量与账单' },
-  { id: 'price', group: 'cost', label: '单价表' }
+  { id: 'price', group: 'cost', label: '单价表' },
+  { id: 'activity', group: 'more', label: '活动' },
+  { id: 'todo', group: 'more', label: '待办' }
 ]
 
 export function pagesOfGroup(group: EvalGroupId): EvalPage[] {

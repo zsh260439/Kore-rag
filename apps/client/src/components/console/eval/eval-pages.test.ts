@@ -42,11 +42,9 @@ describe('EVAL-PAGES-002 页头动作与真实数据声明', () => {
    * 防止再把「已接端点」误标成待接入。
    */
   it('13 页均声明为已接真实端点，只有文档库直接读知识域表', () => {
-    const sources = EVAL_PAGES.map((page) => pageMeta(page.id).source)
-    expect(sources).toEqual([
-      'live', 'live', 'live', 'live', 'live', 'live', 'live',
-      'live', 'live', 'live', 'knowledge', 'live', 'live'
-    ])
+    const nonLive = EVAL_PAGES.filter((page) => pageMeta(page.id).source !== 'live')
+    expect(nonLive.map((page) => page.id)).toEqual(['docs'])
+    expect(EVAL_PAGES.every((page) => ['live', 'knowledge'].includes(pageMeta(page.id).source))).toBe(true)
   })
 
   it('每页都给出诚实空态标题与说明', () => {

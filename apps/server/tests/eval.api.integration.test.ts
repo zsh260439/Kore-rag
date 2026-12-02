@@ -67,10 +67,24 @@ describe('EVAL-API-001 只读端点', () => {
     expect(res.body).toMatchObject({ ok: true, taskId: 'E-1041', failureCount: 2 })
   })
 
+  it('GET /api/eval/cases?taskId 只返回指定 run 的逐题结果', async () => {
+    const finished = await controller.cases(undefined, 'E-1041')
+    expect((finished.body as { cases: unknown[] }).cases.length).toBeGreaterThan(0)
+
+    const running = await controller.cases(undefined, 'E-1042')
+    expect((running.body as { cases: unknown[] }).cases).toEqual([])
+  })
+
   it('GET /api/eval/cases/:id 不存在时 404', async () => {
     const res = await controller.caseDetail('Q99')
     expect(res.status).toBe(404)
     expect((res.body as { code: string }).code).toBe('NOT_FOUND')
+  })
+
+  it('GET /api/eval/cases/:id?taskId 只返回该 run 的逐题详情', async () => {
+    const missing = await controller.caseDetail('Q01', 'E-1042')
+    expect(missing.status).toBe(404)
+    expect((missing.body as { code: string }).code).toBe('NOT_FOUND')
   })
 
   it('GET /api/eval/config 返回当前参数与预设', async () => {

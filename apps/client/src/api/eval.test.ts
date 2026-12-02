@@ -5,6 +5,7 @@ import {
   fetchEvalConfig,
   fetchEvalReport,
   fetchEvalCases,
+  fetchEvalCase,
   fetchEvalPrices,
   createEvalTask,
   saveEvalConfig,
@@ -46,6 +47,22 @@ describe('EVAL-CLIENT-API-001 只读取数', () => {
     vi.stubGlobal('fetch', fetchMock)
     await fetchEvalTasks('err')
     expect(String((fetchMock.mock.calls[0] as FetchCall)[0])).toContain('/api/eval/tasks?status=err')
+  })
+
+  it('cases 透传 taskId，保证报告与 Case 跟随同一个 run', async () => {
+    const fetchMock = vi.fn((_url: string, _init?: RequestInit) => okJson({ cases: [] }))
+    vi.stubGlobal('fetch', fetchMock)
+    await fetchEvalCases({ taskId: 'E-1041' })
+    expect(String((fetchMock.mock.calls[0] as FetchCall)[0])).toContain('/api/eval/cases?taskId=E-1041')
+  })
+
+  it('case 详情透传 taskId，避免取到别的 run 的得分', async () => {
+    const fetchMock = vi.fn((_url: string, _init?: RequestInit) => okJson({ id: 'Q01' }))
+    vi.stubGlobal('fetch', fetchMock)
+    await fetchEvalCase('Q01', 'E-1041')
+    expect(String((fetchMock.mock.calls[0] as FetchCall)[0])).toContain(
+      '/api/eval/cases/Q01?taskId=E-1041'
+    )
   })
 
   it('端点不可达时返回 null，不抛异常', async () => {

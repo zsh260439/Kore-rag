@@ -215,7 +215,8 @@ describe('EVAL-CONSOLE-001 页头动作与估算', () => {
   it('保存为版本调用配置页真实保存', async () => {
     const wrapper = mountConsole()
     await flushPromises()
-    await buttonByText(wrapper, '配置').trigger('click')
+    await buttonByText(wrapper, '资产').trigger('click')
+    await buttonByText(wrapper, '配置版本').trigger('click')
     await buttonByText(wrapper, '保存为版本').trigger('click')
 
     expect(api.saveConfig).toHaveBeenCalledTimes(1)
@@ -224,6 +225,7 @@ describe('EVAL-CONSOLE-001 页头动作与估算', () => {
   it('导入用例打开数据集页真实导入弹窗', async () => {
     const wrapper = mountConsole()
     await flushPromises()
+    await buttonByText(wrapper, '资产').trigger('click')
     await buttonByText(wrapper, '数据集').trigger('click')
     await buttonByText(wrapper, '导入用例').trigger('click')
 
@@ -237,6 +239,16 @@ describe('EVAL-CONSOLE-001 页头动作与估算', () => {
     await flushPromises()
 
     expect(wrapper.findComponent(TasksStub).props('focusTaskId')).toBe('E-1041')
+  })
+
+  it('顶部 run 选择器绑定最近 run，并让 Case 跟随同一个 taskId', async () => {
+    const wrapper = mountConsole()
+    await flushPromises()
+
+    const select = wrapper.find<HTMLSelectElement>('select[aria-label="当前评测 run"]')
+    expect(select.exists()).toBe(true)
+    expect(select.element.value).toBe('E-1041')
+    expect(api.fetchEvalCases).toHaveBeenCalledWith({ taskId: 'E-1041' })
   })
 
   it('从链路返回 Case 时等组件挂载后再选中', async () => {

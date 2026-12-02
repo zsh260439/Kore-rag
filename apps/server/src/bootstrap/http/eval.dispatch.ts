@@ -67,9 +67,14 @@ export async function dispatchEval(
 
   if (head === 'cases') {
     if (method === 'GET' && segments.length === 1) {
-      return evalController.cases(url.searchParams.get('pass') ?? undefined)
+      return evalController.cases(
+        url.searchParams.get('pass') ?? undefined,
+        url.searchParams.get('taskId') ?? undefined
+      )
     }
-    if (second !== undefined && method === 'GET') return evalController.caseDetail(second)
+    if (second !== undefined && method === 'GET') {
+      return evalController.caseDetail(second, url.searchParams.get('taskId') ?? undefined)
+    }
   }
 
   if (head === 'config') {

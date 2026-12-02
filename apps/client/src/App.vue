@@ -1,7 +1,6 @@
 <template>
   <div class="grid h-full grid-rows-[minmax(0,1fr)] overflow-hidden bg-bg" :class="gridClass">
     <AppSidebar
-      v-if="view !== 'eval'"
       v-model:query="query"
       :view="view"
       :entries="entries"
@@ -37,7 +36,7 @@
           @open-document="openDocumentFromTrace"
         />
         <SettingsConsole v-else-if="view === 'set'" @rebuild="goRebuildFromSettings" />
-        <EvalConsole v-else ref="evalRef" @exit="go('chat')" @open-trace="openTraceFromCase" />
+        <EvalConsole v-else ref="evalRef" @open-trace="openTraceFromCase" />
       </div>
     </Transition>
 
@@ -68,7 +67,6 @@ const { view, active, entries, query, collapsed, go, toggleCollapsed, create, se
 })
 
 const gridClass = computed(() => {
-  if (view.value === 'eval') return 'grid-cols-1'
   return collapsed.value ? 'grid-cols-[64px_minmax(0,1fr)]' : 'grid-cols-[236px_minmax(0,1fr)]'
 })
 

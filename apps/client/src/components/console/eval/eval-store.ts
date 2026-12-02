@@ -124,8 +124,8 @@ export async function refreshTasks(): Promise<void> {
   evalState.cost = await fetchEvalCost()
 }
 
-export async function refreshReport(): Promise<void> {
-  evalState.report = await fetchEvalReport()
+export async function refreshReport(taskId?: string): Promise<void> {
+  evalState.report = await fetchEvalReport(taskId)
 }
 
 export async function refreshConfig(): Promise<void> {

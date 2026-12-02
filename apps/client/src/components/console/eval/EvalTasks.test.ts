@@ -69,7 +69,7 @@ const finishedDetail = {
   cost: { generation: 0.3, judge: 0.08, retrieval: 0.04, total: 0.42 }
 }
 
-function mountPanel(props: { tasks: Array<typeof running>; focusTaskId?: string }) {
+function mountPanel(props: { tasks: Array<typeof running | typeof finished>; focusTaskId?: string }) {
   return mount(EvalTasks, {
     props: { meta: pageMeta('tasks'), ...props },
     global: {
@@ -116,6 +116,19 @@ describe('EVAL-TASKS-001 执行器与详情', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('E-1041')
+  })
+
+  it('打开已完成 run 时选中该 run，并可从详情跳到这次报告', async () => {
+    const wrapper = mountPanel({ tasks: [finished] })
+    await flushPromises()
+    await wrapper.findAll('tbody tr')[0].trigger('click')
+    await flushPromises()
+
+    expect(wrapper.emitted('selectRun')?.[0]).toEqual(['E-1041'])
+    const reportButton = wrapper.findAll('button').find((button) => button.text().includes('查看报告'))
+    expect(reportButton).toBeDefined()
+    await reportButton!.trigger('click')
+    expect(wrapper.emitted('openReport')?.[0]).toEqual(['E-1041'])
   })
 
   it('无阶段数据时执行器显示 —，不显示 0 / 0 题', async () => {

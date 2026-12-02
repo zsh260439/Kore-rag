@@ -68,13 +68,16 @@ export class EvalReports extends EvalRepo {
     }
   }
 
-  async cases(passed?: boolean): Promise<EvalCaseRow[]> {
-    const rows = await this.latestRunCases(await this.currentDatasetLabel())
+  async cases(passed?: boolean, taskId?: string): Promise<EvalCaseRow[]> {
+    const rows =
+      taskId === undefined
+        ? await this.latestRunCases(await this.currentDatasetLabel())
+        : await this.runCases(taskId)
     const mapped = rows.map(toCaseRow)
     return passed === undefined ? mapped : mapped.filter((row) => row.passed === passed)
   }
 
-  async caseDetail(caseKey: string): Promise<EvalCaseDetail> {
+  async caseDetail(caseKey: string, taskId?: string): Promise<EvalCaseDetail> {
     const result = await this.pool.query(
       `SELECT c.*, d.label AS dataset_label, d.source AS dataset_source
          FROM ${this.table('eval_cases')} c
@@ -89,11 +92,14 @@ export class EvalReports extends EvalRepo {
       `SELECT r.task_id, r.run_id, r.score, r.passed, r.why
          FROM ${this.table('eval_case_runs')} r
          JOIN ${this.table('eval_tasks')} t ON t.id = r.task_id
-        WHERE r.case_id = $1
+        WHERE r.case_id = $1 AND ($2::text IS NULL OR r.task_id = $2)
         ORDER BY t.started_at DESC, r.task_id DESC LIMIT 1`,
-      [String(row.id)]
+      [String(row.id), taskId ?? null]
     )
     const run = task.rows[0] as Row | undefined
+    if (taskId !== undefined && run === undefined) {
+      throw new EvalVersionNotFoundError('Case 不在该 run 中')
+    }
     const spans = run === undefined
       ? { rows: [] as Row[] }
       : await this.pool.query(

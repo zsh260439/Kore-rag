@@ -29,7 +29,7 @@
       />
     </nav>
 
-    <template v-if="!collapsed">
+    <template v-if="!collapsed && view === 'chat'">
       <div class="mx-2 mt-2.5 h-px bg-line" />
 
       <section class="flex min-h-0 flex-1 flex-col border-b border-line pt-3 pb-[11px]" aria-label="会话">

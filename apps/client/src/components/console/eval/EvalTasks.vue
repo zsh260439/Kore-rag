@@ -189,6 +189,15 @@
               <Play :size="13" />续跑
             </button>
             <div class="flex-1" />
+            <button
+              v-if="detail.run.status !== 'running'"
+              type="button"
+              class="flex h-[31px] items-center gap-1.5 rounded-r2 border border-accent bg-accent px-3 text-[12.5px] font-medium text-white hover:bg-accent2"
+              @click="openReport(detail.run.id)"
+            >
+              查看报告
+              <ChevronRight :size="13" />
+            </button>
             <button type="button" class="flex h-[31px] items-center gap-1.5 rounded-r2 border border-line2 bg-panel px-3 text-[12.5px] font-medium text-ink2 hover:bg-sunk" @click="copy">
               <Copy :size="13" />复制
             </button>
@@ -238,6 +247,7 @@ import type { EvalPageMeta } from './eval-pages'
 import { refreshTasks } from './eval-store'
 
 const props = defineProps<{ meta: EvalPageMeta; tasks: EvalRunRow[]; focusTaskId?: string }>()
+const emit = defineEmits<{ selectRun: [id: string]; openReport: [id: string] }>()
 
 const toast = useToast()
 
@@ -330,12 +340,18 @@ function countOf(value: string): number {
 }
 
 async function openRun(run: EvalRunRow) {
+  emit('selectRun', run.id)
   detailLoading.value = true
   try {
     detail.value = await fetchEvalTask(run.id)
   } finally {
     detailLoading.value = false
   }
+}
+
+function openReport(id: string) {
+  detail.value = null
+  emit('openReport', id)
 }
 
 function closeDetail() {

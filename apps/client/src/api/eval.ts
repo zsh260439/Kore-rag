@@ -139,16 +139,25 @@ export async function fetchEvalReport(
 }
 
 export async function fetchEvalCases(
-  passed?: boolean,
+  options: { passed?: boolean; taskId?: string } = {},
   baseUrl?: string
 ): Promise<EvalCaseRow[] | null> {
-  const query = passed === undefined ? '' : `?pass=${passed}`
+  const params = new URLSearchParams()
+  if (options.passed !== undefined) params.set('pass', String(options.passed))
+  if (options.taskId !== undefined && options.taskId !== '') params.set('taskId', options.taskId)
+  const serialized = params.toString()
+  const query = serialized === '' ? '' : `?${serialized}`
   const raw = await getJson<{ cases: EvalCaseRow[] }>(`/api/eval/cases${query}`, baseUrl)
   return raw?.cases ?? null
 }
 
-export async function fetchEvalCase(id: string, baseUrl?: string): Promise<EvalCaseDetail | null> {
-  return getJson<EvalCaseDetail>(`/api/eval/cases/${encodeURIComponent(id)}`, baseUrl)
+export async function fetchEvalCase(
+  id: string,
+  taskId?: string,
+  baseUrl?: string
+): Promise<EvalCaseDetail | null> {
+  const query = taskId === undefined ? '' : `?taskId=${encodeURIComponent(taskId)}`
+  return getJson<EvalCaseDetail>(`/api/eval/cases/${encodeURIComponent(id)}${query}`, baseUrl)
 }
 
 export async function fetchEvalConfig(baseUrl?: string): Promise<EvalConfigState | null> {

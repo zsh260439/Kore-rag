@@ -176,7 +176,7 @@ import { fetchEvalCase } from '@/api/eval'
 import EvalEmpty from './shared/EvalEmpty.vue'
 import type { EvalPageMeta } from './eval-pages'
 
-const props = defineProps<{ meta: EvalPageMeta; cases: EvalCaseRow[] }>()
+const props = defineProps<{ meta: EvalPageMeta; cases: EvalCaseRow[]; taskId?: string | null }>()
 
 const emit = defineEmits<{ openTrace: [detail: EvalCaseDetail] }>()
 
@@ -225,7 +225,7 @@ async function select(id: string) {
   spanIndex.value = 0
   detailLoading.value = true
   try {
-    detail.value = await fetchEvalCase(id)
+    detail.value = await fetchEvalCase(id, props.taskId ?? undefined)
   } finally {
     detailLoading.value = false
   }
@@ -254,9 +254,13 @@ function passTone(passed: boolean | null): string {
 
 /** cases 由父级异步加载，首项到达后再取详情；组件挂载时 props 还是空数组。 */
 watch(
-  () => props.cases[0]?.id,
+  () => [props.cases[0]?.id, props.taskId] as const,
   (id) => {
-    if (id !== undefined) void select(id)
+    if (id[0] === undefined) {
+      detail.value = null
+      return
+    }
+    void select(id[0])
   },
   { immediate: true }
 )

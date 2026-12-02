@@ -1,64 +1,49 @@
 <template>
   <main class="eval-shell flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-bg">
-    <div class="flex min-h-0 flex-1">
-      <aside class="flex min-h-0 w-[226px] flex-col border-r border-line bg-panel px-[10px] pb-3" aria-label="评测台侧栏">
-        <div class="pb-1 pt-[10px]">
-          <button
-            type="button"
-            class="flex h-8 w-full items-center gap-[7px] rounded-r2 border border-transparent px-[9px] text-[12.5px] text-ink3 transition-colors hover:border-line hover:bg-tint hover:text-ink"
-            aria-label="返回对话"
-            @click="emit('exit')"
-          >
-            <ArrowLeft :size="14" />
-            <span>返回对话</span>
-          </button>
+    <div class="flex min-h-0 flex-1 flex-col">
+      <div class="sticky top-0 z-[5] border-b border-line bg-bg">
+        <div class="mx-auto flex h-[48px] w-full max-w-[1080px] items-center gap-2 px-8">
+          <nav class="flex flex-none items-center gap-0.5 rounded-full bg-sunk p-0.5" aria-label="评测分区">
+            <button
+              v-for="group in EVAL_GROUPS"
+              :key="group.id"
+              type="button"
+              class="h-7 rounded-full px-3 text-[12px] transition-colors"
+              :class="
+                activeGroup === group.id
+                  ? 'bg-panel font-semibold text-ink shadow-sh1'
+                  : 'font-medium text-ink3 hover:text-ink'
+              "
+              :aria-current="activeGroup === group.id ? 'page' : undefined"
+              @click="goGroup(group.id)"
+            >
+              {{ group.label }}
+            </button>
+          </nav>
+          <span class="mx-1 h-4 w-px flex-none bg-line" aria-hidden="true" />
+          <nav class="flex min-w-0 flex-1 items-center gap-[2px] overflow-x-auto" aria-label="当前分区页面">
+            <button
+              v-for="page in visiblePages"
+              :key="page.id"
+              type="button"
+              class="relative flex h-8 shrink-0 items-center rounded-r2 px-[9px] text-[12.5px] transition-colors"
+              :class="
+                current === page.id
+                  ? 'font-semibold text-ink after:absolute after:bottom-[-1px] after:left-[11px] after:right-[11px] after:h-[1.5px] after:rounded-[2px] after:bg-accent'
+                  : 'text-ink3 hover:bg-tint hover:text-ink'
+              "
+              :aria-selected="current === page.id"
+              role="tab"
+              @click="go(page.id)"
+            >
+              {{ page.label }}
+              <span v-if="tabCount(page.id) > 0" class="eval-mono ml-1.5 text-[10.5px] text-ink4">{{ tabCount(page.id) }}</span>
+            </button>
+          </nav>
         </div>
+      </div>
 
-        <div class="flex items-baseline gap-2 px-[9px] pb-[14px] pt-[10px]">
-          <span class="whitespace-nowrap text-[16px] leading-[16px] font-semibold text-logo">KoreAI</span>
-          <span class="eval-mono text-[11.5px] leading-[11.5px] tracking-[0.02em] text-ink4">评测台</span>
-        </div>
-
-        <nav class="flex flex-col gap-px" aria-label="评测台导航">
-          <button
-            v-for="group in EVAL_GROUPS"
-            :key="group.id"
-            type="button"
-            class="flex h-[34px] w-full items-center rounded-r2 px-[9px] text-[13px] transition-colors"
-            :class="
-              activeGroup === group.id
-                ? 'bg-soft font-[550] text-accent'
-                : 'font-medium text-ink2 hover:bg-sunk hover:text-ink'
-            "
-            :aria-current="activeGroup === group.id ? 'page' : undefined"
-            @click="goGroup(group.id)"
-          >
-            {{ group.label }}
-          </button>
-        </nav>
-      </aside>
-
-      <section class="flex min-w-0 flex-1 flex-col">
-        <div class="sticky top-0 z-[5] mx-auto flex h-[46px] w-full max-w-[1080px] items-center gap-[2px] bg-bg px-8 pt-[14px]">
-          <button
-            v-for="page in visiblePages"
-            :key="page.id"
-            type="button"
-            class="relative flex h-8 items-center rounded-r2 px-[11px] text-[12.5px] transition-colors"
-            :class="
-              current === page.id
-                ? 'font-semibold text-ink after:absolute after:bottom-[-1px] after:left-[11px] after:right-[11px] after:h-[1.5px] after:rounded-[2px] after:bg-accent'
-                : 'text-ink3 hover:bg-tint hover:text-ink'
-            "
-            :aria-selected="current === page.id"
-            role="tab"
-            @click="go(page.id)"
-          >
-            {{ page.label }}
-            <span v-if="tabCount(page.id) > 0" class="eval-mono ml-1.5 text-[10.5px] text-ink4">{{ tabCount(page.id) }}</span>
-          </button>
-        </div>
-
+      <section class="flex min-h-0 min-w-0 flex-1 flex-col">
         <div class="min-h-0 flex-1 overflow-y-auto">
           <div class="mx-auto w-full max-w-[1080px] px-8 pb-14 pt-[26px]" :data-eval-page="current">
             <header class="mb-[22px] flex items-end justify-between gap-5">
@@ -69,12 +54,18 @@
                 <p v-if="subtitle" class="mt-[6px] text-[12.5px] text-ink4">{{ subtitle }}</p>
               </div>
               <div class="flex flex-shrink-0 items-center gap-2">
-                <span
-                  v-if="current === 'report' && state.report"
-                  class="inline-flex h-6 items-center rounded-full border border-[rgba(23,107,117,.28)] bg-soft px-[9px] text-[11.5px] text-accent"
-                >
-                  {{ state.report.taskId }}
-                </span>
+                <label v-if="activeGroup === 'tasks' && state.tasks.length > 0" class="flex items-center gap-1.5">
+                  <span class="whitespace-nowrap text-[11px] text-ink4">当前 run</span>
+                  <select
+                    :value="selectedRunId ?? ''"
+                    class="h-[29px] max-w-[156px] rounded-r2 border border-line bg-panel px-2 text-[12px] text-ink2 outline-none focus:border-accent"
+                    aria-label="当前评测 run"
+                    @change="onRunChange"
+                  >
+                    <option value="" disabled>选择 run</option>
+                    <option v-for="run in state.tasks" :key="run.id" :value="run.id">{{ run.id }}</option>
+                  </select>
+                </label>
                 <span
                   v-if="current === 'cost'"
                   class="inline-flex h-6 items-center rounded-[4px] border border-line bg-panel px-[9px] text-[11.5px] text-ink3"
@@ -129,13 +120,21 @@
             />
             <EvalActivity v-else-if="current === 'activity'" :meta="meta" :activities="state.activities" />
             <EvalTodo v-else-if="current === 'todo'" :meta="meta" :todos="state.todos" @go="go" />
-            <EvalTasks v-else-if="current === 'tasks'" :meta="meta" :tasks="state.tasks" :focus-task-id="focusTaskId" />
+            <EvalTasks
+              v-else-if="current === 'tasks'"
+              :meta="meta"
+              :tasks="state.tasks"
+              :focus-task-id="focusTaskId"
+              @select-run="selectRun"
+              @open-report="openReport"
+            />
             <EvalReport v-else-if="current === 'report'" ref="reportRef" :meta="meta" :report="state.report" @go="go" @open-case="openCase" />
             <EvalCase
               v-else-if="current === 'case'"
               ref="caseRef"
               :meta="meta"
               :cases="cases"
+              :task-id="selectedRunId"
               @open-trace="emit('openTrace', $event)"
             />
             <EvalConfig
@@ -220,7 +219,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
-import { ArrowLeft, Copy, Download, Play, Plus, RefreshCw } from 'lucide-vue-next'
+import { Copy, Download, Play, Plus, RefreshCw } from 'lucide-vue-next'
 import type { EvalCaseDetail, EvalCaseRow } from '@kore/share-type'
 import { createEvalTask, fetchEvalCases } from '@/api/eval'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
@@ -244,7 +243,7 @@ import { navCount, todoSubtitle } from './eval-header'
 import { pageMeta } from './eval-pages'
 import { useModuleNav } from '@/modules/module-nav'
 
-const emit = defineEmits<{ exit: []; openTrace: [detail: EvalCaseDetail] }>()
+const emit = defineEmits<{ openTrace: [detail: EvalCaseDetail] }>()
 
 const toast = useToast()
 const { section, go: goPage } = useModuleNav<EvalPageId>('dash')
@@ -254,6 +253,7 @@ const visiblePages = computed(() => pagesOfGroup(activeGroup.value))
 const meta = computed(() => pageMeta(current.value))
 
 const cases = ref<EvalCaseRow[]>([])
+const selectedRunId = ref<string | null>(null)
 const caseRef = ref<InstanceType<typeof EvalCase> | null>(null)
 const promptRef = ref<InstanceType<typeof EvalPrompt> | null>(null)
 const indexRef = ref<InstanceType<typeof EvalIndex> | null>(null)
@@ -362,7 +362,8 @@ const estimateRows = computed(() => {
 
 onMounted(async () => {
   await loadEvalState()
-  cases.value = (await fetchEvalCases()) ?? []
+  selectedRunId.value = state.report?.taskId ?? state.tasks[0]?.id ?? null
+  await loadCases(selectedRunId.value)
   presetId.value = presets.value[0]?.id ?? ''
   form.configLabel = state.config?.current?.label ?? ''
   form.indexLabel = currentIndexLabel.value
@@ -390,6 +391,26 @@ function createIndexVersion() {
 function openTask(id: string) {
   go('tasks')
   focusTaskId.value = id
+  void selectRun(id)
+}
+
+async function loadCases(id: string | null) {
+  cases.value = id === null ? [] : ((await fetchEvalCases({ taskId: id })) ?? [])
+}
+
+async function selectRun(id: string) {
+  selectedRunId.value = id
+  await Promise.all([refreshReport(id), loadCases(id)])
+}
+
+function onRunChange(event: Event) {
+  const id = (event.target as HTMLSelectElement).value
+  if (id !== '') void selectRun(id)
+}
+
+async function openReport(id: string) {
+  await selectRun(id)
+  go('report')
 }
 
 async function openCase(id: string) {
@@ -410,7 +431,8 @@ async function createRun() {
   newRunOpen.value = false
   if (result.ok) {
     await refreshTasks()
-    await refreshReport()
+    selectedRunId.value = result.id
+    await Promise.all([refreshReport(result.id), loadCases(result.id)])
     go('tasks')
   }
 }

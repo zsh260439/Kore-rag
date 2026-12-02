@@ -40,7 +40,7 @@ describe('EVAL-CASE-001 未评测状态', () => {
     })
     await flushPromises()
 
-    expect(api.fetchEvalCase).toHaveBeenCalledWith('SMK-001')
+    expect(api.fetchEvalCase).toHaveBeenCalledWith('SMK-001', undefined)
     expect(wrapper.text()).toContain('待判定')
     expect(wrapper.text()).not.toContain('成功')
     expect(wrapper.text()).not.toContain('在链路追踪中查看')
@@ -67,5 +67,18 @@ describe('EVAL-CASE-001 未评测状态', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('—')
+  })
+
+  it('切 run 后按 taskId 重新取详情，避免沿用上一次 run 的分数', async () => {
+    const wrapper = mount(EvalCase, {
+      props: { meta: pageMeta('case'), cases: [row], taskId: 'E-1041' }
+    })
+    await flushPromises()
+    expect(api.fetchEvalCase).toHaveBeenCalledWith('SMK-001', 'E-1041')
+
+    await wrapper.setProps({ taskId: 'E-1042' })
+    await flushPromises()
+    expect(api.fetchEvalCase).toHaveBeenCalledWith('SMK-001', 'E-1042')
+    expect(api.fetchEvalCase).toHaveBeenCalledTimes(2)
   })
 })

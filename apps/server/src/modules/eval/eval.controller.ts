@@ -79,15 +79,20 @@ export class EvalController {
     return this.guard(async () => ok(await this.service.report(id)))
   }
 
-  async cases(passed?: string): Promise<HttpResponse> {
+  async cases(passed?: string, taskId?: string): Promise<HttpResponse> {
     if (passed !== undefined && passed !== 'true' && passed !== 'false') {
       return invalid('pass 只能是 true / false')
     }
-    return ok({ cases: await this.service.cases(passed === undefined ? undefined : passed === 'true') })
+    return ok({
+      cases: await this.service.cases(
+        passed === undefined ? undefined : passed === 'true',
+        taskId
+      )
+    })
   }
 
-  async caseDetail(id: string): Promise<HttpResponse> {
-    return this.guard(async () => ok(await this.service.caseDetail(id)))
+  async caseDetail(id: string, taskId?: string): Promise<HttpResponse> {
+    return this.guard(async () => ok(await this.service.caseDetail(id, taskId)))
   }
 
   async config(): Promise<HttpResponse> {

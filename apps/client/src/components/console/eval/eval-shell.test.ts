@@ -5,8 +5,8 @@ import { describe, expect, it } from 'vitest'
 const source = readFileSync(join(__dirname, 'EvalConsole.vue'), 'utf8')
 const template = source.split('<script')[0]
 
-describe('EVAL-SHELL-001 两级导航与独立壳', () => {
-  it('左侧一级导航来自 EVAL_GROUPS，二级页签来自当前组', () => {
+describe('EVAL-SHELL-001 两级导航与主壳对齐', () => {
+  it('一级分区来自 EVAL_GROUPS，二级页签来自当前组', () => {
     expect(template).toMatch(/v-for="group in EVAL_GROUPS"/)
     expect(template).toMatch(/v-for="page in visiblePages"/)
   })
@@ -21,7 +21,8 @@ describe('EVAL-SHELL-001 两级导航与独立壳', () => {
     expect(template).toMatch(/<main class="[^"]*min-h-0/)
   })
 
-  it('保留返回对话入口', () => {
-    expect(template).toMatch(/aria-label="返回对话"/)
+  it('不再自带独立侧栏与返回对话入口，由主壳承担模块导航', () => {
+    expect(template).not.toMatch(/<aside/)
+    expect(template).not.toMatch(/aria-label="返回对话"/)
   })
 })

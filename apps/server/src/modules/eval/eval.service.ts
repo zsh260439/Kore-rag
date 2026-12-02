@@ -129,12 +129,12 @@ export class EvalService {
     return this.reports.report(taskId)
   }
 
-  cases(passed?: boolean): Promise<EvalCaseRow[]> {
-    return this.reports.cases(passed)
+  cases(passed?: boolean, taskId?: string): Promise<EvalCaseRow[]> {
+    return this.reports.cases(passed, taskId)
   }
 
-  caseDetail(caseKey: string): Promise<EvalCaseDetail> {
-    return this.reports.caseDetail(caseKey)
+  caseDetail(caseKey: string, taskId?: string): Promise<EvalCaseDetail> {
+    return this.reports.caseDetail(caseKey, taskId)
   }
 
   configState(): Promise<EvalConfigState> {
