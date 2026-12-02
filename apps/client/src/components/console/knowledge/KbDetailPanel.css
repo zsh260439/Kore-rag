@@ -609,8 +609,8 @@
 }
 
 .doc-table {
-  /* 列宽对齐 koreai-app.html 1440×900 实测（36/自适应/65/90/100/109/127/75/81）。 */
-  --doc-cols: 36px minmax(180px, 1fr) 65px 90px 100px 109px 75px 81px;
+  /* 列宽对齐 koreai-app.html 1440×900 实测；来源列加宽以容纳「PDF（可复制）」。 */
+  --doc-cols: 36px minmax(180px, 1fr) 65px 90px 112px 109px 75px 81px;
   width: 100%;
   min-width: 760px;
   font-size: 13px;
@@ -756,6 +756,127 @@
   color: var(--color-ink3);
 }
 
+.doc-row > .src {
+  overflow: hidden;
+  padding: 0 8px;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.loading-table {
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-top: 0;
+  border-radius: 0 0 var(--radius-r4) var(--radius-r4);
+  background: var(--color-panel);
+}
+
+.loading-copy {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--color-line);
+  font-size: 12px;
+  color: var(--color-ink4);
+}
+
+.loading-copy b {
+  font-weight: 600;
+  color: var(--color-ink2);
+}
+
+.loading-copy .loading-icon {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  color: var(--color-accent);
+}
+
+.loading-copy .loading-icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+.sk-table {
+  min-width: 0;
+}
+
+.sk-row {
+  display: grid;
+  grid-template-columns: var(--doc-cols);
+  align-items: center;
+  height: 48px;
+  border-top: 1px solid var(--color-line);
+}
+
+.sk-row:first-child {
+  border-top: 0;
+}
+
+.sk {
+  display: block;
+  height: 9px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f1f1ed 25%, #e8ebe6 37%, #f1f1ed 63%);
+  background-size: 400% 100%;
+}
+
+.sk-check {
+  justify-self: start;
+  width: 13px;
+  margin-left: 12px;
+  border-radius: 3px;
+}
+
+.sk-name {
+  width: 68%;
+  margin-left: 12px;
+}
+
+.sk-num {
+  justify-self: end;
+  width: 28px;
+  margin-right: 12px;
+}
+
+.sk-src {
+  width: 52px;
+  margin-left: 8px;
+}
+
+.sk-badge {
+  width: 48px;
+  margin-left: 12px;
+}
+
+.sk-date {
+  width: 32px;
+  margin-left: 12px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sk {
+    animation: sk-shimmer 1.35s ease infinite;
+  }
+
+  .loading-copy .loading-icon svg {
+    animation: build-spin 900ms linear infinite;
+  }
+}
+
+@keyframes sk-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
 .dash {
   color: var(--color-ink4);
 }
@@ -809,6 +930,7 @@
 .dgrid {
   display: grid;
   grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  align-items: start;
   gap: 16px;
   margin-top: 16px;
 }

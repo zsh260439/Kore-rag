@@ -118,10 +118,24 @@
       <button type="button" @click="load()">重试</button>
     </div>
 
-    <div v-if="detailLoading" class="empty">
-      <div class="ei loading-icon"><AppIcon name="i-sync" /></div>
-      <b>正在加载文档</b>
-      <p>正在读取真实统计与文档列表</p>
+    <div v-if="detailLoading" class="loading-table" role="status" aria-live="polite">
+      <div class="loading-copy">
+        <span class="loading-icon"><AppIcon name="i-sync" /></span>
+        <b>正在加载文档</b>
+        <span>正在读取真实统计与文档列表</span>
+      </div>
+      <div class="sk-table doc-table" aria-hidden="true">
+        <div v-for="n in 8" :key="n" class="sk-row">
+          <span class="sk sk-check"></span>
+          <span class="sk sk-name"></span>
+          <span class="sk sk-num"></span>
+          <span class="sk sk-num"></span>
+          <span class="sk sk-src"></span>
+          <span class="sk sk-badge"></span>
+          <span class="sk sk-date"></span>
+          <span></span>
+        </div>
+      </div>
     </div>
 
     <div v-else :key="activeTab" class="tblwrap kb-pane">
@@ -184,7 +198,7 @@
                 <span v-if="entry.data.charCount === null" class="dash">—</span>
                 <template v-else>{{ entry.data.charCount.toLocaleString() }}</template>
               </div>
-              <div class="src" role="cell">{{ entry.data.sourceLabel }}</div>
+              <div class="src" role="cell" :title="entry.data.sourceLabel">{{ entry.data.sourceLabel }}</div>
               <div role="cell">
                 <StatusBadge :tone="statusTone(entry.data.status)" :label="entry.data.statusLabel" />
               </div>
@@ -226,7 +240,7 @@
       </div>
     </div>
 
-    <div class="dgrid">
+    <div v-if="!detailLoading" class="dgrid">
       <div class="dcard">
         <div class="dc-h">
           <h4>分块大小分布</h4>

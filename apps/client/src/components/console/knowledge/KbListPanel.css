@@ -126,7 +126,7 @@
 
 .kbgrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(330px, 560px));
   gap: 14px;
 }
 
