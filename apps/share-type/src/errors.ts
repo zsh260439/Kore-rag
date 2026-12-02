@@ -11,6 +11,7 @@ export const API_ERROR = {
   runNotFound: 'RUN_NOT_FOUND',
   notFound: 'NOT_FOUND',
   indexBuildPending: 'INDEX_BUILD_PENDING',
+  buildInProgress: 'BUILD_IN_PROGRESS',
   payloadTooLarge: 'PAYLOAD_TOO_LARGE',
   unsupportedMediaType: 'UNSUPPORTED_MEDIA_TYPE'
 } as const

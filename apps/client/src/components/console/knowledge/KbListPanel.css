@@ -519,3 +519,9 @@
   height: 16px;
 }
 
+.rebuild-progress {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--color-accent);
+}
+

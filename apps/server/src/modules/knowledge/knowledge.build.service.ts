@@ -15,7 +15,7 @@ import {
 } from './ingestion/index.js'
 import { createEnvReader, createSettingsOcrEnv } from './ingestion/knowledge-ingestion-config.js'
 import type { IndexBuilderPort, SettingsReader } from './internal/knowledge.contracts.js'
-import { IndexBuilderPendingError } from './internal/knowledge.errors.js'
+import { IndexBuilderPendingError, KnowledgeBuildInProgressError } from './internal/knowledge.errors.js'
 import { assertKbExists, knowledgeTables, type KnowledgeTables } from './internal/knowledge.shared.js'
 import { KnowledgeIndexVersionsService } from './knowledge.index-versions.service.js'
 
@@ -46,6 +46,28 @@ export class KnowledgeBuildService {
     await assertKbExists(this.deps.pool, this.tables, kbId)
     if (this.deps.builder === undefined) throw new IndexBuilderPendingError()
 
+    // 跨进程/跨请求的构建锁：同一 KB 同时只允许一个构建。
+    // 用会话级 advisory lock，构建结束或抛错都必须释放；重复点击直接 409。
+    const lockClient = await this.deps.pool.connect()
+    const lockKey = `knowledge-build:${kbId}`
+    try {
+      const locked = await lockClient.query('SELECT pg_try_advisory_lock(hashtext($1)) AS ok', [lockKey])
+      if (!(locked.rows[0] as { ok: boolean } | undefined)?.ok) {
+        throw new KnowledgeBuildInProgressError()
+      }
+      try {
+        return await this.runBuild(kbId, documentIds, label)
+      } finally {
+        await lockClient.query('SELECT pg_advisory_unlock(hashtext($1))', [lockKey])
+      }
+    } finally {
+      lockClient.release()
+    }
+  }
+
+  private async runBuild(kbId: string, documentIds: string[], label?: string): Promise<IndexBuildResult> {
+    const builder = this.deps.builder
+    if (builder === undefined) throw new IndexBuilderPendingError()
     const chunkConfig = await this.chunkConfigFor(kbId)
     const previousIndexVersionId = label === undefined ? null : await this.versions.currentIndexVersionId(kbId)
     const indexVersionId =
@@ -82,7 +104,7 @@ export class KnowledgeBuildService {
         }
       }
 
-      const built = await this.deps.builder.buildIndex(
+      const built = await builder.buildIndex(
         kbId,
         label === undefined ? documentIds : [],
         label === undefined ? undefined : indexVersionId

@@ -13,3 +13,11 @@ export class IndexBuilderPendingError extends Error {
     this.name = 'IndexBuilderPendingError'
   }
 }
+
+/** 同一知识库已有构建在跑；控制器映射 409 BUILD_IN_PROGRESS，避免重复构建。 */
+export class KnowledgeBuildInProgressError extends Error {
+  constructor(message = '该知识库正在重建，请等待当前任务完成') {
+    super(message)
+    this.name = 'KnowledgeBuildInProgressError'
+  }
+}

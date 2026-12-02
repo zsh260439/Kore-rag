@@ -8,6 +8,7 @@ import { DEFAULT_PG_URL } from '../src/modules/retrieval/pg/kore-constants.js'
 import type { KnowledgeIndexBuilder } from '../src/modules/retrieval/pg/index-builder.js'
 import { createAIndexBuilder } from '../src/modules/knowledge/a-index-builder.js'
 import { KnowledgeService } from '../src/modules/knowledge/knowledge.service.js'
+import { KnowledgeBuildInProgressError } from '../src/modules/knowledge/internal/knowledge.errors.js'
 import {
   createIsolatedKnowledgeSchema,
   dropIsolatedKnowledgeSchema
@@ -351,6 +352,11 @@ describe('KNOWLEDGE-IV-CREATE 新建索引版本', () => {
       expect(good?.status).toBe('indexed')
       expect(good?.chunkCount).toBeGreaterThan(0)
       expect(bad?.status).toBe('processing')
+
+      // 第二个构建请求必须被锁挡住，不能在第一个还没结束时再开一份
+      await expect(service.buildIndex(kbId, [], 'v3')).rejects.toBeInstanceOf(
+        KnowledgeBuildInProgressError
+      )
     } finally {
       release()
       await building

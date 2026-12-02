@@ -80,6 +80,7 @@ export interface KnowledgeBaseStats {
   currentIndexVersionId: string | null
 }
 
+
 /** 聚合看板总览（GET /api/console/stats）。 */
 export interface ConsoleStats {
   knowledgeBaseCount: number

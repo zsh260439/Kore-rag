@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import KbListPanel from './KbListPanel.vue'
 import { clearKnowledgeSnapshots } from '@/api/knowledge-cache'
+import { resolveBaseUrl } from '@/api/chat-transport'
 
 const api = vi.hoisted(() => ({
   fetchKnowledgeBases: vi.fn(),
@@ -94,6 +95,7 @@ function buttonByText(wrapper: ReturnType<typeof mountPanel>, text: string) {
 beforeEach(() => {
   vi.clearAllMocks()
   clearKnowledgeSnapshots()
+  localStorage.clear()
   api.fetchKnowledgeBases.mockResolvedValue({ ok: true, knowledgeBases: [kb('kb-1', '库一'), kb('kb-2', '库二')] })
   api.fetchKbStats.mockResolvedValue(null)
   api.fetchConsoleStats.mockResolvedValue({ ok: true, stats: overview })
@@ -144,6 +146,70 @@ describe('KBLIST-001 全部重建', () => {
     await flushPromises()
 
     expect(api.fetchKnowledgeBases).toHaveBeenCalledTimes(2)
+  })
+
+  it('刷新后从本地记录继续剩余知识库，不重复已完成的', async () => {
+    localStorage.setItem(
+      `ui:kb-rebuild-all|${resolveBaseUrl()}`,
+      JSON.stringify({
+        ids: ['kb-1', 'kb-2'],
+        done: ['kb-1'],
+        startedAt: '2026-12-02T00:00:00.000Z',
+      }),
+    )
+    api.buildKbIndex.mockResolvedValue({
+      ok: true,
+      indexVersionId: 'iv-1',
+      label: 'kore-v1',
+      documentCount: 1,
+      chunkCount: 2,
+      status: 'ready',
+    })
+    const wrapper = mountPanel()
+    await flushPromises()
+
+    await buttonByText(wrapper, '继续重建（1）').trigger('click')
+    await flushPromises()
+
+    expect(api.buildKbIndex.mock.calls.map((call) => call[0])).toEqual(['kb-2'])
+  })
+
+  it('全部重建过程中显示进度与当前知识库，不再静默', async () => {
+    let release: (value: unknown) => void = () => {}
+    api.buildKbIndex
+      .mockImplementationOnce(
+        () =>
+          new Promise((done) => {
+            release = done as (value: unknown) => void
+          }),
+      )
+      .mockResolvedValue({
+        ok: true,
+        indexVersionId: 'iv-1',
+        label: 'kore-v1',
+        documentCount: 1,
+        chunkCount: 2,
+        status: 'ready',
+      })
+    const wrapper = mountPanel()
+    await flushPromises()
+
+    await buttonByText(wrapper, '全部重建').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('全部重建 0/2')
+    expect(wrapper.text()).toContain('当前：库一')
+    expect(wrapper.text()).toContain('正在重建…')
+
+    release({
+      ok: true,
+      indexVersionId: 'iv-1',
+      label: 'kore-v1',
+      documentCount: 1,
+      chunkCount: 2,
+      status: 'ready',
+    })
+    await flushPromises()
   })
 
   it('接口成功但状态 failed 时也回读，避免列表与库内真实状态脱节', async () => {

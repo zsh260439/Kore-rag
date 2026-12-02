@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { KnowledgeController } from '../src/modules/knowledge/knowledge.controller.js'
 import type { KnowledgeService } from '../src/modules/knowledge/knowledge.service.js'
+import { KnowledgeBuildInProgressError } from '../src/modules/knowledge/internal/knowledge.errors.js'
 
 const controller = new KnowledgeController({} as KnowledgeService)
 
@@ -83,6 +84,17 @@ describe('KNOWLEDGE-INPUT-001 知识库 / 文档名称长度边界', () => {
     })
     expect(tooMany.status).toBe(400)
     expect(buildIndex).not.toHaveBeenCalled()
+  })
+
+  it('同一知识库已有构建时返回 409 BUILD_IN_PROGRESS', async () => {
+    const buildIndex = vi.fn(async () => {
+      throw new KnowledgeBuildInProgressError()
+    })
+    const spied = new KnowledgeController({ buildIndex } as unknown as KnowledgeService)
+    const res = await spied.buildIndex('11111111-1111-4111-8111-111111111111', {})
+
+    expect(res.status).toBe(409)
+    expect((res.body as { code: string }).code).toBe('BUILD_IN_PROGRESS')
   })
 
   it('检索词超过 500 字符返回 400', async () => {

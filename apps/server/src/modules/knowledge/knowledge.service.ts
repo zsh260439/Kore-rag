@@ -25,7 +25,11 @@ import { KnowledgeStatsService } from './knowledge.stats.service.js'
 import { KnowledgeTrashService } from './knowledge.trash.service.js'
 
 export type { IndexBuilderPort, KnowledgeServiceDeps, SettingsReader } from './internal/knowledge.contracts.js'
-export { IndexBuilderPendingError, KnowledgeNotFoundError } from './internal/knowledge.errors.js'
+export {
+  IndexBuilderPendingError,
+  KnowledgeBuildInProgressError,
+  KnowledgeNotFoundError
+} from './internal/knowledge.errors.js'
 
 /**
  * Console 知识库服务门面：KB 列表/创建/修改/删除直接落 SQL，

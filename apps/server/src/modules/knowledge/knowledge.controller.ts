@@ -10,6 +10,7 @@ import type { HttpResponse } from '../chat/chat.controller.js'
 import { MAX_ATTACHMENT_BYTES } from '../chat/attachment-store.js'
 import {
   IndexBuilderPendingError,
+  KnowledgeBuildInProgressError,
   KnowledgeNotFoundError,
   KnowledgeService
 } from './knowledge.service.js'
@@ -320,6 +321,13 @@ export class KnowledgeController {
       return {
         status: 501,
         body: { ok: false, status: 501, code: API_ERROR.indexBuildPending, message: error.message },
+        contentType: 'application/json'
+      }
+    }
+    if (error instanceof KnowledgeBuildInProgressError) {
+      return {
+        status: 409,
+        body: { ok: false, status: 409, code: API_ERROR.buildInProgress, message: error.message },
         contentType: 'application/json'
       }
     }

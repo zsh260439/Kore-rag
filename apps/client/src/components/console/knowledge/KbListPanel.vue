@@ -114,12 +114,18 @@
         <h3>索引活动</h3>
         <span class="note">最近 {{ activities.length }} 条 · 按创建时间倒序</span>
         <div class="r">
-          <button type="button" class="btn sm" :disabled="busy || rows.length === 0" @click="rebuildAll">
+          <button
+            type="button"
+            class="btn sm"
+            :disabled="busy || rebuilding || rows.length === 0"
+            @click="rebuildAll"
+          >
             <AppIcon name="i-sync" />
-            <span>全部重建</span>
+            <span>{{ rebuilding ? '正在重建…' : resumeCount > 0 ? `继续重建（${resumeCount}）` : '全部重建' }}</span>
           </button>
         </div>
       </div>
+      <div v-if="rebuildProgress" class="rebuild-progress">{{ rebuildProgress }}</div>
       <div v-if="activities.length > 0" class="act-list">
         <div class="act-h">
           <span>时间</span>
@@ -233,8 +239,21 @@ import {
 
 const emit = defineEmits<{ open: [id: string] }>()
 const { push } = useToast()
-const { list, statsById, stats, loaded, loadFailed, statsFailed, loading, busy, loadAll, rebuildAll } =
-  useKbList()
+const {
+  list,
+  statsById,
+  stats,
+  loaded,
+  loadFailed,
+  statsFailed,
+  loading,
+  busy,
+  rebuilding,
+  rebuildProgress,
+  resumeCount,
+  loadAll,
+  rebuildAll,
+} = useKbList()
 
 function formatPercent(value: number | null): string {
   return value === null ? '—' : `${value}%`
