@@ -12,7 +12,12 @@ import type {
 } from '@kore/share-type'
 import { resolveBaseUrl } from './chat-transport'
 import { getJson } from './http-get'
-import { cachedKnowledgeRead, invalidateKnowledgeCache, knowledgeCacheKey } from './knowledge-cache'
+import {
+  cachedKnowledgeRead,
+  invalidateKnowledgeCache,
+  invalidateKnowledgeReadCache,
+  knowledgeCacheKey,
+} from './knowledge-cache'
 
 export interface KnowledgeListResult {
   ok: boolean
@@ -123,7 +128,10 @@ async function invalidateAfterWrite<T>(
   task: Promise<KnowledgeWriteResult<T>>,
 ): Promise<KnowledgeWriteResult<T>> {
   const result = await task
-  if (result.ok) invalidateKnowledgeCache(prefix)
+  if (result.ok) {
+    invalidateKnowledgeCache(prefix)
+    invalidateKnowledgeReadCache('console-stats')
+  }
   return result
 }
 

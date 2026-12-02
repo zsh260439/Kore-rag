@@ -1,5 +1,5 @@
 <template>
-  <div class="group/msg relative">
+  <div class="group/msg relative" :class="{ 'msg-row-last': last }">
     <div class="relative mx-auto w-full max-w-[824px] px-8 pt-0.5 pb-[26px]">
       <time class="absolute top-[11px] right-[calc(100%-16px)] font-mono text-[12px] font-medium tracking-[0.01em] text-ink4 tabular-nums">
         {{ at }}
@@ -23,3 +23,22 @@
 <script setup lang="ts">
 withDefaults(defineProps<{ at: string; tone: 'user' | 'assistant'; last?: boolean }>(), { last: false })
 </script>
+
+<style scoped>
+@media (prefers-reduced-motion: no-preference) {
+  .msg-row-last {
+    animation: msg-in 180ms var(--ease-out-quint) both;
+  }
+}
+
+@keyframes msg-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+</style>

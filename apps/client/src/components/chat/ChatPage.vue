@@ -25,7 +25,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, inject, toRef } from 'vue'
+import { computed, inject, onMounted, ref, toRef } from 'vue'
+import { fetchConsoleStats } from '../../api/kb-stats'
+import { cachedKnowledgeRead, knowledgeCacheKey } from '../../api/knowledge-cache'
 import { useRunOptions } from '../../composables/use-run-options'
 import { useSuggestionPick } from '../../composables/use-suggestion-pick'
 import { useThread } from '../../composables/use-thread'
@@ -58,8 +60,24 @@ const { running, canSend, send, stop } = useThread(
 
 const empty = computed(() => messages.value.length === 0)
 
-/** 统计接 KB 接口前显示 —，不搬 Demo 的假数字。 */
-const stats = { ready: null, chunks: null, kbCount: null, pending: null }
+const stats = ref<{ ready: number | null; chunks: number | null; kbCount: number | null; pending: number | null }>({
+  ready: null,
+  chunks: null,
+  kbCount: null,
+  pending: null
+})
+
+/** 首页只读聚合统计，复用 60 秒缓存；失败保留 —，不补假数字。 */
+onMounted(async () => {
+  const result = await cachedKnowledgeRead(knowledgeCacheKey('console-stats'), fetchConsoleStats)
+  if (!result.ok || result.stats === null) return
+  stats.value = {
+    ready: result.stats.documents.indexed,
+    chunks: result.stats.chunkCount,
+    kbCount: result.stats.knowledgeBaseCount,
+    pending: result.stats.documents.processing
+  }
+})
 
 function submit() {
   if (!canSend.value) return

@@ -950,3 +950,28 @@
   height: 16px;
 }
 
+.bulk-enter-active,
+.bulk-leave-active {
+  transition:
+    opacity 180ms var(--ease-out-quint),
+    transform 180ms var(--ease-out-quint);
+}
+
+.bulk-enter-from,
+.bulk-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .btn.rebuilding svg {
+    animation: build-spin 900ms linear infinite;
+  }
+}
+
+@keyframes build-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+

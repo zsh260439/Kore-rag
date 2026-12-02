@@ -105,10 +105,10 @@
               :class="scrolled ? 'border-line shadow-head' : ''"
             >
               <div class="tr-h flex items-start gap-3">
-                <div class="min-w-0">
+                <div class="min-w-0 flex-1">
                   <div class="tr-id flex items-center gap-[7px] font-mono text-[14px] font-medium tracking-[-0.02em] text-ink">
                     <i class="sdot size-[7px] flex-none rounded-full" :class="dotClass(detail.status)" />
-                    {{ detail.runId }}
+                    <span class="min-w-0 truncate" :title="detail.runId">{{ detail.runId }}</span>
                   </div>
                   <div class="tr-meta mt-[7px] flex flex-wrap items-center gap-[7px] text-[11.5px] tabular-nums text-ink4">
                     <span class="whitespace-nowrap">{{ detail.startedLabel }}</span>
@@ -183,13 +183,14 @@
                   {{ detail.stageCount }} 阶段 · {{ detail.subCount }} 子步骤
                 </span>
               </div>
-              <div class="tl-h grid grid-cols-[196px_minmax(0,1fr)_58px] items-end gap-[10px] border-b border-line px-2 pb-[5px] text-[9.5px] font-medium uppercase tracking-[0.08em] text-ink4">
+              <div class="tl-h tl-grid grid items-end gap-[10px] border-b border-line px-2 pb-[5px] text-[9.5px] font-medium uppercase tracking-[0.08em] text-ink4">
                 <span>阶段</span>
                 <span class="tl-scale relative block h-[13px] font-mono tracking-normal normal-case">
                   <i
                     v-for="(tick, index) in timelineTicks"
                     :key="tick.text"
                     class="absolute top-[2px] whitespace-nowrap not-italic"
+                    :class="{ 'tl-tick-extra': index % 2 === 1 && index < timelineTicks.length - 1 }"
                     :style="{ left: `${tick.left}%`, transform: tickTransform(index, timelineTicks.length) }"
                   >{{ tick.text }}</i>
                 </span>
@@ -200,7 +201,7 @@
                   <div
                     v-if="span.level === 0"
                     :data-span-key="span.key"
-                    class="tl-row tl-enter grid h-[34px] cursor-pointer grid-cols-[196px_minmax(0,1fr)_58px] items-center gap-[10px] rounded-r1 border-b border-line px-2 transition-colors hover:bg-sunk"
+                    class="tl-row tl-grid tl-enter grid h-[34px] cursor-pointer items-center gap-[10px] rounded-r1 border-b border-line px-2 transition-colors hover:bg-sunk"
                     :class="selectedKey === span.key ? 'bg-soft' : ''"
                     role="button"
                     tabindex="0"
@@ -283,7 +284,7 @@
               <div
                 v-if="detail.retrievalRows.length"
                 data-trace-retrieval
-                class="mb-5 grid grid-cols-2 gap-x-6 gap-y-[2px] rounded-r4 border border-line bg-panel px-4 py-3 sm:grid-cols-3 lg:grid-cols-4"
+                class="mb-5 grid grid-cols-2 gap-x-6 gap-y-[2px] rounded-r4 border border-line bg-panel px-4 py-3"
               >
                 <div
                   v-for="row in detail.retrievalRows"
@@ -295,7 +296,7 @@
                 </div>
               </div>
               <div class="hits overflow-hidden rounded-r2 border border-line bg-panel">
-                <div class="hits-h grid h-[30px] grid-cols-[26px_minmax(0,1fr)_72px_72px_72px_72px] items-center gap-2 border-b border-line bg-subhead px-3 text-[10.5px] text-ink4">
+                <div class="hits-h grid h-[30px] grid-cols-[26px_minmax(0,1fr)_60px_60px_60px_60px] items-center gap-2 border-b border-line bg-subhead px-3 text-[10.5px] text-ink4">
                   <span>#</span>
                   <span>片段</span>
                   <span class="text-right">BM25</span>
@@ -307,7 +308,7 @@
                 <div
                   v-for="(hit, index) in detail.hits"
                   :key="hit.n"
-                  class="hit-row hit-enter grid h-[46px] cursor-pointer grid-cols-[26px_minmax(0,1fr)_72px_72px_72px_72px] items-center gap-2 overflow-hidden border-b border-line px-3 transition-colors hover:bg-sunk last:border-b-0"
+                  class="hit-row hit-enter grid h-[46px] cursor-pointer grid-cols-[26px_minmax(0,1fr)_60px_60px_60px_60px] items-center gap-2 overflow-hidden border-b border-line px-3 transition-colors hover:bg-sunk last:border-b-0"
                   :class="hit.kept ? '' : 'hit-off'"
                   :style="{ animationDelay: `${Math.min(index * 22, 180)}ms` }"
                   role="button"
@@ -326,7 +327,7 @@
                   </span>
                   <span v-for="score in hit.scores" :key="score.label" class="sc flex flex-col gap-[3px]">
                     <b class="text-right text-[11px] font-medium tabular-nums" :class="hit.kept ? 'text-ink2' : 'text-ink3'">
-                      {{ score.value === null ? '—' : score.value.toFixed(2) }}
+                      {{ score.value === null ? '—' : score.value.toFixed(score.label === 'RRF' ? 3 : 2) }}
                     </b>
                     <i class="relative h-[3px] overflow-hidden rounded-[1.5px] bg-line2">
                       <span class="score-grow absolute inset-y-0 left-0 bg-ink3 opacity-62" :style="{ width: `${score.pct ?? 0}%` }" />
@@ -880,6 +881,16 @@ onBeforeUnmount(() => {
   font-style: normal;
   font-size: 9.5px;
   color: var(--color-ink5);
+}
+
+.tl-grid {
+  grid-template-columns: 196px minmax(0, 1fr) 58px;
+}
+
+@media (max-width: 1500px) {
+  .tl-scale .tl-tick-extra {
+    display: none;
+  }
 }
 
 .tl-enter {

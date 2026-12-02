@@ -28,7 +28,7 @@
     </div>
 
     <div v-if="loading" class="empty">
-      <div class="ei"><AppIcon name="i-clock" /></div>
+      <div class="ei loading-icon"><AppIcon name="i-sync" /></div>
       <b>正在加载知识库</b>
       <p>正在读取真实知识库与统计</p>
     </div>

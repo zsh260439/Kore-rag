@@ -10,6 +10,38 @@
   backdrop-filter: blur(2px);
 }
 
+.sheet-enter-active,
+.sheet-leave-active {
+  transition: opacity 200ms var(--ease-out-quint);
+}
+
+.sheet-enter-active .sheet {
+  transition:
+    transform 220ms var(--ease-out-quint),
+    opacity 220ms var(--ease-out-quint);
+}
+
+.sheet-leave-active .sheet {
+  transition:
+    transform 150ms var(--ease-out-quint),
+    opacity 150ms var(--ease-out-quint);
+}
+
+.sheet-enter-from,
+.sheet-leave-to {
+  opacity: 0;
+}
+
+.sheet-enter-from .sheet {
+  opacity: 0;
+  transform: translateY(8px) scale(0.995);
+}
+
+.sheet-leave-to .sheet {
+  opacity: 0;
+  transform: translateY(4px);
+}
+
 .sheet {
   display: flex;
   flex-direction: column;

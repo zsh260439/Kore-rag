@@ -6,13 +6,14 @@
           <button type="button" class="back" aria-label="返回知识库列表" @click="emit('back')">
             <AppIcon name="i-chev" />
           </button>
-          <span class="kb-name">{{ kbName }}</span>
+          <span class="kb-name">{{ loaded ? kbName || '知识库' : '正在加载知识库…' }}</span>
         </h1>
-        <div class="ph-sub">
+        <div v-if="loaded" class="ph-sub">
           <span>{{ formatCount(stats?.documentCount) }}</span> 个文档 ·
           <span>{{ formatCount(stats?.chunkCount) }}</span> 个分块 · 索引
           <span>{{ indexVer }}</span>
         </div>
+        <div v-else class="ph-sub">正在读取真实统计与文档列表…</div>
         <div v-if="buildingCounts.total > 0" class="rebuild-tip">
           正在重建：{{ buildingCounts.pending }} 篇待切分 · {{ buildingCounts.processing }} 篇处理中，列表每 2 秒自动刷新
         </div>
@@ -20,23 +21,31 @@
       <div class="ph-r">
         <div class="ssearch lg">
           <AppIcon name="i-search" />
-          <input v-model="query" type="text" placeholder="搜索文档" aria-label="搜索文档" />
+          <input
+            v-model="query"
+            type="text"
+            placeholder="搜索文档"
+            aria-label="搜索文档"
+            :disabled="detailLoading"
+          />
         </div>
         <button
           type="button"
           class="btn"
           aria-label="打开回收站"
+          :disabled="detailLoading"
           @click="openTrash"
         >
           <AppIcon name="i-trash" />
           <span>回收站</span>
-          <span v-if="trashCount !== 0" class="cnt">{{ formatCount(trashCount) }}</span>
+          <span v-if="loaded && trashCount !== 0" class="cnt">{{ formatCount(trashCount) }}</span>
         </button>
         <button
           type="button"
           class="btn"
           title="查看当前索引配置"
           aria-label="查看当前索引配置"
+          :disabled="detailLoading"
           @click="configOpen = true"
         >
           <AppIcon name="i-gear" />
@@ -46,18 +55,25 @@
           type="button"
           class="btn"
           aria-label="打开命中测试"
+          :disabled="detailLoading"
           @click="openSearch"
         >
           <AppIcon name="i-act" />
           <span>命中测试</span>
         </button>
-        <button type="button" class="btn primary" :disabled="busy" @click="openUpload">
+        <button type="button" class="btn primary" :disabled="busy || detailLoading" @click="openUpload">
           <AppIcon name="i-plus" />
           <span>添加文档</span>
         </button>
-        <button type="button" class="btn" :disabled="busy" @click="rebuildAll">
-          <AppIcon name="i-act" />
-          <span>重建索引</span>
+        <button
+          type="button"
+          class="btn"
+          :class="{ rebuilding: buildingCounts.total > 0 }"
+          :disabled="busy || detailLoading || buildingCounts.total > 0"
+          @click="rebuildAll"
+        >
+          <AppIcon name="i-sync" />
+          <span>{{ buildingCounts.total > 0 ? '正在重建…' : '重建索引' }}</span>
         </button>
       </div>
     </div>
@@ -77,18 +93,25 @@
       </button>
     </div>
 
-    <div v-if="selectedIds.size > 0" class="bulk">
-      <span class="cnt">已选 {{ selectedIds.size }} 项</span>
-      <button type="button" class="btn sm" :disabled="busy" @click="rebuildSelected">
-        <AppIcon name="i-sync" />
-        <span>批量重建</span>
-      </button>
-      <button type="button" class="btn sm danger" :disabled="busy" @click="bulkRemoving = true">
-        <AppIcon name="i-trash" />
-        <span>移入回收站</span>
-      </button>
-      <button type="button" class="linkbtn" @click="clearSelection">取消选择</button>
-    </div>
+    <Transition name="bulk">
+      <div v-if="selectedIds.size > 0" class="bulk">
+        <span class="cnt">已选 {{ selectedIds.size }} 项</span>
+        <button
+          type="button"
+          class="btn sm"
+          :disabled="busy || buildingCounts.total > 0"
+          @click="rebuildSelected"
+        >
+          <AppIcon name="i-sync" />
+          <span>批量重建</span>
+        </button>
+        <button type="button" class="btn sm danger" :disabled="busy" @click="bulkRemoving = true">
+          <AppIcon name="i-trash" />
+          <span>移入回收站</span>
+        </button>
+        <button type="button" class="linkbtn" @click="clearSelection">取消选择</button>
+      </div>
+    </Transition>
 
     <div v-if="detailFailed" class="loadwarn">
       <span>部分数据加载失败，展示内容可能不完整</span>
@@ -96,7 +119,7 @@
     </div>
 
     <div v-if="detailLoading" class="empty">
-      <div class="ei"><AppIcon name="i-clock" /></div>
+      <div class="ei loading-icon"><AppIcon name="i-sync" /></div>
       <b>正在加载文档</b>
       <p>正在读取真实统计与文档列表</p>
     </div>
@@ -277,7 +300,7 @@
     </Dialog>
 
     <Dialog :open="searching" @update:open="(open: boolean) => { if (!open) searching = false }">
-      <DialogContent class="max-h-[calc(100vh-48px)] w-[min(900px,calc(100vw-32px))] gap-0 overflow-hidden rounded-r4 border-line bg-panel p-0 shadow-sh3">
+      <DialogContent class="max-h-[calc(100vh-48px)] w-[min(900px,calc(100vw-32px))] max-w-none gap-0 overflow-hidden rounded-r4 border-line bg-panel p-0 shadow-sh3 sm:max-w-[900px]">
         <DialogHeader class="gap-1 px-[18px] pb-3 pt-4">
           <DialogTitle class="text-[15px] font-semibold text-ink">命中测试</DialogTitle>
           <DialogDescription class="text-[12px] text-ink4">
@@ -473,16 +496,18 @@
       </DialogContent>
     </Dialog>
 
-    <DocumentDetailSheet
-      v-if="selectedDocument"
-      :kb-id="kbId"
-      :document="selectedDocument"
-      :focus="sheetFocus ?? (!focusConsumed && selectedDocument.id === initialDocumentId ? focus : null)"
-      @close="closeSheet"
-      @delete="askDeleteFromSheet"
-      @rebuild="rebuildFromSheet"
-      @versions-changed="refreshAfterVersionChange"
-    />
+    <Transition name="sheet">
+      <DocumentDetailSheet
+        v-if="selectedDocument"
+        :kb-id="kbId"
+        :document="selectedDocument"
+        :focus="sheetFocus ?? (!focusConsumed && selectedDocument.id === initialDocumentId ? focus : null)"
+        @close="closeSheet"
+        @delete="askDeleteFromSheet"
+        @rebuild="rebuildFromSheet"
+        @versions-changed="refreshAfterVersionChange"
+      />
+    </Transition>
   </section>
 </template>
 

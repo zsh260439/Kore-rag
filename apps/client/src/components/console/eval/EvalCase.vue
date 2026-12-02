@@ -24,10 +24,10 @@
           @click="select(row.id)"
         >
           <div class="flex items-center gap-1.5">
-            <span class="eval-mono w-7 flex-none text-[12.5px] text-ink3">{{ row.id }}</span>
+            <span class="eval-mono w-[52px] flex-none whitespace-nowrap text-[11.5px] text-ink3">{{ row.id }}</span>
             <span class="min-w-0 flex-1 truncate text-[12.5px] text-ink2">{{ row.question }}</span>
           </div>
-          <div class="mt-[5px] flex items-center gap-1.5 pl-[34px] text-[11.5px] text-ink4">
+          <div class="mt-[5px] flex items-center gap-1.5 pl-[58px] text-[11.5px] text-ink4">
             <span class="inline-flex h-[18px] items-center rounded-full border border-line bg-panel px-2 text-[11px]">{{ kindShort(row.kind) }}</span>
             <span
               class="inline-flex h-[22px] items-center gap-[6px] rounded-[3px] px-2 text-[12.5px]"
