@@ -2,7 +2,7 @@
 import { createReadStream } from 'node:fs'
 import { extname } from 'node:path'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { API_ERROR } from '@kore/share-type'
+import { API_ERROR, UUID_RE } from '@kore/share-type'
 import type { HttpResponse } from '../../modules/chat/chat.controller.js'
 import type { KnowledgeController } from '../../modules/knowledge/knowledge.controller.js'
 import {
@@ -21,8 +21,7 @@ import {
   KB_SEARCH,
   KB_STATS,
   KB_TRASH,
-  KNOWLEDGE_DOCUMENT_LOCATION,
-  UUID_RE
+  KNOWLEDGE_DOCUMENT_LOCATION
 } from './constants.js'
 import { readBody, readRawBody, writeBadRequest } from './io.js'
 

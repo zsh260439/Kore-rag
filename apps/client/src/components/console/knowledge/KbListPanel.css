@@ -64,22 +64,11 @@
   height: 13px;
 }
 
-.btn.primary {
-  border-color: var(--color-accent);
-  background: var(--color-accent);
-  color: var(--color-panel);
-}
-
 .btn.sm {
   height: 26px;
   padding: 0 9px;
   font-size: 12px;
   line-height: 18px;
-}
-
-.btn:disabled {
-  cursor: not-allowed;
-  opacity: 0.45;
 }
 
 .btn:disabled:hover {
@@ -514,12 +503,6 @@
   font-weight: 500;
 }
 
-.empty {
-  padding: 44px 16px;
-  text-align: center;
-  color: var(--color-ink3);
-}
-
 .empty .ei {
   display: grid;
   place-items: center;
@@ -536,15 +519,3 @@
   height: 16px;
 }
 
-.empty b {
-  display: block;
-  font-size: 13.5px;
-  font-weight: 600;
-  color: var(--color-ink2);
-  margin-bottom: 5px;
-}
-
-.empty p {
-  font-size: 12.5px;
-  color: var(--color-ink4);
-}

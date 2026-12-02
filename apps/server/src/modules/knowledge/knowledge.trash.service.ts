@@ -9,7 +9,7 @@ import type { Pool } from 'pg'
 import type { KnowledgeTrashDocument } from '@kore/share-type'
 import { TRASH_RETENTION_MS } from './ingestion/knowledge-document.constants.js'
 import { KnowledgeNotFoundError } from './internal/knowledge.errors.js'
-import { iso } from './internal/knowledge.queries.js'
+import { currentManifestVersionSql, iso } from './internal/knowledge.queries.js'
 import { assertKbExists, knowledgeTables, uploadRoot, type KnowledgeTables } from './internal/knowledge.shared.js'
 
 export interface KnowledgeTrashDeps {
@@ -33,14 +33,7 @@ export class KnowledgeTrashService {
                  FROM ${this.tables.chunk} c
                 WHERE c.document_id = d.id
                   AND c.revision_id = d.active_revision_id
-                  AND c.index_version_id = COALESCE(
-                    (SELECT kb.current_index_version_id FROM ${this.tables.kb} kb
-                      WHERE kb.id = d.knowledge_base_id),
-                    (SELECT iv.id FROM ${this.tables.iv} iv
-                      WHERE iv.knowledge_base_id = d.knowledge_base_id
-                      ORDER BY iv.created_at DESC, iv.id DESC
-                      LIMIT 1)
-                  )) AS chunk_count
+                  AND c.index_version_id = ${currentManifestVersionSql(this.tables)}) AS chunk_count
          FROM ${this.tables.doc} d
         WHERE d.knowledge_base_id = $1 AND d.deleted_at IS NOT NULL
         ORDER BY d.deleted_at DESC, d.id`,

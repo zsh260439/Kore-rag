@@ -4,6 +4,7 @@ import type { KnowledgeIndexBuilder } from '../retrieval/pg/index-builder.js'
 import type { RetrievalService } from '../retrieval/retrieval.service.js'
 import { KnowledgeService, type IndexBuilderPort, type SettingsReader } from './knowledge.service.js'
 import { KnowledgeController } from './knowledge.controller.js'
+import { createKnowledgeMaintenance } from './knowledge.maintenance.js'
 
 export interface KnowledgeModuleDeps {
   pool: Pool
@@ -27,5 +28,6 @@ export interface KnowledgeModuleDeps {
 export function createKnowledgeModule(deps: KnowledgeModuleDeps) {
   const service = new KnowledgeService(deps)
   const controller = new KnowledgeController(service)
-  return { service, controller }
+  const maintenance = createKnowledgeMaintenance(service)
+  return { service, controller, maintenance }
 }

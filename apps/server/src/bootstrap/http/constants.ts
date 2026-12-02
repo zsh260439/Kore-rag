@@ -4,7 +4,6 @@ export const TERMINAL_EVENT_TYPES = new Set(['run.completed', 'run.failed', 'run
 
 export const MAX_BODY_BYTES = 1024 * 1024
 export const DEFAULT_ALLOWED_ORIGINS = ['http://localhost:5173', 'http://127.0.0.1:5173']
-export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export const CONTENT_TYPE_BY_EXT: Record<string, string> = {
   '.pdf': 'application/pdf',

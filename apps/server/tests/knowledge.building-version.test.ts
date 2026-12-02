@@ -102,6 +102,29 @@ describe('KNOWLEDGE-BUILDING 构建中版本口径', () => {
     expect(detail.chunks).toHaveLength(2)
     expect(detail.currentIndexVersionId).toBe(seed.v2)
 
+    // 回收站不参与重建：构建期间块数仍按当前版本算，不能被 building 版本冲成 0
+    const trashDocId = randomUUID()
+    const trashRev = randomUUID()
+    await pool.query(
+      `INSERT INTO ${schema}.knowledge_documents
+         (id, knowledge_base_id, name, ext, status, active_revision_id, deleted_at)
+       VALUES ($1, $2, '回收站源.md', 'md', 'indexed', $3, now())`,
+      [trashDocId, seed.kbId, trashRev]
+    )
+    await pool.query(
+      `INSERT INTO ${schema}.knowledge_document_revisions (id, document_id, chunk_count)
+       VALUES ($1, $2, 1)`,
+      [trashRev, trashDocId]
+    )
+    await pool.query(
+      `INSERT INTO ${schema}.knowledge_chunks
+         (id, document_id, revision_id, index_version_id, knowledge_base_id, content, char_count, sequence)
+       VALUES (gen_random_uuid(), $1, $2, $3, $4, '回收站旧块', 5, 0)`,
+      [trashDocId, trashRev, seed.v1, seed.kbId]
+    )
+    const trash = await service.listTrash(seed.kbId)
+    expect(trash.find((doc) => doc.id === trashDocId)?.chunkCount).toBe(1)
+
     await service.clearStaleBuildMarkers()
     const back = await service.knowledgeBaseStats(seed.kbId)
     expect(back.chunkCount).toBe(1)

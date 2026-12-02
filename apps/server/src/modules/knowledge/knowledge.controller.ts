@@ -1,4 +1,4 @@
-import { API_ERROR } from '@kore/share-type'
+import { API_ERROR, UUID_RE } from '@kore/share-type'
 import type {
   BuildIndexVersionBody,
   CreateKnowledgeBaseBody,
@@ -13,8 +13,6 @@ import {
   KnowledgeNotFoundError,
   KnowledgeService
 } from './knowledge.service.js'
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /** 解析器真正支持的格式；不在表里的扩展名会被当成纯文本解析，产出不可检索的乱码，入口直接拒。 */
 const UPLOAD_EXTENSIONS = new Set(['pdf', 'md', 'txt', 'docx'])

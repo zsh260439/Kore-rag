@@ -1,0 +1,34 @@
+/**
+ * 负责：知识库列表与详情共用的基础控件样式（按钮主色、禁用态、空状态）。
+ * 不负责：页面布局、表格、弹层等各自差异；这些保留在对应页面的 CSS。
+ * 被谁调用：KbListPanel / KbDetailPanel 的 scoped style src。
+ */
+.btn.primary {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-panel);
+}
+
+.btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.empty {
+  padding: 44px 16px;
+  text-align: center;
+  color: var(--color-ink3);
+}
+
+.empty b {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--color-ink2);
+  margin-bottom: 5px;
+}
+
+.empty p {
+  font-size: 12.5px;
+  color: var(--color-ink4);
+}

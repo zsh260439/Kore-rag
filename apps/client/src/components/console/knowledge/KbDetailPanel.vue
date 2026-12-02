@@ -781,4 +781,5 @@ function extLabel(ext: string): string {
 
 </script>
 
+<style scoped src="./knowledge-shared.css"></style>
 <style scoped src="./KbDetailPanel.css"></style>

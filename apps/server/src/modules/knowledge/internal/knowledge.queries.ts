@@ -16,6 +16,43 @@ export interface StatusBucket {
   failed: number
 }
 
+/** 文档归属库的 manifest 版本：构建中优先，其次当前，最后最新版本。 */
+export function docManifestVersionSql(tables: KnowledgeTables): string {
+  return `COALESCE(
+    (SELECT COALESCE(kb.building_index_version_id, kb.current_index_version_id)
+       FROM ${tables.kb} kb
+      WHERE kb.id = d.knowledge_base_id),
+    (SELECT iv.id FROM ${tables.iv} iv
+      WHERE iv.knowledge_base_id = d.knowledge_base_id
+      ORDER BY iv.created_at DESC, iv.id DESC
+      LIMIT 1)
+  )`
+}
+
+/** 已 JOIN knowledge_bases（别名 kb）时使用的 manifest 版本表达式。 */
+export function kbManifestVersionSql(tables: KnowledgeTables): string {
+  return `COALESCE(
+    kb.building_index_version_id,
+    kb.current_index_version_id,
+    (SELECT iv.id FROM ${tables.iv} iv
+      WHERE iv.knowledge_base_id = kb.id
+      ORDER BY iv.created_at DESC, iv.id DESC
+      LIMIT 1)
+  )`
+}
+
+/** 回收站专用：只看当前版本，不跟随构建中版本。 */
+export function currentManifestVersionSql(tables: KnowledgeTables): string {
+  return `COALESCE(
+    (SELECT kb.current_index_version_id FROM ${tables.kb} kb
+      WHERE kb.id = d.knowledge_base_id),
+    (SELECT iv.id FROM ${tables.iv} iv
+      WHERE iv.knowledge_base_id = d.knowledge_base_id
+      ORDER BY iv.created_at DESC, iv.id DESC
+      LIMIT 1)
+  )`
+}
+
 /**
  * 文档在「构建中版本优先、否则当前版本」的 manifest 下的真实片段数。
  * 列表、统计、详情三处必须同一口径，否则会出现「已索引 0 块」这类自相矛盾的状态。
@@ -25,15 +62,7 @@ export function docChunkCountSql(tables: KnowledgeTables): string {
              FROM ${tables.chunk} c
             WHERE c.document_id = d.id
               AND c.revision_id = d.active_revision_id
-              AND c.index_version_id = COALESCE(
-                (SELECT COALESCE(kb.building_index_version_id, kb.current_index_version_id)
-                   FROM ${tables.kb} kb
-                  WHERE kb.id = d.knowledge_base_id),
-                (SELECT iv.id FROM ${tables.iv} iv
-                  WHERE iv.knowledge_base_id = d.knowledge_base_id
-                  ORDER BY iv.created_at DESC, iv.id DESC
-                  LIMIT 1)
-              ))`
+              AND c.index_version_id = ${docManifestVersionSql(tables)})`
 }
 
 /**
@@ -59,15 +88,7 @@ export function docCharCountSql(tables: KnowledgeTables): string {
              FROM ${tables.chunk} c
             WHERE c.document_id = d.id
               AND c.revision_id = d.active_revision_id
-              AND c.index_version_id = COALESCE(
-                (SELECT COALESCE(kb.building_index_version_id, kb.current_index_version_id)
-                   FROM ${tables.kb} kb
-                  WHERE kb.id = d.knowledge_base_id),
-                (SELECT iv.id FROM ${tables.iv} iv
-                  WHERE iv.knowledge_base_id = d.knowledge_base_id
-                  ORDER BY iv.created_at DESC, iv.id DESC
-                  LIMIT 1)
-              ))`
+              AND c.index_version_id = ${docManifestVersionSql(tables)})`
 }
 
 /** 当前 manifest 下的来源类型；同一文档混了多种来源时返回 null。 */
@@ -76,15 +97,7 @@ export function docSourceKindSql(tables: KnowledgeTables): string {
              FROM ${tables.chunk} c
             WHERE c.document_id = d.id
               AND c.revision_id = d.active_revision_id
-              AND c.index_version_id = COALESCE(
-                (SELECT COALESCE(kb.building_index_version_id, kb.current_index_version_id)
-                   FROM ${tables.kb} kb
-                  WHERE kb.id = d.knowledge_base_id),
-                (SELECT iv.id FROM ${tables.iv} iv
-                  WHERE iv.knowledge_base_id = d.knowledge_base_id
-                  ORDER BY iv.created_at DESC, iv.id DESC
-                  LIMIT 1)
-              ))`
+              AND c.index_version_id = ${docManifestVersionSql(tables)})`
 }
 
 /**

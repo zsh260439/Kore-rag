@@ -17,7 +17,6 @@ export interface SeedPrompt { key: string; name: string; note: string; version: 
 export interface SeedCase { key: string; kind: string; question: string; answer: string; score: number; passed: boolean; why: string; evidence: Array<{ document: string; snippet: string; score: number }>; sortOrder: number }
 export interface SeedSpan { name: string; ms: number; note: string; input: string; output: string; tokens: number }
 export interface SeedTrace { id: string; caseKey: string; taskId: string; spans: SeedSpan[] }
-export interface SeedDoc { name: string; pages: number; chunks: number; status: string; updatedAt: string }
 export interface SeedPrice { operation: string; provider: string; model: string; unitPriceCny: number; unitLabel: string; monthUsageLabel: string; monthCostCny: number }
 export interface SeedActivity { seedKey: string; occurredAt: string; message: string; kind: string }
 export interface SeedTodo { seedKey: string; severity: string; title: string; detail: string; targetPage: string; actionLabel: string; needsAction: boolean; sortOrder: number }

@@ -1,7 +1,8 @@
 import type { Pool } from 'pg'
 import type { KnowledgeIndexBuilder } from '../retrieval/pg/index-builder.js'
 import type { IndexBuildResult } from '@kore/share-type'
-import { IndexBuilderPendingError, type IndexBuilderPort } from './knowledge.service.js'
+import type { IndexBuilderPort } from './internal/knowledge.contracts.js'
+import { IndexBuilderPendingError } from './internal/knowledge.errors.js'
 
 export interface AIndexBuilderDeps {
   pool: Pool

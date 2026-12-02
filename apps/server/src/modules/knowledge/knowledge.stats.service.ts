@@ -11,8 +11,10 @@ import type {
   KnowledgeBaseStats
 } from '@kore/share-type'
 import {
+  docManifestVersionSql,
   docStatusSql,
   iso,
+  kbManifestVersionSql,
   mapIndexManifest,
   round1,
   type StatusBucket
@@ -98,14 +100,7 @@ export class KnowledgeStatsService {
           WHERE c.knowledge_base_id = $1
             AND d.deleted_at IS NULL
             AND c.revision_id = d.active_revision_id
-            AND c.index_version_id = COALESCE(
-              kb.building_index_version_id,
-              kb.current_index_version_id,
-              (SELECT iv.id FROM ${this.tables.iv} iv
-                WHERE iv.knowledge_base_id = $1
-                ORDER BY iv.created_at DESC, iv.id DESC
-                LIMIT 1)
-            )
+            AND c.index_version_id = ${kbManifestVersionSql(this.tables)}
        )
        SELECT count(*)::int AS n,
               COALESCE(round(avg(char_count))::int, 0) AS avg,
@@ -149,15 +144,7 @@ export class KnowledgeStatsService {
          LEFT JOIN ${this.tables.chunk} c
            ON c.document_id = d.id
           AND c.revision_id = d.active_revision_id
-          AND c.index_version_id = COALESCE(
-            (SELECT COALESCE(kb.building_index_version_id, kb.current_index_version_id)
-               FROM ${this.tables.kb} kb
-              WHERE kb.id = d.knowledge_base_id),
-            (SELECT iv.id FROM ${this.tables.iv} iv
-              WHERE iv.knowledge_base_id = d.knowledge_base_id
-              ORDER BY iv.created_at DESC, iv.id DESC
-              LIMIT 1)
-          )
+          AND c.index_version_id = ${docManifestVersionSql(this.tables)}
         WHERE d.knowledge_base_id = $1 AND d.deleted_at IS NULL AND ${docStatusSql(this.tables)} = 'indexed'`,
       [kbId]
     )
@@ -183,14 +170,7 @@ export class KnowledgeStatsService {
         WHERE kb.status <> 'deleted'
           AND d.deleted_at IS NULL
           AND c.revision_id = d.active_revision_id
-          AND c.index_version_id = COALESCE(
-            kb.building_index_version_id,
-            kb.current_index_version_id,
-            (SELECT iv.id FROM ${this.tables.iv} iv
-              WHERE iv.knowledge_base_id = c.knowledge_base_id
-              ORDER BY iv.created_at DESC, iv.id DESC
-              LIMIT 1)
-          )
+          AND c.index_version_id = ${kbManifestVersionSql(this.tables)}
           AND ${where}`,
       params
     )

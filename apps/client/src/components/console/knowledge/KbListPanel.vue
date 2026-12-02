@@ -303,4 +303,5 @@ const subtitle = computed(() => {
 })
 </script>
 
+<style scoped src="./knowledge-shared.css"></style>
 <style scoped src="./KbListPanel.css"></style>
