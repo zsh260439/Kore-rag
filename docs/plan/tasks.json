@@ -1585,6 +1585,66 @@
       "evidence": [],
       "blockedBy": "dependsOn: T-47",
       "note": "不改业务契约；优先用户能感知的切换、反馈、定位和空态行为。"
+    },
+    {
+      "id": "T-49",
+      "title": "RAG 完整检索执行链接入生产",
+      "stage": "P8",
+      "gate": "G-RAG-INTEGRATION",
+      "ruleRefs": [
+        "docs/migration/SPEC.md §4.2",
+        "docs/migration/04-实施路线与人工审查.md §5",
+        "docs/migration/PIPELINE-MIGRATION-DEVIATIONS.md D-22"
+      ],
+      "testIds": [
+        "RET-011"
+      ],
+      "dependsOn": [],
+      "verify": [
+        {
+          "label": "test",
+          "command": "pnpm exec vitest run apps/server/tests/retrieval.full-path.test.ts apps/server/tests/retrieval-pipeline apps/server/tests/architecture.test.ts"
+        },
+        {
+          "label": "full",
+          "command": "pnpm verify"
+        }
+      ],
+      "status": "done",
+      "evidence": [
+        "apps/server/src/modules/retrieval/full-execution.ts",
+        "apps/server/src/modules/retrieval/row-loader.ts",
+        "apps/server/src/modules/retrieval/retrieval.service.ts",
+        "apps/server/tests/retrieval.full-path.test.ts",
+        "docs/migration/PIPELINE-MIGRATION-DEVIATIONS.md"
+      ],
+      "blockedBy": null,
+      "note": "真实 PG 生产路径走完整 RetrievalExecutionStage：BM25/向量/参考召回、二段 RRF、CE、上下文补位、scope 与证据门禁；普通 RAG 不接 Agent 补证。reference/context 与二通道漏斗口径另见 T-50。"
+    },
+    {
+      "id": "T-50",
+      "title": "RAG 检索漏斗口径裁决：reference/context 补充证据如何计数",
+      "stage": "P8",
+      "gate": "G-RAG-METRICS",
+      "ruleRefs": [
+        "docs/migration/02-目标架构与契约.md §5.3",
+        "docs/migration/06-指标口径与验收基线.md §5.1",
+        "docs/migration/PIPELINE-MIGRATION-DEVIATIONS.md B-2"
+      ],
+      "testIds": [],
+      "dependsOn": [
+        "T-49"
+      ],
+      "verify": [
+        {
+          "label": "full",
+          "command": "pnpm verify"
+        }
+      ],
+      "status": "blocked",
+      "evidence": [],
+      "blockedBy": "human-decision: reference/context 补充证据与 06 二通道漏斗定义冲突；需确认是扩展候选/召回口径，还是关闭 RAG 的 reference/context expansion。",
+      "note": "不能由实现 agent 静默修改共享指标。T-49 当前保留完整证据并已把扩展语义写入偏离文档；本任务只裁决最终口径并同步 02/06。"
     }
   ]
 }
