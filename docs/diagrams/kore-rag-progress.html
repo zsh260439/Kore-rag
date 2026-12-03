@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kore-Rag 进度看板</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper: #f5f5f5;
+      --color-ink: #2d3142;
+      --color-muted: #4f5d75;
+      --color-accent: #bf4520;
+      --font-sans: 'Geist', 'Noto Sans SC', system-ui, sans-serif;
+      --font-serif: 'Instrument Serif', 'Noto Sans SC', serif;
+      --font-mono: 'Geist Mono', ui-monospace, monospace;
+    }
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-paper);
+      color: var(--color-ink);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3rem 2rem;
+    }
+    .frame { max-width: 1180px; width: 100%; }
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--color-muted);
+      margin-bottom: 0.5rem;
+    }
+    h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem);
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      color: var(--color-ink);
+      margin-bottom: 0.6rem;
+    }
+    .lede {
+      max-width: 900px;
+      color: var(--color-muted);
+      font-size: 13px;
+      line-height: 1.6;
+      margin-bottom: 1.4rem;
+    }
+    .diagram-container { width: 100%; overflow-x: auto; }
+    svg { width: 100%; min-width: 1180px; display: block; }
+    @media print {
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Kanban · Kore-Rag</p>
+    <h1>Kore-Rag 现在到哪了</h1>
+    <p class="lede">ELI5：这不是一个“进度百分比”，而是把项目分成四堆——今天真的能用、能看但还不完整、后面要做、先冻结。灰色是已经能用，橙色虚线是还不能承诺。</p>
+
+    <div class="diagram-container">
+      <svg viewBox="0 0 1180 600" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="kore-progress-title kore-progress-desc">
+        <title id="kore-progress-title">Kore-Rag 进度看板</title>
+        <desc id="kore-progress-desc">Kore-Rag 的可用能力、部分完成项、后续任务和冻结项的看板，共四列。</desc>
+        <defs>
+          <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
+            <circle cx="1" cy="1" r="0.9" fill="rgba(45,49,66,0.10)"/>
+          </pattern>
+        </defs>
+
+        <rect width="100%" height="100%" fill="#f5f5f5"/>
+        <rect width="100%" height="100%" fill="url(#dots)" opacity="0.55"/>
+
+        <!-- Columns -->
+        <rect x="32" y="40" width="240" height="460" rx="8" fill="rgba(45,49,66,0.02)"/>
+        <rect x="304" y="40" width="240" height="460" rx="8" fill="rgba(45,49,66,0.02)"/>
+        <rect x="576" y="40" width="240" height="460" rx="8" fill="rgba(45,49,66,0.02)"/>
+        <rect x="848" y="40" width="240" height="460" rx="8" fill="rgba(45,49,66,0.02)"/>
+
+        <!-- Headers -->
+        <text x="48" y="60" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', 'Noto Sans SC', sans-serif">真的能用</text>
+        <text x="320" y="60" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', 'Noto Sans SC', sans-serif">能看，但不算完成</text>
+        <text x="592" y="60" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', 'Noto Sans SC', sans-serif">后面要做</text>
+        <text x="864" y="60" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', 'Noto Sans SC', sans-serif">先冻结</text>
+
+        <!-- Counts -->
+        <rect x="216" y="48" width="40" height="16" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+        <text x="236" y="59" fill="rgba(45,49,66,0.80)" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">4</text>
+        <rect x="488" y="48" width="40" height="16" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+        <text x="508" y="59" fill="rgba(45,49,66,0.80)" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">3</text>
+        <rect x="760" y="48" width="40" height="16" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+        <text x="780" y="59" fill="rgba(45,49,66,0.80)" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">4</text>
+        <rect x="1032" y="48" width="40" height="16" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+        <text x="1052" y="59" fill="rgba(45,49,66,0.80)" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">2</text>
+
+        <!-- Header rules -->
+        <line x1="32" y1="76" x2="272" y2="76" stroke="rgba(45,49,66,0.20)" stroke-width="1"/>
+        <line x1="304" y1="76" x2="544" y2="76" stroke="rgba(45,49,66,0.20)" stroke-width="1"/>
+        <line x1="576" y1="76" x2="816" y2="76" stroke="rgba(45,49,66,0.20)" stroke-width="1"/>
+        <line x1="848" y1="76" x2="1088" y2="76" stroke="rgba(45,49,66,0.20)" stroke-width="1"/>
+
+        <!-- Column 1: done -->
+        <rect x="48" y="88" width="208" height="56" rx="6" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
+        <text x="60" y="110" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', 'Noto Sans SC', sans-serif">问答 + 引用</text>
+        <text x="60" y="126" fill="#4f5d75" font-size="9" font-family="'Geist Mono', 'Noto Sans SC', monospace">真实 RAG · 541 篇文档</text>
+
+        <rect x="48" y="156" width="208" height="56" rx="6" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
+        <text x="60" y="178" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', 'Noto Sans SC', sans-serif">知识库管理</text>
+        <text x="60" y="194" fill="#4f5d75" font-size="9" font-family="'Geist Mono', 'Noto Sans SC', monospace">上传 · 解析 · 切块</text>
+
+        <rect x="48" y="224" width="208" height="56" rx="6" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
+        <text x="60" y="246" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', 'Noto Sans SC', sans-serif">链路追踪</text>
+        <text x="60" y="262" fill="#4f5d75" font-size="9" font-family="'Geist Mono', 'Noto Sans SC', monospace">真实 run · span</text>
+
+        <rect x="48" y="292" width="208" height="56" rx="6" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
+        <text x="60" y="314" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', 'Noto Sans SC', sans-serif">设置</text>
+        <text x="60" y="330" fill="#4f5d75" font-size="9" font-family="'Geist Mono', 'Noto Sans SC', monospace">真实配置读写</text>
+
+        <!-- Column 2: partial -->
+        <rect x="320" y="88" width="208" height="56" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <text x="332" y="110" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', 'Noto Sans SC', sans-serif">评测台界面</text>
+        <text x="332" y="126" fill="#4f5d75" font-size="9" font-family="'Geist Mono', 'Noto Sans SC', monospace">2 个数据集 · 0 个任务</text>
+
+        <rect x="320" y="156" width="208" height="56" rx="6" fill="rgba(191,69,32,0.05)" stroke="#bf4520" stroke-width="1" stroke-dasharray="4,4"/>
+        <rect x="320" y="156" width="4" height="56" fill="#bf4520"/>
+        <text x="336" y="178" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', 'Noto Sans SC', sans-serif">视觉验收</text>
+        <text x="336" y="194" fill="#4f5d75" font-size="9" font-family="'Geist Mono', 'Noto Sans SC', monospace">还没做像素级对照</text>
+
+        <rect x="320" y="224" width="208" height="56" rx="6" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.20)" stroke-width="1" stroke-dasharray="4,3"/>
+        <text x="332" y="246" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', 'Noto Sans SC', sans-serif">完整 E2E</text>
+        <text x="332" y="262" fill="#4f5d75" font-size="9" font-family="'Geist Mono', 'Noto Sans SC', monospace">还没跑一次全链</text>
+
+        <!-- Column 3: next -->
+        <rect x="592" y="88" width="208" height="56" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <text x="604" y="110" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', 'Noto Sans SC', sans-serif">评测绑定</text>
+        <text x="604" y="126" fill="#4f5d75" font-size="9" font-family="'Geist Mono', 'Noto Sans SC', monospace">配置 / 索引版本</text>
+
+        <rect x="592" y="156" width="208" height="56" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <text x="604" y="178" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', 'Noto Sans SC', sans-serif">评测执行器</text>
+        <text x="604" y="194" fill="#4f5d75" font-size="9" font-family="'Geist Mono', 'Noto Sans SC', monospace">逐题跑问答 + 打分</text>
+
+        <rect x="592" y="224" width="208" height="56" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <text x="604" y="246" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', 'Noto Sans SC', sans-serif">交互优化</text>
+        <text x="604" y="262" fill="#4f5d75" font-size="9" font-family="'Geist Mono', 'Noto Sans SC', monospace">先走查再改</text>
+
+        <rect x="592" y="292" width="208" height="56" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <text x="604" y="314" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', 'Noto Sans SC', sans-serif">评测对比</text>
+        <text x="604" y="330" fill="#4f5d75" font-size="9" font-family="'Geist Mono', 'Noto Sans SC', monospace">看 AI 改 RAG 是否变好</text>
+
+        <!-- Column 4: frozen -->
+        <rect x="864" y="88" width="208" height="56" rx="6" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.20)" stroke-width="1" stroke-dasharray="4,3"/>
+        <text x="876" y="110" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', 'Noto Sans SC', sans-serif">Web / mixed</text>
+        <text x="876" y="126" fill="#4f5d75" font-size="9" font-family="'Geist Mono', 'Noto Sans SC', monospace">等你决定是否开放</text>
+
+        <rect x="864" y="156" width="208" height="56" rx="6" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.20)" stroke-width="1" stroke-dasharray="4,3"/>
+        <text x="876" y="178" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', 'Noto Sans SC', sans-serif">Agentic</text>
+        <text x="876" y="194" fill="#4f5d75" font-size="9" font-family="'Geist Mono', 'Noto Sans SC', monospace">等问答主链验收</text>
+
+        <!-- Footer summary -->
+        <line x1="32" y1="520" x2="1088" y2="520" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+        <text x="32" y="538" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.18em">LEGEND</text>
+        <rect x="132" y="530" width="16" height="8" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
+        <text x="156" y="538" fill="#4f5d75" font-size="8.5" font-family="'Geist', 'Noto Sans SC', sans-serif">能用</text>
+        <rect x="232" y="530" width="16" height="8" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <text x="256" y="538" fill="#4f5d75" font-size="8.5" font-family="'Geist', 'Noto Sans SC', sans-serif">待排期</text>
+        <rect x="352" y="530" width="16" height="8" fill="rgba(191,69,32,0.05)" stroke="#bf4520" stroke-width="1" stroke-dasharray="4,4"/>
+        <text x="376" y="538" fill="#4f5d75" font-size="8.5" font-family="'Geist', 'Noto Sans SC', sans-serif">未完成</text>
+        <rect x="472" y="530" width="16" height="8" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.20)" stroke-width="1" stroke-dasharray="4,3"/>
+        <text x="496" y="538" fill="#4f5d75" font-size="8.5" font-family="'Geist', 'Noto Sans SC', sans-serif">冻结 / 等决策</text>
+        <text x="1088" y="538" fill="#4f5d75" font-size="8.5" font-family="'Geist Mono', monospace" text-anchor="end">541 文档 · 13,275 块 · 170 条链路 · 0 个评测任务</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>

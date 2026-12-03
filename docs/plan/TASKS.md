@@ -3,13 +3,13 @@
 > 由 `docs/plan/tasks.json` 生成，**请勿手改**；改状态请走 `node_modules/.bin/tsx tools/tasks.ts`。
 > 规则正文唯一来源：`docs/migration/`。本表只记任务、门禁、证据与阻塞原因。
 
-完成 40 · 待执行 0 · 阻塞 4 · 失败 0 · 共 44
+完成 40 · 待执行 0 · 阻塞 8 · 失败 0 · 共 48
 
 | ID | 任务 | 阶段 | 门禁 | 依据 | 测试 ID | 状态 | 阻塞原因 | 证据 |
 |---|---|---|---|---|---|---|---|---|
 | T-01 | 开工包与仓库初始化 | P0 | G0 | 00 §3<br>07 §4<br>07 §5 | — | 完成 | — | docs/migration/G0-决策记录.md<br>docs/migration/migration-ledger.md |
 | T-02 | 共享契约 share-type（RunOptions/RunSnapshot/RunPayload/错误码） | P1 | G-CONTRACT | SPEC §3<br>SPEC §9.1<br>04 §4 | MODE-001, MODE-002, MODE-003 | 完成 | — | docs/evidence/TDD-RED-01.log<br>docs/evidence/TDD-GREEN-02.log |
-| T-03 | 固定检索核心 9 文件（无 recovery） | P2 | G-RAG-CORE | SPEC §4<br>SPEC §10<br>04 §5 | RAG-001, RAG-002, RAG-003, RAG-004, RAG-005, RAG-006, RAG-007 | 完成 | — | apps/server/src/modules/retrieval<br>docs/evidence/REVIEW-01.md |
+| T-03 | 固定检索核心 9 文件（无 recovery） | P2 | G-RAG-CORE | SPEC §4<br>SPEC §10<br>04 §5 | RAG-001, RAG-002, RAG-003, RAG-004, RAG-005, RAG-006, RAG-007, RET-008, RET-009, RET-010 | 完成 | — | apps/server/src/modules/retrieval<br>docs/evidence/REVIEW-01.md |
 | T-04 | 执行器、事件流、队列与 RunTrace | P3 | G-RAG-CORE | SPEC §4.2<br>SPEC §7<br>04 §6 | RAG-008, RAG-009, RAG-010 | 完成 | — | apps/server/src/modules/runs<br>apps/server/src/modules/chat/run-queue.ts |
 | T-05 | 过程投影（dots / template / reasoning 隔离） | P3 | G-RAG-CORE | SPEC §5<br>04 §6 | PROC-001, PROC-002, PROC-003, PROC-004, PROC-005, PROC-006 | 完成 | — | apps/server/src/modules/runs/process-narrative.ts<br>docs/evidence/smoke/replay.json |
 | T-06 | 双评审发现项修正（16 项正确性缺陷） | P3 | G-RAG-CORE | 07 §12<br>04 §14 | — | 完成 | — | docs/evidence/REVIEW-01.md |
@@ -18,7 +18,7 @@
 | T-09 | API 增量子契约与排队快照（SPEC §8） | P1 | G-CONTRACT | SPEC §8.1<br>SPEC §9.2<br>SPEC §3.2 | API-001, API-002, API-003 | 完成 | — | docs/evidence/TDD-RED-03.log<br>docs/evidence/TDD-GREEN-04.log<br>apps/share-type/src/api.ts |
 | T-10 | ModeSwitch / ThinkLockedStatus 组件 | P4 | G-RAG-UI | PRD §4.1<br>SPEC §5.1<br>04 §7 | UI-002, UI-003, MODE-002 | 完成 | — | docs/ui-expected/modeswitch-expected.png<br>apps/client/src/components/chat/ModeSwitch.vue<br>docs/evidence/ui/process-expanded.png |
 | T-11 | Demo 既有区域视觉与交互验收（UI-001 截图 diff） | P4 | G-RAG-UI | PRD §7<br>05 §1<br>05 §10.2 | UI-001 | 阻塞 | dependsOn: T-19、T-21、T-10 | — |
-| T-12 | E2E-001/002 全链（上传→索引→流→引用→trace→历史） | P5 | G-RAG-UI | 04 §8<br>SPEC §10 | E2E-001, E2E-002 | 阻塞 | 上传解析未实现；T-11 像素 diff 延期 | docs/evidence/REAL-STREAM.md<br>docs/evidence/REAL-PERSISTENCE.md<br>docs/evidence/ui/browser-acceptance.json |
+| T-12 | E2E-001/002 全链（上传→索引→流→引用→trace→历史） | P5 | G-RAG-UI | 04 §8<br>SPEC §10 | E2E-001, E2E-002 | 阻塞 | T-11 像素 diff 延期 | docs/evidence/REAL-STREAM.md<br>docs/evidence/REAL-PERSISTENCE.md<br>docs/evidence/ui/browser-acceptance.json |
 | T-13 | Nest / HTTP 装配 | P1 | G-CONTRACT | 04 §4<br>SPEC §8 | — | 完成 | — | docs/evidence/TDD-RED-B1.log<br>docs/evidence/TDD-RED-B2.log<br>docs/evidence/TDD-GREEN-B1.log<br>docs/evidence/TDD-GREEN-B2.log<br>docs/evidence/BACKEND-INTEGRATION.md |
 | T-14 | RAG 固定 Web/mixed 通道（D-25） | P5 | G-RAG | PRD §4.3<br>G0-决策记录 D-25 | RAG-004, RAG-005 | 阻塞 | human-decision: D-25 未批准，当前 KB-only | — |
 | T-15 | PostgreSQL / pgvector 真实集成 | P5 | G-RAG-INTEGRATION | 04 §8<br>SPEC §9.2 | RAG-005, RAG-006 | 完成 | — | docs/evidence/TDD-RED-B3.log<br>docs/evidence/TDD-GREEN-B3.log<br>docs/evidence/BACKEND-INTEGRATION.md |
@@ -51,3 +51,7 @@
 | T-42 | 评测台 computed style 逐项比对与 CDP 验收 | P7 | G-EVAL | PRD §6<br>05 §1 | EVAL-UI-005 | 完成 | — | scripts/console-acceptance.mjs<br>scripts/eval-case-trace-check.mjs<br>docs/evidence/ui/browser-acceptance.json |
 | T-43 | 子 Agent 独立审查与返工（字段遗漏/错位/冗余代码/mock 数据） | P7 | G-EVAL | 07 §12<br>CODEGEN_RULES | — | 完成 | — | docs/evidence/EVAL-REVIEW.md |
 | T-44 | 知识库列表排序稳定性加固（同时间戳按主键兜底） | P4 | G-RAG-UI | SPEC §9.1<br>CODEGEN_RULES | KNOWLEDGE-ORDER-001, KNOWLEDGE-ORDER-002 | 完成 | — | apps/server/tests/knowledge.service.ordering.test.ts |
+| T-45 | 评测执行器：逐题执行 RAG → judge → 结果与成本落库 | P8 | G-EVAL-EXEC | docs/eval/PRD.md §1<br>docs/eval/SPEC.md §3.7-3.9<br>docs/migration/06 指标口径 | EVAL-EXEC-001, EVAL-EXEC-002 | 阻塞 | user-scheduled: 后续需要评测执行器，当前只登记不执行 | — |
+| T-46 | 评测绑定：从真实知识库生成配置版本与索引版本 | P8 | G-EVAL-DATA | docs/eval/PRD.md §1<br>docs/eval/SPEC.md §3.3-3.4<br>docs/migration/06 指标口径 | EVAL-BINDING-001 | 阻塞 | user-scheduled: 当前评测配置/索引为 0，后续与执行器一起做 | — |
+| T-47 | 交互体验走查：页面切换、弹层、反馈、空态与定位问题清单 | P9 | G-UX | docs/migration/05 §9<br>docs/migration/PRD.md §7<br>CODEGEN_RULES | UX-WALK-001 | 阻塞 | user-scheduled: 交互优化后续做，先收集用户走查问题 | — |
+| T-48 | 交互行为优化：按走查清单修复并回归 | P9 | G-UX-POLISH | docs/migration/05 §9<br>docs/migration/PRD.md §7<br>CODEGEN_RULES | UX-INTERACTION-001 | 阻塞 | dependsOn: T-47 | — |

@@ -1470,6 +1470,121 @@
       ],
       "blockedBy": null,
       "note": "稳定性加固，不新增产品契约：created_at 相同时以 id 兜底，避免分页/刷新顺序抖动；文档未规定列表排序，故不写入 docs/migration"
+    },
+    {
+      "id": "T-45",
+      "title": "评测执行器：逐题执行 RAG → judge → 结果与成本落库",
+      "stage": "P8",
+      "gate": "G-EVAL-EXEC",
+      "ruleRefs": [
+        "docs/eval/PRD.md §1",
+        "docs/eval/SPEC.md §3.7-3.9",
+        "docs/migration/06 指标口径"
+      ],
+      "testIds": [
+        "EVAL-EXEC-001",
+        "EVAL-EXEC-002"
+      ],
+      "dependsOn": [
+        "T-46"
+      ],
+      "verify": [
+        {
+          "label": "typecheck",
+          "command": "pnpm typecheck"
+        },
+        {
+          "label": "test",
+          "command": "pnpm exec vitest run apps/server/tests/eval"
+        }
+      ],
+      "status": "blocked",
+      "evidence": [],
+      "blockedBy": "user-scheduled: 后续需要评测执行器，当前只登记不执行",
+      "note": "真实调用 RAG、judge 和逐题结果/成本落库；禁止假进度、假分数。实现前确认 judge 模型、成本和重试口径。"
+    },
+    {
+      "id": "T-46",
+      "title": "评测绑定：从真实知识库生成配置版本与索引版本",
+      "stage": "P8",
+      "gate": "G-EVAL-DATA",
+      "ruleRefs": [
+        "docs/eval/PRD.md §1",
+        "docs/eval/SPEC.md §3.3-3.4",
+        "docs/migration/06 指标口径"
+      ],
+      "testIds": [
+        "EVAL-BINDING-001"
+      ],
+      "dependsOn": [
+        "T-37"
+      ],
+      "verify": [
+        {
+          "label": "test",
+          "command": "pnpm exec vitest run apps/server/tests/eval"
+        }
+      ],
+      "status": "blocked",
+      "evidence": [],
+      "blockedBy": "user-scheduled: 当前评测配置/索引为 0，后续与执行器一起做",
+      "note": "当前有 2 个真实数据集；需把知识库现有索引映射为可绑定的评测版本，不能造假版本或假配置。"
+    },
+    {
+      "id": "T-47",
+      "title": "交互体验走查：页面切换、弹层、反馈、空态与定位问题清单",
+      "stage": "P9",
+      "gate": "G-UX",
+      "ruleRefs": [
+        "docs/migration/05 §9",
+        "docs/migration/PRD.md §7",
+        "CODEGEN_RULES"
+      ],
+      "testIds": [
+        "UX-WALK-001"
+      ],
+      "dependsOn": [],
+      "verify": [
+        {
+          "label": "typecheck",
+          "command": "pnpm --filter @kore/client typecheck"
+        }
+      ],
+      "status": "blocked",
+      "evidence": [],
+      "blockedBy": "user-scheduled: 交互优化后续做，先收集用户走查问题",
+      "note": "覆盖页面切换、弹层、异步反馈、空态/加载/失败/禁用态；一次只改一个交互，改前写清用户验收路径。"
+    },
+    {
+      "id": "T-48",
+      "title": "交互行为优化：按走查清单修复并回归",
+      "stage": "P9",
+      "gate": "G-UX-POLISH",
+      "ruleRefs": [
+        "docs/migration/05 §9",
+        "docs/migration/PRD.md §7",
+        "CODEGEN_RULES"
+      ],
+      "testIds": [
+        "UX-INTERACTION-001"
+      ],
+      "dependsOn": [
+        "T-47"
+      ],
+      "verify": [
+        {
+          "label": "test",
+          "command": "pnpm exec vitest run apps/client/src/components"
+        },
+        {
+          "label": "build",
+          "command": "pnpm --filter @kore/client build"
+        }
+      ],
+      "status": "blocked",
+      "evidence": [],
+      "blockedBy": "dependsOn: T-47",
+      "note": "不改业务契约；优先用户能感知的切换、反馈、定位和空态行为。"
     }
   ]
 }
