@@ -51,7 +51,11 @@ export function createRealRetrievalModule(options: RealRetrievalOptions) {
   const embed = options.embed ?? ((query: string) => embedWithDegradation(embedding, query))
   const port = new PgRetrievalPort({ pool, embed, schema: options.schema })
   const service = new RetrievalService(port, { nowMs: options.nowMs }, {
-    analysis: options.analysis ?? createQueryAnalysisService()
+    analysis: options.analysis ?? createQueryAnalysisService(),
+    fullExecution: {
+      pool,
+      schema: options.schema
+    }
   })
   const indexBuilder = createIndexBuilder({ pool, schema: options.schema, port: embedding })
   return { service, port, pool, embedding, indexBuilder }

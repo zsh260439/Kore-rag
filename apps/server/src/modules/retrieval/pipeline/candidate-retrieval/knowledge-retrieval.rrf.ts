@@ -31,13 +31,15 @@ type QueryLevelMergedHit = KnowledgeSearchHit & {
 
 export function mergeQueryLevelRrf(
   groups: QueryLevelRrfGroup[],
-  limit: number
+  limit: number,
+  rrfK = QUERY_LEVEL_RRF_K
 ): KnowledgeSearchHit[] {
   const merged = new Map<string, QueryLevelMergedHit>()
+  const effectiveRrfK = Number.isFinite(rrfK) && rrfK > 0 ? rrfK : QUERY_LEVEL_RRF_K
 
   for (const group of groups.filter((item) => item.hits.length > 0)) {
     group.hits.forEach((hit, index) => {
-      const rrfScore = 1 / (QUERY_LEVEL_RRF_K + index + 1)
+      const rrfScore = 1 / (effectiveRrfK + index + 1)
       const current = merged.get(hit.chunkId)
       if (!current) {
         merged.set(hit.chunkId, createMergedHit(hit, group.label, rrfScore))

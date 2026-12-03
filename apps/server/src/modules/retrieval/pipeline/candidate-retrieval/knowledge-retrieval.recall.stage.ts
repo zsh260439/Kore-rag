@@ -99,6 +99,7 @@ export class RetrievalRecallStage {
     domain: QueryRecallDomain
     hints: KnowledgeQueryRetrievalHints
     limit: number
+    rrfK?: number
   }): Promise<QueryRecallResult> {
     const [bm25Candidates, vectorCandidates] = await Promise.all([
       this.bm25.search(input.domain.bm25Query, input.knowledgeBaseId, input.limit),
@@ -115,7 +116,8 @@ export class RetrievalRecallStage {
         input.limit,
         {
           bm25Weight: input.hints.bm25Weight,
-          vectorWeight: input.hints.vectorWeight
+          vectorWeight: input.hints.vectorWeight,
+          rrfK: input.rrfK
         }
       )
     }

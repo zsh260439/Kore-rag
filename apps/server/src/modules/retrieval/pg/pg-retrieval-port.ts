@@ -51,7 +51,7 @@ export class PgRetrievalPort implements RetrievalPort {
   }
 }
 
-function mapChunkRow(row: Record<string, unknown>): ChunkRow {
+export function mapChunkRow(row: Record<string, unknown>): ChunkRow {
   return {
     chunkId: String(row.chunkId),
     documentId: String(row.documentId),

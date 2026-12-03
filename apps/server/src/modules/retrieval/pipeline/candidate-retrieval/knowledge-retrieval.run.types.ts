@@ -67,6 +67,10 @@ export type RetrievalExecutionResult = {
   hints: KnowledgeQueryRetrievalHints
   bm25Candidates: KnowledgeRetrievalCandidate[]
   vectorCandidates: KnowledgeRetrievalCandidate[]
+  /** 融合、重排后的完整候选；命中表与未入选证据都从这里还原。 */
+  candidateHits?: KnowledgeSearchHit[]
+  /** 参考/标准类独立召回结果；参与 RRF，但不混入 BM25 原始通道统计。 */
+  referenceCandidates?: KnowledgeRetrievalCandidate[]
   hits: KnowledgeSearchHit[]
   effectiveTopK: number
   candidateLimit: number

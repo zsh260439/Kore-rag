@@ -32,18 +32,19 @@
 | D-14 | `knowledge/ingestion/knowledge-pdf-parser.service.ts`、`knowledge-ingestion-config.ts`、`knowledge-pdf-parser.types.ts` | 恢复本地 MinerU 通道（`MINERU_BASE_URL` → `/file_parse` 表单直传），`hasMineruProvider` 改为「本地地址或云端密钥任一存在」 | 移植时只保留云端 API | 恢复基准行为；云端路径不变 |
 | D-15 | `scripts/rebuild-kb-chunks.ts` | 重建事务内同步 `index_version_items`（`ON CONFLICT (index_version_id, document_id) DO UPDATE SET revision_id`） | Console 文档详情按 manifest 取 revision；不同步会让重建片段在 Console 里查不到 | 修集成缺口。**口径冲突需知悉**：`a-index-builder.ts` 用 `ON CONFLICT DO NOTHING` 保持 manifest 不可变；重建脚本则改写同一 indexVersion 的 manifest。二者目标不同（重建=让新片段可见，构建=不可变追加）。若要严格不可变，应改为「重建即新建 indexVersion」，属待裁决项 |
 | D-16 | `retrieval/retrieval.service.ts` | 调用 `resolveCandidateLimit` 时改传计划自身的 `bm25Weight` / `vectorWeight`，不再写死 1 | 原写法为复用函数而伪造入参；该函数只读倍数与上下限，数值等价 | 无（仅去掉假数据） |
-| D-17 | `retrieval/retrieval.service.ts`、`retrieval/pipeline-bridge.ts`（新增） | 生产检索改由 pipeline 承担「计划 / 融合 / 确定性重排（含 scope 前置）」；**取数仍走 `RetrievalPort`**，**漏斗统计与证据门禁仍用 `RetrievalOutcome` 旧口径** | 见下方 B-2 的接线结论 | 有：同名章节跨文档时，正确文档靠前 |
+| D-17 | `retrieval/retrieval.service.ts`、`retrieval/pipeline-bridge.ts`（新增） | 旧 bridge 只承担「计划 / 融合 / 确定性重排（含 scope 前置）」；真实 PG 装配改走 `full-execution.ts` 的完整 ExecutionStage（见 D-22），fixture 仍保留旧 bridge | 兼容 fixture 与真实 PG 两种端口形态 | 有：同名章节跨文档时，正确文档靠前 |
 | D-18 | `retrieval/bm25-search.ts`、`retrieval/vector-search.ts`、`pg/pg-retrieval-port.ts`、`retrieval.types.ts` | `ChunkRow` 增可选 `sequence` / `primaryTitle`，两条 SQL 同步取 `c.sequence` / `c.primary_title` | pipeline 的兄弟片段补全、证据打分与重排要读这两个字段；不补则 `KnowledgeSearchHit.sequence/primaryTitle` 恒为 `null` | 无（只加字段，不改既有列与过滤） |
-| D-19 | `retrieval/pipeline-bridge.ts` | **不采用** pipeline 的 `constrainFinalEvidenceToExplicitScope`（它会真删 scope 外命中）；scope 前置由 `applyDeterministicRerank` 的 scope 信号完成，集合大小不变 | 该函数会让 `RetrievalOutcome.recalled` 不再是「融合后唯一 chunk 数」（`06` §5.1），并让 `duplicate = candidateCount - recalled` 混入 scope 剔除量，破坏 RunTrace 与回放口径 | 有：scope 外命中仍进候选表（可能被 `budget` 丢弃），不再被提前删除 |
+| D-19 | `retrieval/pipeline-bridge.ts`（fixture/旧 bridge） | **旧 bridge 不采用** pipeline 的 `constrainFinalEvidenceToExplicitScope`；scope 前置由 `applyDeterministicRerank` 的 scope 信号完成，集合大小不变 | 该函数会让旧 bridge 的 `RetrievalOutcome.recalled` 不再是「融合后唯一 chunk 数」，破坏 RunTrace 与回放口径 | 仅影响 fixture 兼容路径；真实 PG 走 D-22 的完整 ExecutionStage，最终证据按基准的显式 scope 收敛 |
 | D-20 | `retrieval/pipeline-bridge.ts` | pipeline 内部向量分保持 0~100，只在 `toOutcomeCandidate` 出口折算成 0~1 | 融合器 `knowledge-hybrid-ranker` 的排序比较与 `maxFusedScore` 归一都按 0~100 写；`@kore/share-type` 的 `RetrievalHit.vec` 与 `retrieval.types.ts` 的 `lowScoreThreshold` 是 0~1 相似度。两侧量纲不同，只能在边界折算一次 | 无（排序按原量纲，对外按 0~1） |
-| D-21 | `retrieval/pipeline/candidate-retrieval/knowledge-hybrid-ranker.ts`、`retrieval/pipeline-bridge.ts` | 融合器新增可选 `rrfK`，`rankByPipeline` 传 `FixedRetrievalPlan.retrieval.rrfK`；缺省仍是基准的 60 | 基准硬编码 `RRF_K = 60`，但本项目 `RetrievalConfig.rrfK` 是可配置字段、进 plan 指纹，且旧生产路径 `fusion.ts` 读它。不读会让该配置在接线后失效，违反 SPEC RAG-006「rrf 真实生效并固化」 | 有：`rrfK` 非 60 时融合分随之变化（RET-010 覆盖）；顺序是否变化取决于两路名次差，单通道固定名次时不变 |
+| D-21 | `retrieval/pipeline/candidate-retrieval/knowledge-hybrid-ranker.ts`、`knowledge-retrieval.rrf.ts`、`knowledge-retrieval.execution.stage.ts`、`retrieval/pipeline-bridge.ts` | 融合器与二段 RRF 新增可选 `rrfK`，完整 ExecutionStage 从 `FixedRetrievalPlan.retrieval.rrfK` 取值；缺省仍是基准的 60 | 基准硬编码 `RRF_K = 60`，但本项目 `RetrievalConfig.rrfK` 是可配置字段、进 plan 指纹。不读会让该配置在完整执行链路中失效，违反 SPEC RAG-006「rrf 真实生效并固化」 | 有：`rrfK` 非 60 时融合分随之变化（RET-010 覆盖）；顺序是否变化取决于两路名次差，单通道固定名次时不变 |
+| D-22 | `retrieval/full-execution.ts`、`retrieval/row-loader.ts`、`retrieval/retrieval.service.ts` | 真实 PG 生产路径接入原项目 `RetrievalExecutionStage`：三路召回（BM25/向量/参考）、二段 RRF、CE、上下文兄弟片段、字段槽位补位、scope 收敛、覆盖率与门禁；结果经 `row-loader` 回填 revision/indexVersion 后映射回 `RetrievalOutcome` | 旧 bridge 无法表达完整阶段；原 stage 依赖 TypeORM `DataSource`，这里改用最小 `RetrievalSqlSource`，SQL 算法与基准逐字保留，仅在 reference/context SQL 增加当前 run 的 indexVersion/document 范围约束 | 有：生产检索执行完整链路；候选数包含参考与上下文扩张命中，固定单 attempt 不变 |
 
 ### 其他已登记但无行为影响的项
 
 - `contracts.ts` 的 `KnowledgeBaseRuntimeConfig.answer` 是内联 `{ temperature: number }`，基准用具名 `KnowledgeBaseAnswerRuntimeConfig`；结构等价。
 - `internal/text.ts` / `internal/dedupe.ts` 与 `ingestion/common/normalize.ts` / `common/dedupe.ts` 是两份逐字相同的实现；逐字迁移的必然结果，改动时需同时改两处。
 - `pipeline/index.ts` 的部分导出（如 `extractKnowledgeEvidenceFacts`、`routeNoEvidence`）当前无生产消费方；消费方随 pipeline 接线一并接入。
-- 基准的 `knowledge-retrieval.service.ts`（编排入口）未迁移；它由 `RetrievalExecutionStage` / `RetrievalExpansionStage` 等阶段承担，接线方案见 B-2。
+- 基准的 `knowledge-retrieval.service.ts`（编排入口）未逐字迁移；真实 PG 生产路径由 `retrieval/full-execution.ts` 装配 `RetrievalExecutionStage`，弱证据恢复/Agent 补证仍不在当前固定单 attempt 的 RAG 契约内，见 B-2。
 
 ## 3. 需要用户裁决的**行为**偏离
 
@@ -58,12 +59,16 @@
 ### B-2 检索 pipeline 接入生产运行路径（已实施，记录接线边界）
 
 - 决策：**接线，pipeline 成为生产路径**（用户已确认方案 A）。
-- 边界划分（`retrieval/pipeline-bridge.ts` 文件头有同样说明）：
-  - **取数**保留 `RetrievalPort`。它的两条 SQL 带 `index_version_id` 与 `deleted_at IS NULL`，是 Console 与对话共用的版本口径；pipeline 自带 SQL 只有 `revision_id = active_revision_id`，直接替换会丢掉 indexVersion 约束。
-  - **计划 / 融合 / 确定性重排**交给 pipeline 纯函数：`mergeKnowledgeRetrievalCandidates`、`applyDeterministicRerank`。scope 前置在重排的比较链内完成（D-19：不采用会删命中的 `constrainFinalEvidenceToExplicitScope`）。
-  - **漏斗统计**（`candidateCount` / `recalled` / `duplicate` / `low_score` / `budget`）与**证据门禁**（`gate.reasonCodes` / `coverage` 百分数）保持 `RetrievalOutcome` 旧口径。这两组是已发布字段，RunTrace 与回放依赖它们；pipeline 的 `evidencePlan` 门禁是另一套语义，直接替换会让 `plan.requirements` 失效。
-- 与基准的差异：pipeline 自持的 `RetrievalExecutionStage` 编排（多查询域二段 RRF、CE 打分、兄弟片段补全、弱证据扩张）**未接线**，本次只接纯排序函数。原因是它要求 pipeline 自建的 `DataSource` 与 embedding 环境变量，且会把单 attempt 扩成多轮召回，与 `RetrievalOutcome` 的固定单 attempt 契约冲突。
-- 计划分析模式：基准首轮传 `analysisMode: 'extract'`，本接线**不传**（等同 `full`）。实测 `extract` 会清空 `searchPhrases / semanticQueries / requiredTerms / optionalTerms / excludedTerms`，把复杂度从 `reference_required` 降成 `single_fact`，`scopeTerms` 不变但重排信号弱化——真实库实测「冷链物流园异常件验收标准是什么」时 F159 从第 1 掉回第 2。基准能靠下游 CE 精排与上下文补位把 F159 拉回，本次未接这些阶段，故保留 `full`。
+- 边界划分：
+  - **取数**仍保留 `RetrievalPort`。BM25/向量两条 SQL 带 `index_version_id` 与 `deleted_at IS NULL`，是 Console 与对话共用的版本口径。
+  - **真实 PG 路径**由 `retrieval/full-execution.ts` 装配原项目 `RetrievalExecutionStage`：三路召回、二段查询 RRF、CE、重排、上下文兄弟片段、字段槽位补位、scope 收敛、覆盖率与门禁都在生产链路真实执行。参考/上下文 SQL 通过最小 `RetrievalSqlSource` 适配 `pg.Pool`，并追加当前 run 的 indexVersion/document 范围条件。
+  - **fixture 路径**保留 `pipeline-bridge.ts` 的纯函数排序；它没有完整阶段所需的 SQL 上下文，不伪装成完整链路。
+  - **固定单 attempt** 仍然成立：`RetrievalExecutionStage` 是多查询域的一次计划执行；没有接入弱证据二次改写、预算扩张或 Agent 补证。
+- **普通 RAG 不接 Agent 补证**：生产 `RetrievalService` 与 `full-execution` 不引用 `RetrievalExpansionStage`、`agentDriver` 或 `applyAgentSupplement`；这些能力保留在未接线的扩展阶段，供后续 Agentic 边界使用。
+- **漏斗映射**：`candidateCount` 统计 BM25、向量、参考与上下文扩张命中；`recalled` 是融合后唯一 chunk 数；`kept` 是完整阶段最终证据；`budget` 是未进入最终证据的候选。`lowScoreThreshold` 为 null 时 `low_score=0`，启用后按向量分记录；完整阶段的门禁由 `evidencePlan` 判定。
+- **待裁决的指标口径**：现行 `06` §5.1 把 `candidateCount` 定义为 BM25+Vector 两路原始返回、`recalled` 定义为融合去重后的 chunk；完整阶段额外产生参考召回与上下文兄弟片段，无法在保持该二通道口径的同时让 `recalled = kept + low_score + budget` 成立。当前实现选择保留完整证据并把两类补充命中也计入候选/召回，因此 `candidateCount/recalled` 语义相对 `06` 扩展；若要保持二通道口径，需要在产品层决定关闭 reference/context expansion，或新增 supplement 字段并同步扩展 `02/06` 公式。未获确认前不擅自改共享指标契约。
+- 与基准的差异：上下文/参考阶段的 SQL 从 TypeORM `DataSource` 改为 `RetrievalSqlSource`，并追加本项目的 indexVersion/document 过滤；没有迁移基准的弱证据恢复、预算扩张与 Agent 补证，因为它们会把固定单 attempt 扩成多轮。
+- 计划分析模式：已对齐基准首轮 `analysisMode: 'extract'`。实测 `extract` 会清空 `searchPhrases / semanticQueries / requiredTerms / optionalTerms / excludedTerms`，把复杂度降成 `single_fact`；这是基准行为，不在这里用「让 F159 排第一」作为反向调参目标。最终排序由完整 `RetrievalExecutionStage` 的确定性重排、CE 可用性、上下文补位与证据门禁决定。
 - 行为验证：真实库实测「冷链物流园异常件验收标准是什么」，接入前 F159 排在第 2 且模型答「没有直接对应条款」；接入后 F159 为第 1 条引用，`gate.status=pass`。
 
 ### B-3 章节级粗切是基准行为，不是本次回归
@@ -88,6 +93,6 @@
 ## 4. 未做（明确不擅自做）
 
 - 未修改 `@kore/share-type` 的 `KnowledgeSearchHit`（跨端契约，属共享文件）。
-- 未接入 pipeline 的 `RetrievalExecutionStage` 编排（多查询域二段 RRF / CE 打分 / 兄弟片段补全 / 弱证据扩张），理由见 B-2。
+- 未接入基准的弱证据恢复、预算扩张与 Agent 补证；固定单 attempt 的 RAG 契约保持不变。
 - 未改 `pg/test-schema.sql`、`index_manifest`、`currentIndexVersionId` 等 DB schema。
 - 未重跑全量数据重建。

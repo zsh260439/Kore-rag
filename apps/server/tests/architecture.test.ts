@@ -47,6 +47,19 @@ describe('MODE-004 RAG 架构边界', () => {
     expect(source).not.toMatch(/candidate_filter/)
   })
 
+  it('普通 RAG 检索入口不接入 Agent 补证阶段', () => {
+    for (const file of [
+      'retrieval/retrieval.service.ts',
+      'retrieval/full-execution.ts'
+    ]) {
+      const source = readModule(file)
+
+      expect(source).not.toMatch(/RetrievalExpansionStage/)
+      expect(source).not.toMatch(/agentDriver/)
+      expect(source).not.toMatch(/applyAgentSupplement/)
+    }
+  })
+
   it('retrieval 模块不依赖 runs，避免 RAG 反向耦合', () => {
     const files = collectTsFiles(join(modulesDir, 'retrieval'))
 

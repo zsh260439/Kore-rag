@@ -1,4 +1,5 @@
 import { API_ERROR } from '@kore/share-type'
+import type { GateResult } from '@kore/share-type'
 import type {
   Candidate,
   FixedRetrievalPlan,
@@ -8,6 +9,7 @@ import type {
   RetrievalOutcome,
   RetrievalPort
 } from './retrieval.types.js'
+import type { Pool } from 'pg'
 import { normalizeQueryText, effectiveQuery, shapeQueryText } from '../../common/query-text.js'
 import {
   evaluateOutcomeGate,
@@ -26,6 +28,11 @@ import type { KnowledgeQueryAnalysisService } from './pipeline/query-understandi
 import { resolveCandidateLimit } from './pipeline/candidate-retrieval/knowledge-retrieval.limits.js'
 import { buildEvidence } from './context-builder.js'
 import type { KnowledgeSearchHit } from './pipeline/contracts.js'
+import { createFullExecutionStage } from './full-execution.js'
+import { loadChunkRows } from './row-loader.js'
+import { hasKnowledgeEvidenceRequirements } from './pipeline/evidence-gating/knowledge-evidence-planner.js'
+import type { KnowledgeQueryPlan } from './pipeline/query-understanding/knowledge-query-plan.types.js'
+import type { RetrievalExecutionResult } from './pipeline/candidate-retrieval/knowledge-retrieval.run.types.js'
 
 export interface RetrievalClock {
   nowMs(): number
@@ -54,6 +61,11 @@ function toFunnelCandidates(
 /** 检索依赖：查询分析（可选，缺省走纯规则信号）。 */
 export interface RetrievalDeps {
   analysis?: KnowledgeQueryAnalysisService
+  /** 真实 PG 路径启用完整 ExecutionStage；fixture 不启用。 */
+  fullExecution?: {
+    pool: Pool
+    schema?: string
+  }
 }
 
 export class RetrievalScopeError extends Error {
@@ -87,6 +99,16 @@ export class RetrievalService {
     const startedAt = this.clock.nowMs()
     const search = this.toSearchQuery(plan)
     const effectivePlan = await this.buildPipelinePlan(plan, search.query)
+
+    if (this.deps.fullExecution !== undefined) {
+      return await this.retrieveWithFullExecution({
+        plan,
+        effectivePlan,
+        search,
+        startedAt,
+        signal
+      })
+    }
 
     const rows: RowRegistry = new Map()
     const recalled = await fetchChannels({
@@ -144,6 +166,140 @@ export class RetrievalService {
         budget: evidence.droppedByBudget
       },
       ms: this.clock.nowMs() - startedAt
+    }
+  }
+
+  /**
+   * 完整执行路径：取数仍带 indexVersion/deleted_at 约束，算法交给迁移来的
+   * ExecutionStage；结果再映射回已发布的 RetrievalOutcome 漏斗契约。
+   */
+  private async retrieveWithFullExecution(input: {
+    plan: FixedRetrievalPlan
+    effectivePlan: Awaited<ReturnType<RetrievalService['buildPipelinePlan']>>
+    search: KnowledgeSearchQuery
+    startedAt: number
+    signal: AbortSignal
+  }): Promise<RetrievalOutcome> {
+    const full = this.deps.fullExecution
+    if (full === undefined) {
+      throw new Error('完整检索执行器未装配')
+    }
+
+    const stage = createFullExecutionStage({
+      port: this.port,
+      pool: full.pool,
+      schema: full.schema,
+      scope: {
+        kbIds: input.search.kbIds,
+        documentIds: input.search.documentIds,
+        indexVersions: input.search.indexVersions
+      }
+    })
+    const result = await stage.retrieveWithSecondLevelRrf({
+      knowledgeBaseId: input.search.kbIds[0],
+      plan: input.effectivePlan,
+      hints: input.effectivePlan.retrieval,
+      rrfK: input.plan.retrieval.rrfK,
+      signal: input.signal,
+      fallback: () => stage.retrieveWithHints({
+        knowledgeBaseId: input.search.kbIds[0],
+        plan: input.effectivePlan,
+        hints: input.effectivePlan.retrieval,
+        rrfK: input.plan.retrieval.rrfK,
+        signal: input.signal
+      })
+    })
+    input.signal.throwIfAborted()
+
+    const candidateHits = result.candidateHits ?? result.hits
+    const candidateHitIds = new Set(candidateHits.map((hit) => hit.chunkId))
+    const contextExpansionHits = result.hits.filter((hit) => !candidateHitIds.has(hit.chunkId))
+    const allHits = [...candidateHits, ...contextExpansionHits]
+    const rows = await loadChunkRows({
+      pool: full.pool,
+      schema: full.schema,
+      chunkIds: [...new Set(allHits.map((hit) => hit.chunkId))],
+      kbIds: input.search.kbIds,
+      indexVersions: input.search.indexVersions,
+      documentIds: input.search.documentIds
+    })
+    input.signal.throwIfAborted()
+    const keptIds = new Set(result.hits.map((hit) => hit.chunkId))
+    const candidates = allHits.map((hit) => {
+      const row = rows.get(hit.chunkId)
+      if (row === undefined) {
+        throw new Error(`完整检索命中缺少取数行：${hit.chunkId}`)
+      }
+      return toOutcomeCandidate({
+        hit,
+        row,
+        kept: false,
+        drop: null
+      })
+    })
+    const selected = candidates.filter((candidate) => keptIds.has(candidate.chunkId))
+    const lowScoreIds = new Set(
+      selected
+        .filter((candidate) =>
+          input.plan.retrieval.lowScoreThreshold !== null &&
+          candidate.vectorScore !== null &&
+          candidate.vectorScore < input.plan.retrieval.lowScoreThreshold
+        )
+        .map((candidate) => candidate.chunkId)
+    )
+    const budgeted = applyContextBudget(
+      selected.filter((candidate) => !lowScoreIds.has(candidate.chunkId)),
+      input.plan.retrieval.finalK * input.plan.retrieval.targetChars
+    )
+    const finalKeptIds = new Set(budgeted.map((candidate) => candidate.chunkId))
+    const finalCandidates = candidates.map((candidate) => {
+      if (lowScoreIds.has(candidate.chunkId)) {
+        return { ...candidate, kept: false, drop: 'low_score' as const }
+      }
+      if (finalKeptIds.has(candidate.chunkId)) {
+        return { ...candidate, kept: true, drop: null }
+      }
+      return { ...candidate, kept: false, drop: 'budget' as const }
+    })
+    const kept = finalCandidates.filter((candidate) => candidate.kept)
+    const evidence = {
+      candidates: finalCandidates,
+      items: kept.map((candidate, index) => ({
+        evidenceId: `ev-${index + 1}`,
+        citationIndex: index + 1,
+        candidate
+      })),
+      keptCount: kept.length,
+      chars: kept.reduce((total, candidate) => total + candidate.content.length, 0),
+      droppedByThreshold: lowScoreIds.size,
+      droppedByBudget: finalCandidates.length - kept.length - lowScoreIds.size
+    }
+    const candidateCount =
+      result.bm25Candidates.length +
+      result.vectorCandidates.length +
+      (result.referenceCandidates?.length ?? 0) +
+      contextExpansionHits.length
+    const recalled = new Set(allHits.map((hit) => hit.chunkId)).size
+    const gate = toFullGate(result, input.effectivePlan, candidateHits.length)
+
+    return {
+      planId: input.plan.planId,
+      attempts: 1,
+      candidates: finalCandidates,
+      evidence,
+      gate,
+      hits: [...kept, ...finalCandidates.filter((candidate) => !candidate.kept)]
+        .map((candidate, index) => toRetrievalHit(candidate, index + 1)),
+      candidateLimit: result.candidateLimit,
+      candidateCount,
+      recalled,
+      kept: kept.length,
+      drops: {
+        low_score: lowScoreIds.size,
+        duplicate: candidateCount - recalled,
+        budget: finalCandidates.length - kept.length - lowScoreIds.size
+      },
+      ms: this.clock.nowMs() - input.startedAt
     }
   }
 
@@ -222,7 +378,12 @@ export class RetrievalService {
       normalizedQuery: query,
       ruleSignal: detectKnowledgeQueryRuleSignal(query),
       rawAnalysis: analysis,
-      options: { runtimeConfig, requestedTopK: plan.retrieval.finalK }
+      options: {
+        runtimeConfig,
+        requestedTopK: plan.retrieval.finalK,
+        // 完整 ExecutionStage 对齐基准首轮 extract；旧 bridge 仍保留原有分析形态。
+        analysisMode: this.deps.fullExecution === undefined ? undefined : 'extract'
+      }
     })
   }
 
@@ -247,4 +408,49 @@ export class RetrievalService {
       limit: candidateLimit
     }
   }
+}
+
+function toFullGate(
+  result: RetrievalExecutionResult,
+  plan: KnowledgeQueryPlan,
+  candidateCount: number
+): GateResult {
+  const hasRequirements = hasKnowledgeEvidenceRequirements(plan.evidencePlan)
+  const factCoverage = hasRequirements
+    ? Number((result.factCoverage * 100).toFixed(2))
+    : null
+  const status = result.evidenceGateStatus
+  const reasonCodes =
+    status === 'blocked'
+      ? [candidateCount === 0 ? 'no_evidence' : 'no_evidence_after_filter']
+      : status === 'degraded'
+        ? ['requirements_missing']
+        : []
+
+  return {
+    status,
+    coverage: factCoverage ?? Number((result.scopeCoverage * 100).toFixed(2)),
+    scopeCoverage: Number((result.scopeCoverage * 100).toFixed(2)),
+    factCoverage,
+    matchedRequirementIds: [],
+    missingRequirementIds: [],
+    reasonCodes
+  }
+}
+
+function applyContextBudget(
+  hits: Candidate[],
+  targetChars: number
+): Candidate[] {
+  const selected: Candidate[] = []
+  let chars = 0
+
+  for (const hit of hits) {
+    if (selected.length === 0 || chars + hit.content.length <= targetChars) {
+      selected.push(hit)
+      chars += hit.content.length
+    }
+  }
+
+  return selected
 }

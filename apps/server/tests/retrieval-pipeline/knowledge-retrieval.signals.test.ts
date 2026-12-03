@@ -84,6 +84,16 @@ test('mergeQueryLevelRrf respects limit, skips empty groups and keeps max raw sc
   assert.equal(merged[0].scoreDetail?.bm25Score, 7)
 })
 
+test('mergeQueryLevelRrf accepts the configured rrfK', () => {
+  const merged = mergeQueryLevelRrf(
+    [{ label: 'semantic', hits: [hit('a')] }],
+    10,
+    30
+  )
+
+  assert.equal(merged[0].scoreDetail?.fusedScore, Number((1 / 31).toFixed(8)))
+})
+
 test('containsExactTerm matches substring and word-boundary tokens, rejects empty input', () => {
   assert.equal(containsExactTerm('MD-ENE-01 的主控制阈值为 50%', 'MD-ENE-01'), true)
   assert.equal(containsExactTerm('the redis cache', 'redis'), true)

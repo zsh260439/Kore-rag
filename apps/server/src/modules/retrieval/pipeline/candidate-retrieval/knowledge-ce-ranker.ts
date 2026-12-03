@@ -39,7 +39,8 @@ export function shouldApplyCeRerank(plan: KnowledgeQueryPlan): boolean {
 
 export async function fetchCeRerankScores(
   hits: KnowledgeSearchHit[],
-  query: string
+  query: string,
+  signal?: AbortSignal
 ): Promise<Map<string, number> | null> {
   if (hits.length === 0) {
     return new Map()
@@ -58,7 +59,7 @@ export async function fetchCeRerankScores(
   }
 
   const settled = await Promise.allSettled(
-    batches.map((batch) => requestCeBatch(baseUrl, apiKey, model, query, batch))
+    batches.map((batch) => requestCeBatch(baseUrl, apiKey, model, query, batch, signal))
   )
   const scoreMap = new Map<string, number>()
 
@@ -91,7 +92,8 @@ async function requestCeBatch(
   apiKey: string,
   model: string,
   query: string,
-  batch: KnowledgeSearchHit[]
+  batch: KnowledgeSearchHit[],
+  signal?: AbortSignal
 ): Promise<{
   batch: KnowledgeSearchHit[]
   results: Array<{ index: number; score: number }>
@@ -106,7 +108,8 @@ async function requestCeBatch(
       model,
       query,
       documents: batch.map(buildCeDocument)
-    })
+    }),
+    signal
   })
 
   if (!response.ok) {

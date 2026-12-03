@@ -65,6 +65,8 @@ export class RetrievalExecutionStage {
     knowledgeBaseId: string | undefined
     plan: KnowledgeQueryPlan
     hints: KnowledgeQueryRetrievalHints
+    rrfK?: number
+    signal?: AbortSignal
   }): Promise<RetrievalExecutionResult> {
     const effectiveTopK = input.plan.evidencePlan.targetTopK
     const baseCandidateLimit = resolveCandidateLimit(effectiveTopK, input.hints)
@@ -74,25 +76,29 @@ export class RetrievalExecutionStage {
       plan: input.plan,
       limit: candidateLimit
     })
+    input.signal?.throwIfAborted()
     const mergedHits = mergeKnowledgeRetrievalCandidates(
       [...recalled.bm25Candidates, ...recalled.referenceCandidates],
       recalled.vectorCandidates,
       resolveMergedCandidateLimit(candidateLimit, input.plan),
       {
         bm25Weight: input.hints.bm25Weight,
-        vectorWeight: input.hints.vectorWeight
+        vectorWeight: input.hints.vectorWeight,
+        rrfK: input.rrfK
       }
     )
     const finalized = await this.finalizeHits({
       mergedHits,
       referenceCandidates: recalled.referenceCandidates,
-      plan: input.plan
+      plan: input.plan,
+      signal: input.signal
     })
 
     return buildExecutionResult({
       hints: input.hints,
       bm25Candidates: recalled.bm25Candidates,
       vectorCandidates: recalled.vectorCandidates,
+      referenceCandidates: recalled.referenceCandidates,
       finalized,
       effectiveTopK,
       candidateLimit,
@@ -108,6 +114,8 @@ export class RetrievalExecutionStage {
     knowledgeBaseId: string | undefined
     plan: KnowledgeQueryPlan
     hints: KnowledgeQueryRetrievalHints
+    rrfK?: number
+    signal?: AbortSignal
     fallback: () => Promise<RetrievalExecutionResult>
   }): Promise<RetrievalExecutionResult> {
     const domains = buildSecondLevelQueryDomains(input.plan)
@@ -130,19 +138,27 @@ export class RetrievalExecutionStage {
       hints: input.hints,
       domains,
       domainLimit,
-      candidateLimit
+      candidateLimit,
+      rrfK: input.rrfK,
+      signal: input.signal
     })
-    const mergedHits = mergeQueryLevelRrf(recalled.groups, mergedCandidateLimit)
+    const mergedHits = mergeQueryLevelRrf(
+      recalled.groups,
+      mergedCandidateLimit,
+      input.rrfK
+    )
     const finalized = await this.finalizeHits({
       mergedHits,
       referenceCandidates: recalled.referenceCandidates,
-      plan: input.plan
+      plan: input.plan,
+      signal: input.signal
     })
 
     return buildExecutionResult({
       hints: input.hints,
       bm25Candidates: dedupeCandidates(recalled.domainResults.flatMap((result) => result.bm25Candidates)),
       vectorCandidates: dedupeCandidates(recalled.domainResults.flatMap((result) => result.vectorCandidates)),
+      referenceCandidates: recalled.referenceCandidates,
       finalized,
       effectiveTopK,
       candidateLimit,
@@ -159,6 +175,8 @@ export class RetrievalExecutionStage {
     domains: ReturnType<typeof buildSecondLevelQueryDomains>
     domainLimit: number
     candidateLimit: number
+    rrfK?: number
+    signal?: AbortSignal
   }): Promise<{
     domainResults: Awaited<ReturnType<RetrievalRecallStage['recallDomain']>>[]
     referenceCandidates: KnowledgeRetrievalCandidate[]
@@ -170,7 +188,8 @@ export class RetrievalExecutionStage {
           knowledgeBaseId: input.knowledgeBaseId,
           domain,
           hints: input.hints,
-          limit: input.domainLimit
+          limit: input.domainLimit,
+          rrfK: input.rrfK
         })
       )),
       this.recall.recallReference({
@@ -179,6 +198,7 @@ export class RetrievalExecutionStage {
         limit: input.candidateLimit
       })
     ])
+    input.signal?.throwIfAborted()
 
     const referenceHits = referenceCandidates
       .slice(0, Math.min(input.candidateLimit, 40))
@@ -201,14 +221,20 @@ export class RetrievalExecutionStage {
     mergedHits: KnowledgeSearchHit[]
     referenceCandidates: KnowledgeRetrievalCandidate[]
     plan: KnowledgeQueryPlan
+    signal?: AbortSignal
   }): Promise<FinalizedHits> {
     let ceScoreMap: Map<string, number> | null = null
     let ceRerankMs = 0
     if (shouldApplyCeRerank(input.plan)) {
       const ceStartedAt = Date.now()
-      ceScoreMap = await fetchCeRerankScores(input.mergedHits, input.plan.originalQuery)
+      ceScoreMap = await fetchCeRerankScores(
+        input.mergedHits,
+        input.plan.originalQuery,
+        input.signal
+      )
       ceRerankMs = Date.now() - ceStartedAt
     }
+    input.signal?.throwIfAborted()
 
     /* CE 只参与排序，不再按相对分数删候选：删候选曾把含正确答案的块整条丢掉，
        而「证据不足」的判断交给下游措辞，不交给「分数低于 topScore×0.15」这种阈值。 */
@@ -255,6 +281,7 @@ function buildExecutionResult(input: {
   hints: KnowledgeQueryRetrievalHints
   bm25Candidates: KnowledgeRetrievalCandidate[]
   vectorCandidates: KnowledgeRetrievalCandidate[]
+  referenceCandidates: KnowledgeRetrievalCandidate[]
   finalized: FinalizedHits
   effectiveTopK: number
   candidateLimit: number
@@ -265,6 +292,8 @@ function buildExecutionResult(input: {
     hints: input.hints,
     bm25Candidates: input.bm25Candidates,
     vectorCandidates: input.vectorCandidates,
+    candidateHits: input.finalized.rerankedHits,
+    referenceCandidates: input.referenceCandidates,
     hits: input.finalized.completedHits,
     effectiveTopK: input.effectiveTopK,
     candidateLimit: input.candidateLimit,

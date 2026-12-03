@@ -6,8 +6,6 @@
  * 适配：基准注入 Nest service，这里改为结构化端口，签名逐字一致（DataSource 保留 typeorm 原样）。
  */
 
-import { DataSource } from 'typeorm'
-
 import type { KnowledgeSearchHit } from '../contracts.js'
 import { uniqueTrimmedStrings } from '../internal/dedupe.js'
 import type { KnowledgeQueryPlan } from '../query-understanding/knowledge-query-plan.types.js'
@@ -42,8 +40,21 @@ type SiblingChunkRow = {
   content: string
 }
 
+/** 只依赖 query 的最小 SQL 源；生产用 pg Pool 适配，测试可用 DataSource。 */
+export interface RetrievalSqlSource {
+  query(sql: string, params?: unknown[]): Promise<unknown[]>
+}
+
+export type RetrievalSqlScope = {
+  /** 当前 run 绑定的索引版本；为空时保持基准的「只按 active revision」行为。 */
+  indexVersions: string[]
+}
+
 export class RetrievalContextStage {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: RetrievalSqlSource,
+    private readonly scope: RetrievalSqlScope = { indexVersions: [] }
+  ) {}
 
   // ===== 1. 上下文组装 =====
 
@@ -258,9 +269,13 @@ export class RetrievalContextStage {
           AND document.status = 'indexed'
           AND document.deleted_at IS NULL
           AND chunk.revision_id = document.active_revision_id
+          AND (
+            cardinality($2::uuid[]) = 0
+            OR chunk.index_version_id = ANY($2::uuid[])
+          )
         ORDER BY chunk.sequence ASC
       `,
-      [documentId]
+      [documentId, this.scope.indexVersions]
     ) as SiblingChunkRow[]
 
     return rows

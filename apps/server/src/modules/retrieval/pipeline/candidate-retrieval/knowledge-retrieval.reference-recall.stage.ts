@@ -4,13 +4,12 @@
  * 被谁调用：knowledge-retrieval.recall.stage。
  */
 
-import type { DataSource } from 'typeorm'
-
 import { uniqueTrimmedStrings } from '../internal/dedupe.js'
 import { escapeLikePattern } from '../internal/escape.js'
 import { computeKnowledgeEvidenceScore } from '../evidence-gating/knowledge-evidence-planner.js'
 import type { KnowledgeQueryPlan } from '../query-understanding/knowledge-query-plan.types.js'
 import { normalizeMetadataNumber } from './knowledge-retrieval.candidates.js'
+import type { RetrievalSqlScope, RetrievalSqlSource } from './knowledge-retrieval.context.stage.js'
 import { getScopeObjectValues } from './knowledge-retrieval.plan-rules.js'
 import { shouldUseReferenceRecall } from './knowledge-retrieval.reference-evidence.js'
 import type { KnowledgeRetrievalCandidate } from './knowledge-retrieval.types.js'
@@ -46,7 +45,17 @@ type ScoredReferenceRow = {
 // ===== 2. 召回 =====
 
 export class RetrievalReferenceRecallStage {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: RetrievalSqlSource,
+    private readonly scope: RetrievalSqlScope & {
+      documentIds: string[]
+      knowledgeBaseIds: string[]
+    } = {
+      indexVersions: [],
+      documentIds: [],
+      knowledgeBaseIds: []
+    }
+  ) {}
 
   async recall(input: {
     knowledgeBaseId: string | undefined
@@ -114,7 +123,18 @@ export class RetrievalReferenceRecallStage {
         WHERE document.status = 'indexed'
           AND document.deleted_at IS NULL
           AND chunk.revision_id = document.active_revision_id
-          AND ($1::uuid IS NULL OR chunk.knowledge_base_id = $1::uuid)
+          AND (
+            cardinality($1::uuid[]) = 0
+            OR chunk.knowledge_base_id = ANY($1::uuid[])
+          )
+          AND (
+            cardinality($4::uuid[]) = 0
+            OR chunk.document_id = ANY($4::uuid[])
+          )
+          AND (
+            cardinality($5::uuid[]) = 0
+            OR chunk.index_version_id = ANY($5::uuid[])
+          )
           AND (
             LOWER(COALESCE(chunk.document_name, '')) LIKE ANY($2::text[])
             OR LOWER(COALESCE(chunk.primary_title, '')) LIKE ANY($2::text[])
@@ -125,9 +145,13 @@ export class RetrievalReferenceRecallStage {
         LIMIT $3
       `,
       [
-        input.knowledgeBaseId ?? null,
+        this.scope.knowledgeBaseIds.length > 0
+          ? this.scope.knowledgeBaseIds
+          : input.knowledgeBaseId === undefined ? [] : [input.knowledgeBaseId],
         input.likePatterns,
-        Math.min(input.limit, REFERENCE_RECALL_MAX_ROWS)
+        Math.min(input.limit, REFERENCE_RECALL_MAX_ROWS),
+        this.scope.documentIds,
+        this.scope.indexVersions
       ]
     ) as ReferenceRecallRow[]
   }
@@ -168,7 +192,18 @@ export class RetrievalReferenceRecallStage {
         WHERE document.status = 'indexed'
           AND document.deleted_at IS NULL
           AND chunk.revision_id = document.active_revision_id
-          AND ($1::uuid IS NULL OR chunk.knowledge_base_id = $1::uuid)
+          AND (
+            cardinality($1::uuid[]) = 0
+            OR chunk.knowledge_base_id = ANY($1::uuid[])
+          )
+          AND (
+            cardinality($5::uuid[]) = 0
+            OR chunk.document_id = ANY($5::uuid[])
+          )
+          AND (
+            cardinality($6::uuid[]) = 0
+            OR chunk.index_version_id = ANY($6::uuid[])
+          )
           AND (
             LOWER(COALESCE(chunk.document_name, '')) LIKE ANY($2::text[])
             OR LOWER(COALESCE(chunk.primary_title, '')) LIKE ANY($2::text[])
@@ -184,10 +219,14 @@ export class RetrievalReferenceRecallStage {
         LIMIT $4
       `,
       [
-        input.knowledgeBaseId ?? null,
+        this.scope.knowledgeBaseIds.length > 0
+          ? this.scope.knowledgeBaseIds
+          : input.knowledgeBaseId === undefined ? [] : [input.knowledgeBaseId],
         input.rolePatterns,
         input.likePatterns,
-        Math.min(input.limit, REFERENCE_RECALL_MAX_ROWS)
+        Math.min(input.limit, REFERENCE_RECALL_MAX_ROWS),
+        this.scope.documentIds,
+        this.scope.indexVersions
       ]
     ) as ReferenceRecallRow[]
   }
