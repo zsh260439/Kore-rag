@@ -12,7 +12,7 @@
 
 - `main`、`integration-lane` 与四个功能 lane 已对齐到同一个提交，功能 lane 工作区干净。
 - 真实 PG 检索入口走完整 `RetrievalExecutionStage`；普通 RAG 不接 Agent 补证，Agent 补证仍留在未接线的扩展阶段。
-- 唯一未决的是参考召回/上下文补位与 `06` 二通道漏斗指标的口径冲突，已在 `docs/migration/PIPELINE-MIGRATION-DEVIATIONS.md` 登记为待裁决。
+- 参考召回/上下文补位已按 A 方案计入扩展后的候选/召回统计，`02` §5.3、`06` §5.1 与 `PIPELINE-MIGRATION-DEVIATIONS.md` 已同步。
 - 主工作区 `scripts/eval/` 与 `docs/evidence/` 另有未提交的评测语料工作，不属本轮集成，不要覆盖。
 
 **两份副本**：

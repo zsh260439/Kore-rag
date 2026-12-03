@@ -274,6 +274,7 @@ export class RetrievalService {
       droppedByThreshold: lowScoreIds.size,
       droppedByBudget: finalCandidates.length - kept.length - lowScoreIds.size
     }
+    // A 方案：候选总量包含 BM25/向量/参考/上下文扩张；recalled 是这些来源的唯一并集。
     const candidateCount =
       result.bm25Candidates.length +
       result.vectorCandidates.length +

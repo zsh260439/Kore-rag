@@ -66,7 +66,7 @@
   - **固定单 attempt** 仍然成立：`RetrievalExecutionStage` 是多查询域的一次计划执行；没有接入弱证据二次改写、预算扩张或 Agent 补证。
 - **普通 RAG 不接 Agent 补证**：生产 `RetrievalService` 与 `full-execution` 不引用 `RetrievalExpansionStage`、`agentDriver` 或 `applyAgentSupplement`；这些能力保留在未接线的扩展阶段，供后续 Agentic 边界使用。
 - **漏斗映射**：`candidateCount` 统计 BM25、向量、参考与上下文扩张命中；`recalled` 是融合后唯一 chunk 数；`kept` 是完整阶段最终证据；`budget` 是未进入最终证据的候选。`lowScoreThreshold` 为 null 时 `low_score=0`，启用后按向量分记录；完整阶段的门禁由 `evidencePlan` 判定。
-- **待裁决的指标口径**：现行 `06` §5.1 把 `candidateCount` 定义为 BM25+Vector 两路原始返回、`recalled` 定义为融合去重后的 chunk；完整阶段额外产生参考召回与上下文兄弟片段，无法在保持该二通道口径的同时让 `recalled = kept + low_score + budget` 成立。当前实现选择保留完整证据并把两类补充命中也计入候选/召回，因此 `candidateCount/recalled` 语义相对 `06` 扩展；若要保持二通道口径，需要在产品层决定关闭 reference/context expansion，或新增 supplement 字段并同步扩展 `02/06` 公式。未获确认前不擅自改共享指标契约。
+- **指标口径已裁决为 A**：用户确认保留完整证据，并扩展候选/召回统计。`candidateCount` 现在统计 BM25 + Vector + reference + context expansion 的原始候选合计；`recalled` 是这些来源融合/补位后的唯一 chunk 数；`duplicate` 包含跨源重复，`budget` 包含未进入最终证据的补充候选。fixture 只有 BM25/Vector 时仍只统计两路。`02` §5.3、`06` §5.1 已同步该口径。
 - 与基准的差异：上下文/参考阶段的 SQL 从 TypeORM `DataSource` 改为 `RetrievalSqlSource`，并追加本项目的 indexVersion/document 过滤；没有迁移基准的弱证据恢复、预算扩张与 Agent 补证，因为它们会把固定单 attempt 扩成多轮。
 - 计划分析模式：已对齐基准首轮 `analysisMode: 'extract'`。实测 `extract` 会清空 `searchPhrases / semanticQueries / requiredTerms / optionalTerms / excludedTerms`，把复杂度降成 `single_fact`；这是基准行为，不在这里用「让 F159 排第一」作为反向调参目标。最终排序由完整 `RetrievalExecutionStage` 的确定性重排、CE 可用性、上下文补位与证据门禁决定。
 - 行为验证：真实库实测「冷链物流园异常件验收标准是什么」，接入前 F159 排在第 2 且模型答「没有直接对应条款」；接入后 F159 为第 1 条引用，`gate.status=pass`。

@@ -1641,10 +1641,15 @@
           "command": "pnpm verify"
         }
       ],
-      "status": "blocked",
-      "evidence": [],
-      "blockedBy": "human-decision: reference/context 补充证据与 06 二通道漏斗定义冲突；需确认是扩展候选/召回口径，还是关闭 RAG 的 reference/context expansion。",
-      "note": "不能由实现 agent 静默修改共享指标。T-49 当前保留完整证据并已把扩展语义写入偏离文档；本任务只裁决最终口径并同步 02/06。"
+      "status": "done",
+      "evidence": [
+        "docs/migration/02-目标架构与契约.md",
+        "docs/migration/06-指标口径与验收基线.md",
+        "docs/migration/PIPELINE-MIGRATION-DEVIATIONS.md",
+        "apps/server/tests/retrieval.full-path.test.ts"
+      ],
+      "blockedBy": null,
+      "note": "用户裁决为 A：保留完整证据，扩展候选/召回统计。candidateCount 统计 BM25+Vector+reference+context expansion；recalled 为融合/补位后的唯一 chunk；duplicate 和 budget 按扩展口径计算；02/06 已同步。"
     }
   ]
 }

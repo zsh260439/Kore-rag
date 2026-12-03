@@ -172,6 +172,9 @@ describe('完整检索执行阶段', () => {
     expect(outcome.candidates.some((candidate) => candidate.chunkId === referenceRow.chunkId)).toBe(true)
     expect(outcome.evidence.items.length).toBeGreaterThan(0)
     expect(outcome.gate.status).toBe('pass')
+    expect(outcome.candidateCount).toBe(outcome.recalled + outcome.drops.duplicate)
+    expect(outcome.recalled).toBe(outcome.kept + outcome.drops.low_score + outcome.drops.budget)
+    expect(outcome.candidateCount).toBeGreaterThanOrEqual(outcome.recalled)
   })
 
   it('完整路径仍受 targetChars 预算约束，并保留 first-hit 规则', async () => {

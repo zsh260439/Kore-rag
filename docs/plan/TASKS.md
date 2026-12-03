@@ -3,7 +3,7 @@
 > 由 `docs/plan/tasks.json` 生成，**请勿手改**；改状态请走 `node_modules/.bin/tsx tools/tasks.ts`。
 > 规则正文唯一来源：`docs/migration/`。本表只记任务、门禁、证据与阻塞原因。
 
-完成 41 · 待执行 0 · 阻塞 9 · 失败 0 · 共 50
+完成 42 · 待执行 0 · 阻塞 8 · 失败 0 · 共 50
 
 | ID | 任务 | 阶段 | 门禁 | 依据 | 测试 ID | 状态 | 阻塞原因 | 证据 |
 |---|---|---|---|---|---|---|---|---|
@@ -56,4 +56,4 @@
 | T-47 | 交互体验走查：页面切换、弹层、反馈、空态与定位问题清单 | P9 | G-UX | docs/migration/05 §9<br>docs/migration/PRD.md §7<br>CODEGEN_RULES | UX-WALK-001 | 阻塞 | user-scheduled: 交互优化后续做，先收集用户走查问题 | — |
 | T-48 | 交互行为优化：按走查清单修复并回归 | P9 | G-UX-POLISH | docs/migration/05 §9<br>docs/migration/PRD.md §7<br>CODEGEN_RULES | UX-INTERACTION-001 | 阻塞 | dependsOn: T-47 | — |
 | T-49 | RAG 完整检索执行链接入生产 | P8 | G-RAG-INTEGRATION | docs/migration/SPEC.md §4.2<br>docs/migration/04-实施路线与人工审查.md §5<br>docs/migration/PIPELINE-MIGRATION-DEVIATIONS.md D-22 | RET-011 | 完成 | — | apps/server/src/modules/retrieval/full-execution.ts<br>apps/server/src/modules/retrieval/row-loader.ts<br>apps/server/src/modules/retrieval/retrieval.service.ts<br>apps/server/tests/retrieval.full-path.test.ts<br>docs/migration/PIPELINE-MIGRATION-DEVIATIONS.md |
-| T-50 | RAG 检索漏斗口径裁决：reference/context 补充证据如何计数 | P8 | G-RAG-METRICS | docs/migration/02-目标架构与契约.md §5.3<br>docs/migration/06-指标口径与验收基线.md §5.1<br>docs/migration/PIPELINE-MIGRATION-DEVIATIONS.md B-2 | — | 阻塞 | human-decision: reference/context 补充证据与 06 二通道漏斗定义冲突；需确认是扩展候选/召回口径，还是关闭 RAG 的 reference/context expansion。 | — |
+| T-50 | RAG 检索漏斗口径裁决：reference/context 补充证据如何计数 | P8 | G-RAG-METRICS | docs/migration/02-目标架构与契约.md §5.3<br>docs/migration/06-指标口径与验收基线.md §5.1<br>docs/migration/PIPELINE-MIGRATION-DEVIATIONS.md B-2 | — | 完成 | — | docs/migration/02-目标架构与契约.md<br>docs/migration/06-指标口径与验收基线.md<br>docs/migration/PIPELINE-MIGRATION-DEVIATIONS.md<br>apps/server/tests/retrieval.full-path.test.ts |
